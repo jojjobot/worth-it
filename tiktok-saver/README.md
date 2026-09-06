@@ -121,8 +121,8 @@ The share sheet in the TikTok app gives you the right thing under *Copy link*.
   `filename*=UTF-8''` form. Captions produce names with full-width quotes and brackets that
   browsers save badly, so `tidyName()` also cleans them as the file is moved into place.
 - `isOwnAddress()` parses the URL rather than pattern-matching it. The first attempt built
-  the pattern in a **template literal**, where `` is a backspace character and not a word
-  boundary, so it silently never matched.
+  the pattern in a **template literal**, where a backslash-b is a backspace character and not
+  a word boundary, so it silently never matched.
 - Every job has a 15-minute stop, so nothing can sit at "Working..." forever.
 - `/api/update` runs `yt-dlp --update-to nightly`. The nightly channel matters — stable
   `2026.07.04` could not parse TikTok at all ("Unexpected response from webpage request")
