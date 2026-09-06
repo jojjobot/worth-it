@@ -24,6 +24,7 @@ To play any game: open the `.html` file directly in a browser.
 | `hoops/index.html` | 3D basketball quick match (Three.js, NBA-2K-style). 3v3 full court; you control one MyPlayer. Timing-based shot meter, dunking, AI teammates/opponents, 3:00 + 24s shot clock. Block-primitive models. |
 | `fortnite-org-sim/` | **Exception to the single-file rule** — a React + Vite + TypeScript + Tailwind app (esports org management **DUOS** sim). Run with `START.bat` or `npm start`. See its own README.md / TUNING.md / MATCH-SIM.md. |
 | `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical Top 5 countdown MP4s (1080x1920) for YouTube Shorts. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
+| `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
 
 ## fortnite-org-sim (APEX ORG)
@@ -155,6 +156,37 @@ errors, no jargon on screen.
   git-ignored — a user's clips must never reach the public repo.
 - Every failure is mapped to a sentence in `server/errors.js`. A raw ffmpeg/ffprobe
   error must never reach the screen.
+
+## tiktok-saver (TikTok Saver)
+
+Paste a link, get an MP4, an MP3, or both, saved on this machine. Built for the same
+non-technical user as `ranking-maker`, so: plain-English labels, plain-English
+errors, one double-click to start.
+
+- **Zero dependencies on purpose.** Plain `node:http` serving `public/index.html`,
+  no npm install, no build. `node start.mjs` is the whole thing. Pinned to port
+  **5192**; a second launch detects the first and just reopens the browser.
+- It shells out to **yt-dlp** (fetching) and **ffmpeg** (converting). `tools.js`
+  finds both, including inside the winget Packages folder, so a fresh
+  `winget install` works without restarting the shell. **They disagree about the
+  version flag — ffmpeg wants `-version`, yt-dlp wants `--version`** — which broke
+  detection when one shared helper used a single flag for both.
+- **yt-dlp's stable channel could not parse TikTok at all** (`2026.07.04`:
+  "Unexpected response from webpage request"); nightly `2026.08.30` handled the
+  same link fine. This will recur, so the page has an **Update the downloader**
+  button (`/api/update` runs `--update-to nightly`) and the error message for that
+  class of failure points straight at it. The user must never need a terminal.
+- **Every job downloads into its own folder under `.working/`** and only the
+  finished file is moved into `downloads/`, with a `(2)` suffix if the name is
+  taken. Not fussiness: yt-dlp deletes the intermediate video after extracting
+  audio, so a shared output folder meant asking for the MP3 of a link you had
+  already saved as MP4 **silently deleted that MP4**.
+- `/api/file/<name>` streams with range support for the in-page players;
+  `?save=1` sends `Content-Disposition: attachment` with an ASCII-safe filename.
+  Captions yield names with full-width quotes that browsers save badly, so
+  `tidyName()` cleans them as the file is moved into place.
+- `downloads/` and `.working/` are git-ignored — the repo is public and a user's
+  saved videos must never be committed.
 
 ## shooter_game.html Architecture
 
