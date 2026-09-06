@@ -23,6 +23,21 @@ mkdirSync(WORK_DIR, { recursive: true })
 const KEEP = ['.mp3', '.mp4', '.m4a', '.webm', '.mkv']
 const TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska' }
 
+/**
+ * Is this link pointing back at this very app? Parsed rather than pattern-matched:
+ * a template literal turns  into a backspace character, not a word boundary.
+ */
+function isOwnAddress(link) {
+  try {
+    const parsed = new URL(link)
+    const host = parsed.hostname.replace(/^\[|\]$/g, '')
+    const samePlace = host === 'localhost' || host === '127.0.0.1' || host === '::1'
+    return samePlace && parsed.port === String(PORT)
+  } catch {
+    return false
+  }
+}
+
 const jobs = new Map()   // id -> what is happening with one link
 let updateState = { running: false, message: null, version: null }
 
@@ -79,6 +94,21 @@ function listFiles() {
       }
     })
     .sort((a, b) => b.at - a.at)
+}
+
+/**
+ * Names that came off a caption can carry characters Windows and browsers handle
+ * badly - full-width quotes, odd punctuation, emoji. Keep it readable, keep it safe.
+ */
+function tidyName(name) {
+  const ext = path.extname(name)
+  const base = path.basename(name, ext)
+    .replace(/[＂“”‘’]/g, "'")   // full-width and curly quotes
+    .replace(/[^\p{L}\p{N} \-_.,()\[\]&+']/gu, '')       // drop anything else exotic
+    .replace(/\s+/g, ' ')
+    .replace(/^[ .]+|[ .]+$/g, '')
+    .slice(0, 120)
+  return (base || 'download') + ext
 }
 
 /** Never overwrite a file you already have: "name.mp4" -> "name (2).mp4". */
@@ -184,13 +214,21 @@ function start(job) {
     job.message = 'The downloader could not be started. Close the black window and start it again.'
   })
 
+  const giveUp = setTimeout(() => {
+    try { child.kill() } catch { /* already gone */ }
+    job.status = 'failed'
+    job.message = 'That took too long, so it was stopped. Check the link works in your browser, then try again.'
+  }, 15 * 60 * 1000)
+
   child.on('close', (code) => {
+    clearTimeout(giveUp)
+    if (job.status === 'failed' && job.message && job.message.startsWith('That took too long')) return
     const wanted = job.kind === 'mp3' ? ['.mp3', '.m4a'] : ['.mp4', '.mkv', '.webm']
     const made = (existsSync(jobDir) ? readdirSync(jobDir) : [])
       .filter((f) => wanted.includes(path.extname(f).toLowerCase()))
 
     if (code === 0 && made.length) {
-      const finalName = freeName(made[0])
+      const finalName = freeName(tidyName(made[0]))
       const from = path.join(jobDir, made[0])
       const to = path.join(OUT_DIR, finalName)
       try {
@@ -250,11 +288,17 @@ const server = http.createServer(async (req, res) => {
       // 'both' means you want the video AND a separate sound file from the same link.
       const asked = ['mp3', 'mp4', 'both'].includes(body.kind) ? body.kind : 'mp4'
       const kinds = asked === 'both' ? ['mp4', 'mp3'] : [asked]
-      const urls = String(body.urls || '')
-        .split(/[\r\n]+/)
-        .map(tidyUrl)
-        .filter(Boolean)
-        .slice(0, 20)
+      const all = String(body.urls || '').split(/[\r\n]+/).map(tidyUrl).filter(Boolean)
+
+      // Pasting our own address back in is asking the app to download from itself.
+      if (all.some((u) => isOwnAddress(u))) {
+        return json(res, 400, {
+          message: 'That is this app\'s own address, so there is nothing to fetch - '
+            + 'that file is already saved. Find it in the list below and press \"Save to my computer\".',
+        })
+      }
+
+      const urls = all.slice(0, 20)
 
       if (!urls.length) {
         return json(res, 400, {
@@ -306,6 +350,17 @@ const server = http.createServer(async (req, res) => {
       const size = statSync(file).size
       const type = TYPES[path.extname(name).toLowerCase()] || 'application/octet-stream'
       const range = req.headers.range
+
+      // ?save=1 means "put this in my Downloads folder" rather than "play it here".
+      if (new URL(req.url, 'http://localhost').searchParams.get('save')) {
+        const plain = name.replace(/[^ -~]/g, '').replace(/["\\]/g, '') || 'download'
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': size,
+          'Content-Disposition': `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+        })
+        return createReadStream(file).pipe(res)
+      }
 
       if (range) {
         const [startStr, endStr] = range.replace(/bytes=/, '').split('-')

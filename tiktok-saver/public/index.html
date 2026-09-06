@@ -49,6 +49,12 @@
   button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; width: 100%; margin-top: 16px; font-size: 17px; }
   button.primary:hover:not(:disabled) { filter: brightness(1.08); }
   button.small { min-height: 42px; padding: 0 14px; font-weight: 500; }
+  .btn-link {
+    min-height: 42px; padding: 0 14px; border-radius: var(--radius); text-decoration: none;
+    border: 1px solid var(--accent); background: #25f4ee14; color: var(--accent);
+    display: inline-flex; align-items: center; white-space: nowrap; font-weight: 600; font-size: 15px;
+  }
+  .btn-link:hover { background: #25f4ee22; }
   .choice { display: flex; gap: 10px; margin-bottom: 18px; }
   .choice button { flex: 1; flex-direction: column; gap: 2px; min-height: 68px; }
   .choice button[aria-pressed="true"] { border-color: var(--accent); background: #25f4ee14; }
@@ -134,6 +140,10 @@
 
   <div class="panel">
     <h2>Your saved files</h2>
+    <p class="state" style="margin-top:0">
+      These are already on your computer, in the folder shown at the bottom.
+      <strong>Save to my computer</strong> puts a copy in your normal Downloads folder.
+    </p>
     <div id="files"><p class="state">Nothing saved yet.</p></div>
     <div class="row" style="border-top:1px solid var(--line)">
       <span class="path" id="folder"></span>
@@ -217,6 +227,7 @@ async function refresh() {
           <div class="meta">${size(f.size)}</div>
           ${player(f)}
         </div>
+        <a class="btn-link" href="/api/file/${encodeURIComponent(f.name)}?save=1" download>Save to my computer</a>
         <button class="small" onclick="reveal(${JSON.stringify(f.name)})">Show me</button>
         <button class="small" onclick="remove(${JSON.stringify(f.name)})">Delete</button>
       </div>`).join('') : '<p class="state">Nothing saved yet.</p>'

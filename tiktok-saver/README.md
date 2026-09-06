@@ -48,8 +48,16 @@ either is missing.
 1. Choose **The video**, **Just the sound**, or **Both**. Your choice is remembered.
 2. Paste the link. Several links, one per line, is fine — up to 20 at a time.
 3. Press **Save it**, and watch the progress.
-4. Finished files appear at the bottom. You can play them there, press **Show me** to open
-   the folder with the file highlighted, or **Delete** to bin one.
+4. Finished files appear at the bottom. You can play them right there, and each one has:
+   - **Save to my computer** — puts a copy in your normal Downloads folder, the same as
+     saving anything else from a website.
+   - **Show me** — opens the folder with the file highlighted.
+   - **Delete** — bins it.
+
+**The files are already on your computer** the moment they appear in that list. You only
+need *Save to my computer* if you want a copy somewhere handier. Do not paste the address
+of the little video player back into the box - that is this app's own address, and it says
+so if you try.
 
 Files are saved in the **`downloads`** folder inside `tiktok-saver`, named after the
 person who posted and their caption.
@@ -108,6 +116,14 @@ The share sheet in the TikTok app gives you the right thing under *Copy link*.
 - MP4 uses `-f bv*+ba/b -S vcodec:h264,res,acodec:aac --merge-output-format mp4
   --remux-video mp4` so the result is editor-friendly. MP3 uses `-x --audio-format mp3
   --audio-quality 0`.
+- `/api/file/<name>` streams with range support for the in-page players; add `?save=1`
+  for a `Content-Disposition: attachment` download with an ASCII-safe filename plus the
+  `filename*=UTF-8''` form. Captions produce names with full-width quotes and brackets that
+  browsers save badly, so `tidyName()` also cleans them as the file is moved into place.
+- `isOwnAddress()` parses the URL rather than pattern-matching it. The first attempt built
+  the pattern in a **template literal**, where `` is a backspace character and not a word
+  boundary, so it silently never matched.
+- Every job has a 15-minute stop, so nothing can sit at "Working..." forever.
 - `/api/update` runs `yt-dlp --update-to nightly`. The nightly channel matters — stable
   `2026.07.04` could not parse TikTok at all ("Unexpected response from webpage request")
   while nightly `2026.08.30` handled the same link fine.
