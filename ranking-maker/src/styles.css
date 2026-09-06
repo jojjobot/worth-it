@@ -186,3 +186,8 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 .drop.compact { padding: 20px 18px; }
 .drop.compact h3 { font-size: 16px; }
 .drop.compact p { margin-bottom: 12px; font-size: 14px; }
+
+.clip.row { cursor: pointer; align-items: center; }
+.clip.row .thumbwrap { aspect-ratio: 16 / 9; }
+.clip.row .actions { flex-direction: row; align-items: center; }
+.clip .grip { font-size: 22px; padding: 0 6px; }

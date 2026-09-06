@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { useProject } from './state/ProjectContext'
 import { DropZone } from './components/DropZone'
 import { ClipCard } from './components/ClipCard'
+import { OrderList } from './components/OrderList'
+import { TitleEditor } from './components/TitleEditor'
+import { CaptionEditor } from './components/CaptionEditor'
 import { PhonePreview } from './components/PhonePreview'
 import { ErrorNote, EngineMissing } from './components/ErrorNote'
 
@@ -17,9 +20,9 @@ type StepId = (typeof STEPS)[number]['id']
 
 const BUILT: Record<StepId, boolean> = {
   clips: true,
-  order: false,
-  title: false,
-  captions: false,
+  order: true,
+  title: true,
+  captions: true,
   export: false,
 }
 
@@ -61,6 +64,10 @@ export function App() {
         <div className="work">
           <ErrorNote />
           {!health?.ok && health?.help && <EngineMissing help={health.help} />}
+
+          {step === 'order' && <OrderList />}
+          {step === 'title' && <TitleEditor />}
+          {step === 'captions' && <CaptionEditor />}
 
           {step === 'clips' && (
             <>

@@ -9,12 +9,12 @@ const PROJECT_FILE = path.join(DATA_DIR, 'project.json')
 
 export const DEFAULT_STYLE = {
   title: {
-    fontSize: 92,
+    fontSize: 88,
     color: '#ffffff',
     highlightColor: '#ffd400',
     outlineColor: '#000000',
     outlineWidth: 10,
-    y: 0.17,          // 0 = very top of the video, 1 = very bottom
+    y: 0.13,          // 0 = very top of the video, 1 = very bottom
     allCaps: true,
   },
   caption: {
@@ -23,7 +23,7 @@ export const DEFAULT_STYLE = {
     highlightColor: '#4ce1b6',
     outlineColor: '#000000',
     outlineWidth: 8,
-    y: 0.78,
+    y: 0.80,
     allCaps: true,
   },
   badge: {
@@ -32,7 +32,7 @@ export const DEFAULT_STYLE = {
     highlightColor: '#ffd400',
     outlineColor: '#000000',
     outlineWidth: 12,
-    y: 0.35,
+    y: 0.31,          // sits just under the title, clear of it
     show: true,
   },
 }

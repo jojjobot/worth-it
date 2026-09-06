@@ -9,7 +9,7 @@ import { useProject } from '../state/ProjectContext'
  * rank badge and caption drawn on top - the same drawing the export uses.
  */
 export function PhonePreview() {
-  const { clips, timeline, style, title, highlightedWords, rankOf } = useProject()
+  const { clips, timeline, style, title, highlightedWords, rankOf, jumpRequest } = useProject()
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pendingSeek = useRef<number | null>(null)
@@ -62,6 +62,19 @@ export function PhonePreview() {
     pendingSeek.current = null
     if (playing) video.play().catch(() => setPlaying(false))
   }
+
+  // Clicking a clip elsewhere in the app moves the preview to it.
+  useEffect(() => {
+    if (!jumpRequest.token || !clips.length) return
+    const i = Math.min(jumpRequest.index, clips.length - 1)
+    const video = videoRef.current
+    if (video) video.pause()
+    setPlaying(false)
+    setTime(timeline.starts[i])
+    if (i === safeIndex && video) video.currentTime = clips[i].trimStart + 0.001
+    else { pendingSeek.current = null; setIndex(i) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpRequest.token])
 
   // The heartbeat: follow the video, hop to the next clip at the trim point, redraw the overlay.
   useEffect(() => {

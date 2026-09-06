@@ -24,6 +24,8 @@ type Ctx = {
   updateClip: (id: string, patch: Partial<Clip>) => void
   reorder: (from: number, to: number) => void
   shuffle: () => void
+  /** Give a clip a specific number, swapping with whoever had it. */
+  setRank: (id: string, rank: number) => void
 
   setTitle: (title: string) => void
   setHighlightedWords: (words: number[]) => void
@@ -34,6 +36,10 @@ type Ctx = {
   rankOf: (index: number) => number
   /** Start time of each clip inside the finished video, plus the total length. */
   timeline: { starts: number[]; lengths: number[]; total: number }
+
+  /** Ask the preview to jump to a clip - used when you click a row while captioning. */
+  jumpToClip: (index: number) => void
+  jumpRequest: { index: number; token: number }
 }
 
 const ProjectContext = createContext<Ctx | null>(null)
@@ -49,6 +55,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
   const [style, setStyle] = useState<Style | null>(null)
   const [uploading, setUploading] = useState<number | null>(null)
+  const [jumpRequest, setJumpRequest] = useState({ index: 0, token: 0 })
 
   // Load everything that was saved last time.
   useEffect(() => {
@@ -165,6 +172,23 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const setRank = useCallback((id: string, rank: number) => {
+    setClips((prev) => {
+      const taker = prev.find((c) => c.id === id)
+      if (!taker) return prev
+      const previous = taker.rank
+      return prev.map((c) => {
+        if (c.id === id) return { ...c, rank }
+        if (c.rank === rank) return { ...c, rank: previous }   // the other clip takes the old number
+        return c
+      })
+    })
+  }, [])
+
+  const jumpToClip = useCallback((index: number) => {
+    setJumpRequest((prev) => ({ index, token: prev.token + 1 }))
+  }, [])
+
   const updateStyle = useCallback((patch: (s: Style) => Style) => {
     setStyle((prev) => (prev ? patch(prev) : prev))
   }, [])
@@ -188,9 +212,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     ready, health, problem, setProblem,
     clips, title, highlightedWords, rankMode, style,
-    addFiles, uploading, removeClip, updateClip, reorder, shuffle,
+    addFiles, uploading, removeClip, updateClip, reorder, shuffle, setRank,
     setTitle, setHighlightedWords, setRankMode, updateStyle,
-    rankOf, timeline,
+    rankOf, timeline, jumpToClip, jumpRequest,
   }
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>
