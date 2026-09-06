@@ -1,0 +1,11 @@
+{
+  "name": "tiktok-saver",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Paste a link, get the video (MP4) or the sound (MP3) on your computer. No dependencies.",
+  "scripts": {
+    "start": "node start.mjs",
+    "dev": "node start.mjs"
+  }
+}
