@@ -1,6 +1,7 @@
 // Turns anything that goes wrong into a sentence a person can act on.
 const FRIENDLY = {
   NO_FFMPEG: 'ffmpeg is not installed yet, so videos cannot be made. See the README for the one line to paste.',
+  DAMAGED_FILE: 'That file could not be opened as a video. It may be damaged, or only half downloaded. Try playing it in your normal video player first.',
   NO_VIDEO_STREAM: 'That file has no picture in it. Pick an MP4, MOV or WebM video.',
   NO_DURATION: 'That video file looks damaged - nothing can read how long it is. Try re-saving or re-downloading it.',
   UNSUPPORTED_TYPE: 'That file type is not supported. Use MP4, MOV or WebM.',

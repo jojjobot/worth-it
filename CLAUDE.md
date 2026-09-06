@@ -23,12 +23,13 @@ To play any game: open the `.html` file directly in a browser.
 | `shooter_game.html` | 2D side-scrolling Canvas shooter (800×450px). Player: cyan. 3 enemy types. Physics with gravity, 6 platforms, particle effects. Game states: start → playing → gameover. |
 | `hoops/index.html` | 3D basketball quick match (Three.js, NBA-2K-style). 3v3 full court; you control one MyPlayer. Timing-based shot meter, dunking, AI teammates/opponents, 3:00 + 24s shot clock. Block-primitive models. |
 | `fortnite-org-sim/` | **Exception to the single-file rule** — a React + Vite + TypeScript + Tailwind app (esports org management **DUOS** sim). Run with `START.bat` or `npm start`. See its own README.md / TUNING.md / MATCH-SIM.md. |
+| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical Top 5 countdown MP4s (1080x1920) for YouTube Shorts. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
 
 ## fortnite-org-sim (APEX ORG)
 
-The only project here with a build step, because the user asked for React + Vite
-+ TypeScript + Tailwind explicitly. Key rule: **all balance numbers live in
+One of the two projects here with a build step (see also `ranking-maker`), because
+the user asked for React + Vite + TypeScript + Tailwind explicitly. Key rule: **all balance numbers live in
 `src/data/*.json`** (commented with `__`-prefixed keys) so a non-developer can
 tune the game without touching code. Never hard-code balance in `src/engine/`.
 
@@ -123,6 +124,37 @@ tune the game without touching code. Never hard-code balance in `src/engine/`.
 - `lobbyRating` in `tournaments.json` is on the TEAM POWER scale, not the
   individual rating scale. Team power ≈ 1.45 × player OVR − 8, so a DUO of
   50-OVR players is ~65 and a duo of real players (~90 OVR) is ~126.
+
+## ranking-maker (Ranking Video Maker)
+
+A local Top 5 countdown video maker for YouTube Shorts. Second project here with a
+build step, because it needs a backend to drive ffmpeg. Written for a
+non-technical user: one command (`npm run dev`), plain-English labels, plain-English
+errors, no jargon on screen.
+
+- `scripts/dev.mjs` is the single entry point — installs dependencies on first run,
+  checks for ffmpeg (printing per-OS install instructions if missing), then starts
+  the Express engine on **5190** and Vite on **5191**. Both ports are pinned so
+  `Start Ranking Maker.bat` / `Ranking Maker.url` in the main folder always work.
+- **Real system ffmpeg, never ffmpeg.wasm.** `server/ffmpeg.js` finds it on PATH and
+  also inside the winget package folder, so a fresh `winget install Gyan.FFmpeg`
+  works without restarting the shell.
+- **All overlay drawing lives in `src/lib/overlay.ts` and nowhere else.** The preview
+  draws it to an on-screen canvas; the export draws the identical thing to an
+  off-screen 1080x1920 canvas per clip and posts it as a transparent PNG, which
+  ffmpeg composites with `overlay`. This is why the preview matches the export
+  exactly, and why per-word highlight colours are possible at all — `drawtext`
+  cannot measure text, so it cannot colour individual words.
+- Render: per clip `trim` -> `scale=…:force_original_aspect_ratio=increase` -> `crop`
+  -> `overlay`; audio `atrim` -> `loudnorm` -> `apad`/`atrim` to an exact length
+  (so concat can never drift), with an `anullsrc` input standing in for a clip that
+  has no sound. One `concat`, then H.264 High / yuv420p / 30fps / AAC 48k /
+  `+faststart`. Progress comes from ffmpeg's own `-progress pipe:1`.
+- Style settings live in `data/style.json` and the working video in
+  `data/project.json`, both written atomically. `media/`, `data/` and `output/` are
+  git-ignored — a user's clips must never reach the public repo.
+- Every failure is mapped to a sentence in `server/errors.js`. A raw ffmpeg/ffprobe
+  error must never reach the screen.
 
 ## shooter_game.html Architecture
 

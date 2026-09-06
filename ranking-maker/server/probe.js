@@ -10,15 +10,26 @@ const run = promisify(execFile)
 /** duration in seconds, pixel size, and whether the clip has sound. */
 export async function inspect(file) {
   const { ffprobePath } = findFfmpeg()
-  const { stdout } = await run(ffprobePath, [
-    '-v', 'error',
-    '-print_format', 'json',
-    '-show_format',
-    '-show_streams',
-    file,
-  ], { maxBuffer: 8 * 1024 * 1024, windowsHide: true })
+  let stdout
+  try {
+    ;({ stdout } = await run(ffprobePath, [
+      '-v', 'error',
+      '-print_format', 'json',
+      '-show_format',
+      '-show_streams',
+      file,
+    ], { maxBuffer: 8 * 1024 * 1024, windowsHide: true }))
+  } catch {
+    // ffprobe refused to read it at all - the file is not a video, or it is damaged.
+    throw new Error('DAMAGED_FILE')
+  }
 
-  const info = JSON.parse(stdout)
+  let info
+  try {
+    info = JSON.parse(stdout)
+  } catch {
+    throw new Error('DAMAGED_FILE')
+  }
   const video = (info.streams || []).find((s) => s.codec_type === 'video')
   if (!video) throw new Error('NO_VIDEO_STREAM')
 

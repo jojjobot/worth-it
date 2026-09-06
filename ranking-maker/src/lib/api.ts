@@ -47,6 +47,19 @@ export const api = {
   putProject: (project: Project) =>
     fetch('/api/project', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(project) }),
 
+  startRender: (payload: unknown) =>
+    fetch('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(json<{ id: string }>),
+  renderStatus: (id: string) =>
+    fetch(`/api/render/${id}`).then(json<{
+      id: string
+      status: 'working' | 'done' | 'failed' | 'cancelled'
+      percent: number
+      file: string | null
+      message: string | null
+    }>),
+  cancelRender: (id: string) => fetch(`/api/render/${id}`, { method: 'DELETE' }),
+
   reveal: (file: string) =>
     fetch('/api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }) }),
 }

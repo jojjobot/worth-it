@@ -12,6 +12,8 @@ import { MEDIA_DIR, THUMB_DIR, OUTPUT_DIR, ensureFolders } from './paths.js'
 import { inspect, makeThumbnail } from './probe.js'
 import { loadStyle, saveStyle, loadProject, saveProject, DEFAULT_STYLE } from './store.js'
 import { friendly } from './errors.js'
+import { startRender } from './render.js'
+import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
 const PORT = 5190
 const ALLOWED = new Set(['.mp4', '.mov', '.webm', '.m4v'])
@@ -86,6 +88,44 @@ app.get('/api/style/defaults', (_req, res) => res.json(DEFAULT_STYLE))
 
 app.get('/api/project', (_req, res) => res.json(loadProject()))
 app.put('/api/project', (req, res) => { saveProject(req.body); res.json({ ok: true }) })
+
+// --- making the video ---------------------------------------------------------
+app.post('/api/render', (req, res) => {
+  if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+
+  const id = createJob()
+  try {
+    const { promise, cancel } = startRender(req.body ?? {}, (percent) => updateJob(id, { percent }))
+    setCancel(id, cancel)
+    promise
+      .then((file) => updateJob(id, { status: 'done', percent: 100, file }))
+      .catch((err) => {
+        const { message } = friendly(err)
+        updateJob(id, {
+          status: err.message === 'CANCELLED' ? 'cancelled' : 'failed',
+          message: err.message === 'CANCELLED' ? 'You stopped the render.' : message,
+        })
+      })
+      .finally(forgetOldJobs)
+    res.json({ id })
+  } catch (err) {
+    const { message } = friendly(err)
+    updateJob(id, { status: 'failed', message })
+    res.status(400).json({ id, ...friendly(err) })
+  }
+})
+
+app.get('/api/render/:id', (req, res) => {
+  const job = getJob(req.params.id)
+  if (!job) return res.status(404).json(friendly('NO_JOB'))
+  res.json({ id: job.id, status: job.status, percent: job.percent, file: job.file, message: job.message })
+})
+
+app.delete('/api/render/:id', (req, res) => {
+  const job = getJob(req.params.id)
+  if (job?.cancel) job.cancel()
+  res.json({ ok: true })
+})
 
 // --- finished videos ----------------------------------------------------------
 app.use('/api/output', express.static(OUTPUT_DIR, { acceptRanges: true }))

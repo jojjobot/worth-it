@@ -5,6 +5,7 @@ import { ClipCard } from './components/ClipCard'
 import { OrderList } from './components/OrderList'
 import { TitleEditor } from './components/TitleEditor'
 import { CaptionEditor } from './components/CaptionEditor'
+import { ExportPanel } from './components/ExportPanel'
 import { PhonePreview } from './components/PhonePreview'
 import { ErrorNote, EngineMissing } from './components/ErrorNote'
 
@@ -23,7 +24,7 @@ const BUILT: Record<StepId, boolean> = {
   order: true,
   title: true,
   captions: true,
-  export: false,
+  export: true,
 }
 
 export function App() {
@@ -68,6 +69,7 @@ export function App() {
           {step === 'order' && <OrderList />}
           {step === 'title' && <TitleEditor />}
           {step === 'captions' && <CaptionEditor />}
+          {step === 'export' && <ExportPanel />}
 
           {step === 'clips' && (
             <>

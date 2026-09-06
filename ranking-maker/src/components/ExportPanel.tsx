@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../lib/api'
+import { clock } from '../lib/format'
+import { CANVAS_H, CANVAS_W, drawOverlay } from '../lib/overlay'
+import { useProject } from '../state/ProjectContext'
+
+type Stage =
+  | { kind: 'idle' }
+  | { kind: 'working'; id: string; percent: number }
+  | { kind: 'done'; file: string }
+  | { kind: 'failed'; message: string }
+
+/** Step 5. Make the finished MP4. */
+export function ExportPanel() {
+  const { clips, timeline, style, title, highlightedWords, rankOf, health } = useProject()
+  const [stage, setStage] = useState<Stage>({ kind: 'idle' })
+  const poll = useRef<number | undefined>(undefined)
+
+  useEffect(() => () => window.clearInterval(poll.current), [])
+
+  const tooFew = clips.length < 2
+  const ready = health?.ok && !tooFew
+
+  /** Draw this clip's overlay at full size and hand it over as a see-through picture. */
+  function overlayFor(index: number): string {
+    const canvas = document.createElement('canvas')
+    canvas.width = CANVAS_W
+    canvas.height = CANVAS_H
+    const ctx = canvas.getContext('2d')
+    if (!ctx || !style) return ''
+    drawOverlay(ctx, {
+      style,
+      title,
+      highlightedWords,
+      caption: clips[index].caption,
+      rank: rankOf(index),
+    })
+    return canvas.toDataURL('image/png')
+  }
+
+  async function makeVideo() {
+    if (!ready) return
+    setStage({ kind: 'working', id: '', percent: 0 })
+    try {
+      const { id } = await api.startRender({
+        title,
+        clips: clips.map((c) => ({
+          file: c.file,
+          trimStart: c.trimStart,
+          trimEnd: c.trimEnd,
+          hasAudio: c.hasAudio,
+        })),
+        overlays: clips.map((_, i) => overlayFor(i)),
+      })
+      setStage({ kind: 'working', id, percent: 0 })
+
+      poll.current = window.setInterval(async () => {
+        try {
+          const status = await api.renderStatus(id)
+          if (status.status === 'working') {
+            setStage({ kind: 'working', id, percent: status.percent })
+          } else {
+            window.clearInterval(poll.current)
+            if (status.status === 'done' && status.file) setStage({ kind: 'done', file: status.file })
+            else setStage({ kind: 'failed', message: status.message || 'The video could not be made.' })
+          }
+        } catch (err) {
+          window.clearInterval(poll.current)
+          setStage({ kind: 'failed', message: (err as Error).message })
+        }
+      }, 500)
+    } catch (err) {
+      setStage({ kind: 'failed', message: (err as Error).message })
+    }
+  }
+
+  function stop() {
+    if (stage.kind === 'working' && stage.id) api.cancelRender(stage.id)
+    window.clearInterval(poll.current)
+    setStage({ kind: 'idle' })
+  }
+
+  return (
+    <>
+      <div className="panel">
+        <h2>Make your video</h2>
+        <p className="hint">
+          {clips.length} clip{clips.length === 1 ? '' : 's'}, {clock(timeline.total)} long, upright
+          1080 x 1920 at 30 frames a second - exactly what YouTube Shorts wants.
+        </p>
+
+        {!health?.ok && (
+          <p className="hint">The video engine is missing, so nothing can be made yet. See step 1.</p>
+        )}
+        {tooFew && <p className="hint">Add at least 2 clips first.</p>}
+
+        {stage.kind === 'idle' && (
+          <button className="btn primary" onClick={makeVideo} disabled={!ready} style={{ width: '100%' }}>
+            Make my video
+          </button>
+        )}
+
+        {stage.kind === 'working' && (
+          <>
+            <div className="bar" style={{ marginBottom: 12 }}>
+              <div style={{ width: `${stage.percent}%` }} />
+            </div>
+            <p className="hint">
+              {stage.percent < 5
+                ? 'Getting started...'
+                : `${stage.percent}% done. You can leave this open and do something else.`}
+            </p>
+            <button className="btn ghost" onClick={stop}>Stop</button>
+          </>
+        )}
+
+        {stage.kind === 'done' && (
+          <>
+            <div className="bar" style={{ marginBottom: 12 }}><div style={{ width: '100%' }} /></div>
+            <p className="hint">Finished. Your video is saved here:</p>
+            <p className="path">{stage.file}</p>
+            <div className="transport" style={{ marginTop: 14 }}>
+              <button className="btn primary" onClick={() => api.reveal(stage.file)}>
+                Open the folder
+              </button>
+              <button className="btn ghost" onClick={() => setStage({ kind: 'idle' })}>
+                Make another
+              </button>
+            </div>
+          </>
+        )}
+
+        {stage.kind === 'failed' && (
+          <>
+            <div className="problem" style={{ marginTop: 8 }}>
+              <span>{stage.message}</span>
+            </div>
+            <button className="btn" onClick={() => setStage({ kind: 'idle' })}>Try again</button>
+          </>
+        )}
+      </div>
+
+      {stage.kind === 'done' && (
+        <div className="panel">
+          <h2>Watch it back</h2>
+          <p className="hint">This is the real file, exactly as it will look on YouTube.</p>
+          <video
+            src={`/api/output/${encodeURIComponent(stage.file.split(/[\\/]/).pop() || '')}`}
+            controls
+            style={{ width: 300, maxWidth: '100%', borderRadius: 14, background: '#000' }}
+          />
+        </div>
+      )}
+    </>
+  )
+}
