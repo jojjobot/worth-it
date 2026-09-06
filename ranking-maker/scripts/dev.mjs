@@ -8,6 +8,7 @@ import { findFfmpeg, installHelp } from '../server/ffmpeg.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const UI_PORT = 5191
+const ENGINE_PORT = 5190
 
 const line = (s = '') => console.log(s)
 const rule = () => line('-'.repeat(68))
@@ -16,6 +17,35 @@ line()
 rule()
 line('  RANKING VIDEO MAKER')
 rule()
+
+// 0. Already running? Double-clicking the shortcut twice should not be an error -
+//    just bring the app up in the browser again.
+async function alreadyRunning() {
+  try {
+    const stop = AbortSignal.timeout(1200)
+    // Ask the engine, not the page: Vite sometimes listens on IPv6 only, and this
+    // check has to be right every time or the app looks broken on a second click.
+    const res = await fetch(`http://127.0.0.1:${ENGINE_PORT}/api/health`, { signal: stop })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+function openBrowser(url) {
+  if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref()
+  else if (process.platform === 'darwin') spawn('open', [url], { detached: true, stdio: 'ignore' }).unref()
+  else spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref()
+}
+
+if (await alreadyRunning()) {
+  line('  The app is already running - opening it in your browser.')
+  line()
+  line('  (If you wanted to restart it, close the OTHER black window first.)')
+  rule()
+  openBrowser(`http://localhost:${UI_PORT}`)
+  process.exit(0)
+}
 
 // 1. First run? Fetch the bits the app is built from. Takes a minute, once.
 if (!existsSync(path.join(ROOT, 'node_modules', 'vite'))) {

@@ -162,6 +162,15 @@ app.use((err, _req, res, _next) => {
   res.status(500).json(friendly(err))
 })
 
-app.listen(PORT, '127.0.0.1', () => {
+const server = app.listen(PORT, '127.0.0.1', () => {
   console.log(`[engine] ready on http://127.0.0.1:${PORT}`)
+})
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.log('The app is already running in another window. Use that one, or close it first.')
+  } else {
+    console.log('The engine could not start. Close this window and try again.')
+  }
+  process.exit(1)
 })
