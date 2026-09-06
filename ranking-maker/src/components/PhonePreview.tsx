@@ -9,7 +9,8 @@ import { useProject } from '../state/ProjectContext'
  * rank badge and caption drawn on top - the same drawing the export uses.
  */
 export function PhonePreview() {
-  const { clips, timeline, style, title, highlightedWords, rankOf, jumpRequest } = useProject()
+  const { clips, timeline, style, title, highlightedWords, rankOf, jumpRequest,
+    unshowable, markUnshowable, convertClip, converting } = useProject()
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pendingSeek = useRef<number | null>(null)
@@ -76,6 +77,13 @@ export function PhonePreview() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpRequest.token])
 
+  // Some clips (usually HEVC) load but the browser cannot decode the picture, which
+  // would leave the preview mysteriously black. Spot it and say so.
+  function onLoadedData() {
+    const video = videoRef.current
+    if (video && clip && video.videoWidth === 0) markUnshowable(clip.id)
+  }
+
   // The heartbeat: follow the video, hop to the next clip at the trim point, redraw the overlay.
   useEffect(() => {
     function frame() {
@@ -139,6 +147,7 @@ export function PhonePreview() {
             playsInline
             preload="auto"
             onLoadedMetadata={onLoadedMetadata}
+            onLoadedData={onLoadedData}
             onClick={togglePlay}
           />
         ) : (
@@ -147,6 +156,25 @@ export function PhonePreview() {
           </div>
         )}
         <canvas ref={canvasRef} width={CANVAS_W} height={CANVAS_H} />
+
+        {clip && unshowable.includes(clip.id) && (
+          <div className="empty cannot-show">
+            <div>
+              <strong>This clip will not show here</strong>
+              <p style={{ marginTop: 8 }}>
+                Your browser cannot display this kind of video file. It is fine - it will
+                still be in your finished video, exactly as normal.
+              </p>
+              <button
+                className="btn primary"
+                disabled={converting === clip.id}
+                onClick={() => convertClip(clip.id)}
+              >
+                {converting === clip.id ? 'Working on it...' : 'Re-save it so I can see it'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="transport">

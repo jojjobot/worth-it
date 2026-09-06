@@ -36,6 +36,11 @@ export const api = {
       },
     ),
 
+  convertClip: (id: string, file: string) =>
+    fetch(`/api/clips/${id}/convert`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }),
+    }).then(json<{ id: string; file: string; duration: number; width: number; height: number; hasAudio: boolean; videoCodec: string }>),
+
   removeClip: (id: string) => fetch(`/api/clips/${id}`, { method: 'DELETE' }).then(json),
 
   getStyle: () => fetch('/api/style').then(json<Style>),

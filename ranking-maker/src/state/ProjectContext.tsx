@@ -27,6 +27,13 @@ type Ctx = {
   /** Give a clip a specific number, swapping with whoever had it. */
   setRank: (id: string, rank: number) => void
 
+  /** Clips this browser cannot DISPLAY (they still import and export fine). */
+  unshowable: string[]
+  markUnshowable: (id: string) => void
+  /** Re-save one of those in a format the browser can show. */
+  convertClip: (id: string) => Promise<void>
+  converting: string | null
+
   setTitle: (title: string) => void
   setHighlightedWords: (words: number[]) => void
   setRankMode: (mode: 'position' | 'clip') => void
@@ -54,8 +61,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [highlightedWords, setHighlightedWords] = useState<number[]>([])
   const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
   const [style, setStyle] = useState<Style | null>(null)
+  const clipsRef = useRef<Clip[]>([])
   const [uploading, setUploading] = useState<number | null>(null)
   const [jumpRequest, setJumpRequest] = useState({ index: 0, token: 0 })
+  const [unshowable, setUnshowable] = useState<string[]>([])
+  const [converting, setConverting] = useState<string | null>(null)
 
   // Load everything that was saved last time.
   useEffect(() => {
@@ -80,6 +90,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     })()
     return () => { cancelled = true }
   }, [])
+
+  useEffect(() => { clipsRef.current = clips }, [clips])
 
   // Save the project a moment after any change, so nothing is lost on a refresh.
   const saveTimer = useRef<number | undefined>(undefined)
@@ -185,6 +197,37 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const markUnshowable = useCallback((id: string) => {
+    setUnshowable((prev) => (prev.includes(id) ? prev : [...prev, id]))
+  }, [])
+
+  const convertClip = useCallback(async (id: string) => {
+    setConverting(id)
+    try {
+      const current = clipsRef.current.find((c) => c.id === id)
+      if (!current) return
+      const fresh = await api.convertClip(id, current.file)
+      setClips((prev) => prev.map((c) => (c.id === id ? {
+        ...c,
+        id: fresh.id,
+        file: fresh.file,
+        duration: fresh.duration,
+        width: fresh.width,
+        height: fresh.height,
+        hasAudio: fresh.hasAudio,
+        videoCodec: fresh.videoCodec,
+        // keep the trim the user set, but never past the end of the new file
+        trimStart: Math.min(c.trimStart, Math.max(0, fresh.duration - 0.5)),
+        trimEnd: Math.min(c.trimEnd, fresh.duration),
+      } : c)))
+      setUnshowable((prev) => prev.filter((x) => x !== id))
+    } catch (err) {
+      setProblem((err as Error).message)
+    } finally {
+      setConverting(null)
+    }
+  }, [])
+
   const jumpToClip = useCallback((index: number) => {
     setJumpRequest((prev) => ({ index, token: prev.token + 1 }))
   }, [])
@@ -213,6 +256,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     ready, health, problem, setProblem,
     clips, title, highlightedWords, rankMode, style,
     addFiles, uploading, removeClip, updateClip, reorder, shuffle, setRank,
+    unshowable, markUnshowable, convertClip, converting,
     setTitle, setHighlightedWords, setRankMode, updateStyle,
     rankOf, timeline, jumpToClip, jumpRequest,
   }

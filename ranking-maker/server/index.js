@@ -13,6 +13,7 @@ import { inspect, makeThumbnail } from './probe.js'
 import { loadStyle, saveStyle, loadProject, saveProject, DEFAULT_STYLE } from './store.js'
 import { friendly } from './errors.js'
 import { startRender } from './render.js'
+import { convertToH264 } from './convert.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
 const PORT = 5190
@@ -76,6 +77,17 @@ app.delete('/api/clips/:id', (req, res) => {
     }
   }
   res.json({ ok: true })
+})
+
+// Some clips (usually HEVC from a phone or a downloader) import and export perfectly
+// but cannot be DISPLAYED by the browser. This re-saves one in a format it can show.
+app.post('/api/clips/:id/convert', async (req, res, next) => {
+  try {
+    if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+    res.json(await convertToH264(String(req.body?.file || '')))
+  } catch (err) {
+    next(err)
+  }
 })
 
 // Serving the clip itself, so the preview can play and scrub it.

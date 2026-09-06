@@ -42,6 +42,7 @@ export async function inspect(file) {
   const height = rotation === 90 ? video.width : video.height
 
   return {
+    videoCodec: String(video.codec_name || 'unknown'),
     duration,
     width: Number(width) || 0,
     height: Number(height) || 0,

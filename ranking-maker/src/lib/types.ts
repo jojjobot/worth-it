@@ -6,6 +6,7 @@ export type Clip = {
   width: number
   height: number
   hasAudio: boolean
+  videoCodec?: string   // e.g. h264, hevc - some codecs the browser cannot display
   trimStart: number     // seconds into the file where your bit starts
   trimEnd: number       // ...and where it ends
   caption: string       // the line shown while this clip plays

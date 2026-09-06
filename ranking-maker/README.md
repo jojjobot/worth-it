@@ -136,6 +136,13 @@ you set your style once, not every time.
 **Your work is saved as you go.** Refresh the page or come back tomorrow; your clips,
 trims, title and captions are still there.
 
+**Downloaded clips work.** A clip saved off TikTok, Instagram, YouTube or anywhere else
+imports and exports normally, whatever it was saved as. Occasionally one arrives in a
+format your browser cannot *display* (usually called HEVC, common from iPhones). The
+finished video is unaffected, but the preview would be black - so the app spots it, tells
+you, and offers a button that re-saves that clip in a few seconds so you can see it. Any
+watermark burned into the clip stays there; nothing can remove that.
+
 **Wide clips get cropped, not squashed.** A normal landscape clip is scaled up and the
 middle is kept, so the important part should sit near the centre of the frame.
 
