@@ -1,0 +1,203 @@
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
+} from 'react'
+import { api } from '../lib/api'
+import type { Clip, Health, Project, Style } from '../lib/types'
+
+const MIN_CLIP = 0.5 // a clip shorter than this is not really a clip
+
+type Ctx = {
+  ready: boolean
+  health: Health | null
+  problem: string | null
+  setProblem: (message: string | null) => void
+
+  clips: Clip[]
+  title: string
+  highlightedWords: number[]
+  rankMode: 'position' | 'clip'
+  style: Style | null
+
+  addFiles: (files: File[]) => Promise<void>
+  uploading: number | null
+  removeClip: (id: string) => void
+  updateClip: (id: string, patch: Partial<Clip>) => void
+  reorder: (from: number, to: number) => void
+  shuffle: () => void
+
+  setTitle: (title: string) => void
+  setHighlightedWords: (words: number[]) => void
+  setRankMode: (mode: 'position' | 'clip') => void
+  updateStyle: (patch: (s: Style) => Style) => void
+
+  /** The number shown on a clip's badge, given where it sits now. */
+  rankOf: (index: number) => number
+  /** Start time of each clip inside the finished video, plus the total length. */
+  timeline: { starts: number[]; lengths: number[]; total: number }
+}
+
+const ProjectContext = createContext<Ctx | null>(null)
+
+export function ProjectProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  const [health, setHealth] = useState<Health | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const [clips, setClips] = useState<Clip[]>([])
+  const [title, setTitle] = useState('')
+  const [highlightedWords, setHighlightedWords] = useState<number[]>([])
+  const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
+  const [style, setStyle] = useState<Style | null>(null)
+  const [uploading, setUploading] = useState<number | null>(null)
+
+  // Load everything that was saved last time.
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const [h, s, p] = await Promise.all([api.health(), api.getStyle(), api.getProject()])
+        if (cancelled) return
+        setHealth(h)
+        setStyle(s)
+        if (p) {
+          setClips(p.clips ?? [])
+          setTitle(p.title ?? '')
+          setHighlightedWords(p.highlightedWords ?? [])
+          setRankMode(p.rankMode ?? 'position')
+        }
+      } catch (err) {
+        if (!cancelled) setProblem((err as Error).message)
+      } finally {
+        if (!cancelled) setReady(true)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
+
+  // Save the project a moment after any change, so nothing is lost on a refresh.
+  const saveTimer = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (!ready) return
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => {
+      const project: Project = { clips, title, highlightedWords, rankMode }
+      api.putProject(project).catch(() => { /* saving is a nicety, never interrupt the user */ })
+    }, 400)
+    return () => window.clearTimeout(saveTimer.current)
+  }, [ready, clips, title, highlightedWords, rankMode])
+
+  // Same for style settings, which should survive between videos.
+  const styleTimer = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (!ready || !style) return
+    window.clearTimeout(styleTimer.current)
+    styleTimer.current = window.setTimeout(() => {
+      api.putStyle(style).catch(() => { /* as above */ })
+    }, 400)
+    return () => window.clearTimeout(styleTimer.current)
+  }, [ready, style])
+
+  const addFiles = useCallback(async (files: File[]) => {
+    const videos = files.filter((f) => /\.(mp4|mov|webm|m4v)$/i.test(f.name))
+    const skipped = files.length - videos.length
+    if (!videos.length) {
+      setProblem(
+        skipped
+          ? 'Those files are not videos. Drop MP4, MOV or WebM files in.'
+          : 'Nothing was dropped in.',
+      )
+      return
+    }
+    setProblem(null)
+    setUploading(0)
+    try {
+      const { added, rejected } = await api.addClips(videos, setUploading)
+      setClips((prev) => {
+        const room = Math.max(0, 10 - prev.length)
+        const fitting = added.slice(0, room)
+        const next = [
+          ...prev,
+          ...fitting.map((c) => ({ ...c, caption: '', rank: null })),
+        ]
+        // Numbers that belong to clips start out matching the countdown.
+        return next.map((c, i) => ({ ...c, rank: c.rank ?? next.length - i }))
+      })
+      const overflow = added.length - Math.max(0, 10 - clips.length)
+      const notes: string[] = []
+      if (rejected.length) notes.push(rejected.map((r) => `"${r.name}": ${r.message}`).join(' '))
+      if (overflow > 0) notes.push(`Only 10 clips fit in one video, so ${overflow} were left out.`)
+      if (skipped) notes.push(`${skipped} file${skipped > 1 ? 's were' : ' was'} not a video and ${skipped > 1 ? 'were' : 'was'} skipped.`)
+      setProblem(notes.length ? notes.join(' ') : null)
+    } catch (err) {
+      setProblem((err as Error).message)
+    } finally {
+      setUploading(null)
+    }
+  }, [clips.length])
+
+  const removeClip = useCallback((id: string) => {
+    setClips((prev) => prev.filter((c) => c.id !== id))
+    api.removeClip(id).catch(() => { /* the file can linger; the list is what matters */ })
+  }, [])
+
+  const updateClip = useCallback((id: string, patch: Partial<Clip>) => {
+    setClips((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+  }, [])
+
+  const reorder = useCallback((from: number, to: number) => {
+    setClips((prev) => {
+      if (from === to || from < 0 || to < 0 || from >= prev.length || to >= prev.length) return prev
+      const next = prev.slice()
+      const [moved] = next.splice(from, 1)
+      next.splice(to, 0, moved)
+      return next
+    })
+  }, [])
+
+  const shuffle = useCallback(() => {
+    setClips((prev) => {
+      const next = prev.slice()
+      for (let i = next.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[next[i], next[j]] = [next[j], next[i]]
+      }
+      return next
+    })
+  }, [])
+
+  const updateStyle = useCallback((patch: (s: Style) => Style) => {
+    setStyle((prev) => (prev ? patch(prev) : prev))
+  }, [])
+
+  const rankOf = useCallback(
+    (index: number) => {
+      if (rankMode === 'clip') return clips[index]?.rank ?? clips.length - index
+      return clips.length - index
+    },
+    [clips, rankMode],
+  )
+
+  const timeline = useMemo(() => {
+    const lengths = clips.map((c) => Math.max(MIN_CLIP, c.trimEnd - c.trimStart))
+    const starts: number[] = []
+    let acc = 0
+    for (const len of lengths) { starts.push(acc); acc += len }
+    return { starts, lengths, total: acc }
+  }, [clips])
+
+  const value: Ctx = {
+    ready, health, problem, setProblem,
+    clips, title, highlightedWords, rankMode, style,
+    addFiles, uploading, removeClip, updateClip, reorder, shuffle,
+    setTitle, setHighlightedWords, setRankMode, updateStyle,
+    rankOf, timeline,
+  }
+
+  return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>
+}
+
+export function useProject() {
+  const ctx = useContext(ProjectContext)
+  if (!ctx) throw new Error('useProject must be used inside ProjectProvider')
+  return ctx
+}

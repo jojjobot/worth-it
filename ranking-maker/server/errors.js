@@ -1,0 +1,19 @@
+// Turns anything that goes wrong into a sentence a person can act on.
+const FRIENDLY = {
+  NO_FFMPEG: 'ffmpeg is not installed yet, so videos cannot be made. See the README for the one line to paste.',
+  NO_VIDEO_STREAM: 'That file has no picture in it. Pick an MP4, MOV or WebM video.',
+  NO_DURATION: 'That video file looks damaged - nothing can read how long it is. Try re-saving or re-downloading it.',
+  UNSUPPORTED_TYPE: 'That file type is not supported. Use MP4, MOV or WebM.',
+  TOO_FEW_CLIPS: 'Add at least 2 clips before making the video.',
+  TOO_MANY_CLIPS: 'That is more than 10 clips. Remove a few and try again.',
+  CLIP_MISSING: 'One of your clips is no longer on the computer. Remove it from the list and add it again.',
+  EMPTY_TRIM: 'One of your clips is trimmed down to nothing. Give every clip at least half a second.',
+  RENDER_FAILED: 'Something went wrong while making the video. The most common cause is a damaged clip - try removing clips one at a time to find it.',
+  NO_JOB: 'That video job has finished or was never started.',
+}
+
+export function friendly(err) {
+  const code = typeof err === 'string' ? err : err?.code || err?.message
+  if (code && FRIENDLY[code]) return { code, message: FRIENDLY[code] }
+  return { code: 'UNKNOWN', message: 'Something unexpected went wrong. Closing the app and starting it again usually clears it.' }
+}

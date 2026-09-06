@@ -1,0 +1,55 @@
+// Every conversation with the local engine. Nothing here leaves your computer.
+import type { Clip, Health, Project, Style } from './types'
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    throw new Error(body?.message || 'The app could not reach its own engine. Close the window and start it again.')
+  }
+  return res.json() as Promise<T>
+}
+
+export const api = {
+  health: () => fetch('/api/health').then(json<Health>),
+
+  addClips: (files: File[], onProgress?: (pct: number) => void) =>
+    new Promise<{ added: Omit<Clip, 'caption' | 'rank'>[]; rejected: { name: string; message: string }[] }>(
+      (resolve, reject) => {
+        const form = new FormData()
+        files.forEach((f) => form.append('files', f))
+        const xhr = new XMLHttpRequest()
+        xhr.open('POST', '/api/clips')
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100))
+        }
+        xhr.onload = () => {
+          try {
+            const body = JSON.parse(xhr.responseText)
+            if (xhr.status >= 400) reject(new Error(body?.message || 'Those clips could not be added.'))
+            else resolve(body)
+          } catch {
+            reject(new Error('Those clips could not be added. Try one at a time to find the odd one out.'))
+          }
+        }
+        xhr.onerror = () => reject(new Error('The app lost contact with its own engine. Close the window and start it again.'))
+        xhr.send(form)
+      },
+    ),
+
+  removeClip: (id: string) => fetch(`/api/clips/${id}`, { method: 'DELETE' }).then(json),
+
+  getStyle: () => fetch('/api/style').then(json<Style>),
+  putStyle: (style: Style) =>
+    fetch('/api/style', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(style) }),
+  styleDefaults: () => fetch('/api/style/defaults').then(json<Style>),
+
+  getProject: () => fetch('/api/project').then(json<Project | null>),
+  putProject: (project: Project) =>
+    fetch('/api/project', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(project) }),
+
+  reveal: (file: string) =>
+    fetch('/api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }) }),
+}
+
+export const clipUrl = (clip: { file: string }) => `/api/media/${encodeURIComponent(clip.file)}`
+export const thumbUrl = (clip: { id: string }) => `/api/media/thumbs/${encodeURIComponent(clip.id)}.jpg`

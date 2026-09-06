@@ -1,0 +1,56 @@
+// Asks ffprobe what is inside a video file, and makes a small thumbnail picture of it.
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import path from 'node:path'
+import { findFfmpeg } from './ffmpeg.js'
+import { THUMB_DIR } from './paths.js'
+
+const run = promisify(execFile)
+
+/** duration in seconds, pixel size, and whether the clip has sound. */
+export async function inspect(file) {
+  const { ffprobePath } = findFfmpeg()
+  const { stdout } = await run(ffprobePath, [
+    '-v', 'error',
+    '-print_format', 'json',
+    '-show_format',
+    '-show_streams',
+    file,
+  ], { maxBuffer: 8 * 1024 * 1024, windowsHide: true })
+
+  const info = JSON.parse(stdout)
+  const video = (info.streams || []).find((s) => s.codec_type === 'video')
+  if (!video) throw new Error('NO_VIDEO_STREAM')
+
+  const duration = Number(info.format?.duration ?? video.duration ?? 0)
+  if (!Number.isFinite(duration) || duration <= 0) throw new Error('NO_DURATION')
+
+  // A phone clip can be stored sideways with a rotation flag; swap so we get the real shape.
+  const rotation = Math.abs(Number(video.rotation ?? video.side_data_list?.[0]?.rotation ?? 0)) % 180
+  const width = rotation === 90 ? video.height : video.width
+  const height = rotation === 90 ? video.width : video.height
+
+  return {
+    duration,
+    width: Number(width) || 0,
+    height: Number(height) || 0,
+    hasAudio: (info.streams || []).some((s) => s.codec_type === 'audio'),
+  }
+}
+
+/** One JPEG taken a little way into the clip, used for the card in the list. */
+export async function makeThumbnail(file, id, duration) {
+  const { ffmpegPath } = findFfmpeg()
+  const out = path.join(THUMB_DIR, `${id}.jpg`)
+  const at = Math.min(Math.max(duration * 0.1, 0.1), Math.max(duration - 0.05, 0.1))
+  await run(ffmpegPath, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-ss', String(at),
+    '-i', file,
+    '-frames:v', '1',
+    '-vf', 'scale=-2:360',
+    '-q:v', '4',
+    out,
+  ], { windowsHide: true })
+  return out
+}
