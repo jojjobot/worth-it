@@ -9,7 +9,7 @@ import { useProject } from '../state/ProjectContext'
  * rank badge and caption drawn on top - the same drawing the export uses.
  */
 export function PhonePreview() {
-  const { clips, timeline, style, title, highlightedWords, rankOf, jumpRequest,
+  const { clips, timeline, style, title, highlightedWords, rankOf, railEntries, jumpRequest,
     unshowable, markUnshowable, convertClip, converting } = useProject()
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -121,8 +121,9 @@ export function PhonePreview() {
       highlightedWords,
       caption: clip?.caption ?? '',
       rank: clips.length ? rankOf(safeIndex) : null,
+      entries: railEntries,
     })
-  }, [style, title, highlightedWords, clip, safeIndex, clips.length, rankOf])
+  }, [style, title, highlightedWords, clip, safeIndex, clips, rankOf, railEntries])
 
   function togglePlay() {
     const video = videoRef.current

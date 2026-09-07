@@ -12,7 +12,7 @@ type Stage =
 
 /** Step 5. Make the finished MP4. */
 export function ExportPanel() {
-  const { clips, timeline, style, title, highlightedWords, rankOf, health } = useProject()
+  const { clips, timeline, style, title, highlightedWords, rankOf, railEntries, health } = useProject()
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const poll = useRef<number | undefined>(undefined)
 
@@ -34,6 +34,7 @@ export function ExportPanel() {
       highlightedWords,
       caption: clips[index].caption,
       rank: rankOf(index),
+      entries: railEntries,
     })
     return canvas.toDataURL('image/png')
   }

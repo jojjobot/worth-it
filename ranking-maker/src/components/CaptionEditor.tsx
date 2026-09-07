@@ -24,6 +24,10 @@ export function CaptionEditor() {
           Keep it short - a few words reads best on a phone. Click a clip to see it in the preview.
           Leave one blank if it needs no caption.
         </p>
+        <p className="hint">
+          The <strong>name</strong> is the short one shown next to this clip's number in the list
+          down the side, the moment the clip starts.
+        </p>
       </div>
 
       <div className="clips">
@@ -39,17 +43,27 @@ export function CaptionEditor() {
                 id={`cap-${clip.id}`}
                 className="text-input"
                 value={clip.caption}
-                placeholder="Type what this clip is..."
+                placeholder="Caption - what this clip is..."
                 maxLength={80}
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => updateClip(clip.id, { caption: e.target.value })}
+              />
+              <input
+                id={`label-${clip.id}`}
+                className="text-input"
+                style={{ marginTop: 8 }}
+                value={clip.label ?? ''}
+                placeholder="Name for the side list - keep it very short"
+                maxLength={30}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => updateClip(clip.id, { label: e.target.value })}
               />
             </div>
             <div className="actions">
               <button
                 className="btn small ghost"
-                onClick={(e) => { e.stopPropagation(); updateClip(clip.id, { caption: '' }) }}
-                disabled={!clip.caption}
+                onClick={(e) => { e.stopPropagation(); updateClip(clip.id, { caption: '', label: '' }) }}
+                disabled={!clip.caption && !clip.label}
               >
                 Clear
               </button>

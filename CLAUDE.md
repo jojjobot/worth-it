@@ -151,8 +151,16 @@ errors, no jargon on screen.
   (so concat can never drift), with an `anullsrc` input standing in for a clip that
   has no sound. One `concat`, then H.264 High / yuv420p / 30fps / AAC 48k /
   `+faststart`. Progress comes from ffmpeg's own `-progress pipe:1`.
+- The overlay has four parts, all in `overlay.ts`: the title (with `titleBox`, a solid
+  block drawn behind it), the rank badge, the caption, and **the side rail** — the
+  1-2-3-4-5 list down the edge. The rail gets every entry for the whole video and the
+  rank playing right now, so a name reveals beside its number as its clip starts; it
+  measures ALL names up front so the strip never changes width mid-video. Per-clip rail
+  names are `Clip.label`, seeded from the file name.
 - Style settings live in `data/style.json` and the working video in
-  `data/project.json`, both written atomically. `media/`, `data/` and `output/` are
+  `data/project.json`, both written atomically. `loadStyle` merges section by section, so
+  a style file saved before a new option existed still comes back with that option's
+  default rather than `undefined`. `media/`, `data/` and `output/` are
   git-ignored — a user's clips must never reach the public repo.
 - Every failure is mapped to a sentence in `server/errors.js`. A raw ffmpeg/ffprobe
   error must never reach the screen.

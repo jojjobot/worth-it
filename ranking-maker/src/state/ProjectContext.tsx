@@ -2,9 +2,50 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react'
 import { api } from '../lib/api'
-import type { Clip, Health, Project, Style } from '../lib/types'
+import type { Clip, Health, PanelStyle, Project, RailStyle, Style } from '../lib/types'
 
 const MIN_CLIP = 0.5 // a clip shorter than this is not really a clip
+
+// The engine sends the settings, but a copy of it may still be running from before
+// these two were added. Filling the gaps here means the page never sees a half-built
+// style - which would leave the preview blank with no clue why.
+const TITLE_BOX: PanelStyle = {
+  show: true, color: '#000000', opacity: 1, width: 0.96, height: 0.15, radius: 0,
+}
+const RAIL: RailStyle = {
+  show: true, side: 'left', order: 'countup', fontSize: 64,
+  color: '#8d97a6', activeColor: '#ffd400', nameColor: '#ffffff',
+  outlineColor: '#000000', outlineWidth: 6,
+  panelColor: '#000000', panelOpacity: 0.55,
+  y: 0.5, spacing: 1.45, keepRevealed: true,
+}
+const whole = (s: Style): Style => ({
+  ...s,
+  titleBox: { ...TITLE_BOX, ...(s.titleBox ?? {}) },
+  rail: { ...RAIL, ...(s.rail ?? {}) },
+})
+
+/** "my_best_goal (2).mp4" -> "my best goal" - the last-resort side-list name. */
+function labelFrom(fileName: string): string {
+  return String(fileName || '')
+    .replace(/\.[a-z0-9]+$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, 40)
+    .trim()
+}
+
+/**
+ * Give a clip a name for the side list if it has not got a real one yet.
+ * A caption beats a file name every time, and a file-name guess left over from an
+ * older save is still only a guess - so it gets upgraded rather than kept.
+ */
+function withLabel(clip: Clip): Clip {
+  const guess = labelFrom(clip.name).trim()
+  const own = (clip.label ?? '').trim()
+  if (own && own !== guess) return clip                    // the user typed this one
+  return { ...clip, label: (clip.caption ?? '').trim().slice(0, 30) || guess }
+}
 
 type Ctx = {
   ready: boolean
@@ -41,6 +82,8 @@ type Ctx = {
 
   /** The number shown on a clip's badge, given where it sits now. */
   rankOf: (index: number) => number
+  /** Every row of the side list: its number and the name that gets revealed. */
+  railEntries: { rank: number; label: string }[]
   /** Start time of each clip inside the finished video, plus the total length. */
   timeline: { starts: number[]; lengths: number[]; total: number }
 
@@ -75,9 +118,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         const [h, s, p] = await Promise.all([api.health(), api.getStyle(), api.getProject()])
         if (cancelled) return
         setHealth(h)
-        setStyle(s)
+        setStyle(whole(s))
         if (p) {
-          setClips(p.clips ?? [])
+          setClips((p.clips ?? []).map(withLabel))
           setTitle(p.title ?? '')
           setHighlightedWords(p.highlightedWords ?? [])
           setRankMode(p.rankMode ?? 'position')
@@ -136,7 +179,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         const fitting = added.slice(0, room)
         const next = [
           ...prev,
-          ...fitting.map((c) => ({ ...c, caption: '', rank: null })),
+          ...fitting.map((c) => ({ ...c, caption: '', label: labelFrom(c.name), rank: null })),  // a caption may replace this later
         ]
         // Numbers that belong to clips start out matching the countdown.
         return next.map((c, i) => ({ ...c, rank: c.rank ?? next.length - i }))
@@ -244,6 +287,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     [clips, rankMode],
   )
 
+  const railEntries = useMemo(
+    () => clips.map((c, i) => ({ rank: rankOf(i), label: c.label ?? '' })),
+    [clips, rankOf],
+  )
+
   const timeline = useMemo(() => {
     const lengths = clips.map((c) => Math.max(MIN_CLIP, c.trimEnd - c.trimStart))
     const starts: number[] = []
@@ -258,7 +306,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     addFiles, uploading, removeClip, updateClip, reorder, shuffle, setRank,
     unshowable, markUnshowable, convertClip, converting,
     setTitle, setHighlightedWords, setRankMode, updateStyle,
-    rankOf, timeline, jumpToClip, jumpRequest,
+    rankOf, railEntries, timeline, jumpToClip, jumpRequest,
   }
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>

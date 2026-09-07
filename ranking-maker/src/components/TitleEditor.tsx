@@ -1,5 +1,7 @@
 import { useProject } from '../state/ProjectContext'
 import { StyleControls } from './StyleControls'
+import { TitleBoxControls } from './TitleBoxControls'
+import { RailControls } from './RailControls'
 
 /** Step 3. The one line of writing that sits across the whole video. */
 export function TitleEditor() {
@@ -70,6 +72,11 @@ export function TitleEditor() {
         />
       </div>
 
+      <TitleBoxControls
+        value={style.titleBox}
+        onChange={(patch) => updateStyle((s) => ({ ...s, titleBox: { ...s.titleBox, ...patch } }))}
+      />
+
       <div className="panel">
         <h2>How the rank number looks</h2>
         <p className="hint">The big #5, #4, #3 badge on each clip.</p>
@@ -100,6 +107,11 @@ export function TitleEditor() {
           />
         )}
       </div>
+
+      <RailControls
+        value={style.rail}
+        onChange={(patch) => updateStyle((s) => ({ ...s, rail: { ...s.rail, ...patch } }))}
+      />
     </>
   )
 }

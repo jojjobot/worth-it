@@ -1,7 +1,7 @@
 // The one piece of drawing code in the app.
 // The live preview uses it, and the exported video uses it too - which is why what
 // you see on screen is exactly what ends up in the MP4.
-import type { Style, TextStyle } from './types'
+import type { PanelStyle, RailStyle, Style, TextStyle } from './types'
 
 export const CANVAS_W = 1080
 export const CANVAS_H = 1920
@@ -13,12 +13,17 @@ const LINE_SPACING = 1.12
 const FONT_STACK = '"Arial Black", "Arial Bold", Gadget, "Helvetica Neue", Helvetica, Arial, sans-serif'
 const fontFor = (size: number) => `900 ${size}px ${FONT_STACK}`
 
+/** One line of the side list: the number, and the name revealed when its clip plays. */
+export type RailEntry = { rank: number; label: string }
+
 export type OverlayInput = {
   style: Style
   title: string
   highlightedWords: number[]
   caption: string
   rank: number | null
+  /** Every number in the countdown, so the whole list can sit there the whole video. */
+  entries?: RailEntry[]
 }
 
 type Line = { words: { text: string; index: number; width: number }[]; width: number }
@@ -106,6 +111,139 @@ function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
   ctx.closePath()
 }
 
+/** "#000000" plus a see-through amount -> a colour the canvas understands. */
+function withAlpha(hex: string, alpha: number): string {
+  const a = Math.max(0, Math.min(1, alpha))
+  let h = String(hex || '').trim()
+  if (h.startsWith('#')) h = h.slice(1)
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
+  const n = Number.parseInt(h, 16)
+  if (h.length !== 6 || !Number.isFinite(n)) return `rgba(0, 0, 0, ${a})`
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
+}
+
+/** The solid block that sits behind the title. */
+function drawPanel(ctx: CanvasRenderingContext2D, panel: PanelStyle, centreY: number) {
+  if (!panel.show || panel.opacity <= 0 || panel.width <= 0 || panel.height <= 0) return
+  const w = CANVAS_W * panel.width
+  const h = CANVAS_H * panel.height
+  ctx.save()
+  ctx.fillStyle = withAlpha(panel.color, panel.opacity)
+  roundedRect(ctx, (CANVAS_W - w) / 2, centreY - h / 2, w, h, Math.min(panel.radius, w / 2, h / 2))
+  ctx.fill()
+  ctx.restore()
+}
+
+const RAIL_MARGIN = 52
+const RAIL_GAP = 0.42          // space between a number and its name
+const RAIL_PAD = 0.34          // breathing room inside the panel
+const RAIL_NAME_SCALE = 0.6    // names are a little smaller than the numbers
+const RAIL_PLAYED_ALPHA = 0.6  // a name that has already had its moment fades back
+
+/** Shorten a name until it fits, rather than letting it run off the screen. */
+function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text
+  let cut = text
+  while (cut.length > 1 && ctx.measureText(cut + '...').width > maxWidth) cut = cut.slice(0, -1)
+  return cut.trimEnd() + '...'
+}
+
+/**
+ * The countdown list down the side. Every number is there the whole video; a name
+ * appears beside its number the moment that clip starts playing.
+ */
+function drawRail(
+  ctx: CanvasRenderingContext2D,
+  style: RailStyle,
+  entries: RailEntry[],
+  current: number | null,
+) {
+  if (!style.show || !entries.length) return
+
+  const rows = entries
+    .slice()
+    .sort((a, b) => (style.order === 'countup' ? a.rank - b.rank : b.rank - a.rank))
+
+  const size = style.fontSize
+  const nameSize = Math.round(size * RAIL_NAME_SCALE)
+  const gap = size * RAIL_GAP
+  const pad = size * RAIL_PAD
+  const rowHeight = size * style.spacing
+  const maxNameWidth = CANVAS_W * 0.5
+
+  ctx.save()
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.miterLimit = 2
+
+  // Measure across EVERY row, including names not revealed yet, so the panel is the
+  // same width from the first clip to the last instead of growing as names appear.
+  ctx.font = fontFor(size)
+  let numberWidth = 0
+  for (const row of rows) numberWidth = Math.max(numberWidth, ctx.measureText(String(row.rank)).width)
+  ctx.font = fontFor(nameSize)
+  let nameWidth = 0
+  for (const row of rows) {
+    const text = row.label.trim()
+    if (text) nameWidth = Math.max(nameWidth, Math.min(ctx.measureText(text).width, maxNameWidth))
+  }
+
+  const panelW = numberWidth + (nameWidth ? gap + nameWidth : 0) + pad * 2
+  const panelH = rowHeight * rows.length + pad * 2
+  const top = CANVAS_H * style.y - panelH / 2
+  const left = style.side === 'left' ? RAIL_MARGIN : CANVAS_W - RAIL_MARGIN - panelW
+
+  if (style.panelOpacity > 0) {
+    ctx.fillStyle = withAlpha(style.panelColor, style.panelOpacity)
+    roundedRect(ctx, left, top, panelW, panelH, Math.min(26, panelW / 2, panelH / 2))
+    ctx.fill()
+  }
+
+  // Numbers keep their own column; names run from there toward the middle of the screen.
+  const onLeft = style.side === 'left'
+  const numberX = onLeft ? left + pad : left + panelW - pad
+  const nameX = onLeft ? left + pad + numberWidth + gap : left + panelW - pad - numberWidth - gap
+  ctx.textAlign = onLeft ? 'left' : 'right'
+
+  let y = top + pad + rowHeight / 2
+  for (const row of rows) {
+    const isNow = current != null && row.rank === current
+    const played = current != null && row.rank >= current
+    const label = row.label.trim()
+    const revealed = !!label && (isNow || (style.keepRevealed && played))
+
+    ctx.save()
+    if (played && !isNow) ctx.globalAlpha = RAIL_PLAYED_ALPHA
+
+    ctx.font = fontFor(size)
+    const number = String(row.rank)
+    if (style.outlineWidth > 0) {
+      ctx.strokeStyle = style.outlineColor
+      ctx.lineWidth = style.outlineWidth * 2
+      ctx.strokeText(number, numberX, y)
+    }
+    ctx.fillStyle = isNow ? style.activeColor : style.color
+    ctx.fillText(number, numberX, y)
+
+    if (revealed) {
+      ctx.font = fontFor(nameSize)
+      const text = fit(ctx, label.toUpperCase(), maxNameWidth)
+      if (style.outlineWidth > 0) {
+        ctx.strokeStyle = style.outlineColor
+        ctx.lineWidth = Math.max(2, style.outlineWidth * 1.5)
+        ctx.strokeText(text, nameX, y)
+      }
+      ctx.fillStyle = isNow ? style.activeColor : style.nameColor
+      ctx.fillText(text, nameX, y)
+    }
+
+    ctx.restore()
+    y += rowHeight
+  }
+
+  ctx.restore()
+}
+
 function drawBadge(ctx: CanvasRenderingContext2D, rank: number, style: Style['badge']) {
   const text = `#${rank}`
   ctx.font = fontFor(style.fontSize)
@@ -136,15 +274,19 @@ function drawBadge(ctx: CanvasRenderingContext2D, rank: number, style: Style['ba
 
 /** Draw everything that sits on top of the video for one moment in time. */
 export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) {
-  const { style, title, highlightedWords, caption, rank } = input
+  const { style, title, highlightedWords, caption, rank, entries } = input
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
   ctx.save()
 
   if (title.trim()) {
+    drawPanel(ctx, style.titleBox, CANVAS_H * style.title.y)
     drawTextBlock(ctx, title, style.title, highlightedWords, CANVAS_H * style.title.y)
   }
   if (style.badge.show && rank != null) {
     drawBadge(ctx, rank, style.badge)
+  }
+  if (entries && entries.length) {
+    drawRail(ctx, style.rail, entries, rank)
   }
   if (caption.trim()) {
     drawTextBlock(ctx, caption, style.caption, [], CANVAS_H * style.caption.y)

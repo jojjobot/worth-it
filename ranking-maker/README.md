@@ -112,11 +112,26 @@ There is a choice about where the number comes from:
 
 Underneath the box, every word you typed turns into a button. **Tap a word to colour it
 differently**, tap it again to undo. Then set the size, the colours, how thick the dark
-outline is, and how far down the screen it sits. A second panel does the same for the big
-**#3** rank number, including hiding it.
+outline is, and how far down the screen it sits.
 
-**4. Captions** — One short line for each clip, shown only while that clip is playing.
-Click any row to jump the preview to it. Leave one blank if a clip needs no caption.
+*The block behind the title* puts a solid strip across the video with the title on top of
+it — the look most ranking videos use. You choose how wide, how tall, how solid (all the
+way up is properly black, lower lets the clip show through), how rounded the corners are,
+and what colour it is. It follows the title, so moving the title moves the block with it.
+
+Another panel does the same for the big **#3** rank number, including hiding it.
+
+*The list down the side* is the 1-2-3-4-5 running down the edge of the video. Every number
+sits there the whole way through, and a clip's name appears next to its number the moment
+that clip starts — so someone watching always knows where they are in the countdown. You
+choose the side, whether 1 sits at the top or the bottom, whether names already shown stay
+up or vanish, the size, position, spacing, colours, and how dark the strip behind it is.
+
+**4. Captions** — Two lines of writing for each clip. The **caption** is the sentence
+shown across the video while that clip plays. The **name** is the short one that appears
+next to this clip's number in the list down the side — keep it to a couple of words.
+Names start off guessed from the file name, so change them to something worth reading.
+Click any row to jump the preview to it. Leave either blank if a clip needs neither.
 
 **5. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
 shows you exactly where the file is and gives you an **Open the folder** button, plus a
