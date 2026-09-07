@@ -8,7 +8,7 @@ import { useProject } from '../state/ProjectContext'
  * Drag them, or use the arrows - whichever you find easier.
  */
 export function OrderList() {
-  const { clips, reorder, shuffle, rankMode, setRankMode, rankOf, setRank, jumpToClip } = useProject()
+  const { clips, reorder, shuffle, mixUpOrder, rankMode, setRankMode, rankOf, setRank, jumpToClip } = useProject()
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dragOver, setDragOver] = useState<number | null>(null)
 
@@ -64,7 +64,17 @@ export function OrderList() {
           </p>
         </div>
 
-        <button className="btn" onClick={shuffle}>Shuffle the order</button>
+        <div className="transport" style={{ flexWrap: 'wrap' }}>
+          <button className="btn" onClick={shuffle}>Shuffle the order</button>
+          <button className="btn" onClick={mixUpOrder} disabled={clips.length < 3}>
+            Mix up the reveal order
+          </button>
+        </div>
+        <p className="hint" style={{ marginTop: 10, marginBottom: 0 }}>
+          <strong>Mix up the reveal order</strong> jumps around the countdown on purpose -
+          #4, then #2, then #5 - and still finishes on #1, so nobody can guess what is
+          coming next. It pins each number to its clip for you.
+        </p>
       </div>
 
       <div className="clips">

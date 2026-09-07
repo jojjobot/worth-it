@@ -26,6 +26,9 @@ export type TextStyle = {
 
 export type BadgeStyle = TextStyle & { show: boolean }
 
+/** Captions can be turned off entirely - the side list may already say it all. */
+export type CaptionStyle = TextStyle & { show: boolean }
+
 /** The solid block that sits behind the title, so the writing reads over any clip. */
 export type PanelStyle = {
   show: boolean
@@ -57,7 +60,7 @@ export type RailStyle = {
 export type Style = {
   title: TextStyle
   titleBox: PanelStyle
-  caption: TextStyle
+  caption: CaptionStyle
   badge: BadgeStyle
   rail: RailStyle
 }

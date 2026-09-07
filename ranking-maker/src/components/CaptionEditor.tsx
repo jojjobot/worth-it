@@ -76,13 +76,31 @@ export function CaptionEditor() {
         <h2>How the captions look</h2>
         <p className="hint">
           All captions share one look. They sit low on the screen, clear of the buttons YouTube
-          puts over your video.
+          puts over your video. If the list down the side already says it all, turn them off.
         </p>
-        <StyleControls
+        <div className="field">
+          <div className="toggle">
+            <button
+              className="btn"
+              aria-pressed={style.caption.show !== false}
+              onClick={() => updateStyle((s) => ({ ...s, caption: { ...s.caption, show: true } }))}
+            >
+              Show the captions
+            </button>
+            <button
+              className="btn"
+              aria-pressed={style.caption.show === false}
+              onClick={() => updateStyle((s) => ({ ...s, caption: { ...s.caption, show: false } }))}
+            >
+              Hide them
+            </button>
+          </div>
+        </div>
+        {style.caption.show !== false && <StyleControls
           idPrefix="caption"
           value={style.caption}
           onChange={(patch) => updateStyle((s) => ({ ...s, caption: { ...s.caption, ...patch } }))}
-        />
+        />}
       </div>
     </>
   )

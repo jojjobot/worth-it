@@ -13,8 +13,12 @@ const LINE_SPACING = 1.12
 const FONT_STACK = '"Arial Black", "Arial Bold", Gadget, "Helvetica Neue", Helvetica, Arial, sans-serif'
 const fontFor = (size: number) => `900 ${size}px ${FONT_STACK}`
 
-/** One line of the side list: the number, and the name revealed when its clip plays. */
-export type RailEntry = { rank: number; label: string }
+/**
+ * One line of the side list: the number, the name revealed when its clip plays, and
+ * WHERE in the video that clip sits. The list is read by play order rather than by
+ * number, so a scrambled countdown (4, 2, 5, 3, 1) still lights up the right row.
+ */
+export type RailEntry = { rank: number; label: string; order: number }
 
 export type OverlayInput = {
   style: Style
@@ -24,6 +28,8 @@ export type OverlayInput = {
   rank: number | null
   /** Every number in the countdown, so the whole list can sit there the whole video. */
   entries?: RailEntry[]
+  /** Which clip is on screen, counted from the start of the video. */
+  playing?: number | null
 }
 
 type Line = { words: { text: string; index: number; width: number }[]; width: number }
@@ -156,7 +162,7 @@ function drawRail(
   ctx: CanvasRenderingContext2D,
   style: RailStyle,
   entries: RailEntry[],
-  current: number | null,
+  playing: number | null,
 ) {
   if (!style.show || !entries.length) return
 
@@ -207,8 +213,8 @@ function drawRail(
 
   let y = top + pad + rowHeight / 2
   for (const row of rows) {
-    const isNow = current != null && row.rank === current
-    const played = current != null && row.rank >= current
+    const isNow = playing != null && row.order === playing
+    const played = playing != null && row.order <= playing
     const label = row.label.trim()
     const revealed = !!label && (isNow || (style.keepRevealed && played))
 
@@ -274,7 +280,7 @@ function drawBadge(ctx: CanvasRenderingContext2D, rank: number, style: Style['ba
 
 /** Draw everything that sits on top of the video for one moment in time. */
 export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) {
-  const { style, title, highlightedWords, caption, rank, entries } = input
+  const { style, title, highlightedWords, caption, rank, entries, playing } = input
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
   ctx.save()
 
@@ -286,9 +292,9 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) 
     drawBadge(ctx, rank, style.badge)
   }
   if (entries && entries.length) {
-    drawRail(ctx, style.rail, entries, rank)
+    drawRail(ctx, style.rail, entries, playing ?? null)
   }
-  if (caption.trim()) {
+  if (style.caption.show !== false && caption.trim()) {
     drawTextBlock(ctx, caption, style.caption, [], CANVAS_H * style.caption.y)
   }
 

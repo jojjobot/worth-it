@@ -108,6 +108,12 @@ There is a choice about where the number comes from:
 - **Stuck to the clip** — each clip keeps the number you gave it, wherever you move it to.
   A little number picker appears on every row.
 
+*Shuffle the order* mixes the clips up. **Mix up the reveal order** does something
+different and more useful: it jumps around the countdown on purpose — #4, then #2, then
+#5 — and still finishes on #1, so nobody watching can guess what is coming next. It
+switches the numbers to *stuck to the clip* for you, because that is what makes a clip
+keep its own number while it moves.
+
 **3. Title** — One line across the whole video, like `TOP 5 CRAZIEST POOL MOMENTS`.
 
 Underneath the box, every word you typed turns into a button. **Tap a word to colour it
@@ -130,8 +136,12 @@ up or vanish, the size, position, spacing, colours, and how dark the strip behin
 **4. Captions** — Two lines of writing for each clip. The **caption** is the sentence
 shown across the video while that clip plays. The **name** is the short one that appears
 next to this clip's number in the list down the side — keep it to a couple of words.
-Names start off guessed from the file name, so change them to something worth reading.
+Names start off guessed from the caption, or from the file name when there is no caption.
 Click any row to jump the preview to it. Leave either blank if a clip needs neither.
+
+If the list down the side already says what each clip is, the big caption across the
+bottom is just saying it twice — so there is a **Hide them** switch for the lot. The big
+**#3** number in the middle has the same switch, over in step 3.
 
 **5. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
 shows you exactly where the file is and gives you an **Open the folder** button, plus a

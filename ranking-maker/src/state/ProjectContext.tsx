@@ -21,6 +21,7 @@ const RAIL: RailStyle = {
 }
 const whole = (s: Style): Style => ({
   ...s,
+  caption: { ...s.caption, show: s.caption?.show ?? true },
   titleBox: { ...TITLE_BOX, ...(s.titleBox ?? {}) },
   rail: { ...RAIL, ...(s.rail ?? {}) },
 })
@@ -65,6 +66,8 @@ type Ctx = {
   updateClip: (id: string, patch: Partial<Clip>) => void
   reorder: (from: number, to: number) => void
   shuffle: () => void
+  /** Scramble the reveal order for a bit of suspense, leaving #1 to finish on. */
+  mixUpOrder: () => void
   /** Give a clip a specific number, swapping with whoever had it. */
   setRank: (id: string, rank: number) => void
 
@@ -82,8 +85,8 @@ type Ctx = {
 
   /** The number shown on a clip's badge, given where it sits now. */
   rankOf: (index: number) => number
-  /** Every row of the side list: its number and the name that gets revealed. */
-  railEntries: { rank: number; label: string }[]
+  /** Every row of the side list: its number, its name, and where it plays. */
+  railEntries: { rank: number; label: string; order: number }[]
   /** Start time of each clip inside the finished video, plus the total length. */
   timeline: { starts: number[]; lengths: number[]; total: number }
 
@@ -227,6 +230,32 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const mixUpOrder = useCallback(() => {
+    if (clips.length < 3) return
+    // Pin each number to its clip first. Without that, scrambling the order would
+    // only renumber the clips - and the whole point is that #4 can play first.
+    const numbered = clips.map((c, i) => ({
+      ...c,
+      rank: rankMode === 'clip' ? c.rank ?? clips.length - i : clips.length - i,
+    }))
+    const finale = numbered.find((c) => c.rank === 1)
+    const rest = numbered.filter((c) => c.rank !== 1)
+
+    let mixed = rest.slice()
+    for (let attempt = 0; attempt < 12; attempt++) {
+      mixed = rest.slice()
+      for (let i = mixed.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[mixed[i], mixed[j]] = [mixed[j], mixed[i]]
+      }
+      // A mix that leaves every clip where it was does not look mixed at all.
+      if (mixed.some((c, i) => c.id !== rest[i].id)) break
+    }
+
+    setClips(finale ? [...mixed, finale] : mixed)
+    setRankMode('clip')
+  }, [clips, rankMode])
+
   const setRank = useCallback((id: string, rank: number) => {
     setClips((prev) => {
       const taker = prev.find((c) => c.id === id)
@@ -288,7 +317,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   )
 
   const railEntries = useMemo(
-    () => clips.map((c, i) => ({ rank: rankOf(i), label: c.label ?? '' })),
+    () => clips.map((c, i) => ({ rank: rankOf(i), label: c.label ?? '', order: i })),
     [clips, rankOf],
   )
 
@@ -303,7 +332,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     ready, health, problem, setProblem,
     clips, title, highlightedWords, rankMode, style,
-    addFiles, uploading, removeClip, updateClip, reorder, shuffle, setRank,
+    addFiles, uploading, removeClip, updateClip, reorder, shuffle, mixUpOrder, setRank,
     unshowable, markUnshowable, convertClip, converting,
     setTitle, setHighlightedWords, setRankMode, updateStyle,
     rankOf, railEntries, timeline, jumpToClip, jumpRequest,

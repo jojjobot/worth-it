@@ -34,6 +34,7 @@ export const DEFAULT_STYLE = {
     outlineWidth: 8,
     y: 0.80,
     allCaps: true,
+    show: true,
   },
   badge: {
     fontSize: 150,

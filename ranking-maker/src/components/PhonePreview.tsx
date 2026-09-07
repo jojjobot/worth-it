@@ -122,6 +122,7 @@ export function PhonePreview() {
       caption: clip?.caption ?? '',
       rank: clips.length ? rankOf(safeIndex) : null,
       entries: railEntries,
+      playing: clips.length ? safeIndex : null,
     })
   }, [style, title, highlightedWords, clip, safeIndex, clips, rankOf, railEntries])
 

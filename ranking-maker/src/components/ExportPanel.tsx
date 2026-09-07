@@ -35,6 +35,7 @@ export function ExportPanel() {
       caption: clips[index].caption,
       rank: rankOf(index),
       entries: railEntries,
+      playing: index,
     })
     return canvas.toDataURL('image/png')
   }

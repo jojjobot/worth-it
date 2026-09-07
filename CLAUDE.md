@@ -156,7 +156,13 @@ errors, no jargon on screen.
   1-2-3-4-5 list down the edge. The rail gets every entry for the whole video and the
   rank playing right now, so a name reveals beside its number as its clip starts; it
   measures ALL names up front so the strip never changes width mid-video. Per-clip rail
-  names are `Clip.label`, seeded from the file name.
+  names are `Clip.label`, seeded from the caption and only then the file name.
+  **The rail reveals by PLAY ORDER, never by rank** (`RailEntry.order` vs the playing
+  index) — that is what lets `mixUpOrder()` scramble the countdown (4, 2, 5, 3, 1) for
+  suspense while still lighting the right row. That action pins each number to its clip
+  (`rankMode: 'clip'`) first, or scrambling would only renumber the clips.
+- The caption and the badge each have their own `show` switch, because the rail can
+  already be saying the same thing twice.
 - Style settings live in `data/style.json` and the working video in
   `data/project.json`, both written atomically. `loadStyle` merges section by section, so
   a style file saved before a new option existed still comes back with that option's
