@@ -8,16 +8,21 @@ import { existsSync, unlinkSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 
 import { findFfmpeg, installHelp } from './ffmpeg.js'
-import { MEDIA_DIR, THUMB_DIR, OUTPUT_DIR, ensureFolders } from './paths.js'
+import { MEDIA_DIR, THUMB_DIR, MUSIC_DIR, OUTPUT_DIR, ensureFolders } from './paths.js'
 import { inspect, makeThumbnail } from './probe.js'
-import { loadStyle, saveStyle, loadProject, saveProject, DEFAULT_STYLE } from './store.js'
+import {
+  loadStyle, saveStyle, loadProject, saveProject, DEFAULT_STYLE,
+  loadTemplates, saveTemplate, deleteTemplate,
+} from './store.js'
 import { friendly } from './errors.js'
 import { startRender } from './render.js'
 import { convertToH264 } from './convert.js'
+import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
 const PORT = 5190
 const ALLOWED = new Set(['.mp4', '.mov', '.webm', '.m4v'])
+const ALLOWED_MUSIC = new Set(['.mp3', '.m4a', '.wav', '.ogg', '.aac', '.flac'])
 
 ensureFolders()
 
@@ -93,6 +98,59 @@ app.post('/api/clips/:id/convert', async (req, res, next) => {
 // Serving the clip itself, so the preview can play and scrub it.
 app.use('/api/media', express.static(MEDIA_DIR, { acceptRanges: true, maxAge: 0 }))
 
+// --- the background track -----------------------------------------------------
+const uploadMusic = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, MUSIC_DIR),
+    filename: (_req, file, cb) => cb(null, `${randomUUID()}${path.extname(file.originalname).toLowerCase()}`),
+  }),
+  limits: { fileSize: 200 * 1024 * 1024 },
+})
+
+app.post('/api/music', uploadMusic.single('file'), async (req, res, next) => {
+  try {
+    if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+    if (!req.file) return res.status(400).json(friendly('NO_MUSIC_FILE'))
+
+    const ext = path.extname(req.file.filename).toLowerCase()
+    try {
+      if (!ALLOWED_MUSIC.has(ext)) throw new Error('BAD_MUSIC')
+      // A picture is optional in a music file, so this only asks how long it is.
+      const { duration } = await inspect(req.file.path, { audioOnly: true })
+      res.json({ file: req.file.filename, name: req.file.originalname, duration })
+    } catch (err) {
+      try { unlinkSync(req.file.path) } catch { /* already gone */ }
+      res.status(400).json(friendly(err?.message === 'BAD_MUSIC' ? 'BAD_MUSIC' : err))
+    }
+  } catch (err) {
+    next(err)
+  }
+})
+
+app.delete('/api/music/:file', (req, res) => {
+  const file = path.join(MUSIC_DIR, path.basename(req.params.file))
+  if (existsSync(file)) { try { unlinkSync(file) } catch { /* in use, leave it */ } }
+  res.json({ ok: true })
+})
+
+// --- the little sound on each cut ---------------------------------------------
+// Made by ffmpeg the first time it is asked for, then kept. The page plays this exact
+// file in the preview, so what you hear there is what lands in the MP4.
+app.get('/api/sfx', (_req, res) => res.json({ names: SFX_NAMES }))
+
+app.get('/api/sfx/:name', async (req, res, next) => {
+  try {
+    // The page asks for "whoosh.wav" so the browser gets a sensible file type back.
+    const name = String(req.params.name).replace(/\.wav$/i, '')
+    if (!isSfxName(name)) return res.status(404).json(friendly('UNKNOWN_SOUND'))
+    if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+    const file = await ensureSfx(name)
+    res.sendFile(file)
+  } catch (err) {
+    next(err)
+  }
+})
+
 // --- saved settings -----------------------------------------------------------
 app.get('/api/style', (_req, res) => res.json(loadStyle()))
 app.put('/api/style', (req, res) => { saveStyle(req.body); res.json({ ok: true }) })
@@ -100,6 +158,21 @@ app.get('/api/style/defaults', (_req, res) => res.json(DEFAULT_STYLE))
 
 app.get('/api/project', (_req, res) => res.json(loadProject()))
 app.put('/api/project', (req, res) => { saveProject(req.body); res.json({ ok: true }) })
+
+// --- saved looks --------------------------------------------------------------
+app.get('/api/templates', (_req, res) => res.json(loadTemplates()))
+
+app.post('/api/templates', (req, res) => {
+  try {
+    res.json(saveTemplate(req.body ?? {}))
+  } catch (err) {
+    res.status(400).json(friendly(err))
+  }
+})
+
+app.delete('/api/templates/:id', (req, res) => {
+  res.json(deleteTemplate(req.params.id))
+})
 
 // --- making the video ---------------------------------------------------------
 app.post('/api/render', (req, res) => {

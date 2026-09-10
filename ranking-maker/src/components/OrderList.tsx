@@ -2,15 +2,20 @@ import { useState } from 'react'
 import { thumbUrl } from '../lib/api'
 import { seconds } from '../lib/format'
 import { useProject } from '../state/ProjectContext'
+import { LengthMeter } from './LengthMeter'
+import { MotionControls } from './MotionControls'
+import type { MotionMode } from '../lib/types'
 
 /**
  * Step 2. Put the clips in the order they should appear.
  * Drag them, or use the arrows - whichever you find easier.
  */
 export function OrderList() {
-  const { clips, reorder, shuffle, mixUpOrder, rankMode, setRankMode, rankOf, setRank, jumpToClip } = useProject()
+  const { clips, reorder, shuffle, mixUpOrder, rankMode, setRankMode, rankOf, setRank,
+    jumpToClip, updateClip, style } = useProject()
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dragOver, setDragOver] = useState<number | null>(null)
+  const pushOn = (style?.motion.amount ?? 0) > 0
 
   if (!clips.length) {
     return (
@@ -116,6 +121,25 @@ export function OrderList() {
                   </select>
                 </label>
               )}
+              {pushOn && (
+                <label className="meta" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  Push
+                  <select
+                    className="text-input"
+                    style={{ width: 150, minHeight: 44 }}
+                    value={clip.motion ?? 'default'}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => updateClip(clip.id, {
+                      motion: e.target.value as MotionMode | 'default',
+                    })}
+                  >
+                    <option value="default">Same as the rest</option>
+                    <option value="in">Closes in</option>
+                    <option value="out">Pulls back</option>
+                    <option value="none">Stays still</option>
+                  </select>
+                </label>
+              )}
             </div>
 
             <div className="actions">
@@ -140,6 +164,9 @@ export function OrderList() {
           </div>
         ))}
       </div>
+
+      <LengthMeter />
+      <MotionControls />
     </>
   )
 }

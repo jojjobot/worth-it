@@ -114,11 +114,46 @@ different and more useful: it jumps around the countdown on purpose — #4, then
 switches the numbers to *stuck to the clip* for you, because that is what makes a clip
 keep its own number while it moves.
 
-**3. Title** — One line across the whole video, like `TOP 5 CRAZIEST POOL MOMENTS`.
+*How long it runs* shows the total against a length you pick — 15, 30 or 60 seconds — and
+works out what each clip would have to be to land on it. Ranking videos that travel sit
+between about fifteen seconds and a minute.
 
-Underneath the box, every word you typed turns into a button. **Tap a word to colour it
-differently**, tap it again to undo. Then set the size, the colours, how thick the dark
+*A slow push into each clip* makes the picture creep slowly bigger while a clip plays, so
+nothing ever sits perfectly still. The writing on top never moves, only the clip behind it.
+**Alternate** pushes in on one clip and back out on the next; you can overrule any single
+clip from its own row. All the way off costs nothing to make.
+
+*The break between clips* puts a short beat between one clip and the next instead of a hard
+cut, which gives the name on the side list a moment to be read. **Hold still** freezes the
+last frame for a beat. **Go black** drops the picture to black, with your title and list
+still on top. **Fade through black** sinks the picture down and brings the next clip up out
+of it. You choose how long the break lasts.
+
+*How it finishes* decides what happens after the last clip. **Hold the last moment** freezes
+on the final frame so your #1 lands and the whole list can be read. **Loop back to the
+start** puts the opening of the first clip on the end, so when a Short plays again you
+cannot see the join.
+
+**3. Title** — One line across the whole video, like `RANKING THE CRAZIEST POOL MOMENTS`.
+
+Underneath the box, every word you typed turns into a button. **Tap the words you want to
+colour, then pick a colour** from the row of swatches (or the one on the end for any other
+colour). Every word can be a different colour — the big ranking channels usually pick out
+one or two, like white writing with one word in red and another in yellow. **Back to plain**
+puts a word back to the ordinary colour. Then set the size, the colours, how thick the dark
 outline is, and how far down the screen it sits.
+
+*The line underneath* is the small teaser that sits below the title — "the last one is
+insane", "wait for number 1". It runs for the whole video and it is the thing that makes
+somebody stay past the first clip. *The line along the bottom* is the same idea down at the
+foot of the screen — "don't try this at home", or your channel name. Both have their own
+show/hide switch and their own size, colour and position.
+
+*Saved looks* sits at the top of this step. Once a video looks the way you want, give the
+look a name and save it. **Use this look** drops all those settings onto the video you are
+working on now. **New video from it** does the same and clears the clips as well, so you
+can start the next one — which is how a channel posts the same look over and over. Your
+clips are never part of a saved look; your music is kept.
 
 *The block behind the title* puts a solid strip across the video with the title on top of
 it — the look most ranking videos use. You choose how wide, how tall, how solid (all the
@@ -143,7 +178,17 @@ If the list down the side already says what each clip is, the big caption across
 bottom is just saying it twice — so there is a **Hide them** switch for the lot. The big
 **#3** number in the middle has the same switch, over in step 3.
 
-**5. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
+**5. Sound** — Drop in a music file (MP3, M4A, WAV or OGG) and it runs the whole way
+through, underneath your clips. A track shorter than the video simply starts again, and it
+fades out at the end. Two sliders set how loud the music is and how loud the clips
+themselves are, so you can have the music leading or sitting right under.
+
+*The sound on every cut* is a short hit at the moment each new clip appears — a whoosh, a
+ding, a pop or a thud. It is the thing that makes a countdown feel edited rather than just
+joined together. Click one to hear it: that is the real sound, the same file that goes into
+your video.
+
+**6. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
 shows you exactly where the file is and gives you an **Open the folder** button, plus a
 player so you can watch it back before uploading.
 
@@ -172,15 +217,21 @@ watermark burned into the clip stays there; nothing can remove that.
 middle is kept, so the important part should sit near the centre of the frame.
 
 **Sound is kept and levelled.** Each clip brings its own audio, adjusted so one loud clip
-does not blow out the others. Clips with no sound are fine — they get silence.
+does not blow out the others. Clips with no sound are fine — they get silence. Music and
+the cut sounds are laid over the top of that, never in place of it.
+
+**The cut sounds are made, not shipped.** There are no sound files in this folder. The
+first time you pick a whoosh, ffmpeg builds it and keeps it in `data/sfx`. That is also the
+file the page plays when you click it, so the thing you hear while choosing is exactly the
+thing that ends up in the MP4.
 
 **Where things live**
 
 | Folder | What is in it |
 |---|---|
 | `output` | Your finished videos. |
-| `media` | Copies of the clips you imported. Safe to empty when you're done with a video. |
-| `data` | Your saved style settings and the video you are working on. |
+| `media` | Copies of the clips you imported, and any music you added. Safe to empty when you're done with a video. |
+| `data` | Your saved style settings, your saved looks, and the video you are working on. |
 
 None of those three folders are ever shared or backed up anywhere.
 
@@ -219,4 +270,23 @@ your clips and captions are saved.
   Per clip: `trim` → `scale=…:force_original_aspect_ratio=increase` → `crop` → `overlay`,
   audio `atrim` → `loudnorm` → `apad`/`atrim` to an exact length, then one `concat`.
 - Progress comes from ffmpeg's own `-progress pipe:1`, measured against the summed trim
-  length.
+  length, breaks and ending included.
+- **Timing lives in `src/lib/playback.ts`** — how long each clip runs, the break after it,
+  and the ending. The preview and the render both read it, so a break cannot land in one
+  place on screen and somewhere else in the file.
+- The push into a clip is `zoompan` on the base picture only, after a 1.5× prescale to stop
+  it juddering. The overlay PNG is laid on afterwards, so it stays one still image per clip
+  and never moves with the zoom. Amount 0 skips the filter entirely.
+- Breaks are `tpad` on the end of a clip — `stop_mode=clone` to hold the frame,
+  `stop_mode=add:color=black` to go black — so `concat` still works unchanged. A fade adds
+  `fade=t=out` over the padded tail and a short `fade=t=in` on the next clip. Because the
+  overlay goes on *after* the pad, the title and the list stay solid while only the picture
+  sinks. The preview matches that by drawing its black *underneath* the overlay
+  (`OverlayInput.dim`), which is why the export must never pass `dim`.
+- Music is a `-stream_loop -1` input trimmed to length; the cut sounds are one input per
+  join, positioned with `adelay`. Everything meets the clip audio at a single `amix` with
+  `normalize=0` — without that, adding a quiet stinger would duck the whole video.
+- `npm run verify:render` builds throwaway clips and renders every combination the page can
+  ask for, checking each comes out the right length, that a black break really is black, that
+  a push really zooms, and that the music and stingers really reach the mix. Run it after
+  touching `server/render.js`.

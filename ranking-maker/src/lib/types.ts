@@ -12,6 +12,8 @@ export type Clip = {
   caption: string       // the line shown while this clip plays
   label: string         // the short name revealed on the side list when this clip plays
   rank: number | null   // only used when numbers are stuck to clips
+  /** Slow push for this one clip. 'default' follows the whole-video setting. */
+  motion?: MotionMode | 'default'
 }
 
 export type TextStyle = {
@@ -57,19 +59,89 @@ export type RailStyle = {
   keepRevealed: boolean  // names already shown stay on screen
 }
 
+/**
+ * The slow push into a clip. It is done to the PICTURE only - the writing on top never
+ * moves - which is why the overlay can stay one still picture per clip.
+ */
+export type MotionMode = 'none' | 'in' | 'out'
+export type MotionStyle = {
+  /** 'alternate' pushes in on one clip and out on the next, so it never feels mechanical. */
+  mode: MotionMode | 'alternate'
+  amount: number         // how much bigger the picture gets by the end, 0 = off, 0.2 = a fifth
+}
+
+/** What happens in the little break between one clip and the next. */
+export type GapKind = 'none' | 'black' | 'freeze' | 'fade'
+export type GapStyle = {
+  kind: GapKind
+  seconds: number        // how long the break lasts
+}
+
+/** What happens after the last clip. */
+export type EndingStyle = {
+  /** 'hold' freezes the last moment. 'loop' replays the opening so the join cannot be seen. */
+  mode: 'off' | 'hold' | 'loop'
+  seconds: number
+}
+
+export type SfxName = 'none' | 'whoosh' | 'ding' | 'pop' | 'thud'
+export const SFX_NAMES: SfxName[] = ['none', 'whoosh', 'ding', 'pop', 'thud']
+
+/** How loud everything is, and the little sound on each cut. Kept between videos. */
+export type SoundStyle = {
+  musicVolume: number    // 0 to 1
+  clipVolume: number     // 0 to 1
+  fadeOut: number        // seconds of music fade at the very end
+  sfx: SfxName
+  sfxVolume: number
+}
+
 export type Style = {
   title: TextStyle
   titleBox: PanelStyle
+  /** The curiosity line under the title - "last one is insane". */
+  subtitle: CaptionStyle
+  /** The small line along the bottom - "don't try this at home". */
+  strap: CaptionStyle
   caption: CaptionStyle
   badge: BadgeStyle
   rail: RailStyle
+  motion: MotionStyle
+  gap: GapStyle
+  ending: EndingStyle
+  sound: SoundStyle
+}
+
+/** The music bed. The track belongs to this video; how loud it is belongs to the style. */
+export type MusicTrack = {
+  file: string
+  name: string
+  duration: number
 }
 
 export type Project = {
   clips: Clip[]
   title: string
-  highlightedWords: number[]   // which words of the title get the second colour
+  /** Word number in the title -> the colour it is painted. Keys are strings, as JSON stores them. */
+  titleColors: Record<string, string>
+  subtitle: string
+  strapline: string
+  music: MusicTrack | null
   rankMode: 'position' | 'clip'
+  /** Old projects painted every chosen word one colour. Read on load, then dropped. */
+  highlightedWords?: number[]
+}
+
+/** A whole look, saved by name so the next video can start from it. */
+export type Template = {
+  id: string
+  name: string
+  savedAt: string
+  style: Style
+  title: string
+  titleColors: Record<string, string>
+  subtitle: string
+  strapline: string
 }
 
 export type Health = {

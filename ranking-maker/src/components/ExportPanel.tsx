@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import { clock } from '../lib/format'
 import { CANVAS_H, CANVAS_W, drawOverlay } from '../lib/overlay'
 import { useProject } from '../state/ProjectContext'
+import { LengthMeter } from './LengthMeter'
 
 type Stage =
   | { kind: 'idle' }
@@ -10,9 +11,10 @@ type Stage =
   | { kind: 'done'; file: string }
   | { kind: 'failed'; message: string }
 
-/** Step 5. Make the finished MP4. */
+/** The last step. Make the finished MP4. */
 export function ExportPanel() {
-  const { clips, timeline, style, title, highlightedWords, rankOf, railEntries, health } = useProject()
+  const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
+    rankOf, railEntries, health } = useProject()
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const poll = useRef<number | undefined>(undefined)
 
@@ -31,11 +33,15 @@ export function ExportPanel() {
     drawOverlay(ctx, {
       style,
       title,
-      highlightedWords,
+      titleColors,
+      subtitle,
+      strapline,
       caption: clips[index].caption,
       rank: rankOf(index),
       entries: railEntries,
       playing: index,
+      // No dimming here on purpose: a break is blacked out by ffmpeg UNDER this picture,
+      // so putting it in the picture as well would darken the writing too.
     })
     return canvas.toDataURL('image/png')
   }
@@ -51,8 +57,17 @@ export function ExportPanel() {
           trimStart: c.trimStart,
           trimEnd: c.trimEnd,
           hasAudio: c.hasAudio,
+          motion: c.motion ?? 'default',
         })),
         overlays: clips.map((_, i) => overlayFor(i)),
+        music,
+        // The engine reads the breaks, the push, the ending and the sound levels from here.
+        style: {
+          motion: style?.motion,
+          gap: style?.gap,
+          ending: style?.ending,
+          sound: style?.sound,
+        },
       })
       setStage({ kind: 'working', id, percent: 0 })
 
@@ -84,11 +99,14 @@ export function ExportPanel() {
 
   return (
     <>
+      <LengthMeter />
+
       <div className="panel">
         <h2>Make your video</h2>
         <p className="hint">
           {clips.length} clip{clips.length === 1 ? '' : 's'}, {clock(timeline.total)} long, upright
           1080 x 1920 at 30 frames a second - exactly what YouTube Shorts wants.
+          {music && ' Your music runs underneath.'}
         </p>
 
         {!health?.ok && (

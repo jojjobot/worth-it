@@ -23,13 +23,24 @@ export type RailEntry = { rank: number; label: string; order: number }
 export type OverlayInput = {
   style: Style
   title: string
-  highlightedWords: number[]
+  /** Word number in the title -> the colour it is painted. Anything not listed is plain. */
+  titleColors: Record<string, string>
+  /** The curiosity line under the title. */
+  subtitle?: string
+  /** The small line along the bottom. */
+  strapline?: string
   caption: string
   rank: number | null
   /** Every number in the countdown, so the whole list can sit there the whole video. */
   entries?: RailEntry[]
   /** Which clip is on screen, counted from the start of the video. */
   playing?: number | null
+  /**
+   * How black the picture underneath has gone, 0 to 1 - only ever used by the PREVIEW,
+   * to show the break between two clips. The export gets its black from ffmpeg instead,
+   * under this overlay rather than in it, so the exported picture never gets it twice.
+   */
+  dim?: number
 }
 
 type Line = { words: { text: string; index: number; width: number }[]; width: number }
@@ -56,14 +67,14 @@ function layout(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): 
 }
 
 /**
- * Draw one block of text, centred, with an outline, with chosen words in a second colour.
- * Returns the height it took up.
+ * Draw one block of text, centred, with an outline, with chosen words painted their own
+ * colour. Pass null for `colors` when every word is the same. Returns the height it took up.
  */
 function drawTextBlock(
   ctx: CanvasRenderingContext2D,
   text: string,
   style: TextStyle,
-  highlighted: number[],
+  colors: Record<string, string> | null,
   centreY: number,
 ): number {
   const shown = style.allCaps ? text.toUpperCase() : text
@@ -97,7 +108,7 @@ function drawTextBlock(
 
     let x = startX
     for (const word of line.words) {
-      ctx.fillStyle = highlighted.includes(word.index) ? style.highlightColor : style.color
+      ctx.fillStyle = colors?.[String(word.index)] || style.color
       ctx.fillText(word.text, x, y)
       x += word.width + spaceWidth
     }
@@ -280,13 +291,23 @@ function drawBadge(ctx: CanvasRenderingContext2D, rank: number, style: Style['ba
 
 /** Draw everything that sits on top of the video for one moment in time. */
 export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) {
-  const { style, title, highlightedWords, caption, rank, entries, playing } = input
+  const { style, title, titleColors, subtitle, strapline, caption, rank, entries, playing, dim } = input
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
   ctx.save()
 
+  // Only the preview asks for this, and it goes down FIRST so everything below is drawn
+  // over it - exactly the order ffmpeg uses when it blacks the picture out for a break.
+  if (dim && dim > 0) {
+    ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, dim)})`
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+  }
+
   if (title.trim()) {
     drawPanel(ctx, style.titleBox, CANVAS_H * style.title.y)
-    drawTextBlock(ctx, title, style.title, highlightedWords, CANVAS_H * style.title.y)
+    drawTextBlock(ctx, title, style.title, titleColors, CANVAS_H * style.title.y)
+  }
+  if (style.subtitle?.show && subtitle?.trim()) {
+    drawTextBlock(ctx, subtitle, style.subtitle, null, CANVAS_H * style.subtitle.y)
   }
   if (style.badge.show && rank != null) {
     drawBadge(ctx, rank, style.badge)
@@ -295,7 +316,10 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) 
     drawRail(ctx, style.rail, entries, playing ?? null)
   }
   if (style.caption.show !== false && caption.trim()) {
-    drawTextBlock(ctx, caption, style.caption, [], CANVAS_H * style.caption.y)
+    drawTextBlock(ctx, caption, style.caption, null, CANVAS_H * style.caption.y)
+  }
+  if (style.strap?.show && strapline?.trim()) {
+    drawTextBlock(ctx, strapline, style.strap, null, CANVAS_H * style.strap.y)
   }
 
   ctx.restore()

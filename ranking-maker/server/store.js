@@ -26,6 +26,28 @@ export const DEFAULT_STYLE = {
     height: 0.15,      // share of the video's height
     radius: 0,
   },
+  // The curiosity line just under the title - "last one is insane".
+  subtitle: {
+    fontSize: 52,
+    color: '#ffffff',
+    highlightColor: '#ffd400',
+    outlineColor: '#000000',
+    outlineWidth: 8,
+    y: 0.235,
+    allCaps: false,
+    show: false,
+  },
+  // The small line along the bottom - "don't try this at home".
+  strap: {
+    fontSize: 40,
+    color: '#ffffff',
+    highlightColor: '#ffd400',
+    outlineColor: '#000000',
+    outlineWidth: 6,
+    y: 0.945,
+    allCaps: true,
+    show: false,
+  },
   caption: {
     fontSize: 62,
     color: '#ffffff',
@@ -61,6 +83,28 @@ export const DEFAULT_STYLE = {
     y: 0.5,
     spacing: 1.45,
     keepRevealed: true,
+  },
+  // The slow push into each clip. Off by default - it is a taste, not a default.
+  motion: {
+    mode: 'alternate',   // 'none', 'in', 'out', or 'alternate' to swap in/out clip by clip
+    amount: 0,           // 0 turns it off entirely and costs nothing to render
+  },
+  // The little break between one clip and the next.
+  gap: {
+    kind: 'none',        // 'none', 'black', 'freeze' or 'fade'
+    seconds: 0.25,
+  },
+  // What happens after the last clip.
+  ending: {
+    mode: 'off',         // 'off', 'hold' (freeze the last moment) or 'loop' (replay the opening)
+    seconds: 0.6,
+  },
+  sound: {
+    musicVolume: 0.25,   // the background track sits UNDER the clips
+    clipVolume: 1,
+    fadeOut: 1.2,        // seconds of music fade at the very end
+    sfx: 'none',         // 'none', 'whoosh', 'ding', 'pop' or 'thud'
+    sfxVolume: 0.5,
   },
 }
 
@@ -98,3 +142,50 @@ export const saveStyle = (style) => writeJson(STYLE_FILE, style)
 
 export const loadProject = () => readJson(PROJECT_FILE, null)
 export const saveProject = (project) => writeJson(PROJECT_FILE, project)
+
+// --- saved looks --------------------------------------------------------------
+// A template is a whole look under a name, so the next video can start from it. It holds
+// the settings and the wording, never the clips - those belong to one video only.
+
+const TEMPLATE_FILE = path.join(DATA_DIR, 'templates.json')
+
+export function loadTemplates() {
+  const list = readJson(TEMPLATE_FILE, [])
+  if (!Array.isArray(list)) return []
+  // An old saved look is missing whatever was added since, so fill it in the same way
+  // the live settings are filled in - otherwise applying it would blank those out.
+  return list.map((t) => ({ ...t, style: withDefaults(t?.style) }))
+}
+
+export function saveTemplate(entry) {
+  const list = loadTemplates()
+  const name = String(entry?.name || '').trim().slice(0, 60)
+  if (!name) throw new Error('NO_TEMPLATE_NAME')
+  if (list.length >= 40 && !list.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+    throw new Error('TOO_MANY_TEMPLATES')
+  }
+
+  const saved = {
+    id: String(entry.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+    name,
+    savedAt: new Date().toISOString(),
+    style: withDefaults(entry.style),
+    title: String(entry.title ?? ''),
+    titleColors: entry.titleColors && typeof entry.titleColors === 'object' ? entry.titleColors : {},
+    subtitle: String(entry.subtitle ?? ''),
+    strapline: String(entry.strapline ?? ''),
+  }
+
+  // Saving under a name that already exists replaces it, rather than quietly making a
+  // second look with the same name that nobody could tell apart.
+  const without = list.filter((t) => t.name.toLowerCase() !== name.toLowerCase())
+  const next = [saved, ...without]
+  writeJson(TEMPLATE_FILE, next)
+  return saved
+}
+
+export function deleteTemplate(id) {
+  const next = loadTemplates().filter((t) => t.id !== String(id))
+  writeJson(TEMPLATE_FILE, next)
+  return next
+}

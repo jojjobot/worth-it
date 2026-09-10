@@ -11,6 +11,13 @@ const FRIENDLY = {
   EMPTY_TRIM: 'One of your clips is trimmed down to nothing. Give every clip at least half a second.',
   RENDER_FAILED: 'Something went wrong while making the video. The most common cause is a damaged clip - try removing clips one at a time to find it.',
   NO_JOB: 'That video job has finished or was never started.',
+  MUSIC_MISSING: 'Your background track is no longer on the computer. Choose it again in the Sound step, or turn the music off.',
+  NO_MUSIC_FILE: 'Nothing was dropped in. Pick an MP3, M4A, WAV or OGG file.',
+  BAD_MUSIC: 'That file could not be opened as music. Try an MP3, M4A, WAV or OGG file.',
+  UNKNOWN_SOUND: 'That cut sound is not one this app knows. Pick another one in the Sound step.',
+  SOUND_FAILED: 'The cut sound could not be made. Choose "No sound" in the Sound step and try again.',
+  NO_TEMPLATE_NAME: 'Give the saved look a name first.',
+  TOO_MANY_TEMPLATES: 'There are already 40 saved looks. Delete one you no longer use.',
 }
 
 export function friendly(err) {

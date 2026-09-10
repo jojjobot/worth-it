@@ -1,0 +1,129 @@
+// How the finished video runs in time: how long each clip is, the little break between
+// one clip and the next, and how it ends.
+//
+// The preview and the export BOTH work this out from here, so a break can never land in
+// one place on screen and somewhere else in the MP4.
+import type { Clip, EndingStyle, GapStyle, MotionMode, MotionStyle } from './types'
+
+export const MIN_CLIP = 0.5
+
+export type Timeline = {
+  /** Where each clip's picture starts in the finished video. */
+  starts: number[]
+  /** How long each clip's picture lasts. */
+  lengths: number[]
+  /** The break AFTER each clip. Always 0 after the last one. */
+  gaps: number[]
+  /** Time held on after the last clip, for a hold or a loop-back. */
+  ending: number
+  /** The whole thing, breaks and ending included. */
+  total: number
+}
+
+/** A break only exists between two clips, so a one-clip video never gets one. */
+export function gapLength(gap: GapStyle | undefined): number {
+  if (!gap || gap.kind === 'none') return 0
+  return Math.max(0, Math.min(3, Number(gap.seconds) || 0))
+}
+
+export function endingLength(ending: EndingStyle | undefined): number {
+  if (!ending || ending.mode === 'off') return 0
+  return Math.max(0, Math.min(3, Number(ending.seconds) || 0))
+}
+
+export function buildTimeline(
+  clips: Clip[],
+  gap?: GapStyle,
+  ending?: EndingStyle,
+): Timeline {
+  const lengths = clips.map((c) => Math.max(MIN_CLIP, c.trimEnd - c.trimStart))
+  const perGap = gapLength(gap)
+  const gaps = clips.map((_, i) => (i < clips.length - 1 ? perGap : 0))
+  const tail = clips.length ? endingLength(ending) : 0
+
+  const starts: number[] = []
+  let acc = 0
+  for (let i = 0; i < lengths.length; i++) {
+    starts.push(acc)
+    acc += lengths[i] + gaps[i]
+  }
+  return { starts, lengths, gaps, ending: tail, total: acc + tail }
+}
+
+export type Where = {
+  /** Which clip we are on, or sitting just after. */
+  index: number
+  /** Seconds into that clip's own picture (clamped to its end while in a break). */
+  into: number
+  /** True while we are in the break after `index`, or in the ending. */
+  inGap: boolean
+  /** 0 at the start of the break, 1 at the end of it. */
+  gapProgress: number
+  /** True once the last clip is over and we are in the hold / loop-back. */
+  inEnding: boolean
+}
+
+/** Work out what should be on screen at a moment in the finished video. */
+export function locate(timeline: Timeline, time: number): Where {
+  const { starts, lengths, gaps, total } = timeline
+  if (!lengths.length) {
+    return { index: 0, into: 0, inGap: false, gapProgress: 0, inEnding: false }
+  }
+  const t = Math.max(0, Math.min(time, total))
+
+  for (let i = 0; i < lengths.length; i++) {
+    const clipEnd = starts[i] + lengths[i]
+    if (t < clipEnd) {
+      return { index: i, into: t - starts[i], inGap: false, gapProgress: 0, inEnding: false }
+    }
+    if (gaps[i] > 0 && t < clipEnd + gaps[i]) {
+      return {
+        index: i,
+        into: lengths[i],
+        inGap: true,
+        gapProgress: (t - clipEnd) / gaps[i],
+        inEnding: false,
+      }
+    }
+  }
+
+  const last = lengths.length - 1
+  return {
+    index: last,
+    into: lengths[last],
+    inGap: timeline.ending > 0,
+    gapProgress: 1,
+    inEnding: timeline.ending > 0,
+  }
+}
+
+/**
+ * How black the picture has gone during a break.
+ * A freeze never darkens - it just stops. A fade dips down and comes back up, which is
+ * why it takes the long way round rather than simply ramping to black.
+ */
+export function gapDim(kind: GapStyle['kind'], progress: number): number {
+  if (kind === 'black') return 1
+  if (kind === 'fade') return 1 - Math.abs(progress * 2 - 1)
+  return 0
+}
+
+/** The push this clip gets, once 'default' and 'alternate' have been worked out. */
+export function motionFor(clip: Clip | undefined, index: number, motion: MotionStyle | undefined): MotionMode {
+  const own = clip?.motion
+  if (own && own !== 'default') return own
+  if (!motion || motion.amount <= 0) return 'none'
+  if (motion.mode === 'alternate') return index % 2 === 0 ? 'in' : 'out'
+  return motion.mode
+}
+
+/**
+ * How much bigger the picture is right now, 1 being untouched.
+ * `progress` runs 0 to 1 across the clip.
+ */
+export function motionScale(mode: MotionMode, amount: number, progress: number): number {
+  const a = Math.max(0, Math.min(0.4, amount))
+  if (mode === 'none' || a === 0) return 1
+  const p = Math.max(0, Math.min(1, progress))
+  return mode === 'in' ? 1 + a * p : 1 + a * (1 - p)
+}

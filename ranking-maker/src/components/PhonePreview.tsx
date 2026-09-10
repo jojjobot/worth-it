@@ -1,18 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { clipUrl } from '../lib/api'
+import { clipUrl, musicUrl, sfxUrl } from '../lib/api'
 import { clock } from '../lib/format'
 import { CANVAS_H, CANVAS_W, drawOverlay } from '../lib/overlay'
+import { gapDim, locate, motionFor, motionScale } from '../lib/playback'
 import { useProject } from '../state/ProjectContext'
 
+/** What the preview is doing right now. */
+type Phase = 'clip' | 'gap' | 'tail'
+
 /**
- * Plays your clips one after another, in a phone-shaped frame, with the title,
- * rank badge and caption drawn on top - the same drawing the export uses.
+ * Plays your clips one after another, in a phone-shaped frame, with everything that goes on
+ * top drawn by the same code the export uses.
+ *
+ * The breaks, the push into each clip and the sound are worked out from the very same
+ * settings ffmpeg is handed, so what you watch here is what comes out of the render.
  */
 export function PhonePreview() {
-  const { clips, timeline, style, title, highlightedWords, rankOf, railEntries, jumpRequest,
-    unshowable, markUnshowable, convertClip, converting } = useProject()
+  const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
+    rankOf, railEntries, jumpRequest, unshowable, markUnshowable, convertClip, converting } = useProject()
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const musicRef = useRef<HTMLAudioElement>(null)
   const pendingSeek = useRef<number | null>(null)
   const rafRef = useRef<number>(0)
 
@@ -21,8 +29,18 @@ export function PhonePreview() {
   const [time, setTime] = useState(0)     // where we are in the whole video
   const [muted, setMuted] = useState(false)
 
+  // Things the drawing loop reads every frame, kept out of React so a moving picture
+  // never costs a re-render.
+  const phase = useRef<Phase>('clip')
+  const phaseStart = useRef(0)
+  const lastDrawn = useRef('')
+  const dimNow = useRef(0)
+
   const safeIndex = Math.min(index, Math.max(0, clips.length - 1))
   const clip = clips[safeIndex]
+  const sound = style?.sound
+  const gap = style?.gap
+  const ending = style?.ending
 
   // If clips are added, removed or reordered, don't point at a clip that has gone.
   useEffect(() => {
@@ -30,26 +48,74 @@ export function PhonePreview() {
       setIndex(0)
       setTime(0)
       setPlaying(false)
+      phase.current = 'clip'
     }
   }, [clips.length, index])
+
+  /** Draw everything on top of the picture. Only ever called when something has changed. */
+  const redraw = useCallback((dim: number, shown: number | null) => {
+    const canvas = canvasRef.current
+    if (!canvas || !style) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    drawOverlay(ctx, {
+      style,
+      title,
+      titleColors,
+      subtitle,
+      strapline,
+      caption: (shown != null ? clips[shown]?.caption : clip?.caption) ?? '',
+      rank: clips.length && shown != null ? rankOf(shown) : null,
+      entries: railEntries,
+      playing: clips.length ? shown : null,
+      dim,
+    })
+  }, [style, title, titleColors, subtitle, strapline, clips, clip, rankOf, railEntries])
+
+  // Anything about the look changed: draw it again straight away.
+  useEffect(() => {
+    lastDrawn.current = ''
+    redraw(dimNow.current, clips.length ? safeIndex : null)
+  }, [redraw, safeIndex, clips.length])
+
+  /** The little sound on a cut - the real file the engine made, not a stand-in. */
+  const playCutSound = useCallback(() => {
+    if (!sound || sound.sfx === 'none' || muted) return
+    const audio = new Audio(sfxUrl(sound.sfx))
+    audio.volume = Math.min(1, sound.sfxVolume)
+    audio.play().catch(() => { /* a missing stinger is not worth interrupting anybody */ })
+  }, [sound, muted])
+
+  /** Move to a clip and start it from its trim point. */
+  const goTo = useCallback((next: number, withSound: boolean) => {
+    phase.current = 'clip'
+    pendingSeek.current = null
+    setIndex(next)
+    setTime(timeline.starts[next] ?? 0)
+    if (withSound && next > 0) playCutSound()
+  }, [timeline, playCutSound])
 
   /** Jump to a moment in the finished video. */
   const seek = useCallback(
     (global: number) => {
       if (!clips.length) return
       const clamped = Math.max(0, Math.min(global, timeline.total - 0.01))
-      let i = 0
-      while (i < clips.length - 1 && clamped >= timeline.starts[i] + timeline.lengths[i]) i++
-      const local = clips[i].trimStart + (clamped - timeline.starts[i])
+      const where = locate(timeline, clamped)
       setTime(clamped)
-      if (i === safeIndex && videoRef.current) {
+      phase.current = where.inGap ? 'gap' : 'clip'
+      phaseStart.current = performance.now() - where.gapProgress * (timeline.gaps[where.index] || 0) * 1000
+
+      const local = clips[where.index].trimStart + where.into
+      if (where.index === safeIndex && videoRef.current) {
         videoRef.current.currentTime = local
       } else {
         pendingSeek.current = local
-        setIndex(i)
+        setIndex(where.index)
       }
+      const track = musicRef.current
+      if (track && music?.duration) track.currentTime = clamped % music.duration
     },
-    [clips, timeline, safeIndex],
+    [clips, timeline, safeIndex, music],
   )
 
   // A new clip is loaded: move to the right moment inside it, and keep playing if we were.
@@ -61,7 +127,7 @@ export function PhonePreview() {
     const target = pendingSeek.current ?? clip.trimStart
     video.currentTime = Math.min(target + 0.001, Math.max(clip.trimEnd - 0.01, 0))
     pendingSeek.current = null
-    if (playing) video.play().catch(() => setPlaying(false))
+    if (playing && phase.current !== 'gap') video.play().catch(() => setPlaying(false))
   }
 
   // Clicking a clip elsewhere in the app moves the preview to it.
@@ -70,7 +136,9 @@ export function PhonePreview() {
     const i = Math.min(jumpRequest.index, clips.length - 1)
     const video = videoRef.current
     if (video) video.pause()
+    musicRef.current?.pause()
     setPlaying(false)
+    phase.current = 'clip'
     setTime(timeline.starts[i])
     if (i === safeIndex && video) video.currentTime = clips[i].trimStart + 0.001
     else { pendingSeek.current = null; setIndex(i) }
@@ -84,57 +152,124 @@ export function PhonePreview() {
     if (video && clip && video.videoWidth === 0) markUnshowable(clip.id)
   }
 
-  // The heartbeat: follow the video, hop to the next clip at the trim point, redraw the overlay.
+  // Keep the sound levels in step with the Sound step without restarting anything.
   useEffect(() => {
-    function frame() {
+    if (videoRef.current) videoRef.current.volume = muted ? 0 : Math.min(1, sound?.clipVolume ?? 1)
+    if (musicRef.current) musicRef.current.volume = muted ? 0 : Math.min(1, sound?.musicVolume ?? 0)
+  }, [sound?.clipVolume, sound?.musicVolume, muted, safeIndex])
+
+  // The heartbeat: follow the video, sit through the break, and redraw when it matters.
+  useEffect(() => {
+    function frame(now: number) {
       const video = videoRef.current
-      if (video && clip) {
-        if (video.currentTime >= clip.trimEnd - 0.02) {
-          if (safeIndex < clips.length - 1) {
-            pendingSeek.current = null
-            setIndex(safeIndex + 1)
-            setTime(timeline.starts[safeIndex + 1])
-          } else {
+      const last = clips.length - 1
+
+      if (clips.length && clip) {
+        if (phase.current === 'clip' && video) {
+          if (video.currentTime >= clip.trimEnd - 0.02) {
             video.pause()
-            setPlaying(false)
-            setTime(timeline.total)
+            if (safeIndex < last) {
+              if (timeline.gaps[safeIndex] > 0) {
+                phase.current = 'gap'
+                phaseStart.current = now
+              } else {
+                goTo(safeIndex + 1, playing)
+              }
+            } else if (timeline.ending > 0) {
+              phase.current = 'tail'
+              phaseStart.current = now
+              // Looping back means the opening plays again, list and all, exactly as it
+              // will in the finished file.
+              if (ending?.mode === 'loop') goTo(0, false)
+            } else {
+              setPlaying(false)
+              musicRef.current?.pause()
+              setTime(timeline.total)
+            }
+          } else if (!video.paused) {
+            setTime(timeline.starts[safeIndex] + (video.currentTime - clip.trimStart))
           }
-        } else if (!video.paused) {
-          setTime(timeline.starts[safeIndex] + (video.currentTime - clip.trimStart))
+        } else if (phase.current === 'gap') {
+          const length = timeline.gaps[safeIndex] || 0
+          const elapsed = (now - phaseStart.current) / 1000
+          if (!playing) {
+            phaseStart.current = now - elapsed * 1000
+          } else if (elapsed >= length) {
+            goTo(safeIndex + 1, true)
+          } else {
+            setTime(timeline.starts[safeIndex] + timeline.lengths[safeIndex] + elapsed)
+          }
+        } else if (phase.current === 'tail') {
+          const elapsed = (now - phaseStart.current) / 1000
+          if (playing && elapsed >= timeline.ending) {
+            setPlaying(false)
+            video?.pause()
+            musicRef.current?.pause()
+            setTime(timeline.total)
+            phase.current = 'clip'
+          } else if (playing) {
+            setTime(timeline.total - timeline.ending + elapsed)
+          } else {
+            phaseStart.current = now - elapsed * 1000
+          }
         }
       }
+
+      // --- what the picture and the writing should look like at this instant ---------
+      const where = clips.length ? locate(timeline, time) : null
+      const shown = where ? (phase.current === 'tail' && ending?.mode === 'loop' ? 0 : where.index) : null
+
+      const dim = where && where.inGap && phase.current === 'gap' && gap
+        ? gapDim(gap.kind, where.gapProgress)
+        : 0
+      dimNow.current = dim
+
+      if (video && where && clip) {
+        const mode = motionFor(clips[where.index], where.index, style?.motion)
+        const progress = timeline.lengths[where.index]
+          ? where.into / timeline.lengths[where.index]
+          : 0
+        const scale = phase.current === 'tail' && ending?.mode === 'loop'
+          ? 1
+          : motionScale(mode, style?.motion.amount ?? 0, progress)
+        video.style.transform = scale === 1 ? '' : `scale(${scale.toFixed(4)})`
+      }
+
+      // Redrawing 1080x1920 of text every frame would be wasteful, so it only happens
+      // when the clip on screen changes or the break has visibly moved on.
+      const key = `${shown}|${Math.round(dim * 50)}`
+      if (key !== lastDrawn.current) {
+        lastDrawn.current = key
+        redraw(dim, shown)
+      }
+
       rafRef.current = requestAnimationFrame(frame)
     }
     rafRef.current = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(rafRef.current)
-  }, [clip, safeIndex, clips.length, timeline])
-
-  // Redraw the overlay whenever anything about it changes.
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas || !style) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    drawOverlay(ctx, {
-      style,
-      title,
-      highlightedWords,
-      caption: clip?.caption ?? '',
-      rank: clips.length ? rankOf(safeIndex) : null,
-      entries: railEntries,
-      playing: clips.length ? safeIndex : null,
-    })
-  }, [style, title, highlightedWords, clip, safeIndex, clips, rankOf, railEntries])
+  }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, style?.motion, gap, ending])
 
   function togglePlay() {
     const video = videoRef.current
     if (!video || !clips.length) return
     if (playing) {
       video.pause()
+      musicRef.current?.pause()
       setPlaying(false)
     } else {
       if (time >= timeline.total - 0.05) seek(0)
-      video.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+      const track = musicRef.current
+      if (track) {
+        if (music?.duration) track.currentTime = time % music.duration
+        track.play().catch(() => { /* music is a bonus, never a blocker */ })
+      }
+      // In a break the picture is meant to be still, so only the clock runs on.
+      if (phase.current === 'gap' || (phase.current === 'tail' && ending?.mode !== 'loop')) {
+        phaseStart.current = performance.now() - (time - timeline.starts[safeIndex] - timeline.lengths[safeIndex]) * 1000
+        setPlaying(true)
+      } else {
+        video.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+      }
     }
   }
 
@@ -178,6 +313,8 @@ export function PhonePreview() {
           </div>
         )}
       </div>
+
+      {music && <audio ref={musicRef} src={musicUrl(music)} loop preload="auto" hidden />}
 
       <div className="transport">
         <button className="btn primary" onClick={togglePlay} disabled={!clips.length} style={{ minWidth: 104 }}>

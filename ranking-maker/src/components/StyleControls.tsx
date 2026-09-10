@@ -3,15 +3,13 @@ import type { TextStyle } from '../lib/types'
 type Props = {
   value: TextStyle
   onChange: (patch: Partial<TextStyle>) => void
-  /** Only the title lets you paint single words a second colour. */
-  showHighlightColour?: boolean
   sizeRange?: [number, number]
   /** Keeps the labels pointing at the right slider when two of these are on screen. */
   idPrefix: string
 }
 
 /** The same set of look-and-feel controls, used by the title and by the captions. */
-export function StyleControls({ value, onChange, showHighlightColour, sizeRange = [36, 170], idPrefix }: Props) {
+export function StyleControls({ value, onChange, sizeRange = [36, 170], idPrefix }: Props) {
   return (
     <>
       <div className="field">
@@ -40,16 +38,6 @@ export function StyleControls({ value, onChange, showHighlightColour, sizeRange 
             <input type="color" value={value.color} onChange={(e) => onChange({ color: e.target.value })} />
             Writing
           </label>
-          {showHighlightColour && (
-            <label className="meta" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <input
-                type="color"
-                value={value.highlightColor}
-                onChange={(e) => onChange({ highlightColor: e.target.value })}
-              />
-              Highlighted words
-            </label>
-          )}
           <label className="meta" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <input
               type="color"

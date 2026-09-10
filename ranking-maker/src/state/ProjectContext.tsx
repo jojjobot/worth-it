@@ -2,13 +2,15 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react'
 import { api } from '../lib/api'
-import type { Clip, Health, PanelStyle, Project, RailStyle, Style } from '../lib/types'
+import { buildTimeline, MIN_CLIP, type Timeline } from '../lib/playback'
+import type {
+  CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, PanelStyle,
+  Project, RailStyle, SoundStyle, Style, Template,
+} from '../lib/types'
 
-const MIN_CLIP = 0.5 // a clip shorter than this is not really a clip
-
-// The engine sends the settings, but a copy of it may still be running from before
-// these two were added. Filling the gaps here means the page never sees a half-built
-// style - which would leave the preview blank with no clue why.
+// The engine sends the settings, but a copy of it may still be running from before any of
+// these were added. Filling the gaps here means the page never sees a half-built style -
+// which would leave the preview blank with no clue why.
 const TITLE_BOX: PanelStyle = {
   show: true, color: '#000000', opacity: 1, width: 0.96, height: 0.15, radius: 0,
 }
@@ -19,11 +21,32 @@ const RAIL: RailStyle = {
   panelColor: '#000000', panelOpacity: 0.55,
   y: 0.5, spacing: 1.45, keepRevealed: true,
 }
+const SUBTITLE: CaptionStyle = {
+  fontSize: 52, color: '#ffffff', highlightColor: '#ffd400',
+  outlineColor: '#000000', outlineWidth: 8, y: 0.235, allCaps: false, show: false,
+}
+const STRAP: CaptionStyle = {
+  fontSize: 40, color: '#ffffff', highlightColor: '#ffd400',
+  outlineColor: '#000000', outlineWidth: 6, y: 0.945, allCaps: true, show: false,
+}
+const MOTION: MotionStyle = { mode: 'alternate', amount: 0 }
+const GAP: GapStyle = { kind: 'none', seconds: 0.25 }
+const ENDING: EndingStyle = { mode: 'off', seconds: 0.6 }
+const SOUND: SoundStyle = {
+  musicVolume: 0.25, clipVolume: 1, fadeOut: 1.2, sfx: 'none', sfxVolume: 0.5,
+}
+
 const whole = (s: Style): Style => ({
   ...s,
   caption: { ...s.caption, show: s.caption?.show ?? true },
   titleBox: { ...TITLE_BOX, ...(s.titleBox ?? {}) },
   rail: { ...RAIL, ...(s.rail ?? {}) },
+  subtitle: { ...SUBTITLE, ...(s.subtitle ?? {}) },
+  strap: { ...STRAP, ...(s.strap ?? {}) },
+  motion: { ...MOTION, ...(s.motion ?? {}) },
+  gap: { ...GAP, ...(s.gap ?? {}) },
+  ending: { ...ENDING, ...(s.ending ?? {}) },
+  sound: { ...SOUND, ...(s.sound ?? {}) },
 })
 
 /** "my_best_goal (2).mp4" -> "my best goal" - the last-resort side-list name. */
@@ -48,6 +71,17 @@ function withLabel(clip: Clip): Clip {
   return { ...clip, label: (clip.caption ?? '').trim().slice(0, 30) || guess }
 }
 
+/**
+ * Older videos painted every chosen word the one highlight colour. Now each word carries
+ * its own colour, so those old choices are read across rather than thrown away.
+ */
+function colorsFrom(project: Project | null, style: Style): Record<string, string> {
+  if (project?.titleColors && typeof project.titleColors === 'object') return project.titleColors
+  const old = project?.highlightedWords ?? []
+  const paint = style.title.highlightColor || '#ffd400'
+  return Object.fromEntries(old.map((index) => [String(index), paint]))
+}
+
 type Ctx = {
   ready: boolean
   health: Health | null
@@ -56,7 +90,10 @@ type Ctx = {
 
   clips: Clip[]
   title: string
-  highlightedWords: number[]
+  titleColors: Record<string, string>
+  subtitle: string
+  strapline: string
+  music: MusicTrack | null
   rankMode: 'position' | 'clip'
   style: Style | null
 
@@ -79,16 +116,31 @@ type Ctx = {
   converting: string | null
 
   setTitle: (title: string) => void
-  setHighlightedWords: (words: number[]) => void
+  setTitleColors: (colors: Record<string, string>) => void
+  /** Paint some words of the title, or pass null to put them back to plain. */
+  paintWords: (indexes: number[], color: string | null) => void
+  setSubtitle: (text: string) => void
+  setStrapline: (text: string) => void
   setRankMode: (mode: 'position' | 'clip') => void
   updateStyle: (patch: (s: Style) => Style) => void
+
+  addMusic: (file: File) => Promise<void>
+  removeMusic: () => void
+  loadingMusic: boolean
+
+  templates: Template[]
+  saveTemplate: (name: string) => Promise<void>
+  applyTemplate: (template: Template) => void
+  /** Apply a saved look AND clear the clips, ready for the next video. */
+  startFromTemplate: (template: Template) => Promise<void>
+  deleteTemplate: (id: string) => Promise<void>
 
   /** The number shown on a clip's badge, given where it sits now. */
   rankOf: (index: number) => number
   /** Every row of the side list: its number, its name, and where it plays. */
   railEntries: { rank: number; label: string; order: number }[]
-  /** Start time of each clip inside the finished video, plus the total length. */
-  timeline: { starts: number[]; lengths: number[]; total: number }
+  /** When each clip starts, the breaks between them, and how long the whole thing is. */
+  timeline: Timeline
 
   /** Ask the preview to jump to a clip - used when you click a row while captioning. */
   jumpToClip: (index: number) => void
@@ -104,9 +156,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   const [clips, setClips] = useState<Clip[]>([])
   const [title, setTitle] = useState('')
-  const [highlightedWords, setHighlightedWords] = useState<number[]>([])
+  const [titleColors, setTitleColors] = useState<Record<string, string>>({})
+  const [subtitle, setSubtitle] = useState('')
+  const [strapline, setStrapline] = useState('')
+  const [music, setMusic] = useState<MusicTrack | null>(null)
+  const [loadingMusic, setLoadingMusic] = useState(false)
   const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
   const [style, setStyle] = useState<Style | null>(null)
+  const [templates, setTemplates] = useState<Template[]>([])
   const clipsRef = useRef<Clip[]>([])
   const [uploading, setUploading] = useState<number | null>(null)
   const [jumpRequest, setJumpRequest] = useState({ index: 0, token: 0 })
@@ -120,14 +177,20 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       try {
         const [h, s, p] = await Promise.all([api.health(), api.getStyle(), api.getProject()])
         if (cancelled) return
+        const filled = whole(s)
         setHealth(h)
-        setStyle(whole(s))
+        setStyle(filled)
         if (p) {
           setClips((p.clips ?? []).map(withLabel))
           setTitle(p.title ?? '')
-          setHighlightedWords(p.highlightedWords ?? [])
+          setTitleColors(colorsFrom(p, filled))
+          setSubtitle(p.subtitle ?? '')
+          setStrapline(p.strapline ?? '')
+          setMusic(p.music ?? null)
           setRankMode(p.rankMode ?? 'position')
         }
+        // Saved looks are a nicety - the app works perfectly without any.
+        api.getTemplates().then((list) => { if (!cancelled) setTemplates(list) }).catch(() => {})
       } catch (err) {
         if (!cancelled) setProblem((err as Error).message)
       } finally {
@@ -145,11 +208,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     if (!ready) return
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
-      const project: Project = { clips, title, highlightedWords, rankMode }
+      const project: Project = {
+        clips, title, titleColors, subtitle, strapline, music, rankMode,
+      }
       api.putProject(project).catch(() => { /* saving is a nicety, never interrupt the user */ })
     }, 400)
     return () => window.clearTimeout(saveTimer.current)
-  }, [ready, clips, title, highlightedWords, rankMode])
+  }, [ready, clips, title, titleColors, subtitle, strapline, music, rankMode])
 
   // Same for style settings, which should survive between videos.
   const styleTimer = useRef<number | undefined>(undefined)
@@ -308,6 +373,81 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setStyle((prev) => (prev ? patch(prev) : prev))
   }, [])
 
+  const paintWords = useCallback((indexes: number[], color: string | null) => {
+    setTitleColors((prev) => {
+      const next = { ...prev }
+      for (const index of indexes) {
+        if (color) next[String(index)] = color
+        else delete next[String(index)]
+      }
+      return next
+    })
+  }, [])
+
+  // --- the background track ---------------------------------------------------
+  const addMusic = useCallback(async (file: File) => {
+    setLoadingMusic(true)
+    try {
+      const track = await api.addMusic(file)
+      // Swapping tracks should not leave the old one sitting on the disk forever.
+      setMusic((prev) => {
+        if (prev?.file && prev.file !== track.file) api.removeMusic(prev.file).catch(() => {})
+        return track
+      })
+      setProblem(null)
+    } catch (err) {
+      setProblem((err as Error).message)
+    } finally {
+      setLoadingMusic(false)
+    }
+  }, [])
+
+  const removeMusic = useCallback(() => {
+    setMusic((prev) => {
+      if (prev?.file) api.removeMusic(prev.file).catch(() => {})
+      return null
+    })
+  }, [])
+
+  // --- saved looks ------------------------------------------------------------
+  const saveTemplate = useCallback(async (name: string) => {
+    if (!style) return
+    try {
+      const saved = await api.saveTemplate({ name, style, title, titleColors, subtitle, strapline })
+      setTemplates((prev) => [saved, ...prev.filter((t) => t.id !== saved.id && t.name.toLowerCase() !== saved.name.toLowerCase())])
+      setProblem(null)
+    } catch (err) {
+      setProblem((err as Error).message)
+    }
+  }, [style, title, titleColors, subtitle, strapline])
+
+  const applyTemplate = useCallback((template: Template) => {
+    setStyle(whole(template.style))
+    setTitle(template.title ?? '')
+    setTitleColors(template.titleColors ?? {})
+    setSubtitle(template.subtitle ?? '')
+    setStrapline(template.strapline ?? '')
+  }, [])
+
+  const startFromTemplate = useCallback(async (template: Template) => {
+    applyTemplate(template)
+    // The clips belong to the video that has just been finished, not to the look.
+    // The music stays - a channel usually keeps one bed across a whole series.
+    const going = clipsRef.current
+    setClips([])
+    setUnshowable([])
+    setRankMode('position')
+    await Promise.all(going.map((c) => api.removeClip(c.id).catch(() => {})))
+  }, [applyTemplate])
+
+  const deleteTemplate = useCallback(async (id: string) => {
+    try {
+      setTemplates(await api.deleteTemplate(id))
+    } catch (err) {
+      setProblem((err as Error).message)
+    }
+  }, [])
+
   const rankOf = useCallback(
     (index: number) => {
       if (rankMode === 'clip') return clips[index]?.rank ?? clips.length - index
@@ -321,20 +461,19 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     [clips, rankOf],
   )
 
-  const timeline = useMemo(() => {
-    const lengths = clips.map((c) => Math.max(MIN_CLIP, c.trimEnd - c.trimStart))
-    const starts: number[] = []
-    let acc = 0
-    for (const len of lengths) { starts.push(acc); acc += len }
-    return { starts, lengths, total: acc }
-  }, [clips])
+  const timeline = useMemo(
+    () => buildTimeline(clips, style?.gap, style?.ending),
+    [clips, style?.gap, style?.ending],
+  )
 
   const value: Ctx = {
     ready, health, problem, setProblem,
-    clips, title, highlightedWords, rankMode, style,
+    clips, title, titleColors, subtitle, strapline, music, rankMode, style,
     addFiles, uploading, removeClip, updateClip, reorder, shuffle, mixUpOrder, setRank,
     unshowable, markUnshowable, convertClip, converting,
-    setTitle, setHighlightedWords, setRankMode, updateStyle,
+    setTitle, setTitleColors, paintWords, setSubtitle, setStrapline, setRankMode, updateStyle,
+    addMusic, removeMusic, loadingMusic,
+    templates, saveTemplate, applyTemplate, startFromTemplate, deleteTemplate,
     rankOf, railEntries, timeline, jumpToClip, jumpRequest,
   }
 
@@ -346,3 +485,5 @@ export function useProject() {
   if (!ctx) throw new Error('useProject must be used inside ProjectProvider')
   return ctx
 }
+
+export { MIN_CLIP }

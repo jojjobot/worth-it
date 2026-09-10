@@ -5,6 +5,7 @@ import { ClipCard } from './components/ClipCard'
 import { OrderList } from './components/OrderList'
 import { TitleEditor } from './components/TitleEditor'
 import { CaptionEditor } from './components/CaptionEditor'
+import { SoundPanel } from './components/SoundPanel'
 import { ExportPanel } from './components/ExportPanel'
 import { PhonePreview } from './components/PhonePreview'
 import { ErrorNote, EngineMissing } from './components/ErrorNote'
@@ -14,6 +15,7 @@ const STEPS = [
   { id: 'order', label: 'Order' },
   { id: 'title', label: 'Title' },
   { id: 'captions', label: 'Captions' },
+  { id: 'sound', label: 'Sound' },
   { id: 'export', label: 'Save video' },
 ] as const
 
@@ -24,6 +26,7 @@ const BUILT: Record<StepId, boolean> = {
   order: true,
   title: true,
   captions: true,
+  sound: true,
   export: true,
 }
 
@@ -69,6 +72,7 @@ export function App() {
           {step === 'order' && <OrderList />}
           {step === 'title' && <TitleEditor />}
           {step === 'captions' && <CaptionEditor />}
+          {step === 'sound' && <SoundPanel />}
           {step === 'export' && <ExportPanel />}
 
           {step === 'clips' && (

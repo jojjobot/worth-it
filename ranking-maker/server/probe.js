@@ -7,8 +7,11 @@ import { THUMB_DIR } from './paths.js'
 
 const run = promisify(execFile)
 
-/** duration in seconds, pixel size, and whether the clip has sound. */
-export async function inspect(file) {
+/**
+ * duration in seconds, pixel size, and whether the clip has sound.
+ * Pass `audioOnly` for a music file, which has no picture in it and does not need one.
+ */
+export async function inspect(file, { audioOnly = false } = {}) {
   const { ffprobePath } = findFfmpeg()
   let stdout
   try {
@@ -30,6 +33,15 @@ export async function inspect(file) {
   } catch {
     throw new Error('DAMAGED_FILE')
   }
+  const audio = (info.streams || []).find((s) => s.codec_type === 'audio')
+
+  if (audioOnly) {
+    if (!audio) throw new Error('BAD_MUSIC')
+    const length = Number(info.format?.duration ?? audio.duration ?? 0)
+    if (!Number.isFinite(length) || length <= 0) throw new Error('BAD_MUSIC')
+    return { duration: length, hasAudio: true, width: 0, height: 0, videoCodec: 'none' }
+  }
+
   const video = (info.streams || []).find((s) => s.codec_type === 'video')
   if (!video) throw new Error('NO_VIDEO_STREAM')
 

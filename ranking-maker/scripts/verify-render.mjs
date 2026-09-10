@@ -1,0 +1,344 @@
+// Proves the engine can actually make every kind of video the page can ask for.
+//
+// It builds throwaway clips, renders one video per combination of settings, and checks the
+// finished file is exactly as long as the app said it would be. A filter graph that ffmpeg
+// refuses, or a break that quietly does not happen, both fail here.
+//
+//   npm run verify:render
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { existsSync, mkdirSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
+import path from 'node:path'
+
+import { findFfmpeg } from '../server/ffmpeg.js'
+import { MEDIA_DIR, MUSIC_DIR, ensureFolders } from '../server/paths.js'
+import { startRender } from '../server/render.js'
+
+const run = promisify(execFile)
+const PREFIX = 'verify-render-'
+
+ensureFolders()
+const { ok, ffmpegPath, ffprobePath } = findFfmpeg({ refresh: true })
+if (!ok) {
+  console.error('ffmpeg is not installed, so there is nothing to verify. Install it and run again.')
+  process.exit(1)
+}
+
+/** A short clip of flat colour with a tone on it, so every render has real frames and sound. */
+async function makeClip(name, seconds, colour, tone) {
+  const file = path.join(MEDIA_DIR, name)
+  await run(ffmpegPath, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', `color=c=${colour}:s=720x1280:d=${seconds}:r=30`,
+    ...(tone
+      ? ['-f', 'lavfi', '-i', `sine=f=${tone}:d=${seconds}:r=48000`, '-c:a', 'aac', '-shortest']
+      : ['-an']),
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-t', String(seconds),
+    file,
+  ], { windowsHide: true })
+  return file
+}
+
+async function makeMusic(name, seconds) {
+  const file = path.join(MUSIC_DIR, name)
+  await run(ffmpegPath, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', `sine=f=220:d=${seconds}:r=48000`,
+    '-c:a', 'libmp3lame', file,
+  ], { windowsHide: true })
+  return file
+}
+
+async function lengthOf(file) {
+  const { stdout } = await run(ffprobePath, [
+    '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file,
+  ], { windowsHide: true })
+  const info = JSON.parse(stdout)
+  return {
+    seconds: Number(info.format?.duration ?? 0),
+    hasVideo: (info.streams || []).some((s) => s.codec_type === 'video'),
+    hasAudio: (info.streams || []).some((s) => s.codec_type === 'audio'),
+  }
+}
+
+/** A see-through 1080x1920 overlay, the shape the page really sends. */
+async function blankOverlay() {
+  const tmp = path.join(MEDIA_DIR, `${PREFIX}overlay.png`)
+  await run(ffmpegPath, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=black@0.0:s=1080x1920:d=1,format=rgba',
+    '-frames:v', '1', tmp,
+  ], { windowsHide: true })
+  const { readFileSync } = await import('node:fs')
+  const data = `data:image/png;base64,${readFileSync(tmp).toString('base64')}`
+  unlinkSync(tmp)
+  return data
+}
+
+// --- what a render is expected to come out at ---------------------------------
+// Deliberately worked out here from scratch rather than imported, so a mistake in the
+// engine's own sums cannot agree with itself and pass.
+function expected(clips, style) {
+  const lengths = clips.map((c) => c.trimEnd - c.trimStart)
+  const gap = !style.gap || style.gap.kind === 'none' ? 0 : style.gap.seconds
+  const breaks = gap * Math.max(0, clips.length - 1)
+  const tail = !style.ending || style.ending.mode === 'off' ? 0 : style.ending.seconds
+  return lengths.reduce((sum, len) => sum + len, 0) + breaks + tail
+}
+
+const render = (request) => new Promise((resolve, reject) => {
+  const { promise } = startRender(request, () => {})
+  promise.then(resolve, reject)
+})
+
+// ------------------------------------------------------------------------------
+const made = []
+let failures = 0
+
+async function check(name, style, extra = {}) {
+  const clips = [
+    { file: `${PREFIX}a.mp4`, trimStart: 0.2, trimEnd: 1.7, hasAudio: true },
+    { file: `${PREFIX}b.mp4`, trimStart: 0, trimEnd: 1.2, hasAudio: false },
+    { file: `${PREFIX}c.mp4`, trimStart: 0.5, trimEnd: 2.0, hasAudio: true },
+  ]
+  const want = expected(clips, style)
+
+  try {
+    const out = await render({
+      title: `${PREFIX}${name}`,
+      clips: clips.map((c) => ({ ...c, ...(extra.perClip?.[c.file] ?? {}) })),
+      overlays: clips.map(() => overlay),
+      style,
+      music: extra.music ?? null,
+    })
+    made.push(out)
+    const got = await lengthOf(out)
+
+    // A tenth of a second of slack: the last frame of a 30fps video lands where it lands.
+    const off = Math.abs(got.seconds - want)
+    const ok = off < 0.12 && got.hasVideo && got.hasAudio
+    if (!ok) failures++
+    console.log(
+      `${ok ? 'ok  ' : 'FAIL'}  ${name.padEnd(26)} wanted ${want.toFixed(2)}s, got ${got.seconds.toFixed(2)}s`
+      + `${got.hasVideo && got.hasAudio ? '' : '  (a stream is missing)'}`,
+    )
+  } catch (err) {
+    failures++
+    console.log(`FAIL  ${name.padEnd(26)} ${err.message}`)
+  }
+}
+
+const base = {
+  motion: { mode: 'alternate', amount: 0 },
+  gap: { kind: 'none', seconds: 0.25 },
+  ending: { mode: 'off', seconds: 0.6 },
+  sound: { musicVolume: 0.25, clipVolume: 1, fadeOut: 1.2, sfx: 'none', sfxVolume: 0.5 },
+}
+const withPart = (part) => ({ ...base, ...part })
+
+console.log('Building throwaway clips...')
+await makeClip(`${PREFIX}a.mp4`, 2.5, 'red', 440)
+await makeClip(`${PREFIX}b.mp4`, 2.0, 'green', null)   // no sound on purpose
+await makeClip(`${PREFIX}c.mp4`, 2.5, 'blue', 660)
+const musicFile = await makeMusic(`${PREFIX}bed.mp3`, 1.5)   // shorter than the video on purpose
+const overlay = await blankOverlay()
+console.log('')
+
+await check('plain (as before)', base)
+
+await check('break: hold still', withPart({ gap: { kind: 'freeze', seconds: 0.4 } }))
+await check('break: go black', withPart({ gap: { kind: 'black', seconds: 0.4 } }))
+await check('break: fade through', withPart({ gap: { kind: 'fade', seconds: 0.5 } }))
+await check('break: very short', withPart({ gap: { kind: 'black', seconds: 0.05 } }))
+
+await check('push in', withPart({ motion: { mode: 'in', amount: 0.15 } }))
+await check('push out', withPart({ motion: { mode: 'out', amount: 0.15 } }))
+await check('push alternating', withPart({ motion: { mode: 'alternate', amount: 0.12 } }))
+await check('push, one clip overruled', withPart({ motion: { mode: 'in', amount: 0.12 } }), {
+  perClip: { [`${PREFIX}b.mp4`]: { motion: 'none' } },
+})
+
+await check('ending: hold', withPart({ ending: { mode: 'hold', seconds: 0.8 } }))
+await check('ending: loop back', withPart({ ending: { mode: 'loop', seconds: 0.6 } }))
+
+await check('cut sound: whoosh', withPart({ sound: { ...base.sound, sfx: 'whoosh' } }))
+await check('cut sound: ding', withPart({ sound: { ...base.sound, sfx: 'ding' } }))
+
+await check('music (looped to fit)', base, {
+  music: { file: `${PREFIX}bed.mp3`, name: 'bed.mp3', duration: 1.5 },
+})
+await check('music, clips silenced', withPart({ sound: { ...base.sound, clipVolume: 0 } }), {
+  music: { file: `${PREFIX}bed.mp3`, name: 'bed.mp3', duration: 1.5 },
+})
+
+await check('everything at once', {
+  motion: { mode: 'alternate', amount: 0.14 },
+  gap: { kind: 'fade', seconds: 0.35 },
+  ending: { mode: 'loop', seconds: 0.5 },
+  sound: { musicVolume: 0.3, clipVolume: 0.9, fadeOut: 1, sfx: 'whoosh', sfxVolume: 0.6 },
+}, { music: { file: `${PREFIX}bed.mp3`, name: 'bed.mp3', duration: 1.5 } })
+
+// ------------------------------------------------------------------------------
+// Coming out the right length only proves the sums add up. These look at the picture
+// and listen to the sound, because a break that is not actually black, or music that
+// never made it into the mix, would sail straight past a duration check.
+console.log('')
+console.log('Now checking that what is in the file is what was asked for...')
+
+/** How bright one frame is, 0 (black) to 255 (white). */
+async function brightnessAt(file, at) {
+  const { stderr } = await run(ffmpegPath, [
+    '-hide_banner', '-v', 'info', '-ss', String(at), '-i', file,
+    '-frames:v', '1', '-vf', 'signalstats,metadata=print', '-f', 'null', '-',
+  ], { windowsHide: true }).catch((e) => e)
+  const match = /lavfi\.signalstats\.YAVG=([\d.]+)/.exec(String(stderr || ''))
+  return match ? Number(match[1]) : NaN
+}
+
+/** How loud the whole file is, in dB. Silence comes back around -91. */
+async function loudness(file) {
+  const { stderr } = await run(ffmpegPath, [
+    '-hide_banner', '-i', file, '-af', 'volumedetect', '-f', 'null', '-',
+  ], { windowsHide: true }).catch((e) => e)
+  const match = /mean_volume:\s*(-?[\d.]+) dB/.exec(String(stderr || ''))
+  return match ? Number(match[1]) : NaN
+}
+
+function report(name, ok, detail) {
+  if (!ok) failures++
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name.padEnd(26)} ${detail}`)
+}
+
+// A clip that is mostly black with a small white square in the middle. Push in and more of
+// the frame becomes white, so the brightness itself says whether the zoom really happened.
+await run(ffmpegPath, [
+  '-hide_banner', '-loglevel', 'error', '-y',
+  '-f', 'lavfi', '-i', 'color=c=black:s=720x1280:d=3:r=30',
+  '-f', 'lavfi', '-i', 'color=c=white:s=200x200:d=3:r=30',
+  '-filter_complex', '[0:v][1:v]overlay=(W-w)/2:(H-h)/2[v]',
+  '-map', '[v]', '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+  path.join(MEDIA_DIR, `${PREFIX}square.mp4`),
+], { windowsHide: true })
+
+const squareClips = [
+  { file: `${PREFIX}square.mp4`, trimStart: 0, trimEnd: 2, hasAudio: false },
+  { file: `${PREFIX}a.mp4`, trimStart: 0, trimEnd: 1.5, hasAudio: true },
+]
+
+// --- does the push actually push? ---
+const pushed = await render({
+  title: `${PREFIX}push-look`,
+  clips: squareClips,
+  overlays: squareClips.map(() => overlay),
+  style: withPart({ motion: { mode: 'in', amount: 0.3 } }),
+})
+made.push(pushed)
+const startBright = await brightnessAt(pushed, 0.1)
+const endBright = await brightnessAt(pushed, 1.85)
+report(
+  'push really zooms in', endBright > startBright * 1.15,
+  `middle of frame went from ${startBright.toFixed(1)} to ${endBright.toFixed(1)} bright`,
+)
+
+const still = await render({
+  title: `${PREFIX}push-off`,
+  clips: squareClips,
+  overlays: squareClips.map(() => overlay),
+  style: base,
+})
+made.push(still)
+const stillStart = await brightnessAt(still, 0.1)
+const stillEnd = await brightnessAt(still, 1.85)
+report(
+  'no push means no movement', Math.abs(stillEnd - stillStart) < 0.5,
+  `stayed at ${stillStart.toFixed(1)} bright throughout`,
+)
+
+// --- is a black break actually black, and a held one actually held? ---
+const blacked = await render({
+  title: `${PREFIX}break-black`,
+  clips: squareClips,
+  overlays: squareClips.map(() => overlay),
+  style: withPart({ gap: { kind: 'black', seconds: 0.6 } }),
+})
+made.push(blacked)
+// A video frame stores black as 16, not 0 - so the test is that the break is FLOOR black
+// and clearly darker than the picture that was there a moment before it.
+const BLACK = 17
+const beforeBlack = await brightnessAt(blacked, 1.9)
+const inBlack = await brightnessAt(blacked, 2.3)
+report(
+  'black break is black', inBlack < BLACK && beforeBlack > BLACK,
+  `picture was ${beforeBlack.toFixed(1)} bright, the break is ${inBlack.toFixed(1)}`,
+)
+
+const held = await render({
+  title: `${PREFIX}break-freeze`,
+  clips: squareClips,
+  overlays: squareClips.map(() => overlay),
+  style: withPart({ gap: { kind: 'freeze', seconds: 0.6 } }),
+})
+made.push(held)
+const beforeBreak = await brightnessAt(held, 1.9)
+const duringBreak = await brightnessAt(held, 2.3)
+report(
+  'held break holds the picture', duringBreak > BLACK && Math.abs(duringBreak - beforeBreak) < 0.5,
+  `still showing the last frame at ${duringBreak.toFixed(1)} bright, not blacked out`,
+)
+
+// --- did the music and the cut sound reach the mix? ---
+const silentClips = [
+  { file: `${PREFIX}b.mp4`, trimStart: 0, trimEnd: 1.5, hasAudio: false },
+  { file: `${PREFIX}b.mp4`, trimStart: 0, trimEnd: 1.5, hasAudio: false },
+]
+const nothing = await render({
+  title: `${PREFIX}silence`,
+  clips: silentClips,
+  overlays: silentClips.map(() => overlay),
+  style: base,
+})
+made.push(nothing)
+const quiet = await loudness(nothing)
+
+const musicOnly = await render({
+  title: `${PREFIX}music-only`,
+  clips: silentClips,
+  overlays: silentClips.map(() => overlay),
+  style: withPart({ sound: { ...base.sound, musicVolume: 0.8 } }),
+  music: { file: `${PREFIX}bed.mp3`, name: 'bed.mp3', duration: 1.5 },
+})
+made.push(musicOnly)
+const withMusic = await loudness(musicOnly)
+report(
+  'music reaches the video', withMusic > quiet + 20,
+  `silent clips ${quiet.toFixed(1)} dB, with music ${withMusic.toFixed(1)} dB`,
+)
+
+const stingOnly = await render({
+  title: `${PREFIX}sting-only`,
+  clips: silentClips,
+  overlays: silentClips.map(() => overlay),
+  style: withPart({ sound: { ...base.sound, sfx: 'whoosh', sfxVolume: 1 } }),
+})
+made.push(stingOnly)
+const withSting = await loudness(stingOnly)
+report(
+  'cut sound reaches the video', withSting > quiet + 15,
+  `silent clips ${quiet.toFixed(1)} dB, with a whoosh ${withSting.toFixed(1)} dB`,
+)
+
+try { rmSync(path.join(MEDIA_DIR, `${PREFIX}square.mp4`), { force: true }) } catch { /* leave it */ }
+
+// --- tidy up -------------------------------------------------------------------
+for (const file of made) { try { rmSync(file, { force: true }) } catch { /* leave it */ } }
+for (const name of [`${PREFIX}a.mp4`, `${PREFIX}b.mp4`, `${PREFIX}c.mp4`]) {
+  try { rmSync(path.join(MEDIA_DIR, name), { force: true }) } catch { /* leave it */ }
+}
+try { rmSync(musicFile, { force: true }) } catch { /* leave it */ }
+
+console.log('')
+if (failures) {
+  console.log(`${failures} of these did not work.`)
+  process.exit(1)
+}
+console.log('Every kind of video the page can ask for was made, and each came out the right length.')

@@ -1,5 +1,5 @@
 // Every conversation with the local engine. Nothing here leaves your computer.
-import type { Clip, Health, Project, Style } from './types'
+import type { Clip, Health, MusicTrack, Project, SfxName, Style, Template } from './types'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -52,6 +52,21 @@ export const api = {
   putProject: (project: Project) =>
     fetch('/api/project', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(project) }),
 
+  addMusic: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return fetch('/api/music', { method: 'POST', body: form }).then(json<MusicTrack>)
+  },
+  removeMusic: (file: string) => fetch(`/api/music/${encodeURIComponent(file)}`, { method: 'DELETE' }).then(json),
+
+  getTemplates: () => fetch('/api/templates').then(json<Template[]>),
+  saveTemplate: (entry: Omit<Template, 'id' | 'savedAt'> & { id?: string }) =>
+    fetch('/api/templates', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry),
+    }).then(json<Template>),
+  deleteTemplate: (id: string) =>
+    fetch(`/api/templates/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(json<Template[]>),
+
   startRender: (payload: unknown) =>
     fetch('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(json<{ id: string }>),
@@ -71,3 +86,6 @@ export const api = {
 
 export const clipUrl = (clip: { file: string }) => `/api/media/${encodeURIComponent(clip.file)}`
 export const thumbUrl = (clip: { id: string }) => `/api/media/thumbs/${encodeURIComponent(clip.id)}.jpg`
+export const musicUrl = (track: { file: string }) => `/api/media/music/${encodeURIComponent(track.file)}`
+/** The engine makes this sound file, and the export uses the very same one. */
+export const sfxUrl = (name: SfxName) => `/api/sfx/${encodeURIComponent(name)}.wav`
