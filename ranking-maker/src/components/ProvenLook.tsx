@@ -6,15 +6,15 @@ import { useProject } from '../state/ProjectContext'
 /**
  * One button that puts every setting onto the format the ranking videos which travel all
  * share, fitted to THIS video - the title sized so it does not wrap onto a third line, the
- * side list sized and placed in the room that is left, the caption and the big number
- * turned off so nothing is said twice.
+ * side list sized and placed in the room that is left, the big number turned off so nothing
+ * is said twice - while anything you have WRITTEN about a clip is kept and fitted in.
  *
  * It writes over settings the user may have spent time on, so it always says exactly what
  * it changed and leaves a way to put it straight back.
  */
 export function ProvenLook() {
   const {
-    style, title, subtitle, strapline, railEntries, music, timeline, updateStyle,
+    style, title, subtitle, strapline, railEntries, clips, music, timeline, updateStyle,
   } = useProject()
   const [changed, setChanged] = useState<string[] | null>(null)
   const [notes, setNotes] = useState<string[]>([])
@@ -30,6 +30,7 @@ export function ProvenLook() {
       subtitle,
       strapline,
       entries: railEntries,
+      captions: clips.map((c) => c.caption),
       hasMusic: !!music,
       totalSeconds: timeline.total,
     })
@@ -53,9 +54,10 @@ export function ProvenLook() {
       <h2>Make it look like the ones that work</h2>
       <p className="hint">
         Every setting at once: big block capitals on a solid black band, one word in yellow,
-        the countdown down the left, no caption saying the same thing twice, a freeze on
+        the countdown down the left, nothing saying the same thing twice, a freeze on
         each cut and a loop back to the start. Sizes and positions are measured against
         your own title and your own clips, so nothing lands on top of anything else.
+        Anything you have written about a clip is kept, and given room along the bottom.
       </p>
 
       <div className="slider-row" style={{ gap: 10 }}>

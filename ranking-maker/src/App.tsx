@@ -14,7 +14,7 @@ const STEPS = [
   { id: 'clips', label: 'Clips' },
   { id: 'order', label: 'Order' },
   { id: 'title', label: 'Title' },
-  { id: 'captions', label: 'Captions' },
+  { id: 'captions', label: 'Describe' },
   { id: 'sound', label: 'Sound' },
   { id: 'export', label: 'Save video' },
 ] as const

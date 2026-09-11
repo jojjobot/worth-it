@@ -1,7 +1,7 @@
 # Ranking Video Maker
 
 Makes vertical "Top 5" countdown videos for YouTube Shorts. You drop in clips, put them
-in order, add a title and captions, and it saves a finished MP4 you can upload straight
+in order, add a title and a line about each clip, and it saves a finished MP4 you can upload straight
 away.
 
 **Everything happens on your own computer.** No account, no sign-up, nothing is uploaded
@@ -145,10 +145,12 @@ cannot see the join.
 *Make it look like the ones that work* sits at the very top of this step, and it is the
 short way to do the whole of this page. One press and every setting goes onto the format
 the ranking videos that travel nearly all share: big block capitals on a solid black band
-across the top, the countdown running down the left, no caption underneath saying the same
+across the top, the countdown running down the left, nothing underneath saying the same
 thing a second time, a short freeze on each cut with a whoosh over it, a slow push into
 each clip, the music tucked under, and a loop back to the opening so a replay cannot be
-seen to start.
+seen to start. Anything you have written about a clip in step 4 is *kept* — it is your own
+words, not a repeat of the list — sized to the longest one and given room along the bottom,
+with the side list moved up out of its way.
 
 It is not a fixed set of numbers. The sizes are measured against **your** title and
 **your** clips - the title comes out as big as it can be without spilling onto a third
@@ -193,15 +195,20 @@ that clip starts — so someone watching always knows where they are in the coun
 choose the side, whether 1 sits at the top or the bottom, whether names already shown stay
 up or vanish, the size, position, spacing, colours, and how dark the strip behind it is.
 
-**4. Captions** — Two lines of writing for each clip. The **caption** is the sentence
-shown across the video while that clip plays. The **name** is the short one that appears
-next to this clip's number in the list down the side — keep it to a couple of words.
-Names start off guessed from the caption, or from the file name when there is no caption.
-Click any row to jump the preview to it. Leave either blank if a clip needs neither.
+**4. Describe** — Two lines of writing for each clip. The top one says **what is happening
+in that clip** — what the moment is, why it is on the list, what to look at. It shows across
+the video while that clip plays and goes again when the next one starts. It is optional for
+every clip: leave one blank and that clip simply gets no writing, and a long one wraps onto
+a second line by itself. The **name** underneath is the short one that appears next to this
+clip's number in the list down the side — keep it to a couple of words. Names start off
+guessed from what you wrote, or from the file name when you wrote nothing. Click any row to
+jump the preview to it.
 
-If the list down the side already says what each clip is, the big caption across the
-bottom is just saying it twice — so there is a **Hide them** switch for the lot. The big
-**#3** number in the middle has the same switch, over in step 3.
+If the list down the side already says everything, that writing is just saying it twice —
+so there is a **Hide it** switch for the lot. Anything you have written is kept either way,
+and if you write something while it is hidden the page says so and offers to switch it back
+on, rather than leaving you wondering where it went. The big **#3** number in the middle has
+the same switch, over in step 3.
 
 **5. Sound** — Drop in a music file (MP3, M4A, WAV or OGG) and it runs the whole way
 through, underneath your clips. A track shorter than the video simply starts again, and it

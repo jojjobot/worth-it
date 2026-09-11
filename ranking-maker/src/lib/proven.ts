@@ -4,8 +4,8 @@
 // It is deliberately not a pile of fixed numbers:
 //
 //   - The parts that are the FORMAT are fixed. White block capitals on a solid black
-//     band, one yellow word, the countdown list down the left, no caption saying the
-//     same thing twice, a short freeze on each cut, a loop back to the opening. Those
+//     band, one yellow word, the countdown list down the left, nothing saying the same
+//     thing twice, a short freeze on each cut, a loop back to the opening. Those
 //     do not depend on your clips, so they are simply set.
 //   - The parts that depend on THIS video are MEASURED and fitted - how big the title
 //     can be before it wraps onto a third line, how tall the black band has to be to
@@ -29,6 +29,11 @@ const TITLE_MAX = 96
 const TITLE_MIN = 44
 const TITLE_LINES = 2
 
+/** Writing about a clip is a sentence, not a headline, so it gets its own size range. */
+const CAPTION_MAX = 54
+const CAPTION_MIN = 34
+const CAPTION_LINES = 2
+
 const RAIL_MAX = 78
 const RAIL_MIN = 40
 const RAIL_SPACING = 1.5
@@ -46,6 +51,8 @@ export type ProvenInput = {
   strapline: string
   /** Every row of the side list, so its size can be measured against the real names. */
   entries: RailEntry[]
+  /** What is written about each clip. Nothing written means nothing to make room for. */
+  captions: string[]
   hasMusic: boolean
   /** How long the finished video runs, for the advice at the end. */
   totalSeconds: number
@@ -73,6 +80,24 @@ function fitTitle(text: string): { fontSize: number; lines: number } {
     fontSize: TITLE_MIN,
     lines: measureTextLines(trimmed, { fontSize: TITLE_MIN, allCaps: true }) || 1,
   }
+}
+
+/**
+ * The biggest size the LONGEST thing written about a clip still fits on two lines at. Every
+ * clip shares one size, so it is the longest that decides - otherwise the writing would
+ * change size from clip to clip.
+ */
+function fitCaption(captions: string[]): { fontSize: number; lines: number } {
+  const written = captions.map((c) => c.trim()).filter(Boolean)
+  if (!written.length) return { fontSize: CAPTION_MAX, lines: 0 }
+  for (let size = CAPTION_MAX; size > CAPTION_MIN; size -= 2) {
+    const lines = Math.max(...written.map((c) => measureTextLines(c, { fontSize: size, allCaps: true })))
+    if (lines <= CAPTION_LINES) return { fontSize: size, lines }
+  }
+  const lines = Math.max(
+    ...written.map((c) => measureTextLines(c, { fontSize: CAPTION_MIN, allCaps: true })),
+  )
+  return { fontSize: CAPTION_MIN, lines: lines || 1 }
 }
 
 /** The biggest side list that fits between `top` and `bottom` without eating the picture. */
@@ -112,7 +137,9 @@ function fitRail(base: RailStyle, entries: RailEntry[], top: number, bottom: num
 const tidy = (n: number) => Number(n.toFixed(3))
 
 export function provenLook(input: ProvenInput): ProvenResult {
-  const { style: before, title, subtitle, strapline, entries, hasMusic, totalSeconds } = input
+  const {
+    style: before, title, subtitle, strapline, entries, captions, hasMusic, totalSeconds,
+  } = input
 
   // --- the title, and the black band behind it --------------------------------------
   const { fontSize: titleSize, lines: titleLines } = fitTitle(title)
@@ -126,8 +153,21 @@ export function provenLook(input: ProvenInput): ProvenResult {
   const subtitleY = (boxBottom + CANVAS_H * BREATH + subtitleSize * 0.6) / CANVAS_H
   const subtitleBottom = CANVAS_H * subtitleY + subtitleSize * 0.6
 
+  // --- anything written about the clips, along the bottom ----------------------------
+  // The side list names each clip, so writing that only repeats the name is the commonest
+  // thing wrong with a homemade one and gets turned off. But writing of your OWN, saying
+  // what is happening in a clip, is not a repeat of anything - so it is kept, sized to the
+  // longest one, and sat along the bottom where the list is not.
+  const { fontSize: captionSize, lines: captionLines } = fitCaption(captions)
+  const showCaption = captionLines > 0
+  const captionHeight = captionLines * captionSize * LINE_SPACING
+  const captionBottom = CANVAS_H * SAFE_BOTTOM
+  const captionY = (captionBottom - captionHeight / 2) / CANVAS_H
+  const captionTop = captionBottom - captionHeight - CANVAS_H * BREATH
+
   // --- the countdown list, in whatever room is left ----------------------------------
   const railTop = (showSubtitle ? subtitleBottom : boxBottom) + CANVAS_H * BREATH
+  const railBottom = showCaption ? captionTop : CANVAS_H * SAFE_BOTTOM
   const railBase: RailStyle = {
     show: true,
     side: 'left',
@@ -183,12 +223,12 @@ export function provenLook(input: ProvenInput): ProvenResult {
       allCaps: true,
       show: strapline.trim().length > 0,
     },
-    // The side list already names every clip. A caption underneath says it a second time,
-    // and two lots of writing is the commonest thing wrong with a homemade one.
-    caption: { ...before.caption, show: false },
+    caption: showCaption
+      ? { ...before.caption, show: true, fontSize: captionSize, y: tidy(captionY), allCaps: true }
+      : { ...before.caption, show: false },
     // Same for the big #number - the list is already saying which one this is.
     badge: { ...before.badge, show: false },
-    rail: fitRail(railBase, entries, railTop, CANVAS_H * SAFE_BOTTOM),
+    rail: fitRail(railBase, entries, railTop, railBottom),
     // Never quite still, never obviously moving.
     motion: { mode: 'alternate', amount: 0.12 },
     // A short freeze on the cut is the beat the reveal lands on.
@@ -219,8 +259,16 @@ export function provenLook(input: ProvenInput): ProvenResult {
   if (before.titleBox.height !== style.titleBox.height || before.titleBox.width !== style.titleBox.width) {
     changed.push('Black band behind the title made edge to edge, and tall enough to hold it.')
   }
-  if (before.caption.show !== false) {
-    changed.push('Caption turned off - the list down the side already names each clip.')
+  if (showCaption) {
+    changed.push(
+      `What you wrote about each clip kept on, set to ${captionSize} and sat along the `
+      + 'bottom, with the side list moved up into the room above it.',
+    )
+  } else if (before.caption.show !== false) {
+    changed.push(
+      'Writing about the clips turned off - nothing is written yet, and the list down the '
+      + 'side already names each clip.',
+    )
   }
   if (before.badge.show !== false) {
     changed.push('Big #number turned off, for the same reason.')

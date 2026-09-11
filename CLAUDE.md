@@ -164,7 +164,13 @@ errors, no jargon on screen.
   suspense while still lighting the right row. That action pins each number to its clip
   (`rankMode: 'clip'`) first, or scrambling would only renumber the clips.
 - The caption and the badge each have their own `show` switch, because the rail can
-  already be saying the same thing twice.
+  already be saying the same thing twice. The caption is the **per-clip "what is happening
+  here"** line (step 4, labelled *Describe*): optional per clip, up to 200 characters, and it
+  wraps by itself. Because `provenLook` used to switch it off unconditionally, a user could
+  write descriptions that silently never appeared - so **proven now KEEPS the caption
+  whenever any clip has one written**, fits it to the longest one (`fitCaption`, 54-34 on two
+  lines) along the bottom safe area, and fits the rail into the room ABOVE it; the Describe
+  step also warns, with a one-click fix, if writing exists while the switch is off.
 - Style settings live in `data/style.json` and the working video in
   `data/project.json`, both written atomically. `loadStyle` merges section by section, so
   a style file saved before a new option existed still comes back with that option's
