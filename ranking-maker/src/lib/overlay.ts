@@ -166,17 +166,28 @@ function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): str
 }
 
 /**
- * The countdown list down the side. Every number is there the whole video; a name
- * appears beside its number the moment that clip starts playing.
+ * How much room the side list takes up, worked out from the real text rather than
+ * guessed at. Drawing uses it, and so does the fitting in `proven.ts` - which is the
+ * point: a size that is measured to fit here is the size that gets drawn.
  */
-function drawRail(
+type RailMetrics = {
+  rows: RailEntry[]
+  size: number
+  nameSize: number
+  gap: number
+  pad: number
+  rowHeight: number
+  numberWidth: number
+  maxNameWidth: number
+  panelW: number
+  panelH: number
+}
+
+function railMetrics(
   ctx: CanvasRenderingContext2D,
   style: RailStyle,
   entries: RailEntry[],
-  playing: number | null,
-) {
-  if (!style.show || !entries.length) return
-
+): RailMetrics {
   const rows = entries
     .slice()
     .sort((a, b) => (style.order === 'countup' ? a.rank - b.rank : b.rank - a.rank))
@@ -187,11 +198,6 @@ function drawRail(
   const pad = size * RAIL_PAD
   const rowHeight = size * style.spacing
   const maxNameWidth = CANVAS_W * 0.5
-
-  ctx.save()
-  ctx.textBaseline = 'middle'
-  ctx.lineJoin = 'round'
-  ctx.miterLimit = 2
 
   // Measure across EVERY row, including names not revealed yet, so the panel is the
   // same width from the first clip to the last instead of growing as names appear.
@@ -205,8 +211,41 @@ function drawRail(
     if (text) nameWidth = Math.max(nameWidth, Math.min(ctx.measureText(text).width, maxNameWidth))
   }
 
-  const panelW = numberWidth + (nameWidth ? gap + nameWidth : 0) + pad * 2
-  const panelH = rowHeight * rows.length + pad * 2
+  return {
+    rows,
+    size,
+    nameSize,
+    gap,
+    pad,
+    rowHeight,
+    numberWidth,
+    maxNameWidth,
+    panelW: numberWidth + (nameWidth ? gap + nameWidth : 0) + pad * 2,
+    panelH: rowHeight * rows.length + pad * 2,
+  }
+}
+
+/**
+ * The countdown list down the side. Every number is there the whole video; a name
+ * appears beside its number the moment that clip starts playing.
+ */
+function drawRail(
+  ctx: CanvasRenderingContext2D,
+  style: RailStyle,
+  entries: RailEntry[],
+  playing: number | null,
+) {
+  if (!style.show || !entries.length) return
+
+  ctx.save()
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.miterLimit = 2
+
+  const {
+    rows, size, nameSize, gap, pad, rowHeight, numberWidth, maxNameWidth, panelW, panelH,
+  } = railMetrics(ctx, style, entries)
+
   const top = CANVAS_H * style.y - panelH / 2
   const left = style.side === 'left' ? RAIL_MARGIN : CANVAS_W - RAIL_MARGIN - panelW
 
@@ -324,3 +363,63 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) 
 
   ctx.restore()
 }
+
+// --- measuring, for working a setting out before it is drawn -------------------------
+// Nothing below draws anything. It answers "how big would that come out?" using the very
+// same font, wrapping and spacing as the drawing above, which is what lets the one-press
+// tune-up fit a title and a side list to the screen instead of guessing at numbers.
+
+/** The width a block of writing has to fit inside. */
+export const TEXT_WIDTH = CANVAS_W - SIDE_MARGIN * 2
+export { LINE_SPACING }
+
+// One throwaway canvas, kept for measuring only, so a fit does not cost a new one each time.
+let measuring: CanvasRenderingContext2D | null = null
+function measuringCtx(): CanvasRenderingContext2D | null {
+  if (measuring) return measuring
+  if (typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = CANVAS_W
+  canvas.height = CANVAS_H
+  measuring = canvas.getContext('2d')
+  return measuring
+}
+
+/** How many lines this writing would wrap onto at this size. 0 if there is nothing to say. */
+export function measureTextLines(
+  text: string,
+  style: Pick<TextStyle, 'fontSize' | 'allCaps'>,
+): number {
+  const shown = style.allCaps ? String(text || '').toUpperCase() : String(text || '')
+  if (!shown.trim()) return 0
+  const ctx = measuringCtx()
+  if (!ctx) return 1
+  ctx.font = fontFor(style.fontSize)
+  return layout(ctx, shown, TEXT_WIDTH).length
+}
+
+/** How tall a block of writing stands, from the top line to the bottom of the last one. */
+export function measureTextHeight(
+  text: string,
+  style: Pick<TextStyle, 'fontSize' | 'allCaps'>,
+): number {
+  return measureTextLines(text, style) * style.fontSize * LINE_SPACING
+}
+
+/** How wide and how tall the side list comes out with these settings and these names. */
+export function measureRail(
+  style: RailStyle,
+  entries: RailEntry[],
+): { width: number; height: number } {
+  if (!entries.length) return { width: 0, height: 0 }
+  const ctx = measuringCtx()
+  if (!ctx) {
+    // No canvas to measure with - fall back to the row maths, which needs no measuring.
+    return { width: 0, height: style.fontSize * style.spacing * entries.length + style.fontSize * RAIL_PAD * 2 }
+  }
+  const { panelW, panelH } = railMetrics(ctx, style, entries)
+  return { width: panelW, height: panelH }
+}
+
+/** How far in from the edge the side list sits. */
+export const RAIL_EDGE = RAIL_MARGIN

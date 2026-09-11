@@ -136,6 +136,25 @@ cannot see the join.
 
 **3. Title** — One line across the whole video, like `RANKING THE CRAZIEST POOL MOMENTS`.
 
+*Make it look like the ones that work* sits at the very top of this step, and it is the
+short way to do the whole of this page. One press and every setting goes onto the format
+the ranking videos that travel nearly all share: big block capitals on a solid black band
+across the top, the countdown running down the left, no caption underneath saying the same
+thing a second time, a short freeze on each cut with a whoosh over it, a slow push into
+each clip, the music tucked under, and a loop back to the opening so a replay cannot be
+seen to start.
+
+It is not a fixed set of numbers. The sizes are measured against **your** title and
+**your** clips - the title comes out as big as it can be without spilling onto a third
+line, the black band is made exactly tall enough to hold it, and the side list is sized and
+placed in whatever room is left underneath, so nothing ever lands on top of anything else.
+
+It then tells you two things: what it changed, line by line, and what is still down to you
+- a teaser line, names for the side list, some music, a video that is not too long. Nothing
+is hidden, and **Put it back how it was** returns every setting exactly as it was if you
+disagree. Everything on the rest of this page still works afterwards; it is a starting
+point, not a lock.
+
 Underneath the box, every word you typed turns into a button. **Tap the words you want to
 colour, then pick a colour** from the row of swatches (or the one on the end for any other
 colour). Every word can be a different colour — the big ranking channels usually pick out
@@ -262,6 +281,12 @@ your clips and captions are saved.
   ffmpeg, then starts the Express engine (port 5190) and Vite (port 5191) together. Both
   ports are pinned so the `.bat` and `.url` shortcuts always work.
 - The engine shells out to the system ffmpeg. Not ffmpeg.wasm — real ffmpeg is far faster.
+- `src/lib/proven.ts` is the one-press look. The fixed part of it is the format; the rest is
+  fitted by measuring - `measureTextLines` and `measureRail`, exported from `overlay.ts`, use
+  the same font, wrapping and row maths the drawing does, so a size that measures as fitting
+  is the size that gets drawn. It returns the new settings plus a plain-English list of what
+  it changed and what it could not do for the user, and the panel keeps the old settings so
+  one button puts them all back.
 - **All overlay drawing happens in one file, `src/lib/overlay.ts`.** The preview draws to a
   canvas on screen; the export draws the same thing to an off-screen 1080×1920 canvas per
   clip and posts it as a transparent PNG, which ffmpeg composites with `overlay`. That is

@@ -4,6 +4,7 @@ import { StyleControls } from './StyleControls'
 import { TitleBoxControls } from './TitleBoxControls'
 import { RailControls } from './RailControls'
 import { TemplatePanel } from './TemplatePanel'
+import { ProvenLook } from './ProvenLook'
 
 /**
  * The colours the big ranking channels actually use on a title: white writing with one or
@@ -43,6 +44,8 @@ export function TitleEditor() {
 
   return (
     <>
+      <ProvenLook />
+
       <TemplatePanel />
 
       <div className="panel">

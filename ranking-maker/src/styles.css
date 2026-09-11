@@ -237,3 +237,10 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 /* The push into a clip is done to the picture only, so it grows from the middle and the
    frame it sits in never changes size. */
 .phone video { transform-origin: center center; will-change: transform; }
+
+/* What the one-press tune-up changed, and what is still down to you. */
+.did { margin: 14px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }
+.did li { margin-bottom: 6px; }
+.did li::marker { color: var(--good); }
+.did.todo { color: var(--muted); }
+.did.todo li::marker { color: var(--warn); }

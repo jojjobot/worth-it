@@ -185,6 +185,16 @@ errors, no jargon on screen.
   hear when choosing is what lands in the video. Music is a `-stream_loop -1` input; it and
   the stingers meet the clip audio at one `amix` with **`normalize=0`**, without which a
   quiet stinger would duck the whole video.
+- **One press puts every setting onto the proven format** (`src/lib/proven.ts`, shown by
+  `ProvenLook.tsx` at the top of the Title step). The format itself is fixed - black band,
+  block capitals, the side rail, caption and badge OFF so nothing is said twice, freeze +
+  whoosh on each cut, loop ending - but every SIZE and POSITION is measured, not guessed:
+  `measureTextLines` / `measureRail` are exported from `overlay.ts` (the drawing file) so a
+  fit and the drawing can never disagree. The title is the biggest size that stays on two
+  lines, the title box is fitted to it, and the rail is fitted into the room left between
+  the box and the bottom safe area. It returns `changed` and `notes` (the wording, the
+  music, the length - what it cannot do for the user) and the panel keeps the previous
+  style for a one-click undo.
 - **Saved looks** (`data/templates.json`) hold every setting plus the wording, never the
   clips. `loadTemplates` runs each through `withDefaults`, so an old look does not blank
   out settings added since.

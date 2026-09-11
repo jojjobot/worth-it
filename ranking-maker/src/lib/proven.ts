@@ -1,0 +1,300 @@
+// The look that ranking videos which actually travel nearly all share, and the maths that
+// snaps THIS video onto it in one press.
+//
+// It is deliberately not a pile of fixed numbers:
+//
+//   - The parts that are the FORMAT are fixed. White block capitals on a solid black
+//     band, one yellow word, the countdown list down the left, no caption saying the
+//     same thing twice, a short freeze on each cut, a loop back to the opening. Those
+//     do not depend on your clips, so they are simply set.
+//   - The parts that depend on THIS video are MEASURED and fitted - how big the title
+//     can be before it wraps onto a third line, how tall the black band has to be to
+//     hold it, how big the side list can be with your number of clips and your longest
+//     name, and where each of those sits so nothing lands on top of anything else.
+//
+// The measuring is done by overlay.ts, the same file that draws the video, so a size that
+// is measured to fit is the size that gets drawn - and the preview is the proof.
+import {
+  CANVAS_H, CANVAS_W, LINE_SPACING, RAIL_EDGE, measureRail, measureTextLines,
+  type RailEntry,
+} from './overlay'
+import type { RailStyle, Style } from './types'
+
+/** Phones put their own buttons and captions over the very top and the bottom fifth. */
+const SAFE_TOP = 0.035
+const SAFE_BOTTOM = 0.82
+
+/** A title on three lines stops being a title and starts being a paragraph. */
+const TITLE_MAX = 96
+const TITLE_MIN = 44
+const TITLE_LINES = 2
+
+const RAIL_MAX = 78
+const RAIL_MIN = 40
+const RAIL_SPACING = 1.5
+/** The list may take about two thirds of the width and no more - the clip needs the rest. */
+const RAIL_MAX_WIDTH = 0.68
+/** A name longer than this gets cut short with dots when it is drawn. */
+const NAME_COMFORTABLE = 20
+
+const BREATH = 0.03          // the gap left between one part and the next
+
+export type ProvenInput = {
+  style: Style
+  title: string
+  subtitle: string
+  strapline: string
+  /** Every row of the side list, so its size can be measured against the real names. */
+  entries: RailEntry[]
+  hasMusic: boolean
+  /** How long the finished video runs, for the advice at the end. */
+  totalSeconds: number
+}
+
+export type ProvenResult = {
+  style: Style
+  /** What it changed, in plain English, so nothing happens behind the user's back. */
+  changed: string[]
+  /** What it cannot do for you - the wording, the music, the length. */
+  notes: string[]
+}
+
+/** The biggest size this title fits on two lines at. */
+function fitTitle(text: string): { fontSize: number; lines: number } {
+  const trimmed = text.trim()
+  if (!trimmed) return { fontSize: 88, lines: 1 }
+  for (let size = TITLE_MAX; size > TITLE_MIN; size -= 2) {
+    const lines = measureTextLines(trimmed, { fontSize: size, allCaps: true })
+    if (lines <= TITLE_LINES) return { fontSize: size, lines }
+  }
+  // A title this long cannot be made to fit on two lines. It gets the smallest size and
+  // however many lines that takes, and is told about it in the notes.
+  return {
+    fontSize: TITLE_MIN,
+    lines: measureTextLines(trimmed, { fontSize: TITLE_MIN, allCaps: true }) || 1,
+  }
+}
+
+/** The biggest side list that fits between `top` and `bottom` without eating the picture. */
+function fitRail(base: RailStyle, entries: RailEntry[], top: number, bottom: number): RailStyle {
+  const band = Math.max(1, bottom - top)
+  if (!entries.length) return { ...base, fontSize: 64, y: 0.5 }
+
+  // Height is the constraint that matters - a list taller than the room it has got runs
+  // off the screen. Width can only be so far wrong, because a name too wide to fit is
+  // drawn short with dots rather than allowed to run over the picture. So a size that
+  // fits both wins, and if nothing does, the tallest that fits the height is taken
+  // rather than dropping to the smallest and leaving the numbers unreadable.
+  let fitsBoth = 0
+  let fitsHeight = 0
+  for (let size = RAIL_MAX; size >= RAIL_MIN; size -= 2) {
+    const { width, height } = measureRail({ ...base, fontSize: size }, entries)
+    if (height > band) continue
+    if (!fitsHeight) fitsHeight = size
+    if (RAIL_EDGE + width <= CANVAS_W * RAIL_MAX_WIDTH) {
+      fitsBoth = size
+      break
+    }
+  }
+  const fontSize = fitsBoth || fitsHeight || RAIL_MIN
+
+  // Centre it in the room it has got, then make sure it cannot hang off either end.
+  const { height } = measureRail({ ...base, fontSize }, entries)
+  const half = height / 2
+  const centre = Math.min(
+    Math.max((top + bottom) / 2, half + CANVAS_H * 0.02),
+    CANVAS_H - half - CANVAS_H * 0.02,
+  )
+  return { ...base, fontSize, y: Number((centre / CANVAS_H).toFixed(3)) }
+}
+
+/** Round off, so the sliders in the settings show a tidy number afterwards. */
+const tidy = (n: number) => Number(n.toFixed(3))
+
+export function provenLook(input: ProvenInput): ProvenResult {
+  const { style: before, title, subtitle, strapline, entries, hasMusic, totalSeconds } = input
+
+  // --- the title, and the black band behind it --------------------------------------
+  const { fontSize: titleSize, lines: titleLines } = fitTitle(title)
+  const titlePad = titleSize * 0.46
+  const boxHeight = titleLines * titleSize * LINE_SPACING + titlePad * 2
+  const titleY = (CANVAS_H * SAFE_TOP + boxHeight / 2) / CANVAS_H
+  const boxBottom = CANVAS_H * titleY + boxHeight / 2
+
+  const showSubtitle = subtitle.trim().length > 0
+  const subtitleSize = 50
+  const subtitleY = (boxBottom + CANVAS_H * BREATH + subtitleSize * 0.6) / CANVAS_H
+  const subtitleBottom = CANVAS_H * subtitleY + subtitleSize * 0.6
+
+  // --- the countdown list, in whatever room is left ----------------------------------
+  const railTop = (showSubtitle ? subtitleBottom : boxBottom) + CANVAS_H * BREATH
+  const railBase: RailStyle = {
+    show: true,
+    side: 'left',
+    order: 'countup',
+    fontSize: before.rail.fontSize,
+    color: '#8d97a6',
+    activeColor: '#ffd400',
+    nameColor: '#ffffff',
+    outlineColor: '#000000',
+    outlineWidth: 6,
+    panelColor: '#000000',
+    panelOpacity: 0.45,
+    y: before.rail.y,
+    spacing: RAIL_SPACING,
+    keepRevealed: true,
+  }
+
+  const style: Style = {
+    title: {
+      fontSize: titleSize,
+      color: '#ffffff',
+      highlightColor: '#ffd400',
+      outlineColor: '#000000',
+      outlineWidth: Math.round(titleSize * 0.13),
+      y: tidy(titleY),
+      allCaps: true,
+    },
+    titleBox: {
+      show: true,
+      color: '#000000',
+      opacity: 1,
+      width: 1,                              // edge to edge, like a broadcast band
+      height: tidy(boxHeight / CANVAS_H),
+      radius: 0,
+    },
+    subtitle: {
+      fontSize: subtitleSize,
+      color: '#ffffff',
+      highlightColor: '#ffd400',
+      outlineColor: '#000000',
+      outlineWidth: 8,
+      y: tidy(subtitleY),
+      allCaps: false,
+      show: showSubtitle,
+    },
+    strap: {
+      fontSize: 38,
+      color: '#ffffff',
+      highlightColor: '#ffd400',
+      outlineColor: '#000000',
+      outlineWidth: 6,
+      y: 0.87,                               // clear of the app's own buttons underneath
+      allCaps: true,
+      show: strapline.trim().length > 0,
+    },
+    // The side list already names every clip. A caption underneath says it a second time,
+    // and two lots of writing is the commonest thing wrong with a homemade one.
+    caption: { ...before.caption, show: false },
+    // Same for the big #number - the list is already saying which one this is.
+    badge: { ...before.badge, show: false },
+    rail: fitRail(railBase, entries, railTop, CANVAS_H * SAFE_BOTTOM),
+    // Never quite still, never obviously moving.
+    motion: { mode: 'alternate', amount: 0.12 },
+    // A short freeze on the cut is the beat the reveal lands on.
+    gap: { kind: 'freeze', seconds: 0.2 },
+    // Back to the opening, so the second time round cannot be seen to start.
+    ending: { mode: 'loop', seconds: 0.6 },
+    sound: {
+      musicVolume: 0.22,     // under the clips, never over them
+      clipVolume: 1,
+      fadeOut: 1,
+      sfx: 'whoosh',
+      sfxVolume: 0.55,
+    },
+  }
+
+  // --- say what just happened --------------------------------------------------------
+  const changed: string[] = []
+  // With no title written yet there is no size worth reporting - the note below says so.
+  if (title.trim() && before.title.fontSize !== style.title.fontSize) {
+    changed.push(
+      titleLines <= TITLE_LINES
+        ? `Title set to ${style.title.fontSize}, the biggest it goes while staying on `
+          + `${titleLines === 1 ? 'one line' : `${titleLines} lines`}.`
+        : `Title set to ${style.title.fontSize}, as small as it goes - it still needs `
+          + `${titleLines} lines.`,
+    )
+  }
+  if (before.titleBox.height !== style.titleBox.height || before.titleBox.width !== style.titleBox.width) {
+    changed.push('Black band behind the title made edge to edge, and tall enough to hold it.')
+  }
+  if (before.caption.show !== false) {
+    changed.push('Caption turned off - the list down the side already names each clip.')
+  }
+  if (before.badge.show !== false) {
+    changed.push('Big #number turned off, for the same reason.')
+  }
+  if (before.rail.fontSize !== style.rail.fontSize || before.rail.y !== style.rail.y) {
+    changed.push(
+      `Side list sized to ${style.rail.fontSize} and sat in the room between the title `
+      + 'and the bottom of the screen.',
+    )
+  }
+  if (!before.rail.show || before.rail.side !== 'left' || !before.rail.keepRevealed) {
+    changed.push('Side list switched on down the left, with names staying put once revealed.')
+  }
+  if (showSubtitle && !before.subtitle.show) {
+    changed.push('Your teaser line switched on, just under the title.')
+  }
+  if (before.motion.amount !== style.motion.amount || before.motion.mode !== style.motion.mode) {
+    changed.push('A slow push added, in on one clip and out on the next.')
+  }
+  if (before.gap.kind !== style.gap.kind || before.gap.seconds !== style.gap.seconds) {
+    changed.push('A fifth of a second of freeze on each cut, for the reveal to land on.')
+  }
+  if (before.ending.mode !== style.ending.mode) {
+    changed.push('Ends by looping back to the opening, so a replay cannot be seen to start.')
+  }
+  if (before.sound.sfx !== style.sound.sfx || before.sound.musicVolume !== style.sound.musicVolume) {
+    changed.push('A whoosh on every cut, and the music set to sit under the clips.')
+  }
+  if (!changed.length) changed.push('Nothing needed changing - this one already looks the part.')
+
+  // --- and what it cannot do for you --------------------------------------------------
+  const notes: string[] = []
+  if (!title.trim()) {
+    notes.push('There is no title yet. It is the first thing anybody reads - write one.')
+  } else if (titleLines > TITLE_LINES) {
+    notes.push(
+      `Your title still needs ${titleLines} lines even at the smallest size. `
+      + 'Cut it to about six words and it will come out much bigger.',
+    )
+  }
+  if (!showSubtitle) {
+    notes.push(
+      'No teaser line. A short "number 1 is unreal" under the title is the one thing this '
+      + 'cannot write for you - add one and it switches on by itself.',
+    )
+  }
+  const unnamed = entries.filter((e) => !e.label.trim()).length
+  if (unnamed) {
+    notes.push(
+      `${unnamed} clip${unnamed === 1 ? ' has' : 's have'} no name on the side list yet. `
+      + 'The reveal IS the name appearing - fill them in on the Captions step.',
+    )
+  }
+  const longNames = entries.filter((e) => e.label.trim().length > NAME_COMFORTABLE).length
+  if (longNames) {
+    notes.push(
+      `${longNames} name${longNames === 1 ? ' is' : 's are'} too long for the side list and `
+      + 'will be cut short with dots. Two or three words each reads best.',
+    )
+  }
+  if (!hasMusic) {
+    notes.push('No music yet. Add a bed on the Sound step - silence gets scrolled past.')
+  }
+  if (totalSeconds > 62) {
+    notes.push(
+      `It runs ${Math.round(totalSeconds)} seconds. Under a minute travels further - `
+      + 'trim the clips or drop one.',
+    )
+  }
+  if (entries.length > 6) {
+    notes.push(
+      `${entries.length} clips is a lot for one Short. A top five gives each one room to land.`,
+    )
+  }
+
+  return { style, changed, notes }
+}
