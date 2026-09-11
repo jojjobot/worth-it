@@ -3,7 +3,7 @@ import { clipUrl, musicUrl, sfxUrl } from '../lib/api'
 import { clock } from '../lib/format'
 import { CANVAS_H, CANVAS_W, drawOverlay } from '../lib/overlay'
 import {
-  gapBlur, gapDim, gapScale, locate, motionFor, motionScale,
+  gapBlur, gapDim, gapScale, locate, motionFor, motionScale, openerSeconds,
   settleBlur, settleScale, settleSeconds,
 } from '../lib/playback'
 import { useProject } from '../state/ProjectContext'
@@ -38,6 +38,7 @@ export function PhonePreview() {
   const phaseStart = useRef(0)
   const lastDrawn = useRef('')
   const dimNow = useRef(0)
+  const openerNow = useRef(false)
 
   const safeIndex = Math.min(index, Math.max(0, clips.length - 1))
   const clip = clips[safeIndex]
@@ -56,7 +57,7 @@ export function PhonePreview() {
   }, [clips.length, index])
 
   /** Draw everything on top of the picture. Only ever called when something has changed. */
-  const redraw = useCallback((dim: number, shown: number | null) => {
+  const redraw = useCallback((dim: number, shown: number | null, showOpener: boolean) => {
     const canvas = canvasRef.current
     if (!canvas || !style) return
     const ctx = canvas.getContext('2d')
@@ -68,6 +69,7 @@ export function PhonePreview() {
       subtitle,
       strapline,
       caption: (shown != null ? clips[shown]?.caption : clip?.caption) ?? '',
+      showOpener,
       rank: clips.length && shown != null ? rankOf(shown) : null,
       entries: railEntries,
       playing: clips.length ? shown : null,
@@ -75,10 +77,12 @@ export function PhonePreview() {
     })
   }, [style, title, titleColors, subtitle, strapline, clips, clip, rankOf, railEntries])
 
-  // Anything about the look changed: draw it again straight away.
+  // Anything about the look changed: draw it again straight away. While the settings for
+  // the opening ring are being played with, it is shown whatever the clock says - otherwise
+  // it would only ever be visible for its first second and could not be positioned at all.
   useEffect(() => {
     lastDrawn.current = ''
-    redraw(dimNow.current, clips.length ? safeIndex : null)
+    redraw(dimNow.current, clips.length ? safeIndex : null, openerNow.current)
   }, [redraw, safeIndex, clips.length])
 
   /** The little sound on a cut - the real file the engine made, not a stand-in. */
@@ -227,6 +231,13 @@ export function PhonePreview() {
         : 0
       dimNow.current = dim
 
+      // The opening mark belongs to the START OF THE VIDEO, not to a clip, so it is read
+      // off the clock rather than off which clip is on screen.
+      const opener = style?.opener
+      const showOpener = clips.length > 0
+        && time < openerSeconds(opener, timeline.lengths[0] ?? 0)
+      openerNow.current = showOpener
+
       if (video && where && clip) {
         const mode = motionFor(clips[where.index], where.index, style?.motion)
         const progress = timeline.lengths[where.index]
@@ -260,17 +271,18 @@ export function PhonePreview() {
 
       // Redrawing 1080x1920 of text every frame would be wasteful, so it only happens
       // when the clip on screen changes or the break has visibly moved on.
-      const key = `${shown}|${Math.round(dim * 50)}`
+      const key = `${shown}|${Math.round(dim * 50)}|${showOpener ? 'mark' : ''}`
       if (key !== lastDrawn.current) {
         lastDrawn.current = key
-        redraw(dim, shown)
+        redraw(dim, shown, showOpener)
       }
 
       rafRef.current = requestAnimationFrame(frame)
     }
     rafRef.current = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(rafRef.current)
-  }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, style?.motion, gap, ending])
+  }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, style?.motion,
+    style?.opener, gap, ending])
 
   function togglePlay() {
     const video = videoRef.current

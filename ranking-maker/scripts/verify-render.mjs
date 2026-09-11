@@ -86,6 +86,23 @@ function expected(clips, style) {
   return lengths.reduce((sum, len) => sum + len, 0) + breaks + tail
 }
 
+/** A see-through 1080x1920 picture with one solid white bar across the middle of it - the
+ *  shape of thing the page sends for the opening ring or arrow. */
+async function markPicture() {
+  const tmp = path.join(MEDIA_DIR, `${PREFIX}mark.png`)
+  await run(ffmpegPath, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=black@0.0:s=1080x1920:d=1,format=rgba',
+    '-f', 'lavfi', '-i', 'color=c=white:s=900x600:d=1,format=rgba',
+    '-filter_complex', '[0:v][1:v]overlay=(W-w)/2:(H-h)/2:format=auto[v]',
+    '-map', '[v]', '-frames:v', '1', tmp,
+  ], { windowsHide: true })
+  const { readFileSync } = await import('node:fs')
+  const data = `data:image/png;base64,${readFileSync(tmp).toString('base64')}`
+  unlinkSync(tmp)
+  return data
+}
+
 const render = (request) => new Promise((resolve, reject) => {
   const { promise } = startRender(request, () => {})
   promise.then(resolve, reject)
@@ -109,6 +126,7 @@ async function check(name, style, extra = {}) {
       clips: clips.map((c) => ({ ...c, ...(extra.perClip?.[c.file] ?? {}) })),
       overlays: clips.map(() => overlay),
       style,
+      opener: extra.opener ?? null,
       music: extra.music ?? null,
     })
     made.push(out)
@@ -142,6 +160,7 @@ await makeClip(`${PREFIX}b.mp4`, 2.0, 'green', null)   // no sound on purpose
 await makeClip(`${PREFIX}c.mp4`, 2.5, 'blue', 660)
 const musicFile = await makeMusic(`${PREFIX}bed.mp3`, 1.5)   // shorter than the video on purpose
 const overlay = await blankOverlay()
+const mark = await markPicture()
 console.log('')
 
 await check('plain (as before)', base)
@@ -159,6 +178,9 @@ await check('push alternating', withPart({ motion: { mode: 'alternate', amount: 
 await check('push, one clip overruled', withPart({ motion: { mode: 'in', amount: 0.12 } }), {
   perClip: { [`${PREFIX}b.mp4`]: { motion: 'none' } },
 })
+
+await check('opening mark', base, { opener: { image: mark, seconds: 0.8 } })
+await check('opening mark, longer than its clip', base, { opener: { image: mark, seconds: 9 } })
 
 await check('ending: hold', withPart({ ending: { mode: 'hold', seconds: 0.8 } }))
 await check('ending: loop back', withPart({ ending: { mode: 'loop', seconds: 0.6 } }))
@@ -407,6 +429,44 @@ report(
 )
 
 try { rmSync(path.join(MEDIA_DIR, `${PREFIX}checks.mp4`), { force: true }) } catch { /* leave it */ }
+
+// --- is the opening mark there at the start, and GONE a moment later? ---
+// The mark is a big white bar on an otherwise black clip, so the frame brightness says
+// both whether it arrived and whether it left - and it must leave without taking the rest
+// of the writing with it.
+const opened = await render({
+  title: `${PREFIX}opener`,
+  clips: squareClips,
+  overlays: squareClips.map(() => overlay),
+  style: base,
+  opener: { image: mark, seconds: 0.8 },
+})
+made.push(opened)
+const marked = await brightnessAt(opened, 0.3)
+const unmarked = await brightnessAt(opened, 1.3)
+report(
+  'the opening mark is there', marked > unmarked + 10,
+  `${marked.toFixed(1)} bright while it is up, ${unmarked.toFixed(1)} after`,
+)
+report(
+  'and it goes again by itself', Math.abs(unmarked - 25.5) < 2,
+  `back to the clip alone at ${unmarked.toFixed(1)} bright`,
+)
+
+// Asking for longer than the first clip must not leave it hanging over the second one.
+const overrun = await render({
+  title: `${PREFIX}opener-long`,
+  clips: squareClips,
+  overlays: squareClips.map(() => overlay),
+  style: base,
+  opener: { image: mark, seconds: 9 },
+})
+made.push(overrun)
+const afterCut = await brightnessAt(overrun, 2.2)   // the first clip ends at 2.0
+report(
+  'it cannot outlast its own clip', afterCut < 90,
+  `the second clip is ${afterCut.toFixed(1)} bright, not washed out by a mark still up`,
+)
 
 // --- did the music and the cut sound reach the mix? ---
 const silentClips = [

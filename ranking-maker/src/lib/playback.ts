@@ -3,9 +3,11 @@
 //
 // The preview and the export BOTH work this out from here, so a break can never land in
 // one place on screen and somewhere else in the MP4.
-import type { Clip, EndingStyle, GapStyle, MotionMode, MotionStyle } from './types'
+import type { Clip, EndingStyle, GapStyle, MotionMode, MotionStyle, OpenerStyle } from './types'
 
 export const MIN_CLIP = 0.5
+/** However keen you are, a mark held longer than this stops being a hint and starts nagging. */
+export const MAX_OPENER = 3
 
 export type Timeline = {
   /** Where each clip's picture starts in the finished video. */
@@ -24,6 +26,19 @@ export type Timeline = {
 export function gapLength(gap: GapStyle | undefined): number {
   if (!gap || gap.kind === 'none') return 0
   return Math.max(0, Math.min(3, Number(gap.seconds) || 0))
+}
+
+/**
+ * How long the opening ring or arrow stays up. It belongs to the START of the video, and it
+ * can never outlast the clip it is drawn over - a mark still on screen after the cut would
+ * be pointing at something else entirely.
+ */
+export function openerSeconds(
+  opener: OpenerStyle | undefined,
+  firstClipLength: number,
+): number {
+  if (!opener?.show) return 0
+  return Math.max(0, Math.min(Number(opener.seconds) || 0, MAX_OPENER, firstClipLength))
 }
 
 export function endingLength(ending: EndingStyle | undefined): number {

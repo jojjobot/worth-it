@@ -195,6 +195,17 @@ that clip starts — so someone watching always knows where they are in the coun
 choose the side, whether 1 sits at the top or the bottom, whether names already shown stay
 up or vanish, the size, position, spacing, colours, and how dark the strip behind it is.
 
+*Grab the eye in the first second* draws a **ring round something, or an arrow pointing at
+it**, over the opening of the video — the thing that stops a thumb scrolling past. It is
+there for about a second and then gone, so it never sits on top of your clip. Tap the little
+screen to say where it goes, and choose the size, how fat the pen is, the colour, which side
+an arrow comes in from, and how long it stays (never longer than your first clip). Both are
+drawn by hand rather than stamped on — the ring overshoots where it started and wobbles as it
+goes, and the arrow tapers from a thin start to a fat head — because a perfect circle reads
+as a watermark and the eye skates straight over it. There is a black edge under the pen, so
+it shows up on a bright clip too. Changing anything here takes the preview back to the
+opening, which is the only place the mark lives.
+
 **4. Describe** — Two lines of writing for each clip. The top one says **what is happening
 in that clip** — what the moment is, why it is on the list, what to look at. It shows across
 the video while that clip plays and goes again when the next one starts. It is optional for
@@ -319,7 +330,12 @@ your clips and captions are saved.
   `stop_mode=add:color=black` to go black — so `concat` still works unchanged. A fade adds
   `fade=t=out` over the padded tail and a short `fade=t=in` on the next clip. Because the
   overlay goes on *after* the pad, the title and the list stay solid while only the picture
-  sinks. The preview matches that by drawing its black *underneath* the overlay
+  sinks.
+- The opening ring or arrow is the **one overlay that is not on screen for a whole clip**, so
+  it is not baked into the clip's overlay PNG: the page draws it on its own, and the engine
+  lays it over the first clip with `overlay=...:enable='lt(t,SECONDS)'`. Both halves clamp it
+  to the first clip's length (`openerSeconds` in `playback.ts`, mirrored in `render.js`) — a
+  mark still up after the cut would be pointing at something else entirely. The preview matches that by drawing its black *underneath* the overlay
   (`OverlayInput.dim`), which is why the export must never pass `dim`.
 - The two **zoom breaks** are a second `zoompan` over the padded tail, so they stack with any
   push the clip already had. `zoompan` can only zoom *in*, so zooming out first pads the

@@ -199,6 +199,19 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 .phone .cannot-show strong { font-size: 17px; color: var(--text); }
 .phone .cannot-show p { font-size: 14px; margin-bottom: 16px; }
 
+/* ---------- placing the opening mark ---------- */
+.place { display: flex; gap: 14px; align-items: flex-start; }
+.place-screen {
+  position: relative; width: 104px; flex: none; aspect-ratio: 9 / 16;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+  cursor: crosshair; overflow: hidden;
+}
+.place-dot {
+  position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  border-radius: 50%; border: 3px solid var(--accent); background: #ffffff33;
+  pointer-events: none;
+}
+
 /* ---------- painting words of the title ---------- */
 .swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 .swatch {

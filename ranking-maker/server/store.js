@@ -89,6 +89,18 @@ export const DEFAULT_STYLE = {
     mode: 'alternate',   // 'none', 'in', 'out', or 'alternate' to swap in/out clip by clip
     amount: 0,           // 0 turns it off entirely and costs nothing to render
   },
+  // The ring or arrow over the first second, to stop the scroll. Off until asked for.
+  opener: {
+    show: false,
+    kind: 'circle',      // 'circle' (a ring round it) or 'arrow' (pointing at it)
+    x: 0.5,              // 0 = left edge of the video, 1 = right edge
+    y: 0.55,
+    size: 0.42,          // share of the video's width
+    color: '#ffd400',
+    thickness: 24,
+    seconds: 1.2,        // from the very start of the video
+    from: 'below',       // which side the arrow comes in from
+  },
   // The little break between one clip and the next.
   gap: {
     kind: 'none',        // 'none', 'black', 'freeze', 'fade', 'zoomin' or 'zoomout'

@@ -4,8 +4,8 @@ import {
 import { api } from '../lib/api'
 import { buildTimeline, MIN_CLIP, type Timeline } from '../lib/playback'
 import type {
-  CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, PanelStyle,
-  Project, RailStyle, SoundStyle, Style, Template,
+  CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, OpenerStyle,
+  PanelStyle, Project, RailStyle, SoundStyle, Style, Template,
 } from '../lib/types'
 
 // The engine sends the settings, but a copy of it may still be running from before any of
@@ -29,6 +29,10 @@ const STRAP: CaptionStyle = {
   fontSize: 40, color: '#ffffff', highlightColor: '#ffd400',
   outlineColor: '#000000', outlineWidth: 6, y: 0.945, allCaps: true, show: false,
 }
+const OPENER: OpenerStyle = {
+  show: false, kind: 'circle', x: 0.5, y: 0.55, size: 0.42,
+  color: '#ffd400', thickness: 24, seconds: 1.2, from: 'below',
+}
 const MOTION: MotionStyle = { mode: 'alternate', amount: 0 }
 const GAP: GapStyle = { kind: 'none', seconds: 0.25 }
 const ENDING: EndingStyle = { mode: 'off', seconds: 0.6 }
@@ -43,6 +47,7 @@ const whole = (s: Style): Style => ({
   rail: { ...RAIL, ...(s.rail ?? {}) },
   subtitle: { ...SUBTITLE, ...(s.subtitle ?? {}) },
   strap: { ...STRAP, ...(s.strap ?? {}) },
+  opener: { ...OPENER, ...(s.opener ?? {}) },
   motion: { ...MOTION, ...(s.motion ?? {}) },
   gap: { ...GAP, ...(s.gap ?? {}) },
   ending: { ...ENDING, ...(s.ending ?? {}) },

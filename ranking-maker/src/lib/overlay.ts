@@ -1,7 +1,7 @@
 // The one piece of drawing code in the app.
 // The live preview uses it, and the exported video uses it too - which is why what
 // you see on screen is exactly what ends up in the MP4.
-import type { PanelStyle, RailStyle, Style, TextStyle } from './types'
+import type { OpenerStyle, PanelStyle, RailStyle, Style, TextStyle } from './types'
 
 export const CANVAS_W = 1080
 export const CANVAS_H = 1920
@@ -30,6 +30,8 @@ export type OverlayInput = {
   /** The small line along the bottom. */
   strapline?: string
   caption: string
+  /** True only while the opening ring or arrow is still on screen. */
+  showOpener?: boolean
   rank: number | null
   /** Every number in the countdown, so the whole list can sit there the whole video. */
   entries?: RailEntry[]
@@ -328,9 +330,150 @@ function drawBadge(ctx: CanvasRenderingContext2D, rank: number, style: Style['ba
   ctx.fillText(text, CANVAS_W / 2, centreY)
 }
 
+// --- the thing that grabs the eye in the first second ---------------------------------
+// Drawn by hand rather than stamped: a ring that overshoots where it started and wobbles
+// as it goes reads as somebody marking the screen, which is the whole point of it. A
+// printed-looking circle reads as a watermark and the eye skates straight over it.
+
+/** The dark edge round the pen, as a share of how fat the pen is, so it reads over a bright
+ *  clip as well as a dark one. */
+const OPENER_EDGE = 0.22
+
+function ringPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  const START = -0.7
+  const SWEEP = Math.PI * 2 * 1.09   // past its own beginning, the way a real pen does
+  const STEPS = 96
+  ctx.beginPath()
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS
+    const angle = START + SWEEP * t
+    // A little out of round, and drifting wider as the hand comes back round.
+    const wobble = 1 + Math.sin(angle * 3) * 0.014 + t * 0.03
+    const x = cx + Math.cos(angle) * r * 1.1 * wobble
+    const y = cy + Math.sin(angle) * r * wobble
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+}
+
+/**
+ * An arrow coming in from one side and stopping just short of the spot, as ONE path: a shaft
+ * that starts narrow and fattens towards the head, and the head itself. One path rather than
+ * a stroked line, because a pen stroke that does not taper reads as a printed diagram - and
+ * because the black edge can then be stroked round the whole thing in one go.
+ */
+function arrowPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  thickness: number,
+  from: OpenerStyle['from'],
+) {
+  const dir = from === 'left' ? [-1, 0] : from === 'right' ? [1, 0] : from === 'above' ? [0, -1] : [0, 1]
+  const clear = size * 0.2                        // never land ON the thing it points at
+  const tip = [x + dir[0] * clear, y + dir[1] * clear]
+  const tail = [x + dir[0] * (clear + size), y + dir[1] * (clear + size)]
+  // Bent slightly sideways, so it is a drawn arrow rather than a printed one.
+  const bend = size * 0.1
+  const mid = [(tip[0] + tail[0]) / 2 - dir[1] * bend, (tip[1] + tail[1]) / 2 - dir[0] * bend]
+
+  // The head is sized off the PEN as well as off the arrow: a fine pen draws a small head,
+  // a fat one a big head. Getting this wrong is what makes an arrow look like a dart.
+  const headLength = Math.max(thickness * 3, size * 0.17)
+  const HEAD_SPREAD = 0.62        // wide enough to read as an arrowhead, not a spear
+
+  const at = (t: number): [number, number] => [
+    (1 - t) * (1 - t) * tail[0] + 2 * (1 - t) * t * mid[0] + t * t * tip[0],
+    (1 - t) * (1 - t) * tail[1] + 2 * (1 - t) * t * mid[1] + t * t * tip[1],
+  ]
+
+  // Where the shaft stops and the head takes over.
+  const shaftEnd = Math.max(0, 1 - headLength / Math.max(1, size))
+  const angle = Math.atan2(at(1)[1] - at(0.92)[1], at(1)[0] - at(0.92)[0])
+
+  const STEPS = 20
+  const left: [number, number][] = []
+  const right: [number, number][] = []
+  for (let i = 0; i <= STEPS; i++) {
+    const t = (i / STEPS) * shaftEnd
+    const [px, py] = at(t)
+    const [nx, ny] = at(Math.min(1, t + 0.01))
+    const dx = nx - px
+    const dy = ny - py
+    const len = Math.hypot(dx, dy) || 1
+    // Narrow where the hand started, full width by the head.
+    const half = (thickness * (0.34 + 0.66 * (i / STEPS))) / 2
+    left.push([px - (dy / len) * half, py + (dx / len) * half])
+    right.push([px + (dy / len) * half, py - (dx / len) * half])
+  }
+
+  ctx.beginPath()
+  left.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)))
+  for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1])
+  ctx.closePath()
+
+  ctx.moveTo(tip[0], tip[1])
+  ctx.lineTo(
+    tip[0] - Math.cos(angle - HEAD_SPREAD) * headLength,
+    tip[1] - Math.sin(angle - HEAD_SPREAD) * headLength,
+  )
+  ctx.lineTo(
+    tip[0] - Math.cos(angle + HEAD_SPREAD) * headLength,
+    tip[1] - Math.sin(angle + HEAD_SPREAD) * headLength,
+  )
+  ctx.closePath()
+}
+
+/**
+ * The ring or arrow over the opening of the video. Nothing else on the overlay comes and
+ * goes with time, which is why the export draws this one on its own and composites it with
+ * a timer rather than baking it into the first clip's picture.
+ */
+export function drawOpener(ctx: CanvasRenderingContext2D, opener: OpenerStyle) {
+  if (!opener?.show) return
+  const size = Math.max(40, CANVAS_W * opener.size)
+  const x = CANVAS_W * opener.x
+  const y = CANVAS_H * opener.y
+  const thickness = Math.max(2, opener.thickness)
+  // The dark edge is a share of the pen, or a fine pen would lose its edge altogether.
+  const edge = Math.max(3, thickness * OPENER_EDGE)
+
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  if (opener.kind === 'circle') {
+    ringPath(ctx, x, y, size / 2)
+    ctx.strokeStyle = '#000000'
+    ctx.lineWidth = thickness + edge * 2
+    ctx.stroke()
+    ringPath(ctx, x, y, size / 2)
+    ctx.strokeStyle = opener.color
+    ctx.lineWidth = thickness
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+
+  // Shaft and head are one path, so the edge goes round the outside of the whole arrow -
+  // the same trick the writing uses: stroke first, then fill over the inner half of it.
+  arrowPath(ctx, x, y, size, thickness, opener.from)
+  ctx.strokeStyle = '#000000'
+  ctx.lineWidth = edge * 2
+  ctx.stroke()
+  ctx.fillStyle = opener.color
+  ctx.fill()
+
+  ctx.restore()
+}
+
 /** Draw everything that sits on top of the video for one moment in time. */
 export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) {
-  const { style, title, titleColors, subtitle, strapline, caption, rank, entries, playing, dim } = input
+  const {
+    style, title, titleColors, subtitle, strapline, caption, showOpener, rank, entries,
+    playing, dim,
+  } = input
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
   ctx.save()
 
@@ -339,6 +482,12 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) 
   if (dim && dim > 0) {
     ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, dim)})`
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+  }
+
+  // Under the writing on purpose: it marks the PICTURE, and a title is not something to
+  // put an arrow through.
+  if (showOpener && style.opener?.show) {
+    drawOpener(ctx, style.opener)
   }
 
   if (title.trim()) {

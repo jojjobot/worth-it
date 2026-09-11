@@ -70,6 +70,25 @@ export type MotionStyle = {
   amount: number         // how much bigger the picture gets by the end, 0 = off, 0.2 = a fifth
 }
 
+/**
+ * The thing that grabs the eye in the first second - a marker-pen ring drawn round
+ * something, or an arrow pointing at it. It is the one part of the overlay that is NOT on
+ * screen for a whole clip, so the export hands it to ffmpeg as its own picture with a timer
+ * on it rather than baking it into the first clip's overlay.
+ */
+export type OpenerStyle = {
+  show: boolean
+  kind: 'circle' | 'arrow'
+  x: number              // 0 = left edge of the video, 1 = right edge
+  y: number              // 0 = top, 1 = bottom
+  size: number           // how big, as a share of the video's width
+  color: string
+  thickness: number      // how fat the pen stroke is
+  seconds: number        // how long it stays, from the very start of the video
+  /** Which side the arrow comes in from. The ring ignores it. */
+  from: 'left' | 'right' | 'above' | 'below'
+}
+
 /** What happens in the little break between one clip and the next. */
 export type GapKind = 'none' | 'black' | 'freeze' | 'fade' | 'zoomin' | 'zoomout'
 export type GapStyle = {
@@ -106,6 +125,8 @@ export type Style = {
   caption: CaptionStyle
   badge: BadgeStyle
   rail: RailStyle
+  /** The ring or arrow over the first second of the video. */
+  opener: OpenerStyle
   motion: MotionStyle
   gap: GapStyle
   ending: EndingStyle

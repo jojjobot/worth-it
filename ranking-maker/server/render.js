@@ -4,6 +4,10 @@
 // ready-made see-through PNGs, drawn by the very same code that draws the preview. So this
 // file never has to think about fonts or text at all - it just lays a picture over each clip.
 //
+// The one overlay that is not on screen for a whole clip is the opening ring or arrow, and
+// it arrives as its OWN see-through picture: this file lays it over the first clip with a
+// timer on it, so it can go again without the rest of the writing going with it.
+//
 // The one thing it DOES draw itself is the break between clips, because that happens under
 // the overlay rather than in it. Everything about how long a break is lives in
 // src/lib/playback.ts, which the preview reads too, so the two can never drift apart.
@@ -25,6 +29,7 @@ const MIN_CLIP = 0.5
 // head-room the zoom lands on whole source pixels and the picture judders as it creeps.
 const PRESCALE = 1.5
 const MAX_GAP = 3
+const MAX_OPENER = 3
 const MAX_ENDING = 3
 const MAX_PUSH = 0.4
 /** A fade-to-black break lands better if the next clip comes up out of it rather than snapping in. */
@@ -65,6 +70,12 @@ function readGap(gap) {
   const kind = ['black', 'freeze', 'fade', 'zoomin', 'zoomout'].includes(gap?.kind) ? gap.kind : 'none'
   const seconds = kind === 'none' ? 0 : clamp(gap?.seconds, 0.05, MAX_GAP)
   return { kind, seconds }
+}
+
+/** How long the opening mark stays up. Mirrors openerSeconds() in src/lib/playback.ts, and
+ *  is clamped to the first clip as well - a mark still up after the cut points at nothing. */
+function readOpenerSeconds(seconds, firstClipLength) {
+  return Math.max(0, Math.min(Number(seconds) || 0, MAX_OPENER, firstClipLength))
 }
 
 function readEnding(ending) {
@@ -197,7 +208,7 @@ export function validate(clips, music) {
  * meant to loop back to its own opening.
  */
 function buildCommand(plan, outFile) {
-  const { clips, overlayFiles, gap, ending, sound, musicFile, sfxFile } = plan
+  const { clips, overlayFiles, openerFile, openerSeconds, gap, ending, sound, musicFile, sfxFile } = plan
   const args = ['-hide_banner', '-loglevel', 'error', '-y']
 
   clips.forEach((clip) => {
@@ -208,6 +219,14 @@ function buildCommand(plan, outFile) {
   })
 
   let nextInput = clips.length * 2
+
+  // The opening mark, if there is one. It goes in here so every input counted after it
+  // still lines up.
+  let openerInput = null
+  if (openerFile && openerSeconds > 0) {
+    args.push('-i', openerFile)
+    openerInput = nextInput++
+  }
 
   // The length of every clip once its break and any ending have been padded on, because
   // that is what the sound for that segment has to match exactly.
@@ -330,8 +349,21 @@ function buildCommand(plan, outFile) {
     picture.push('format=yuv420p')
 
     steps.push(`[${i}:v]${picture.join(',')}[base${i}]`)
+
+    // The opening mark goes on the first clip only, UNDER the writing - it marks the
+    // picture, and a title is not something to put an arrow through. `enable` is what
+    // takes it away again while the clip carries on.
+    let over = `base${i}`
+    if (i === 0 && openerInput != null) {
+      steps.push(
+        `[base0][${openerInput}:v]overlay=0:0:` +
+        `enable='lt(t,${openerSeconds.toFixed(3)})':eof_action=repeat[marked0]`,
+      )
+      over = 'marked0'
+    }
+
     // The overlay is one still picture, so it simply repeats over the break and the hold.
-    steps.push(`[base${i}][${overlayIndex}:v]overlay=0:0:eof_action=repeat,format=yuv420p[v${i}]`)
+    steps.push(`[${over}][${overlayIndex}:v]overlay=0:0:eof_action=repeat,format=yuv420p[v${i}]`)
 
     // Sound: cut, level it, then pad or trim so it is exactly as long as the picture.
     const total = segmentLength[i].toFixed(3)
@@ -448,7 +480,7 @@ function buildCommand(plan, outFile) {
  * Returns { promise, cancel }.
  */
 export function startRender(request, onProgress) {
-  const { clips, overlays, title, music, style } = request
+  const { clips, overlays, opener, title, music, style } = request
   ensureFolders()
   validate(clips, music)
 
@@ -470,6 +502,16 @@ export function startRender(request, onProgress) {
     return file
   })
 
+  // The opening ring or arrow, drawn on its own by the page.
+  const firstLength = Number(clips[0]?.trimEnd) - Number(clips[0]?.trimStart)
+  const openerSeconds = opener?.image ? readOpenerSeconds(opener.seconds, firstLength) : 0
+  let openerFile = null
+  if (openerSeconds > 0) {
+    const data = String(opener.image).replace(/^data:image\/png;base64,/, '')
+    openerFile = path.join(workDir, 'opener.png')
+    writeFileSync(openerFile, Buffer.from(data, 'base64'))
+  }
+
   const outFile = path.join(OUTPUT_DIR, `${slug(title)}-${stamp()}.mp4`)
   const musicFile = music?.file ? path.join(MUSIC_DIR, path.basename(String(music.file))) : null
 
@@ -483,7 +525,10 @@ export function startRender(request, onProgress) {
     if (cancelled) throw new Error('CANCELLED')
 
     const { args, totalSeconds } = buildCommand(
-      { clips, overlayFiles, gap, ending, sound, musicFile, sfxFile, motion: style?.motion },
+      {
+        clips, overlayFiles, openerFile, openerSeconds,
+        gap, ending, sound, musicFile, sfxFile, motion: style?.motion,
+      },
       outFile,
     )
 

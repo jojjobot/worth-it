@@ -229,6 +229,8 @@ export function provenLook(input: ProvenInput): ProvenResult {
     // Same for the big #number - the list is already saying which one this is.
     badge: { ...before.badge, show: false },
     rail: fitRail(railBase, entries, railTop, railBottom),
+    // Left exactly as it was: only you know what in your clip is worth ringing.
+    opener: before.opener,
     // Never quite still, never obviously moving.
     motion: { mode: 'alternate', amount: 0.12 },
     // A short freeze on the cut is the beat the reveal lands on.

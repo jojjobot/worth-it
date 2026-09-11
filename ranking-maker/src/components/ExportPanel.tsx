@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { clock } from '../lib/format'
-import { CANVAS_H, CANVAS_W, drawOverlay } from '../lib/overlay'
+import { CANVAS_H, CANVAS_W, drawOpener, drawOverlay } from '../lib/overlay'
+import { openerSeconds } from '../lib/playback'
 import { useProject } from '../state/ProjectContext'
 import { LengthMeter } from './LengthMeter'
 
@@ -46,6 +47,23 @@ export function ExportPanel() {
     return canvas.toDataURL('image/png')
   }
 
+  /**
+   * The opening ring or arrow, drawn on its own. It is the one thing on the overlay that
+   * comes and goes with time, so the engine gets it as a separate picture and puts a timer
+   * on it rather than having it baked into the first clip's overlay for the whole clip.
+   */
+  function openerPicture(): { image: string; seconds: number } | null {
+    const seconds = openerSeconds(style?.opener, timeline.lengths[0] ?? 0)
+    if (!style?.opener?.show || seconds <= 0) return null
+    const canvas = document.createElement('canvas')
+    canvas.width = CANVAS_W
+    canvas.height = CANVAS_H
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    drawOpener(ctx, style.opener)
+    return { image: canvas.toDataURL('image/png'), seconds }
+  }
+
   async function makeVideo() {
     if (!ready) return
     setStage({ kind: 'working', id: '', percent: 0 })
@@ -60,6 +78,7 @@ export function ExportPanel() {
           motion: c.motion ?? 'default',
         })),
         overlays: clips.map((_, i) => overlayFor(i)),
+        opener: openerPicture(),
         music,
         // The engine reads the breaks, the push, the ending and the sound levels from here.
         style: {

@@ -163,6 +163,15 @@ errors, no jargon on screen.
   index) — that is what lets `mixUpOrder()` scramble the countdown (4, 2, 5, 3, 1) for
   suspense while still lighting the right row. That action pins each number to its clip
   (`rankMode: 'clip'`) first, or scrambling would only renumber the clips.
+- **The opening mark** (`style.opener`) is a hand-drawn ring or a tapered arrow over the
+  first second, to stop the scroll. It is the ONLY overlay part that is not on screen for a
+  whole clip, so it is NOT in the clip's overlay PNG: the page draws it alone and
+  `render.js` lays it over clip 0 with `overlay=...:enable='lt(t,SECONDS)'`, under the
+  writing. `openerSeconds()` in playback.ts clamps it to the first clip's length and
+  render.js mirrors that. Drawn by hand on purpose (the ring overshoots and wobbles, the
+  arrow tapers into a proportional head) - a stamped circle reads as a watermark. Positioned
+  by TAPPING a little 9:16 pad in the Title step, not by two sliders, and every change jumps
+  the preview back to the opening so you see what you are setting.
 - The caption and the badge each have their own `show` switch, because the rail can
   already be saying the same thing twice. The caption is the **per-clip "what is happening
   here"** line (step 4, labelled *Describe*): optional per clip, up to 200 characters, and it
