@@ -29,9 +29,18 @@ const MAX_ENDING = 3
 const MAX_PUSH = 0.4
 /** A fade-to-black break lands better if the next clip comes up out of it rather than snapping in. */
 const FADE_IN_MAX = 0.35
-/** How far the two zoom breaks travel. The same number as GAP_ZOOM in src/lib/playback.ts,
+/** How far a zoom-IN break creeps. The same number as GAP_ZOOM in src/lib/playback.ts,
  *  which is what the preview moves by - change one and you must change the other. */
 const GAP_ZOOM = 0.22
+/** The whip a zoom-OUT break is, copied from ZOOM_OUT in src/lib/playback.ts. */
+const ZOOM_OUT = { travel: 0.42, from: 0.32, settle: 0.3, blur: 7 }
+/** How many steps the smear is ramped in. Commands cost nothing; this is only smoothness. */
+const BLUR_STEPS = 8
+
+/** A short clip must not spend half its life settling out of the break before it. */
+function settleSeconds(clipLength) {
+  return Math.min(ZOOM_OUT.settle, Math.max(0, clipLength) / 2)
+}
 
 /** "Top 5 Craziest Pool Moments" -> "top-5-craziest-pool-moments" */
 function slug(text) {
@@ -86,30 +95,75 @@ function readSound(sound) {
  * This runs BEFORE the overlay is laid on, so the title and the side list never move.
  */
 function zoomBreak(kind, clipSeconds, gapSeconds) {
-  const preW = Math.round(WIDTH * PRESCALE / 2) * 2
-  const preH = Math.round(HEIGHT * PRESCALE / 2) * 2
   const clipFrames = Math.max(1, Math.round(clipSeconds * FPS))
   const gapFrames = Math.max(1, Math.round(gapSeconds * FPS))
   // How far into the break we are, 0 to 1 - clamped, so a frame either way cannot overshoot.
   const progress = `min(1,max(0,(on-${clipFrames})/${gapFrames}))`
   const move = `:d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${WIDTH}x${HEIGHT}:fps=${FPS}`
 
-  const steps = [
-    `scale=${preW}:${preH}:force_original_aspect_ratio=increase`,
-    `crop=${preW}:${preH}`,
-  ]
   if (kind === 'zoomin') {
-    steps.push(`zoompan=z='1+${GAP_ZOOM.toFixed(4)}*${progress}'${move}`)
-    return steps
+    // Creeping IN means asking for detail that is not there yet, so scale up first.
+    const preW = Math.round(WIDTH * PRESCALE / 2) * 2
+    const preH = Math.round(HEIGHT * PRESCALE / 2) * 2
+    return [
+      `scale=${preW}:${preH}:force_original_aspect_ratio=increase`,
+      `crop=${preW}:${preH}`,
+      `zoompan=z='1+${GAP_ZOOM.toFixed(4)}*${progress}'${move}`,
+    ]
   }
-  const canW = Math.round(preW * (1 + GAP_ZOOM) / 2) * 2
-  const canH = Math.round(preH * (1 + GAP_ZOOM) / 2) * 2
-  // The canvas' own zoom, measured off the rounded sizes rather than assumed, so the clip's
-  // own frames come back out framed exactly as they went in.
-  const full = Math.min(canW / preW, canH / preH)
-  steps.push(`pad=${canW}:${canH}:(ow-iw)/2:(oh-ih)/2:color=black`)
-  steps.push(`zoompan=z='${full.toFixed(5)}-${(full - 1).toFixed(5)}*${progress}'${move}`)
-  return steps
+
+  // Zooming OUT only ever makes the picture smaller, so there is nothing to gain from
+  // scaling up first. Pad onto a black canvas exactly big enough to hold the whole travel
+  // and sit at that canvas' own zoom, which hands the clip's own frames back untouched.
+  const canW = Math.round(WIDTH / (1 - ZOOM_OUT.travel) / 2) * 2
+  const canH = Math.round(HEIGHT / (1 - ZOOM_OUT.travel) / 2) * 2
+  const full = Math.min(canW / WIDTH, canH / HEIGHT)
+  return [
+    `pad=${canW}:${canH}:(ow-iw)/2:(oh-ih)/2:color=black`,
+    // Squared, so the break opens on the very frame it cut from and is travelling at its
+    // fastest by the time the next clip lands - which is what hides the join.
+    `zoompan=z='${full.toFixed(5)}*(1-${ZOOM_OUT.travel.toFixed(4)}*pow(${progress},2))'${move}`,
+  ]
+}
+
+/**
+ * The movement a clip is still carrying from a zoom-out break before it: it opens big and
+ * eases down, so the cut reads as one move rather than two. No scaling up first here either
+ * - once it has settled the zoom is 1, and the rest of the clip passes through untouched.
+ */
+function zoomSettle(clipSeconds) {
+  const frames = Math.max(1, Math.round(settleSeconds(clipSeconds) * FPS))
+  const left = `(1-min(1,on/${frames}))`
+  return [
+    `zoompan=z='1+${ZOOM_OUT.from.toFixed(4)}*pow(${left},2)':d=1:` +
+    `x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${WIDTH}x${HEIGHT}:fps=${FPS}`,
+  ]
+}
+
+/**
+ * The smear, ramped with the speed of the move. gblur cannot take an expression, so the
+ * level is stepped by `sendcmd` as the frames go past - which is why this pair has to sit at
+ * the very END of a clip's chain, where the break's own frames exist to carry the clock.
+ */
+function zoomBlur(index, clipSeconds, gapSeconds, settleFirst) {
+  const marks = []
+  if (settleFirst) {
+    const settle = settleSeconds(clipSeconds)
+    for (let k = 0; k <= BLUR_STEPS; k++) {
+      const q = k / BLUR_STEPS
+      marks.push([q * settle, ZOOM_OUT.blur * (1 - q)])
+    }
+  }
+  if (gapSeconds > 0) {
+    for (let k = 0; k <= BLUR_STEPS; k++) {
+      const p = k / BLUR_STEPS
+      marks.push([clipSeconds + p * gapSeconds, ZOOM_OUT.blur * p])
+    }
+  }
+  if (!marks.length) return []
+  const name = `gblur@z${index}`
+  const list = marks.map(([at, sigma]) => `${at.toFixed(3)} ${name} sigma ${sigma.toFixed(2)}`)
+  return [`sendcmd=c='${list.join('; ')}'`, `${name}=sigma=0`]
 }
 
 /** The push this clip gets, once 'default' and 'alternate' have been worked out. */
@@ -243,6 +297,11 @@ function buildCommand(plan, outFile) {
     }
     picture.push('setsar=1')
 
+    // Still coming out of the zoom-out break before this clip.
+    if (i > 0 && gap.kind === 'zoomout') {
+      picture.push(...zoomSettle(length))
+    }
+
     // Coming up out of the last fade-to-black.
     if (i > 0 && gap.kind === 'fade') {
       picture.push(`fade=t=in:st=0:d=${Math.min(gap.seconds, FADE_IN_MAX).toFixed(3)}`)
@@ -268,6 +327,9 @@ function buildCommand(plan, outFile) {
       picture.push(`tpad=stop_mode=clone:stop_duration=${holdAfter[i].toFixed(3)}`)
     }
 
+    if (gap.kind === 'zoomout') {
+      picture.push(...zoomBlur(i, length, gapAfter[i], i > 0))
+    }
     picture.push('format=yuv420p')
 
     steps.push(`[${i}:v]${picture.join(',')}[base${i}]`)

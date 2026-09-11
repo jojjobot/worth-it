@@ -197,6 +197,20 @@ async function brightnessAt(file, at) {
   return match ? Number(match[1]) : NaN
 }
 
+/** How far apart the dark and the light of a frame are - the 10th and 90th of every pixel,
+ *  not the very darkest and lightest, which a single stray pixel would decide. A fine
+ *  checkerboard comes back wide open; smear it and the two ends close in on each other. */
+async function contrastAt(file, at) {
+  const { stderr } = await run(ffmpegPath, [
+    '-hide_banner', '-v', 'info', '-ss', String(at), '-i', file,
+    '-frames:v', '1', '-vf', 'signalstats,metadata=print', '-f', 'null', '-',
+  ], { windowsHide: true }).catch((e) => e)
+  const text = String(stderr || '')
+  const low = /lavfi\.signalstats\.YLOW=([\d.]+)/.exec(text)
+  const high = /lavfi\.signalstats\.YHIGH=([\d.]+)/.exec(text)
+  return low && high ? Number(high[1]) - Number(low[1]) : NaN
+}
+
 /** How loud the whole file is, in dB. Silence comes back around -91. */
 async function loudness(file) {
   const { stderr } = await run(ffmpegPath, [
@@ -327,6 +341,62 @@ report(
   'a zoom break starts still', Math.abs(atCut - beforeZoomOut) < 1,
   `${beforeZoomOut.toFixed(1)} bright before the cut, ${atCut.toFixed(1)} just after it`,
 )
+
+// --- the zoom-out whip: does the move carry on THROUGH the cut, and does it smear? ---
+// The break races the picture away, the cut lands at the fastest moment, and the next clip
+// is supposed to open big and settle. So the frame just after the cut must be showing MORE
+// white square than the same clip does once it has settled.
+const whipClips = [
+  { file: `${PREFIX}a.mp4`, trimStart: 0, trimEnd: 1.5, hasAudio: true },
+  { file: `${PREFIX}square.mp4`, trimStart: 0, trimEnd: 2, hasAudio: false },
+]
+const whipped = await render({
+  title: `${PREFIX}whip`,
+  clips: whipClips,
+  overlays: whipClips.map(() => overlay),
+  style: withPart({ gap: { kind: 'zoomout', seconds: 0.6 } }),
+})
+made.push(whipped)
+const opening = await brightnessAt(whipped, 2.13)   // just after the cut at 2.10
+const settledDown = await brightnessAt(whipped, 2.9)
+report(
+  'next clip carries the move', opening > settledDown + 1.5,
+  `opens at ${opening.toFixed(1)} bright, settles back to ${settledDown.toFixed(1)}`,
+)
+
+// A fine checkerboard, so the smear has something to destroy.
+await run(ffmpegPath, [
+  '-hide_banner', '-loglevel', 'error', '-y',
+  '-f', 'lavfi', '-i', 'color=c=black:s=720x1280:d=3:r=30',
+  '-vf', "geq=lum='if(mod(floor(X/8)+floor(Y/8),2),235,16)':cb=128:cr=128",
+  '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14',
+  path.join(MEDIA_DIR, `${PREFIX}checks.mp4`),
+], { windowsHide: true })
+
+const checkClips = [
+  { file: `${PREFIX}checks.mp4`, trimStart: 0, trimEnd: 1.5, hasAudio: false },
+  { file: `${PREFIX}checks.mp4`, trimStart: 0, trimEnd: 2, hasAudio: false },
+]
+const smeared = await render({
+  title: `${PREFIX}whip-blur`,
+  clips: checkClips,
+  overlays: checkClips.map(() => overlay),
+  style: withPart({ gap: { kind: 'zoomout', seconds: 0.6 } }),
+})
+made.push(smeared)
+const sharp = await contrastAt(smeared, 0.5)         // well before anything moves
+const atTheCut = await contrastAt(smeared, 2.13)     // fastest moment, most smear
+report(
+  'the whip smears the picture', atTheCut < sharp * 0.7,
+  `checks run ${sharp.toFixed(0)} dark-to-light still, ${atTheCut.toFixed(0)} through the cut`,
+)
+const recovered = await contrastAt(smeared, 2.9)
+report(
+  'the smear clears again', recovered > sharp * 0.9,
+  `back to ${recovered.toFixed(0)} dark-to-light once it has settled`,
+)
+
+try { rmSync(path.join(MEDIA_DIR, `${PREFIX}checks.mp4`), { force: true }) } catch { /* leave it */ }
 
 // --- did the music and the cut sound reach the mix? ---
 const silentClips = [

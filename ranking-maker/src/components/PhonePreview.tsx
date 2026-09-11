@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { clipUrl, musicUrl, sfxUrl } from '../lib/api'
 import { clock } from '../lib/format'
 import { CANVAS_H, CANVAS_W, drawOverlay } from '../lib/overlay'
-import { gapDim, gapScale, locate, motionFor, motionScale } from '../lib/playback'
+import {
+  gapBlur, gapDim, gapScale, locate, motionFor, motionScale,
+  settleBlur, settleScale, settleSeconds,
+} from '../lib/playback'
 import { useProject } from '../state/ProjectContext'
 
 /** What the preview is doing right now. */
@@ -231,13 +234,28 @@ export function PhonePreview() {
           : 0
         // A zoom break rides ON TOP of whatever push the clip already had, exactly as the
         // render does it - the break's zoom is a second stage over the finished picture.
-        const breakZoom = where.inGap && phase.current === 'gap' && gap
-          ? gapScale(gap.kind, where.gapProgress)
-          : 1
+        const inBreak = where.inGap && phase.current === 'gap' && !!gap
+        const breakZoom = inBreak ? gapScale(gap!.kind, where.gapProgress) : 1
+
+        // Everything after the first clip may still be coming out of the break before it.
+        const settle = settleSeconds(timeline.lengths[where.index] ?? 0)
+        const settling = !!gap && where.index > 0 && !where.inGap && settle > 0
+        const settleAt = settling ? where.into / settle : 1
+        const carried = settling ? settleScale(gap!.kind, settleAt) : 1
+
         const scale = (phase.current === 'tail' && ending?.mode === 'loop'
           ? 1
-          : motionScale(mode, style?.motion.amount ?? 0, progress)) * breakZoom
+          : motionScale(mode, style?.motion.amount ?? 0, progress)) * breakZoom * carried
         video.style.transform = scale === 1 ? '' : `scale(${scale.toFixed(4)})`
+
+        // The smear that sells the whip. It is written in pixels of a 1080-wide frame, so
+        // it has to come down to the size this preview is actually being shown at.
+        const blur1080 = inBreak
+          ? gapBlur(gap!.kind, where.gapProgress)
+          : settling ? settleBlur(gap!.kind, settleAt) : 0
+        const shownWidth = video.clientWidth || CANVAS_W
+        const blur = blur1080 * (shownWidth / CANVAS_W)
+        video.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : ''
       }
 
       // Redrawing 1080x1920 of text every frame would be wasteful, so it only happens

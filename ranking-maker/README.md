@@ -128,9 +128,10 @@ cut, which gives the name on the side list a moment to be read. **Hold still** f
 last frame for a beat. **Go black** drops the picture to black, with your title and list
 still on top. **Fade through black** sinks the picture down and brings the next clip up out
 of it. **Zoom in** holds the last frame and creeps closer, so the next clip cuts in off a
-push. **Zoom out** holds the last frame and lets it shrink back into black before the next
-one slams in. Whichever you pick, only the picture moves — your title and list stay put.
-You choose how long the break lasts.
+push. **Zoom out** is the whip off a phone edit: the picture races away from you, smears as it
+goes, and the next clip lands big and settles out of the same movement, so the cut itself
+is over before your eye can catch it. Whichever you pick, only the picture moves — your
+title and list stay put. You choose how long the break lasts.
 
 *How it finishes* decides what happens after the last clip. **Hold the last moment** freezes
 on the final frame so your #1 lands and the whole list can be read. **Loop back to the
@@ -313,9 +314,16 @@ your clips and captions are saved.
   (`OverlayInput.dim`), which is why the export must never pass `dim`.
 - The two **zoom breaks** are a second `zoompan` over the padded tail, so they stack with any
   push the clip already had. `zoompan` can only zoom *in*, so zooming out first pads the
-  picture onto a bigger black canvas and eases the zoom back from that canvas' own value to
-  1. How far either travels is `GAP_ZOOM` — in `src/lib/playback.ts` for the preview, copied
-  into `server/render.js` for the export, and the two must be changed together.
+  picture onto a black canvas exactly big enough for the whole travel and eases the zoom back
+  from that canvas' own value to 1.
+- **Zoom out is three things, not one**, which is what makes it read as a phone-editor whip
+  rather than a wobble: the travel is *squared*, so the break opens on the very frame it cut
+  from and is fastest as the next clip lands; the next clip then opens `from` bigger and eases
+  down over `settle` seconds, carrying the same movement through the cut; and a `gblur`
+  smears both halves, strongest at the join. `gblur` takes no expression, so the level is
+  stepped by `sendcmd` — which is why that pair sits at the very *end* of a clip's chain,
+  where the break's own frames exist to carry the clock. All four numbers are `ZOOM_OUT` in
+  `src/lib/playback.ts`, copied into `server/render.js`; change them together.
 - Music is a `-stream_loop -1` input trimmed to length; the cut sounds are one input per
   join, positioned with `adelay`. Everything meets the clip audio at a single `amix` with
   `normalize=0` — without that, adding a quiet stinger would duck the whole video.
