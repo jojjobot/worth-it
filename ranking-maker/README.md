@@ -232,8 +232,10 @@ joined together. Click one to hear it: that is the real sound, the same file tha
 your video.
 
 **6. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
-shows you exactly where the file is and gives you an **Open the folder** button, plus a
-player so you can watch it back before uploading.
+shows you exactly where the file is and **how big it came out in MB**, and gives you an
+**Open the folder** button, plus a player so you can watch it back before uploading. The
+size is read off the finished file itself, so it is the same number your computer shows
+next to it — handy for knowing what you are about to upload.
 
 ---
 

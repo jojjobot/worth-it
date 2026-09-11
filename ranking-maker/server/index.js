@@ -4,7 +4,7 @@ import express from 'express'
 import multer from 'multer'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { existsSync, unlinkSync } from 'node:fs'
+import { existsSync, statSync, unlinkSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 
 import { findFfmpeg, installHelp } from './ffmpeg.js'
@@ -200,10 +200,26 @@ app.post('/api/render', (req, res) => {
   }
 })
 
+/** How big a finished file is, or null while there is not one yet. */
+function fileSize(file) {
+  try {
+    return file ? statSync(file).size : null
+  } catch {
+    return null    // a file the user has already moved or deleted is not an error here
+  }
+}
+
 app.get('/api/render/:id', (req, res) => {
   const job = getJob(req.params.id)
   if (!job) return res.status(404).json(friendly('NO_JOB'))
-  res.json({ id: job.id, status: job.status, percent: job.percent, file: job.file, message: job.message })
+  res.json({
+    id: job.id,
+    status: job.status,
+    percent: job.percent,
+    file: job.file,
+    bytes: fileSize(job.file),
+    message: job.message,
+  })
 })
 
 app.delete('/api/render/:id', (req, res) => {

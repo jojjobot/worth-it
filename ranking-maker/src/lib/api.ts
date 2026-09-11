@@ -76,6 +76,8 @@ export const api = {
       status: 'working' | 'done' | 'failed' | 'cancelled'
       percent: number
       file: string | null
+      /** How big the finished file is. Null until there is one. */
+      bytes: number | null
       message: string | null
     }>),
   cancelRender: (id: string) => fetch(`/api/render/${id}`, { method: 'DELETE' }),

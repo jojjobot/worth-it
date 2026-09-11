@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import { clock } from '../lib/format'
+import { clock, megabytes } from '../lib/format'
 import { CANVAS_H, CANVAS_W, drawOpener, drawOverlay } from '../lib/overlay'
 import { openerSeconds } from '../lib/playback'
 import { useProject } from '../state/ProjectContext'
@@ -9,7 +9,7 @@ import { LengthMeter } from './LengthMeter'
 type Stage =
   | { kind: 'idle' }
   | { kind: 'working'; id: string; percent: number }
-  | { kind: 'done'; file: string }
+  | { kind: 'done'; file: string; bytes: number | null }
   | { kind: 'failed'; message: string }
 
 /** The last step. Make the finished MP4. */
@@ -97,7 +97,9 @@ export function ExportPanel() {
             setStage({ kind: 'working', id, percent: status.percent })
           } else {
             window.clearInterval(poll.current)
-            if (status.status === 'done' && status.file) setStage({ kind: 'done', file: status.file })
+            if (status.status === 'done' && status.file) {
+              setStage({ kind: 'done', file: status.file, bytes: status.bytes })
+            }
             else setStage({ kind: 'failed', message: status.message || 'The video could not be made.' })
           }
         } catch (err) {
@@ -156,7 +158,9 @@ export function ExportPanel() {
         {stage.kind === 'done' && (
           <>
             <div className="bar" style={{ marginBottom: 12 }}><div style={{ width: '100%' }} /></div>
-            <p className="hint">Finished. Your video is saved here:</p>
+            <p className="hint">
+              Finished{stage.bytes ? ` - ${megabytes(stage.bytes)}` : ''}. Your video is saved here:
+            </p>
             <p className="path">{stage.file}</p>
             <div className="transport" style={{ marginTop: 14 }}>
               <button className="btn primary" onClick={() => api.reveal(stage.file)}>
@@ -182,7 +186,10 @@ export function ExportPanel() {
       {stage.kind === 'done' && (
         <div className="panel">
           <h2>Watch it back</h2>
-          <p className="hint">This is the real file, exactly as it will look on YouTube.</p>
+          <p className="hint">
+            This is the real file, exactly as it will look on YouTube
+            {stage.bytes ? ` - all ${megabytes(stage.bytes)} of it` : ''}.
+          </p>
           <video
             src={`/api/output/${encodeURIComponent(stage.file.split(/[\\/]/).pop() || '')}`}
             controls
