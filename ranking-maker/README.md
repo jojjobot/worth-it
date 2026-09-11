@@ -127,7 +127,10 @@ clip from its own row. All the way off costs nothing to make.
 cut, which gives the name on the side list a moment to be read. **Hold still** freezes the
 last frame for a beat. **Go black** drops the picture to black, with your title and list
 still on top. **Fade through black** sinks the picture down and brings the next clip up out
-of it. You choose how long the break lasts.
+of it. **Zoom in** holds the last frame and creeps closer, so the next clip cuts in off a
+push. **Zoom out** holds the last frame and lets it shrink back into black before the next
+one slams in. Whichever you pick, only the picture moves — your title and list stay put.
+You choose how long the break lasts.
 
 *How it finishes* decides what happens after the last clip. **Hold the last moment** freezes
 on the final frame so your #1 lands and the whole list can be read. **Loop back to the
@@ -308,6 +311,11 @@ your clips and captions are saved.
   overlay goes on *after* the pad, the title and the list stay solid while only the picture
   sinks. The preview matches that by drawing its black *underneath* the overlay
   (`OverlayInput.dim`), which is why the export must never pass `dim`.
+- The two **zoom breaks** are a second `zoompan` over the padded tail, so they stack with any
+  push the clip already had. `zoompan` can only zoom *in*, so zooming out first pads the
+  picture onto a bigger black canvas and eases the zoom back from that canvas' own value to
+  1. How far either travels is `GAP_ZOOM` — in `src/lib/playback.ts` for the preview, copied
+  into `server/render.js` for the export, and the two must be changed together.
 - Music is a `-stream_loop -1` input trimmed to length; the cut sounds are one input per
   join, positioned with `adelay`. Everything meets the clip audio at a single `amix` with
   `normalize=0` — without that, adding a quiet stinger would duck the whole video.

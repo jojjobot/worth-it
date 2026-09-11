@@ -6,6 +6,8 @@ const BREAKS: { kind: GapKind; label: string; note: string }[] = [
   { kind: 'freeze', label: 'Hold still', note: 'The last frame stays put for a beat, then the next clip starts.' },
   { kind: 'black', label: 'Go black', note: 'The picture drops to black. Your title and list stay on top.' },
   { kind: 'fade', label: 'Fade through black', note: 'The picture sinks to black and the next clip comes up out of it.' },
+  { kind: 'zoomin', label: 'Zoom in', note: 'The last frame holds and creeps closer, so the next clip cuts in off a push.' },
+  { kind: 'zoomout', label: 'Zoom out', note: 'The last frame holds and shrinks back into black, then the next clip slams in.' },
 ]
 
 /** How the clips move, how they join, and how the video finishes. */
@@ -89,7 +91,8 @@ export function MotionControls() {
         <h2>The break between clips</h2>
         <p className="hint">
           A short beat between one clip and the next, instead of a hard cut. It gives the name
-          on the side list a moment to be read before the next thing starts.
+          on the side list a moment to be read before the next thing starts. Whichever you
+          pick, only the picture moves - your title and list stay exactly where they are.
         </p>
 
         <div className="sounds">

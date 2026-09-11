@@ -91,7 +91,7 @@ export const DEFAULT_STYLE = {
   },
   // The little break between one clip and the next.
   gap: {
-    kind: 'none',        // 'none', 'black', 'freeze' or 'fade'
+    kind: 'none',        // 'none', 'black', 'freeze', 'fade', 'zoomin' or 'zoomout'
     seconds: 0.25,
   },
   // What happens after the last clip.

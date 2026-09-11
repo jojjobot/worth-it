@@ -29,6 +29,9 @@ const MAX_ENDING = 3
 const MAX_PUSH = 0.4
 /** A fade-to-black break lands better if the next clip comes up out of it rather than snapping in. */
 const FADE_IN_MAX = 0.35
+/** How far the two zoom breaks travel. The same number as GAP_ZOOM in src/lib/playback.ts,
+ *  which is what the preview moves by - change one and you must change the other. */
+const GAP_ZOOM = 0.22
 
 /** "Top 5 Craziest Pool Moments" -> "top-5-craziest-pool-moments" */
 function slug(text) {
@@ -50,7 +53,7 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, Number(value) |
 
 /** Read the break settings the page sent, refusing anything daft. */
 function readGap(gap) {
-  const kind = ['black', 'freeze', 'fade'].includes(gap?.kind) ? gap.kind : 'none'
+  const kind = ['black', 'freeze', 'fade', 'zoomin', 'zoomout'].includes(gap?.kind) ? gap.kind : 'none'
   const seconds = kind === 'none' ? 0 : clamp(gap?.seconds, 0.05, MAX_GAP)
   return { kind, seconds }
 }
@@ -69,6 +72,44 @@ function readSound(sound) {
     sfx: isSfxName(sound?.sfx) ? sound.sfx : 'none',
     sfxVolume: clamp(sound?.sfxVolume ?? 0.5, 0, 2),
   }
+}
+
+/**
+ * The picture side of a zoom break, added on after the break's frames exist: 'zoomin' creeps
+ * into the held frame so the next clip cuts in off a push, 'zoomout' lets the held frame
+ * shrink away into black.
+ *
+ * zoompan can only ever zoom IN, so shrinking is done by first padding the picture out onto a
+ * bigger black canvas - sitting at that canvas' own zoom shows the picture exactly as it was,
+ * and easing back to 1 reveals the black around it.
+ *
+ * This runs BEFORE the overlay is laid on, so the title and the side list never move.
+ */
+function zoomBreak(kind, clipSeconds, gapSeconds) {
+  const preW = Math.round(WIDTH * PRESCALE / 2) * 2
+  const preH = Math.round(HEIGHT * PRESCALE / 2) * 2
+  const clipFrames = Math.max(1, Math.round(clipSeconds * FPS))
+  const gapFrames = Math.max(1, Math.round(gapSeconds * FPS))
+  // How far into the break we are, 0 to 1 - clamped, so a frame either way cannot overshoot.
+  const progress = `min(1,max(0,(on-${clipFrames})/${gapFrames}))`
+  const move = `:d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${WIDTH}x${HEIGHT}:fps=${FPS}`
+
+  const steps = [
+    `scale=${preW}:${preH}:force_original_aspect_ratio=increase`,
+    `crop=${preW}:${preH}`,
+  ]
+  if (kind === 'zoomin') {
+    steps.push(`zoompan=z='1+${GAP_ZOOM.toFixed(4)}*${progress}'${move}`)
+    return steps
+  }
+  const canW = Math.round(preW * (1 + GAP_ZOOM) / 2) * 2
+  const canH = Math.round(preH * (1 + GAP_ZOOM) / 2) * 2
+  // The canvas' own zoom, measured off the rounded sizes rather than assumed, so the clip's
+  // own frames come back out framed exactly as they went in.
+  const full = Math.min(canW / preW, canH / preH)
+  steps.push(`pad=${canW}:${canH}:(ow-iw)/2:(oh-ih)/2:color=black`)
+  steps.push(`zoompan=z='${full.toFixed(5)}-${(full - 1).toFixed(5)}*${progress}'${move}`)
+  return steps
 }
 
 /** The push this clip gets, once 'default' and 'alternate' have been worked out. */
@@ -214,6 +255,11 @@ function buildCommand(plan, outFile) {
         : `tpad=stop_mode=clone:stop_duration=${gapAfter[i].toFixed(3)}`)
       if (gap.kind === 'fade') {
         picture.push(`fade=t=out:st=${length.toFixed(3)}:d=${gapAfter[i].toFixed(3)}`)
+      }
+      // A zoom break moves the held frame itself. It is a second pass over the finished
+      // picture, so it stacks with whatever push the clip already had.
+      if (gap.kind === 'zoomin' || gap.kind === 'zoomout') {
+        picture.push(...zoomBreak(gap.kind, length, gapAfter[i]))
       }
     }
 

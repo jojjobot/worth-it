@@ -71,7 +71,7 @@ export type MotionStyle = {
 }
 
 /** What happens in the little break between one clip and the next. */
-export type GapKind = 'none' | 'black' | 'freeze' | 'fade'
+export type GapKind = 'none' | 'black' | 'freeze' | 'fade' | 'zoomin' | 'zoomout'
 export type GapStyle = {
   kind: GapKind
   seconds: number        // how long the break lasts

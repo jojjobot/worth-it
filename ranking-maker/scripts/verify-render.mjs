@@ -149,6 +149,8 @@ await check('plain (as before)', base)
 await check('break: hold still', withPart({ gap: { kind: 'freeze', seconds: 0.4 } }))
 await check('break: go black', withPart({ gap: { kind: 'black', seconds: 0.4 } }))
 await check('break: fade through', withPart({ gap: { kind: 'fade', seconds: 0.5 } }))
+await check('break: zoom in', withPart({ gap: { kind: 'zoomin', seconds: 0.4 } }))
+await check('break: zoom out', withPart({ gap: { kind: 'zoomout', seconds: 0.4 } }))
 await check('break: very short', withPart({ gap: { kind: 'black', seconds: 0.05 } }))
 
 await check('push in', withPart({ motion: { mode: 'in', amount: 0.15 } }))
@@ -284,6 +286,46 @@ const duringBreak = await brightnessAt(held, 2.3)
 report(
   'held break holds the picture', duringBreak > BLACK && Math.abs(duringBreak - beforeBreak) < 0.5,
   `still showing the last frame at ${duringBreak.toFixed(1)} bright, not blacked out`,
+)
+
+// --- do the zoom breaks actually zoom, and the right way round? ---
+// The square is centred, so closing in on it makes the frame brighter and pulling back off
+// it makes the frame darker. That is the whole test - no need to look at the picture.
+const zoomedIn = await render({
+  title: `${PREFIX}break-zoomin`,
+  clips: squareClips,
+  overlays: squareClips.map(() => overlay),
+  style: withPart({ gap: { kind: 'zoomin', seconds: 0.6 } }),
+})
+made.push(zoomedIn)
+const beforeZoomIn = await brightnessAt(zoomedIn, 1.9)
+const insideZoomIn = await brightnessAt(zoomedIn, 2.5)
+report(
+  'zoom-in break closes in', insideZoomIn > beforeZoomIn + 1.5,
+  `frame went from ${beforeZoomIn.toFixed(1)} to ${insideZoomIn.toFixed(1)} bright across the break`,
+)
+
+const zoomedOut = await render({
+  title: `${PREFIX}break-zoomout`,
+  clips: squareClips,
+  overlays: squareClips.map(() => overlay),
+  style: withPart({ gap: { kind: 'zoomout', seconds: 0.6 } }),
+})
+made.push(zoomedOut)
+const beforeZoomOut = await brightnessAt(zoomedOut, 1.9)
+const insideZoomOut = await brightnessAt(zoomedOut, 2.5)
+report(
+  'zoom-out break pulls back',
+  insideZoomOut < beforeZoomOut - 1 && insideZoomOut > BLACK,
+  `frame went from ${beforeZoomOut.toFixed(1)} to ${insideZoomOut.toFixed(1)} bright, still a picture`,
+)
+
+// The first frame of a zoom break must match the clip that was just playing, or the break
+// would start with a jump instead of a move.
+const atCut = await brightnessAt(zoomedOut, 2.03)
+report(
+  'a zoom break starts still', Math.abs(atCut - beforeZoomOut) < 1,
+  `${beforeZoomOut.toFixed(1)} bright before the cut, ${atCut.toFixed(1)} just after it`,
 )
 
 // --- did the music and the cut sound reach the mix? ---

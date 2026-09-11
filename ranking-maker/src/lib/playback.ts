@@ -108,6 +108,25 @@ export function gapDim(kind: GapStyle['kind'], progress: number): number {
   return 0
 }
 
+/**
+ * How far the two zoom breaks travel: a fifth bigger, or the same amount smaller. One
+ * number here, read by the preview and copied by the render, so a zoom can never creep
+ * further on screen than it does in the MP4.
+ */
+export const GAP_ZOOM = 0.22
+
+/**
+ * How big the picture is during a break, 1 being untouched. 'zoomin' creeps into the held
+ * frame so the next clip cuts in off a push; 'zoomout' lets the held frame shrink away into
+ * black. Both move the PICTURE only - the title and the side list never move.
+ */
+export function gapScale(kind: GapStyle['kind'], progress: number): number {
+  const p = Math.max(0, Math.min(1, progress))
+  if (kind === 'zoomin') return 1 + GAP_ZOOM * p
+  if (kind === 'zoomout') return 1 - (GAP_ZOOM / (1 + GAP_ZOOM)) * p
+  return 1
+}
+
 /** The push this clip gets, once 'default' and 'alternate' have been worked out. */
 export function motionFor(clip: Clip | undefined, index: number, motion: MotionStyle | undefined): MotionMode {
   const own = clip?.motion

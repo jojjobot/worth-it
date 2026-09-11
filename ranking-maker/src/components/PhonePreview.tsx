@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { clipUrl, musicUrl, sfxUrl } from '../lib/api'
 import { clock } from '../lib/format'
 import { CANVAS_H, CANVAS_W, drawOverlay } from '../lib/overlay'
-import { gapDim, locate, motionFor, motionScale } from '../lib/playback'
+import { gapDim, gapScale, locate, motionFor, motionScale } from '../lib/playback'
 import { useProject } from '../state/ProjectContext'
 
 /** What the preview is doing right now. */
@@ -229,9 +229,14 @@ export function PhonePreview() {
         const progress = timeline.lengths[where.index]
           ? where.into / timeline.lengths[where.index]
           : 0
-        const scale = phase.current === 'tail' && ending?.mode === 'loop'
+        // A zoom break rides ON TOP of whatever push the clip already had, exactly as the
+        // render does it - the break's zoom is a second stage over the finished picture.
+        const breakZoom = where.inGap && phase.current === 'gap' && gap
+          ? gapScale(gap.kind, where.gapProgress)
+          : 1
+        const scale = (phase.current === 'tail' && ending?.mode === 'loop'
           ? 1
-          : motionScale(mode, style?.motion.amount ?? 0, progress)
+          : motionScale(mode, style?.motion.amount ?? 0, progress)) * breakZoom
         video.style.transform = scale === 1 ? '' : `scale(${scale.toFixed(4)})`
       }
 
