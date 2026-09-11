@@ -33,7 +33,7 @@ const FADE_IN_MAX = 0.35
  *  which is what the preview moves by - change one and you must change the other. */
 const GAP_ZOOM = 0.22
 /** The whip a zoom-OUT break is, copied from ZOOM_OUT in src/lib/playback.ts. */
-const ZOOM_OUT = { travel: 0.42, from: 0.32, settle: 0.3, blur: 7 }
+const ZOOM_OUT = { push: 0.8, from: 0.5, settle: 0.3, blur: 8 }
 /** How many steps the smear is ramped in. Commands cost nothing; this is only smoothness. */
 const BLUR_STEPS = 8
 
@@ -112,24 +112,21 @@ function zoomBreak(kind, clipSeconds, gapSeconds) {
     ]
   }
 
-  // Zooming OUT only ever makes the picture smaller, so there is nothing to gain from
-  // scaling up first. Pad onto a black canvas exactly big enough to hold the whole travel
-  // and sit at that canvas' own zoom, which hands the clip's own frames back untouched.
-  const canW = Math.round(WIDTH / (1 - ZOOM_OUT.travel) / 2) * 2
-  const canH = Math.round(HEIGHT / (1 - ZOOM_OUT.travel) / 2) * 2
-  const full = Math.min(canW / WIDTH, canH / HEIGHT)
+  // The whip. No scaling up first, ON PURPOSE: magnifying the frame itself is what makes the
+  // picture go soft as it rushes outward, which is the look. It never zooms below 1, so the
+  // picture always fills the frame - a zoom-out break must never show black down the sides.
   return [
-    `pad=${canW}:${canH}:(ow-iw)/2:(oh-ih)/2:color=black`,
     // Squared, so the break opens on the very frame it cut from and is travelling at its
     // fastest by the time the next clip lands - which is what hides the join.
-    `zoompan=z='${full.toFixed(5)}*(1-${ZOOM_OUT.travel.toFixed(4)}*pow(${progress},2))'${move}`,
+    `zoompan=z='1+${ZOOM_OUT.push.toFixed(4)}*pow(${progress},2)'${move}`,
   ]
 }
 
 /**
- * The movement a clip is still carrying from a zoom-out break before it: it opens big and
- * eases down, so the cut reads as one move rather than two. No scaling up first here either
- * - once it has settled the zoom is 1, and the rest of the clip passes through untouched.
+ * The movement a clip is still carrying from a zoom-out break before it: it opens wide and
+ * swooshes back out to normal. No scaling up first here either - the softness at the top of
+ * the move is wanted, and once it has settled the zoom is 1, so the rest of the clip passes
+ * through untouched.
  */
 function zoomSettle(clipSeconds) {
   const frames = Math.max(1, Math.round(settleSeconds(clipSeconds) * FPS))

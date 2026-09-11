@@ -187,11 +187,14 @@ await check('everything at once', {
 console.log('')
 console.log('Now checking that what is in the file is what was asked for...')
 
-/** How bright one frame is, 0 (black) to 255 (white). */
-async function brightnessAt(file, at) {
+/** How bright one frame is, 0 (black) to 255 (white). Pass a `crop=w:h:x:y` to ask about
+ *  one part of it - a corner is how you tell a picture that fills the frame from one that
+ *  has shrunk and left black behind. */
+async function brightnessAt(file, at, crop) {
   const { stderr } = await run(ffmpegPath, [
     '-hide_banner', '-v', 'info', '-ss', String(at), '-i', file,
-    '-frames:v', '1', '-vf', 'signalstats,metadata=print', '-f', 'null', '-',
+    '-frames:v', '1', '-vf', `${crop ? `${crop},` : ''}signalstats,metadata=print`,
+    '-f', 'null', '-',
   ], { windowsHide: true }).catch((e) => e)
   const match = /lavfi\.signalstats\.YAVG=([\d.]+)/.exec(String(stderr || ''))
   return match ? Number(match[1]) : NaN
@@ -329,9 +332,8 @@ made.push(zoomedOut)
 const beforeZoomOut = await brightnessAt(zoomedOut, 1.9)
 const insideZoomOut = await brightnessAt(zoomedOut, 2.5)
 report(
-  'zoom-out break pulls back',
-  insideZoomOut < beforeZoomOut - 1 && insideZoomOut > BLACK,
-  `frame went from ${beforeZoomOut.toFixed(1)} to ${insideZoomOut.toFixed(1)} bright, still a picture`,
+  'zoom-out break rushes out', insideZoomOut > beforeZoomOut + 1.5,
+  `frame went from ${beforeZoomOut.toFixed(1)} to ${insideZoomOut.toFixed(1)} bright as it magnified`,
 )
 
 // The first frame of a zoom break must match the clip that was just playing, or the break
@@ -357,6 +359,14 @@ const whipped = await render({
   style: withPart({ gap: { kind: 'zoomout', seconds: 0.6 } }),
 })
 made.push(whipped)
+// The whole point of the rework: it magnifies rather than shrinking, so a corner of the
+// frame is still showing picture all the way through the break - never black.
+const cornerMidBreak = await brightnessAt(whipped, 2.0, 'crop=120:120:0:0')
+report(
+  'the picture still fills the frame', cornerMidBreak > BLACK + 20,
+  `the corner is ${cornerMidBreak.toFixed(1)} bright mid-break, not black bars`,
+)
+
 const opening = await brightnessAt(whipped, 2.13)   // just after the cut at 2.10
 const settledDown = await brightnessAt(whipped, 2.9)
 report(

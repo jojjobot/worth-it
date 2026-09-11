@@ -112,22 +112,26 @@ export function gapDim(kind: GapStyle['kind'], progress: number): number {
 export const GAP_ZOOM = 0.22
 
 /**
- * The zoom-OUT break is a whip, not a creep - the kind of thing a phone editor puts on a
- * cut. The held frame races away from you, the cut lands at the fastest moment where the
- * eye cannot follow it, and the next clip picks the same movement up and settles out of it.
- * The smear is what sells it: without the blur the move just looks like a mistake.
+ * The zoom-OUT break is the whip a phone editor puts on a cut. The picture rushes OUTWARD
+ * past the edges of the frame, going soft as it is magnified past what the clip really
+ * holds; the cut lands at the fastest moment, where the eye cannot follow it; and the next
+ * clip opens wide and swooshes back out to normal.
+ *
+ * It never goes below 1, so the picture always FILLS the frame - there is never black down
+ * the sides. The softness is the point rather than a fault: it is a real magnification, done
+ * deliberately without scaling up first, and the smear on top is what sells the speed.
  *
  * These numbers ARE the move. server/render.js copies them, so change both together.
  */
 export const ZOOM_OUT = {
-  /** How much smaller the held frame has got by the cut. */
-  travel: 0.42,
-  /** How much bigger the next clip opens, before it settles back to normal. */
-  from: 0.32,
-  /** How long the next clip takes to settle. */
+  /** How far the break has rushed into the held frame by the cut. */
+  push: 0.8,
+  /** How wide the next clip opens, before it swooshes back out to normal. */
+  from: 0.5,
+  /** How long the next clip takes to swoosh back out. */
   settle: 0.3,
   /** The most smear, at the fastest moment, in pixels of a 1080-wide frame. */
-  blur: 7,
+  blur: 8,
 }
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n))
@@ -139,22 +143,22 @@ export function settleSeconds(clipLength: number): number {
 
 /**
  * How big the picture is during a break, 1 being untouched. 'zoomin' creeps into the held
- * frame so the next clip cuts in off a push; 'zoomout' accelerates it away into black. Both
- * move the PICTURE only - the title and the side list never move.
+ * frame so the next clip cuts in off a push; 'zoomout' rushes it outward past the edges.
+ * Both move the PICTURE only - the title and the side list never move.
  */
 export function gapScale(kind: GapStyle['kind'], progress: number): number {
   const p = clamp01(progress)
   if (kind === 'zoomin') return 1 + GAP_ZOOM * p
   // Squared, so the break opens on exactly the frame it cut from and is travelling at its
   // fastest by the time the next clip lands.
-  if (kind === 'zoomout') return 1 - ZOOM_OUT.travel * p * p
+  if (kind === 'zoomout') return 1 + ZOOM_OUT.push * p * p
   return 1
 }
 
 /**
  * The movement a clip is still carrying from the break BEFORE it. A zoom-out break hands
- * the next clip over mid-flight, so it opens big and eases down - which is what makes the
- * cut read as one move rather than two. `progress` runs 0 to 1 across the settle.
+ * the next clip over mid-flight, so it opens wide and swooshes back out to normal - which is
+ * the half of the move people actually watch. `progress` runs 0 to 1 across the settle.
  */
 export function settleScale(kind: GapStyle['kind'], progress: number): number {
   if (kind !== 'zoomout') return 1

@@ -7,7 +7,7 @@ const BREAKS: { kind: GapKind; label: string; note: string }[] = [
   { kind: 'black', label: 'Go black', note: 'The picture drops to black. Your title and list stay on top.' },
   { kind: 'fade', label: 'Fade through black', note: 'The picture sinks to black and the next clip comes up out of it.' },
   { kind: 'zoomin', label: 'Zoom in', note: 'The last frame holds and creeps closer, so the next clip cuts in off a push.' },
-  { kind: 'zoomout', label: 'Zoom out', note: 'The whip off a phone edit - the picture races away, smears through the cut, and the next clip lands big and settles.' },
+  { kind: 'zoomout', label: 'Zoom out', note: 'The phone-edit whip - the picture rushes outward and goes soft, then the next clip opens wide and swooshes back to normal.' },
 ]
 
 /** How the clips move, how they join, and how the video finishes. */
