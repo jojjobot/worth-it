@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useProject } from './state/ProjectContext'
 import { DropZone } from './components/DropZone'
+import { TakeApart } from './components/TakeApart'
 import { ClipCard } from './components/ClipCard'
 import { OrderList } from './components/OrderList'
 import { TitleEditor } from './components/TitleEditor'
@@ -33,6 +34,9 @@ const BUILT: Record<StepId, boolean> = {
 export function App() {
   const { ready, health, clips } = useProject()
   const [step, setStep] = useState<StepId>('clips')
+  // Taking a finished video apart is a job of its own, so it gets the whole work area
+  // rather than being squeezed onto the clip list.
+  const [apart, setApart] = useState(false)
 
   if (!ready) {
     return <div className="coming">Starting up...</div>
@@ -75,9 +79,20 @@ export function App() {
           {step === 'sound' && <SoundPanel />}
           {step === 'export' && <ExportPanel />}
 
-          {step === 'clips' && (
+          {step === 'clips' && (apart ? (
+            <TakeApart onClose={() => setApart(false)} />
+          ) : (
             <>
               <DropZone />
+              <div className="apart-offer">
+                <div>
+                  <strong>Got a finished ranking video?</strong>
+                  <p className="hint" style={{ margin: '2px 0 0' }}>
+                    Take the clips back out of it - writing cut away, one file per clip.
+                  </p>
+                </div>
+                <button className="btn" onClick={() => setApart(true)}>Take it apart</button>
+              </div>
               {clips.length > 0 && (
                 <div className="clips">
                   {clips.map((clip, i) => (
@@ -86,7 +101,7 @@ export function App() {
                 </div>
               )}
             </>
-          )}
+          ))}
         </div>
 
         <aside className="side">

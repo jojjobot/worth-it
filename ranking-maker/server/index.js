@@ -8,7 +8,7 @@ import { existsSync, statSync, unlinkSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 
 import { findFfmpeg, installHelp } from './ffmpeg.js'
-import { MEDIA_DIR, THUMB_DIR, MUSIC_DIR, OUTPUT_DIR, ensureFolders } from './paths.js'
+import { MEDIA_DIR, THUMB_DIR, MUSIC_DIR, APART_DIR, OUTPUT_DIR, ensureFolders } from './paths.js'
 import { inspect, makeThumbnail } from './probe.js'
 import {
   loadStyle, saveStyle, loadProject, saveProject, DEFAULT_STYLE,
@@ -18,6 +18,7 @@ import { friendly } from './errors.js'
 import { startRender } from './render.js'
 import { convertToH264 } from './convert.js'
 import { findBand } from './subtitles.js'
+import { lookThrough, cutUp, adopt } from './takeapart.js'
 import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
@@ -112,6 +113,89 @@ app.post('/api/clips/:id/subtitles', async (req, res, next) => {
 
 // Serving the clip itself, so the preview can play and scrub it.
 app.use('/api/media', express.static(MEDIA_DIR, { acceptRanges: true, maxAge: 0 }))
+
+// --- taking a finished video apart --------------------------------------------
+// Drop in a ranking video somebody already made and get the clips back out of it: the app
+// works out which part of the screen is picture rather than painted-on writing, finds every
+// cut, and saves each piece as its own file.
+const uploadApart = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, APART_DIR),
+    filename: (_req, file, cb) => cb(null, `${randomUUID()}${path.extname(file.originalname).toLowerCase()}`),
+  }),
+  limits: { fileSize: 4 * 1024 * 1024 * 1024 },
+})
+
+app.post('/api/apart', uploadApart.single('file'), (req, res) => {
+  if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+  if (!req.file) return res.status(400).json(friendly('NOT_A_VIDEO_FILE'))
+  if (!ALLOWED.has(path.extname(req.file.filename).toLowerCase())) {
+    try { unlinkSync(req.file.path) } catch { /* already gone */ }
+    return res.status(400).json(friendly('UNSUPPORTED_TYPE'))
+  }
+
+  // Looking through a whole video takes a while, so it runs as a job with a progress bar.
+  const id = createJob()
+  lookThrough(req.file.path, (percent) => updateJob(id, { percent }))
+    .then((result) => updateJob(id, { status: 'done', percent: 100, result }))
+    .catch((err) => updateJob(id, { status: 'failed', message: friendly(err).message }))
+    .finally(forgetOldJobs)
+
+  res.json({ file: req.file.filename, name: req.file.originalname, job: id })
+})
+
+app.post('/api/apart/cut', (req, res) => {
+  if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+  const id = createJob()
+  try {
+    const { promise, cancel } = cutUp(req.body ?? {}, (percent) => updateJob(id, { percent }))
+    setCancel(id, cancel)
+    promise
+      .then((result) => updateJob(id, { status: 'done', percent: 100, result }))
+      .catch((err) => updateJob(id, {
+        status: err.message === 'CANCELLED' ? 'cancelled' : 'failed',
+        message: err.message === 'CANCELLED' ? 'You stopped it.' : friendly(err).message,
+      }))
+      .finally(forgetOldJobs)
+    res.json({ job: id })
+  } catch (err) {
+    updateJob(id, { status: 'failed', message: friendly(err).message })
+    res.status(400).json({ job: id, ...friendly(err) })
+  }
+})
+
+// Put the clips that were just cut out into the video being made.
+app.post('/api/apart/add', async (req, res, next) => {
+  try {
+    const room = Math.max(0, Math.min(10, Number(req.body?.room ?? 10)))
+    res.json(await adopt(Array.isArray(req.body?.clips) ? req.body.clips : [], room))
+  } catch (err) {
+    res.status(400).json(friendly(err))
+  }
+})
+
+// The dropped-in video is only needed while it is being taken apart.
+app.delete('/api/apart/:file', (req, res) => {
+  const base = path.basename(String(req.params.file))
+  for (const name of [base, `${path.basename(base, path.extname(base))}-ghost.png`]) {
+    const file = path.join(APART_DIR, name)
+    if (existsSync(file)) { try { unlinkSync(file) } catch { /* in use, leave it */ } }
+  }
+  res.json({ ok: true })
+})
+
+// How a long-running job is getting on. Used by both looking through and cutting up.
+app.get('/api/job/:id', (req, res) => {
+  const job = getJob(req.params.id)
+  if (!job) return res.status(404).json(friendly('NO_JOB'))
+  res.json({
+    id: job.id,
+    status: job.status,
+    percent: job.percent,
+    result: job.result ?? null,
+    message: job.message,
+  })
+})
 
 // --- the background track -----------------------------------------------------
 const uploadMusic = multer({

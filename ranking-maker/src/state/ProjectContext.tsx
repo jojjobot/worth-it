@@ -105,6 +105,8 @@ type Ctx = {
   addFiles: (files: File[]) => Promise<void>
   uploading: number | null
   removeClip: (id: string) => void
+  /** Take on clips the engine has already imported - the ones cut out of a finished video. */
+  takeClips: (added: Clip[]) => void
   updateClip: (id: string, patch: Partial<Clip>) => void
   reorder: (from: number, to: number) => void
   shuffle: () => void
@@ -269,6 +271,19 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setUploading(null)
     }
   }, [clips.length])
+
+  // Clips cut out of a finished video are already in the media folder, so they only have to
+  // be taken into the list - the same tidying up as a dropped-in file gets.
+  const takeClips = useCallback((added: Clip[]) => {
+    setClips((prev) => {
+      const room = Math.max(0, 10 - prev.length)
+      const next = [
+        ...prev,
+        ...added.slice(0, room).map((c) => ({ ...c, caption: '', label: labelFrom(c.name), rank: null })),
+      ]
+      return next.map((c, i) => ({ ...c, rank: c.rank ?? next.length - i }))
+    })
+  }, [])
 
   const removeClip = useCallback((id: string) => {
     setClips((prev) => prev.filter((c) => c.id !== id))
@@ -474,7 +489,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     ready, health, problem, setProblem,
     clips, title, titleColors, subtitle, strapline, music, rankMode, style,
-    addFiles, uploading, removeClip, updateClip, reorder, shuffle, mixUpOrder, setRank,
+    addFiles, uploading, removeClip, takeClips, updateClip, reorder, shuffle, mixUpOrder, setRank,
     unshowable, markUnshowable, convertClip, converting,
     setTitle, setTitleColors, paintWords, setSubtitle, setStrapline, setRankMode, updateStyle,
     addMusic, removeMusic, loadingMusic,

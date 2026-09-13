@@ -23,7 +23,7 @@ To play any game: open the `.html` file directly in a browser.
 | `shooter_game.html` | 2D side-scrolling Canvas shooter (800×450px). Player: cyan. 3 enemy types. Physics with gravity, 6 platforms, particle effects. Game states: start → playing → gameover. |
 | `hoops/index.html` | 3D basketball quick match (Three.js, NBA-2K-style). 3v3 full court; you control one MyPlayer. Timing-based shot meter, dunking, AI teammates/opponents, 3:00 + 24s shot clock. Block-primitive models. |
 | `fortnite-org-sim/` | **Exception to the single-file rule** — a React + Vite + TypeScript + Tailwind app (esports org management **DUOS** sim). Run with `START.bat` or `npm start`. See its own README.md / TUNING.md / MATCH-SIM.md. |
-| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — music bed, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, and a per-clip patch over burned-in subtitles. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
+| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — music bed, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, and taking a finished video APART into the clips it was made from. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
 
@@ -238,6 +238,19 @@ errors, no jargon on screen.
   brighter, or darker, than what is on BOTH sides of them — which catches unoutlined text
   and ignores the edge of a tree; a row must also leave both side margins alone; the bar is
   set from the clip's own busyness; and it returns null rather than guessing.
+- **Taking a finished video APART** (`server/takeapart.js` + `src/lib/takeapart.ts`,
+  `TakeApart.tsx` off the Clips step) gives back the clips a downloaded ranking Short was
+  made from. Two answers: WHICH PART OF THE SCREEN IS PICTURE — overlays do not move, so
+  each cell of a 27x48 grid is scored for change across 48 sampled frames plus letter-stroke
+  density, both relative to that video, and the biggest all-clean rectangle is the crop (a
+  full-width alternative is offered too) — and WHERE THE CUTS ARE. **The two ffmpeg
+  measurements must run in SEPARATE `split` BRANCHES**: with blackdetect/freezedetect in the
+  same chain, a cut scoring 0.29 comes out at 0.02 and vanishes. Every candidate + score goes
+  to the page so the sensitivity slider re-decides instantly. Black/frozen break frames are
+  trimmed off a piece ONLY when it begins or ends inside one (slow footage holds still all
+  the time). **Scene detection is about movement, not colour** — two flat colours cut
+  together score zero, which is why `verify:takeapart` uses a panning test pattern.
+  `npm run verify:takeapart` builds a finished video of known clips and takes it apart again.
 - Every failure is mapped to a sentence in `server/errors.js`. A raw ffmpeg/ffprobe
   error must never reach the screen.
 - `npm run verify:render` renders every combination the page can ask for against throwaway

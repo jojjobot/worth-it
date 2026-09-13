@@ -110,6 +110,27 @@ of it:
 The band is measured on the finished upright frame, which is the frame you are dragging it
 over, so what you cover is exactly what goes. The preview on the right shows the result.
 
+*Take it apart* is the other way to get clips: drop in a **finished ranking video** and the
+app hands you back the clips it was made from, one file each, with the writing cut off them.
+It looks through the video and works out two things for you:
+
+- **Which part of the screen is picture.** The title band, the list down the side and the
+  caption are painted on top, and the give-away is that they never move while the clips
+  change underneath. You get a box over the part that is only ever picture — drag its edges
+  if you disagree, or press *Keep the full width* to keep more and deal with the leftovers
+  afterwards. The little picture behind the box is the whole video averaged into one frame,
+  so anything painted on shows up sharp against a blur of everything that moved.
+- **Where the cuts are.** Every clip is listed with its length and a *Watch* button. If two
+  clips were not split apart, slide *Split at* towards "every change"; if one clip got split
+  in half, slide it towards "big cuts only". Nothing is looked through twice — it answers as
+  you drag.
+
+Then *Cut out the clips* saves them into a folder of their own, and *Add them to my video*
+drops them straight into the one you are making. Two things it cannot do: the music that was
+playing over the finished video comes with the clips, and anything that was painted **over**
+the picture is gone for good — cutting it off is the only honest answer, which is why you
+can see exactly what is being kept.
+
 **2. Order** — Drag the rows around, or use the ↑ ↓ buttons. *Shuffle the order* mixes
 them up for you.
 
@@ -294,7 +315,7 @@ thing that ends up in the MP4.
 
 | Folder | What is in it |
 |---|---|
-| `output` | Your finished videos. |
+| `output` | Your finished videos, and the clips taken out of any video you took apart. |
 | `media` | Copies of the clips you imported, and any music you added. Safe to empty when you're done with a video. |
 | `data` | Your saved style settings, your saved looks, and the video you are working on. |
 
@@ -352,6 +373,31 @@ your clips and captions are saved.
   very end. The preview reproduces all three: a CSS transform for the cut, and a
   `backdrop-filter` band for the blur — a browser has no box blur, so that one is a close
   cousin rather than the identical filter, but the writing is unreadable in both.
+- **Taking a finished video apart is `server/takeapart.js`**, with the piece-building in
+  `src/lib/takeapart.ts`. Two measurements, and they must run in SEPARATE BRANCHES of one
+  decode (`split=2`): `blackdetect`/`freezedetect` sit between the frames and `select`'s
+  scene score, and a cut that scores 0.29 on its own comes out at 0.02 through them — a real
+  cut simply vanishes. The engine returns EVERY candidate with its score, so the sensitivity
+  slider re-decides on the page without looking through the video again.
+- The overlay is found by how little it MOVES. Each cell of a 27x48 grid is scored for how
+  much it changes across 48 sampled frames and for how thick it is with letter strokes, both
+  measured against what is usual for that video; then the biggest rectangle of clean cells is
+  the suggested crop (largest-rectangle-under-a-histogram, one row at a time). A second
+  suggestion keeps the full width and takes off only the bands top and bottom, which keeps
+  far more picture at the price of leaving a side list on.
+- A break between clips leaves black or frozen frames on the join, and those are trimmed off
+  each piece — but only when the piece really does BEGIN or END inside one. Slow footage
+  holds still for a moment all the time; an earlier rule that trimmed any still stretch near
+  a join ate 1.4 seconds out of a real clip.
+- Scene detection compares how much of the picture stopped matching, **not what colour it
+  is**: two flat colours cut together score zero. That is why the test fixtures in
+  `verify:takeapart` are a panning test pattern rather than plain colour washes, and why a
+  video of very similar clips may need the slider.
+- `npm run verify:takeapart` builds a finished video out of four clips of known colour and
+  known length, with a title band and a side list painted over them, then takes it apart
+  again and checks the crop clears the band, that every clip is found, that the break is left
+  out, and that each finished file is the right piece — by its colour. Run it after touching
+  `server/takeapart.js`.
 - `findBand()` in the same file is the *Find the writing for me* button. It samples 12 frames
   as small grey pictures and scores each ROW by how much of it is **thin stroke** — pixels
   brighter than what is on *both* sides of them, or darker than both. A tree against the sky

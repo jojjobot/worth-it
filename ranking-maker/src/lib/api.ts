@@ -51,6 +51,53 @@ export const api = {
       body: JSON.stringify({ file, from, to }),
     }).then(json<{ band: { y: number; height: number } | null }>),
 
+  /** Drop a finished video in to be taken apart. Comes back with a job to watch. */
+  takeApart: (file: File, onProgress?: (pct: number) => void) =>
+    new Promise<{ file: string; name: string; job: string }>((resolve, reject) => {
+      const form = new FormData()
+      form.append('file', file)
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', '/api/apart')
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100))
+      }
+      xhr.onload = () => {
+        try {
+          const body = JSON.parse(xhr.responseText)
+          if (xhr.status >= 400) reject(new Error(body?.message || 'That video could not be opened.'))
+          else resolve(body)
+        } catch {
+          reject(new Error('That video could not be opened. Try the MP4 you downloaded.'))
+        }
+      }
+      xhr.onerror = () => reject(new Error('The app lost contact with its own engine. Close the window and start it again.'))
+      xhr.send(form)
+    }),
+
+  /** How a long job is getting on. Used by looking through and by cutting up. */
+  job: <T>(id: string) =>
+    fetch(`/api/job/${id}`).then(json<{
+      id: string
+      status: 'working' | 'done' | 'failed' | 'cancelled'
+      percent: number
+      result: T | null
+      message: string | null
+    }>),
+
+  cutApart: (body: unknown) =>
+    fetch('/api/apart/cut', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }).then(json<{ job: string }>),
+
+  /** Put the clips that came out of a video into the one being made. */
+  addApart: (clips: { file: string; name: string }[], room: number) =>
+    fetch('/api/apart/add', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clips, room }),
+    }).then(json<Clip[]>),
+
+  dropApart: (file: string) =>
+    fetch(`/api/apart/${encodeURIComponent(file)}`, { method: 'DELETE' }).then(json),
+
   getStyle: () => fetch('/api/style').then(json<Style>),
   putStyle: (style: Style) =>
     fetch('/api/style', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(style) }),
@@ -95,6 +142,8 @@ export const api = {
 }
 
 export const clipUrl = (clip: { file: string }) => `/api/media/${encodeURIComponent(clip.file)}`
+/** The video dropped in to be taken apart, and the ghost picture made of it. */
+export const apartUrl = (file: string) => `/api/media/apart/${encodeURIComponent(file)}`
 export const thumbUrl = (clip: { id: string }) => `/api/media/thumbs/${encodeURIComponent(clip.id)}.jpg`
 export const musicUrl = (track: { file: string }) => `/api/media/music/${encodeURIComponent(track.file)}`
 /** The engine makes this sound file, and the export uses the very same one. */
