@@ -14,6 +14,23 @@ export type Clip = {
   rank: number | null   // only used when numbers are stuck to clips
   /** Slow push for this one clip. 'default' follows the whole-video setting. */
   motion?: MotionMode | 'default'
+  /** How burned-in subtitles on this clip are hidden. Missing = there are none. */
+  subs?: SubCover | null
+}
+
+/**
+ * How writing that is burned into somebody else's clip gets hidden.
+ * 'cut' throws that end of the picture away and fills the frame again, 'blur' smears the
+ * band until nothing can be read, 'block' lays a solid bar over it.
+ */
+export type SubMode = 'cut' | 'blur' | 'block'
+export type SubCover = {
+  mode: SubMode
+  /** The band, measured on the FINISHED 9:16 frame. 0 = top of the video, 1 = bottom. */
+  y: number
+  height: number
+  /** The bar's colour. Only used by 'block'. */
+  color: string
 }
 
 export type TextStyle = {

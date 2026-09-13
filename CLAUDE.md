@@ -23,7 +23,7 @@ To play any game: open the `.html` file directly in a browser.
 | `shooter_game.html` | 2D side-scrolling Canvas shooter (800×450px). Player: cyan. 3 enemy types. Physics with gravity, 6 platforms, particle effects. Game states: start → playing → gameover. |
 | `hoops/index.html` | 3D basketball quick match (Three.js, NBA-2K-style). 3v3 full court; you control one MyPlayer. Timing-based shot meter, dunking, AI teammates/opponents, 3:00 + 24s shot clock. Block-primitive models. |
 | `fortnite-org-sim/` | **Exception to the single-file rule** — a React + Vite + TypeScript + Tailwind app (esports org management **DUOS** sim). Run with `START.bat` or `npm start`. See its own README.md / TUNING.md / MATCH-SIM.md. |
-| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — music bed, cut stingers, per-word title colours, push-in, breaks between clips, saved looks. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
+| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — music bed, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, and a per-clip patch over burned-in subtitles. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
 
@@ -226,6 +226,18 @@ errors, no jargon on screen.
 - **Saved looks** (`data/templates.json`) hold every setting plus the wording, never the
   clips. `loadTemplates` runs each through `withDefaults`, so an old look does not blank
   out settings added since.
+- **Writing burned into somebody else's clip** is hidden per clip (`Clip.subs`): `blur`
+  (split → crop → boxblur power 2 → overlay back), `cut` (crop that end off, then re-fill
+  the frame) or `block` (`drawbox=t=fill`). The band is in shares of the FINISHED
+  1080x1920 frame, so the patch goes on AFTER framing and BEFORE the push — that is what
+  makes it travel with the writing instead of sliding off it, and what lets the preview
+  match by putting the picture and the patch in one moving `.stage`. The sums live in
+  `server/subtitles.js` AND `src/lib/subtitles.ts` — change both. A loop-back ending
+  re-renders clip 0, so it must get the same patch. `findBand()` (the "Find the writing for
+  me" button, `POST /api/clips/:id/subtitles`) scores rows by THIN STROKE — pixels
+  brighter, or darker, than what is on BOTH sides of them — which catches unoutlined text
+  and ignores the edge of a tree; a row must also leave both side margins alone; the bar is
+  set from the clip's own busyness; and it returns null rather than guessing.
 - Every failure is mapped to a sentence in `server/errors.js`. A raw ffmpeg/ffprobe
   error must never reach the screen.
 - `npm run verify:render` renders every combination the page can ask for against throwaway

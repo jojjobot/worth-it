@@ -76,6 +76,8 @@ export function ExportPanel() {
           trimEnd: c.trimEnd,
           hasAudio: c.hasAudio,
           motion: c.motion ?? 'default',
+          // The patch over burned-in subtitles, if this clip came with any.
+          subs: c.subs ?? null,
         })),
         overlays: clips.map((_, i) => overlayFor(i)),
         opener: openerPicture(),

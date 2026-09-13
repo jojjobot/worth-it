@@ -6,6 +6,7 @@ import {
   gapBlur, gapDim, gapScale, locate, motionFor, motionScale, openerSeconds,
   settleBlur, settleScale, settleSeconds,
 } from '../lib/playback'
+import { cutTransform, planCover, previewBlurPx } from '../lib/subtitles'
 import { useProject } from '../state/ProjectContext'
 
 /** What the preview is doing right now. */
@@ -22,6 +23,9 @@ export function PhonePreview() {
   const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
     rankOf, railEntries, jumpRequest, unshowable, markUnshowable, convertClip, converting } = useProject()
   const videoRef = useRef<HTMLVideoElement>(null)
+  // The picture and the patch over any burned-in subtitles move together, so the push and
+  // the break's smear are put on the pair of them rather than on the video alone.
+  const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const musicRef = useRef<HTMLAudioElement>(null)
   const pendingSeek = useRef<number | null>(null)
@@ -31,6 +35,9 @@ export function PhonePreview() {
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)     // where we are in the whole video
   const [muted, setMuted] = useState(false)
+  // How wide the picture is actually being shown, so a smear written in 1080-wide pixels
+  // can be brought down to that size.
+  const [frameWidth, setFrameWidth] = useState(CANVAS_W)
 
   // Things the drawing loop reads every frame, kept out of React so a moving picture
   // never costs a re-render.
@@ -42,9 +49,22 @@ export function PhonePreview() {
 
   const safeIndex = Math.min(index, Math.max(0, clips.length - 1))
   const clip = clips[safeIndex]
+  // Whatever this clip is doing about writing burned into it.
+  const coverPlan = planCover(clip?.subs)
+  const previewBlur = previewBlurPx(coverPlan, frameWidth)
   const sound = style?.sound
   const gap = style?.gap
   const ending = style?.ending
+
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(([entry]) => {
+      setFrameWidth(entry.contentRect.width || CANVAS_W)
+    })
+    watch.observe(stage)
+    return () => watch.disconnect()
+  }, [clips.length])
 
   // If clips are added, removed or reordered, don't point at a clip that has gone.
   useEffect(() => {
@@ -238,7 +258,8 @@ export function PhonePreview() {
         && time < openerSeconds(opener, timeline.lengths[0] ?? 0)
       openerNow.current = showOpener
 
-      if (video && where && clip) {
+      const stage = stageRef.current
+      if (video && stage && where && clip) {
         const mode = motionFor(clips[where.index], where.index, style?.motion)
         const progress = timeline.lengths[where.index]
           ? where.into / timeline.lengths[where.index]
@@ -257,16 +278,16 @@ export function PhonePreview() {
         const scale = (phase.current === 'tail' && ending?.mode === 'loop'
           ? 1
           : motionScale(mode, style?.motion.amount ?? 0, progress)) * breakZoom * carried
-        video.style.transform = scale === 1 ? '' : `scale(${scale.toFixed(4)})`
+        stage.style.transform = scale === 1 ? '' : `scale(${scale.toFixed(4)})`
 
         // The smear that sells the whip. It is written in pixels of a 1080-wide frame, so
         // it has to come down to the size this preview is actually being shown at.
         const blur1080 = inBreak
           ? gapBlur(gap!.kind, where.gapProgress)
           : settling ? settleBlur(gap!.kind, settleAt) : 0
-        const shownWidth = video.clientWidth || CANVAS_W
+        const shownWidth = stage.clientWidth || CANVAS_W
         const blur = blur1080 * (shownWidth / CANVAS_W)
-        video.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : ''
+        stage.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : ''
       }
 
       // Redrawing 1080x1920 of text every frame would be wasteful, so it only happens
@@ -312,16 +333,34 @@ export function PhonePreview() {
     <div className="preview">
       <div className="phone">
         {clip ? (
-          <video
-            ref={videoRef}
-            src={clipUrl(clip)}
-            muted={muted}
-            playsInline
-            preload="auto"
-            onLoadedMetadata={onLoadedMetadata}
-            onLoadedData={onLoadedData}
-            onClick={togglePlay}
-          />
+          // The patch over burned-in subtitles lives INSIDE the moving part, exactly as the
+          // export puts it on the picture before any push - so it travels with the writing
+          // instead of sliding off it.
+          <div className="stage" ref={stageRef}>
+            <video
+              ref={videoRef}
+              src={clipUrl(clip)}
+              muted={muted}
+              playsInline
+              preload="auto"
+              onLoadedMetadata={onLoadedMetadata}
+              onLoadedData={onLoadedData}
+              onClick={togglePlay}
+              style={{ transform: coverPlan ? cutTransform(coverPlan) : undefined }}
+            />
+            {coverPlan && coverPlan.mode !== 'cut' && (
+              <div
+                className={`subs-patch ${coverPlan.mode}`}
+                style={{
+                  top: `${(coverPlan.top * 100).toFixed(3)}%`,
+                  height: `${((coverPlan.bottom - coverPlan.top) * 100).toFixed(3)}%`,
+                  ...(coverPlan.mode === 'block'
+                    ? { background: coverPlan.color }
+                    : { backdropFilter: `blur(${previewBlur.toFixed(2)}px)` }),
+                }}
+              />
+            )}
+          </div>
         ) : (
           <div className="empty">
             Your video appears here once you add clips.

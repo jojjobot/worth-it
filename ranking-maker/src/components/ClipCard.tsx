@@ -1,6 +1,7 @@
 import { thumbUrl } from '../lib/api'
 import { clock, seconds } from '../lib/format'
 import { useProject } from '../state/ProjectContext'
+import { SubtitleCover } from './SubtitleCover'
 import { TrimSlider } from './TrimSlider'
 import type { Clip } from '../lib/types'
 
@@ -28,6 +29,7 @@ export function ClipCard({ clip, index }: { clip: Clip; index: number }) {
           {seconds(clip.duration)} long
         </div>
         <TrimSlider clip={clip} />
+        <SubtitleCover clip={clip} />
       </div>
 
       <div className="actions">

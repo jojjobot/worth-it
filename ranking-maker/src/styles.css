@@ -252,7 +252,54 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 
 /* The push into a clip is done to the picture only, so it grows from the middle and the
    frame it sits in never changes size. */
-.phone video { transform-origin: center center; will-change: transform; }
+.phone .stage, .phone video { transform-origin: center center; will-change: transform; }
+
+/* ---------- hiding writing burned into a clip ---------- */
+/* The picture and the patch over the writing sit in one moving part, so the push into a
+   clip and the smear on a break carry both - which is what the export does too. */
+.phone .stage { position: absolute; inset: 0; }
+.subs-patch { position: absolute; left: 0; right: 0; }
+@supports not (backdrop-filter: blur(2px)) {
+  .subs-patch.blur { background: #12161ccc; }
+}
+
+/* The band editor on a clip card. */
+.subs {
+  display: flex; gap: 16px; margin-top: 14px; padding-top: 14px;
+  border-top: 1px solid var(--line); align-items: flex-start;
+}
+.subs-off { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.subs-stage {
+  position: relative; width: 136px; flex: none; aspect-ratio: 9 / 16; overflow: hidden;
+  background: #000; border: 1px solid var(--line); border-radius: 10px;
+  cursor: crosshair; touch-action: none;
+}
+.subs-stage video, .subs-stage img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+}
+/* Everything a cut is going to take with it. */
+.subs-gone {
+  position: absolute; left: 0; right: 0; pointer-events: none;
+  background: repeating-linear-gradient(
+    135deg, #ff2e6355, #ff2e6355 6px, #ff2e6322 6px, #ff2e6322 12px);
+}
+.subs-band {
+  position: absolute; left: 0; right: 0; cursor: grab;
+  border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent);
+  box-shadow: inset 0 0 0 9999px #ffffff14; touch-action: none;
+}
+.subs-band.cut { box-shadow: none; }
+.subs-band .grab {
+  position: absolute; left: 0; right: 0; height: 16px;
+  cursor: ns-resize; background: var(--accent); opacity: 0.45;
+}
+.subs-band .grab.top { top: -8px; }
+.subs-band .grab.bottom { bottom: -8px; }
+.subs-controls { flex: 1; min-width: 0; }
+.subs-modes { display: flex; gap: 8px; flex-wrap: wrap; }
+.subs-modes .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.subs-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.subs-warn { color: var(--warn); font-size: 14px; margin: 8px 0 0; }
 
 /* What the one-press tune-up changed, and what is still down to you. */
 .did { margin: 14px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }

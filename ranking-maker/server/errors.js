@@ -10,6 +10,7 @@ const FRIENDLY = {
   CLIP_MISSING: 'One of your clips is no longer on the computer. Remove it from the list and add it again.',
   EMPTY_TRIM: 'One of your clips is trimmed down to nothing. Give every clip at least half a second.',
   RENDER_FAILED: 'Something went wrong while making the video. The most common cause is a damaged clip - try removing clips one at a time to find it.',
+  LOOK_FAILED: 'That clip could not be looked through for subtitles. Drag the band over the writing yourself - it works just the same.',
   NO_JOB: 'That video job has finished or was never started.',
   MUSIC_MISSING: 'Your background track is no longer on the computer. Choose it again in the Sound step, or turn the music off.',
   NO_MUSIC_FILE: 'Nothing was dropped in. Pick an MP3, M4A, WAV or OGG file.',

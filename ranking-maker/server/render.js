@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto'
 import { findFfmpeg } from './ffmpeg.js'
 import { MEDIA_DIR, MUSIC_DIR, OUTPUT_DIR, TMP_DIR, ensureFolders } from './paths.js'
 import { ensureSfx, isSfxName } from './sfx.js'
+import { coverGraph } from './subtitles.js'
 
 const WIDTH = 1080
 const HEIGHT = 1920
@@ -292,11 +293,31 @@ function buildCommand(plan, outFile) {
       `fps=${FPS}`,
     ]
 
-    if (push === 'none') {
+    // Burned-in subtitles are hidden BEFORE anything else moves the picture, on the frame
+    // exactly as it will be seen - which is the frame the band was dragged over. Any push
+    // then carries the patch along with the writing underneath it.
+    let source = `${i}:v`
+    const hiding = coverGraph(clip.subs, `fit${i}`, `clean${i}`, `s${i}`)
+    if (hiding) {
       picture.push(
         `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase`,
         `crop=${WIDTH}:${HEIGHT}`,
+        'setsar=1',
       )
+      steps.push(`[${source}]${picture.join(',')}[fit${i}]`)
+      steps.push(...hiding)
+      picture.length = 0
+      source = `clean${i}`
+    }
+
+    if (push === 'none') {
+      // Already framed if the writing was patched out - doing it twice costs a resample.
+      if (!hiding) {
+        picture.push(
+          `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase`,
+          `crop=${WIDTH}:${HEIGHT}`,
+        )
+      }
     } else {
       // Scale up first, then creep across the bigger picture and hand back a normal frame.
       const preW = Math.round(WIDTH * PRESCALE)
@@ -348,7 +369,7 @@ function buildCommand(plan, outFile) {
     }
     picture.push('format=yuv420p')
 
-    steps.push(`[${i}:v]${picture.join(',')}[base${i}]`)
+    steps.push(`[${source}]${picture.join(',')}[base${i}]`)
 
     // The opening mark goes on the first clip only, UNDER the writing - it marks the
     // picture, and a title is not something to put an arrow through. `enable` is what
@@ -389,11 +410,16 @@ function buildCommand(plan, outFile) {
     const first = clips[0]
     const from = Number(first.trimStart).toFixed(3)
     const to = (Number(first.trimStart) + loopBack).toFixed(3)
+    // The loop-back is the first clip again, so whatever was hidden on it the first time
+    // has to be hidden here too - or the writing would flash back at the very end.
+    const hidingLoop = coverGraph(first.subs, 'fitLoop', 'cleanLoop', 'sL')
     steps.push(
       `[${loopInput}:v]trim=start=${from}:end=${to},setpts=PTS-STARTPTS,fps=${FPS},` +
       `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase,` +
-      `crop=${WIDTH}:${HEIGHT},setsar=1,format=yuv420p[baseLoop]`,
+      `crop=${WIDTH}:${HEIGHT},setsar=1[fitLoop]`,
     )
+    if (hidingLoop) steps.push(...hidingLoop)
+    steps.push(`[${hidingLoop ? 'cleanLoop' : 'fitLoop'}]format=yuv420p[baseLoop]`)
     steps.push(`[baseLoop][${clips.length}:v]overlay=0:0:eof_action=repeat,format=yuv420p[vLoop]`)
     steps.push(
       `[${loopSilence}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,` +

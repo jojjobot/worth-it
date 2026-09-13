@@ -17,6 +17,7 @@ import {
 import { friendly } from './errors.js'
 import { startRender } from './render.js'
 import { convertToH264 } from './convert.js'
+import { findBand } from './subtitles.js'
 import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
@@ -90,6 +91,20 @@ app.post('/api/clips/:id/convert', async (req, res, next) => {
   try {
     if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
     res.json(await convertToH264(String(req.body?.file || '')))
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Has somebody burned subtitles into this clip, and if so, where are they? The answer may
+// well be "nothing obvious" - the page then asks you to drag the band over them yourself.
+app.post('/api/clips/:id/subtitles', async (req, res, next) => {
+  try {
+    if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+    const file = path.join(MEDIA_DIR, path.basename(String(req.body?.file || '')))
+    if (!existsSync(file)) return res.status(404).json(friendly('CLIP_MISSING'))
+    const band = await findBand(file, { from: Number(req.body?.from), to: Number(req.body?.to) })
+    res.json({ band })
   } catch (err) {
     next(err)
   }

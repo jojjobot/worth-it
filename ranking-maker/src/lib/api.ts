@@ -43,6 +43,14 @@ export const api = {
 
   removeClip: (id: string) => fetch(`/api/clips/${id}`, { method: 'DELETE' }).then(json),
 
+  /** Look through a clip for burned-in subtitles. `band` comes back null when none stand out. */
+  findSubtitles: (id: string, file: string, from: number, to: number) =>
+    fetch(`/api/clips/${id}/subtitles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ file, from, to }),
+    }).then(json<{ band: { y: number; height: number } | null }>),
+
   getStyle: () => fetch('/api/style').then(json<Style>),
   putStyle: (style: Style) =>
     fetch('/api/style', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(style) }),

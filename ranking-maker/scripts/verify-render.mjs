@@ -223,12 +223,14 @@ async function brightnessAt(file, at, crop) {
 }
 
 /** How far apart the dark and the light of a frame are - the 10th and 90th of every pixel,
+ *  and of one part of it when a `crop=w:h:x:y` is passed,
  *  not the very darkest and lightest, which a single stray pixel would decide. A fine
  *  checkerboard comes back wide open; smear it and the two ends close in on each other. */
-async function contrastAt(file, at) {
+async function contrastAt(file, at, crop) {
   const { stderr } = await run(ffmpegPath, [
     '-hide_banner', '-v', 'info', '-ss', String(at), '-i', file,
-    '-frames:v', '1', '-vf', 'signalstats,metadata=print', '-f', 'null', '-',
+    '-frames:v', '1', '-vf', `${crop ? `${crop},` : ''}signalstats,metadata=print`,
+    '-f', 'null', '-',
   ], { windowsHide: true }).catch((e) => e)
   const text = String(stderr || '')
   const low = /lavfi\.signalstats\.YLOW=([\d.]+)/.exec(text)
@@ -429,6 +431,97 @@ report(
 )
 
 try { rmSync(path.join(MEDIA_DIR, `${PREFIX}checks.mp4`), { force: true }) } catch { /* leave it */ }
+
+// --- is writing burned into a clip actually hidden? ---
+// A flat grey clip with a strip of fine checks across the bottom of it, standing in for a
+// line of subtitles: something with detail in it, in the place subtitles live. Grey rather
+// than black, so a cut that left bars down the side would show up as darkness.
+await run(ffmpegPath, [
+  '-hide_banner', '-loglevel', 'error', '-y',
+  '-f', 'lavfi', '-i', 'color=c=gray:s=720x1280:d=3:r=30',
+  '-f', 'lavfi', '-i', 'color=c=black:s=720x154:d=3:r=30',
+  '-filter_complex',
+  '[1:v]geq=lum=if(mod(floor(X/6)+floor(Y/6)\\,2)\\,235\\,16):cb=128:cr=128[strip];'
+  + '[0:v][strip]overlay=0:1024[v]',
+  '-map', '[v]', '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14',
+  path.join(MEDIA_DIR, `${PREFIX}burned.mp4`),
+], { windowsHide: true })
+
+// The strip sits at 0.80 to 0.92 of the frame, so the band covers 0.78 to 0.94.
+const BAND = { y: 0.78, height: 0.16, color: '#000000' }
+// ...which is 1498 to 1805 of a 1920-tall frame. Measured a little inside that, so a
+// rounded edge either way cannot decide the answer.
+const BAND_CROP = 'crop=1080:280:0:1520'
+
+const burnedClips = [
+  { file: `${PREFIX}burned.mp4`, trimStart: 0, trimEnd: 2, hasAudio: false },
+  { file: `${PREFIX}a.mp4`, trimStart: 0, trimEnd: 1.5, hasAudio: true },
+]
+
+/** The same two clips every time, with one way of hiding the writing on the first. */
+async function hidden(name, subs) {
+  const out = await render({
+    title: `${PREFIX}${name}`,
+    clips: burnedClips.map((c, i) => (i === 0 && subs ? { ...c, subs } : c)),
+    overlays: burnedClips.map(() => overlay),
+    style: base,
+  })
+  made.push(out)
+  return out
+}
+
+const asFound = await hidden('subs-none', null)
+const writingContrast = await contrastAt(asFound, 1, BAND_CROP)
+const writingLight = await brightnessAt(asFound, 1, BAND_CROP)
+report(
+  'the writing is there to begin with', writingContrast > 100,
+  `the strip runs ${writingContrast.toFixed(0)} dark-to-light`,
+)
+
+const blurred = await hidden('subs-blur', { ...BAND, mode: 'blur' })
+const blurredBand = await contrastAt(blurred, 1, BAND_CROP)
+const blurredLight = await brightnessAt(blurred, 1, BAND_CROP)
+report(
+  'blurring smears the writing away', blurredBand < writingContrast * 0.5,
+  `the band runs ${blurredBand.toFixed(0)} dark-to-light, down from ${writingContrast.toFixed(0)}`,
+)
+report(
+  'blurring leaves the picture there', Math.abs(blurredLight - writingLight) < 20,
+  `the band is still ${blurredLight.toFixed(1)} bright, not blacked out or cut away`,
+)
+
+const blocked = await hidden('subs-block', { ...BAND, mode: 'block' })
+const underBar = await brightnessAt(blocked, 1, BAND_CROP)
+const aboveBar = await brightnessAt(blocked, 1, 'crop=1080:400:0:600')
+report(
+  'a bar covers the writing', underBar < BLACK && aboveBar > 100,
+  `the band is ${underBar.toFixed(1)} bright, the picture above it still ${aboveBar.toFixed(1)}`,
+)
+
+const cut = await hidden('subs-cut', { ...BAND, mode: 'cut' })
+const cutBand = await contrastAt(cut, 1, BAND_CROP)
+const cutCorner = await brightnessAt(cut, 1, 'crop=120:120:0:1800')
+report(
+  'cutting takes the writing out of the video', cutBand < 30,
+  `where it was runs ${cutBand.toFixed(0)} dark-to-light, down from ${writingContrast.toFixed(0)}`,
+)
+report(
+  'and what is left still fills the frame', cutCorner > BLACK + 40,
+  `the bottom corner is ${cutCorner.toFixed(1)} bright, not a black bar`,
+)
+
+// Hiding the writing must not change how long anything is, whatever else is going on.
+await check('subtitles: blurred', base, {
+  perClip: { [`${PREFIX}a.mp4`]: { subs: { ...BAND, mode: 'blur' } } },
+})
+await check('subtitles: cut off', withPart({ motion: { mode: 'in', amount: 0.15 } }), {
+  perClip: { [`${PREFIX}b.mp4`]: { subs: { ...BAND, mode: 'cut' } } },
+})
+await check('subtitles: covered, looping', withPart({ ending: { mode: 'loop', seconds: 0.6 } }), {
+  perClip: { [`${PREFIX}a.mp4`]: { subs: { ...BAND, mode: 'block' } } },
+})
+
+try { rmSync(path.join(MEDIA_DIR, `${PREFIX}burned.mp4`), { force: true }) } catch { /* leave it */ }
 
 // --- is the opening mark there at the start, and GONE a moment later? ---
 // The mark is a big white bar on an otherwise black clip, so the frame brightness says

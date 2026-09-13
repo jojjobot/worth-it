@@ -95,6 +95,21 @@ Each clip becomes a card. The two sliders cut off the boring parts: *Starts at* 
 your bit begins, *Ends at* is where it stops. The green line underneath tells you how much
 you are keeping.
 
+*Hide subtitles on this clip* deals with a clip that came with writing already burned into
+it — somebody else's captions, which would otherwise sit under your own. Press it and a
+little picture of the clip appears with a band you drag over the writing; *Find the writing
+for me* has a look through the clip and puts the band on it for you. Three ways to get rid
+of it:
+
+- **Blur it out** — smears the band until nothing can be read. Keeps the whole picture, and
+  is what to reach for first.
+- **Cut it off** — throws that strip away and fills the frame again. Nothing is smeared,
+  but the picture ends up a little closer in, so it is best when the writing is near an edge.
+- **Cover it up** — a solid bar in a colour you pick. Plain, but nothing can show through.
+
+The band is measured on the finished upright frame, which is the frame you are dragging it
+over, so what you cover is exactly what goes. The preview on the right shows the result.
+
 **2. Order** — Drag the rows around, or use the ↑ ↓ buttons. *Shuffle the order* mixes
 them up for you.
 
@@ -255,8 +270,13 @@ trims, title and captions are still there.
 imports and exports normally, whatever it was saved as. Occasionally one arrives in a
 format your browser cannot *display* (usually called HEVC, common from iPhones). The
 finished video is unaffected, but the preview would be black - so the app spots it, tells
-you, and offers a button that re-saves that clip in a few seconds so you can see it. Any
-watermark burned into the clip stays there; nothing can remove that.
+you, and offers a button that re-saves that clip in a few seconds so you can see it.
+
+**Writing burned into a clip can be hidden.** Somebody else's subtitles are part of the
+picture, so they cannot be deleted the way a subtitle file could - but the Clips step will
+blur, cut or cover the strip they sit in, which is what everybody making these videos
+actually does. A watermark in a corner can be dealt with the same way. The app will have a
+look for the writing itself if you ask it to, and says so plainly when it cannot see any.
 
 **Wide clips get cropped, not squashed.** A normal landscape clip is scaled up and the
 middle is kept, so the important part should sit near the centre of the frame.
@@ -322,6 +342,25 @@ your clips and captions are saved.
   audio `atrim` → `loudnorm` → `apad`/`atrim` to an exact length, then one `concat`.
 - Progress comes from ffmpeg's own `-progress pipe:1`, measured against the summed trim
   length, breaks and ending included.
+- **Hiding burned-in subtitles lives in `server/subtitles.js`**, with the same sums in
+  `src/lib/subtitles.ts` for the preview — change one and you must change the other. The band
+  is in shares of the finished 1080×1920 frame, so the patch is applied *after* the clip has
+  been framed and *before* any push, which is why it travels with the writing instead of
+  sliding off it. `cut` is `crop` then a re-fill, `block` is `drawbox=t=fill`, `blur` is
+  `split` → `crop` → `boxblur` (power 2) → `overlay` back in place. A loop-back ending
+  re-renders the first clip, so it gets the same patch or the writing would flash back at the
+  very end. The preview reproduces all three: a CSS transform for the cut, and a
+  `backdrop-filter` band for the blur — a browser has no box blur, so that one is a close
+  cousin rather than the identical filter, but the writing is unreadable in both.
+- `findBand()` in the same file is the *Find the writing for me* button. It samples 12 frames
+  as small grey pictures and scores each ROW by how much of it is **thin stroke** — pixels
+  brighter than what is on *both* sides of them, or darker than both. A tree against the sky
+  is an edge, not a stroke, so it never counts; a white letter on a pale sky does, even with
+  no dark outline. A row only counts if its strokes also leave both side margins alone, which
+  is what tells a line of writing from a rocky shoreline. The bar a row has to clear is set
+  from the clip itself (three times the middling row), the band is *found* at the pitch of its
+  strongest rows and then *followed out* to the quieter tops and tails of the letters, and
+  when nothing stands out it returns null and the page says so rather than guessing.
 - **Timing lives in `src/lib/playback.ts`** — how long each clip runs, the break after it,
   and the ending. The preview and the render both read it, so a break cannot land in one
   place on screen and somewhere else in the file.
