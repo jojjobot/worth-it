@@ -1,11 +1,11 @@
-// Saves your style settings and your current project to small files on this computer,
-// so nothing is lost when you close the browser.
+// Saves your settings to small files on this computer, so nothing is lost when you close
+// the browser. The VIDEOS themselves live one file each in data/projects (projects.js);
+// style.json here is the look a brand new video starts from - the last one you used.
 import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import path from 'node:path'
 import { DATA_DIR, ensureFolders } from './paths.js'
 
 const STYLE_FILE = path.join(DATA_DIR, 'style.json')
-const PROJECT_FILE = path.join(DATA_DIR, 'project.json')
 
 export const DEFAULT_STYLE = {
   title: {
@@ -120,7 +120,7 @@ export const DEFAULT_STYLE = {
   },
 }
 
-function readJson(file, fallback) {
+export function readJson(file, fallback) {
   try {
     if (!existsSync(file)) return fallback
     return JSON.parse(readFileSync(file, 'utf8'))
@@ -130,7 +130,7 @@ function readJson(file, fallback) {
 }
 
 // Write to a temporary name first so a crash mid-save cannot corrupt the file.
-function writeJson(file, value) {
+export function writeJson(file, value) {
   ensureFolders()
   const tmp = file + '.writing'
   writeFileSync(tmp, JSON.stringify(value, null, 2), 'utf8')
@@ -139,7 +139,7 @@ function writeJson(file, value) {
 
 // Merge section by section, so settings saved before a new option existed still
 // come back with that option at its default instead of undefined.
-function withDefaults(saved) {
+export function withDefaults(saved) {
   const merged = { ...DEFAULT_STYLE, ...saved }
   for (const [key, fallback] of Object.entries(DEFAULT_STYLE)) {
     if (fallback && typeof fallback === 'object') {
@@ -152,8 +152,8 @@ function withDefaults(saved) {
 export const loadStyle = () => withDefaults(readJson(STYLE_FILE, {}))
 export const saveStyle = (style) => writeJson(STYLE_FILE, style)
 
-export const loadProject = () => readJson(PROJECT_FILE, null)
-export const saveProject = (project) => writeJson(PROJECT_FILE, project)
+// (The one-project-at-a-time file, data/project.json, belongs to projects.js now: it is
+// READ once to bring that video across, then left alone forever.)
 
 // --- saved looks --------------------------------------------------------------
 // A template is a whole look under a name, so the next video can start from it. It holds

@@ -7,7 +7,7 @@ import { useProject } from '../state/ProjectContext'
  * Clips are never part of it - those belong to one video only.
  */
 export function TemplatePanel() {
-  const { templates, saveTemplate, applyTemplate, startFromTemplate, deleteTemplate, clips } = useProject()
+  const { templates, saveTemplate, applyTemplate, startFromTemplate, deleteTemplate } = useProject()
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -24,12 +24,8 @@ export function TemplatePanel() {
   async function startNew(id: string) {
     const template = templates.find((t) => t.id === id)
     if (!template || busy) return
-    const ok = clips.length === 0 || window.confirm(
-      `Start a new video using "${template.name}"?\n\n`
-      + `Your ${clips.length} clip${clips.length === 1 ? '' : 's'} will be removed to make room `
-      + 'for the next lot. The look, the wording and your music are kept.',
-    )
-    if (!ok) return
+    // Nothing is lost any more: this video stays in My videos with its clips, and a new
+    // one opens wearing the look.
     setBusy(true)
     await startFromTemplate(template)
     setBusy(false)
@@ -101,8 +97,9 @@ export function TemplatePanel() {
         </div>
       )}
       <p className="hint" style={{ marginTop: 12, marginBottom: 0 }}>
-        <strong>Use this look</strong> keeps your clips and changes everything around them.
-        <strong> New video from it</strong> also clears the clips, ready for the next one.
+        <strong>Use this look</strong> changes this video to look like the saved one, clips and all.
+        <strong> New video from it</strong> opens a brand new video wearing it - this one stays
+        in My videos exactly as it is.
       </p>
     </div>
   )

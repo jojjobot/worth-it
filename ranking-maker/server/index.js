@@ -11,9 +11,13 @@ import { findFfmpeg, installHelp } from './ffmpeg.js'
 import { MEDIA_DIR, THUMB_DIR, MUSIC_DIR, APART_DIR, OUTPUT_DIR, ensureFolders } from './paths.js'
 import { inspect, makeThumbnail } from './probe.js'
 import {
-  loadStyle, saveStyle, loadProject, saveProject, DEFAULT_STYLE,
+  loadStyle, saveStyle, DEFAULT_STYLE,
   loadTemplates, saveTemplate, deleteTemplate,
 } from './store.js'
+import {
+  listProjects, readProject, writeProject, createProject,
+  renameProject, copyProject, deleteProject, bringOldProjectAcross,
+} from './projects.js'
 import { friendly } from './errors.js'
 import { startRender } from './render.js'
 import { convertToH264 } from './convert.js'
@@ -27,6 +31,14 @@ const ALLOWED = new Set(['.mp4', '.mov', '.webm', '.m4v'])
 const ALLOWED_MUSIC = new Set(['.mp3', '.m4a', '.wav', '.ogg', '.aac', '.flac'])
 
 ensureFolders()
+// If this computer has the one video from before this app kept a list of them, it becomes
+// the first entry in that list. Nothing is deleted either way.
+try {
+  const brought = bringOldProjectAcross()
+  if (brought) console.log(`[engine] your last video is now saved as "${brought.name}"`)
+} catch (err) {
+  console.error('[engine] could not bring the old project across', err)
+}
 
 const app = express()
 app.use(express.json({ limit: '25mb' }))
@@ -255,8 +267,58 @@ app.get('/api/style', (_req, res) => res.json(loadStyle()))
 app.put('/api/style', (req, res) => { saveStyle(req.body); res.json({ ok: true }) })
 app.get('/api/style/defaults', (_req, res) => res.json(DEFAULT_STYLE))
 
-app.get('/api/project', (_req, res) => res.json(loadProject()))
-app.put('/api/project', (req, res) => { saveProject(req.body); res.json({ ok: true }) })
+// --- your videos --------------------------------------------------------------
+// One file each under data/projects. The page opens on this list, so starting the next
+// video no longer means losing the last one.
+app.get('/api/projects', (_req, res) => res.json(listProjects()))
+
+app.post('/api/projects', (req, res) => {
+  try {
+    res.json(createProject(req.body ?? {}))
+  } catch (err) {
+    res.status(400).json(friendly(err))
+  }
+})
+
+app.get('/api/projects/:id', (req, res) => {
+  try {
+    res.json(readProject(req.params.id))
+  } catch (err) {
+    res.status(404).json(friendly(err))
+  }
+})
+
+app.put('/api/projects/:id', (req, res) => {
+  try {
+    res.json(writeProject(req.params.id, req.body ?? {}))
+  } catch (err) {
+    res.status(404).json(friendly(err))
+  }
+})
+
+app.patch('/api/projects/:id', (req, res) => {
+  try {
+    res.json(renameProject(req.params.id, req.body?.name))
+  } catch (err) {
+    res.status(404).json(friendly(err))
+  }
+})
+
+app.post('/api/projects/:id/copy', (req, res) => {
+  try {
+    res.json(copyProject(req.params.id))
+  } catch (err) {
+    res.status(404).json(friendly(err))
+  }
+})
+
+app.delete('/api/projects/:id', (req, res) => {
+  try {
+    res.json(deleteProject(req.params.id))
+  } catch (err) {
+    res.status(404).json(friendly(err))
+  }
+})
 
 // --- saved looks --------------------------------------------------------------
 app.get('/api/templates', (_req, res) => res.json(loadTemplates()))

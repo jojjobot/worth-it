@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useProject } from './state/ProjectContext'
+import { Library } from './components/Library'
 import { DropZone } from './components/DropZone'
 import { TakeApart } from './components/TakeApart'
 import { ClipCard } from './components/ClipCard'
@@ -22,91 +23,149 @@ const STEPS = [
 
 type StepId = (typeof STEPS)[number]['id']
 
-const BUILT: Record<StepId, boolean> = {
-  clips: true,
-  order: true,
-  title: true,
-  captions: true,
-  sound: true,
-  export: true,
-}
+/**
+ * The three places in the app. "My videos" is the list you start on, "video" is the one
+ * you have open, and "apart" is taking a finished video back into clips - a job of its
+ * own, which is why it is a place rather than a button hidden on the clip list.
+ */
+type Where = 'videos' | 'video' | 'apart'
 
 export function App() {
-  const { ready, health, clips } = useProject()
+  const { ready, health, clips, projectId, projectName, busyProject, closeProject } = useProject()
+  const [where, setWhere] = useState<Where>('videos')
   const [step, setStep] = useState<StepId>('clips')
-  // Taking a finished video apart is a job of its own, so it gets the whole work area
-  // rather than being squeezed onto the clip list.
-  const [apart, setApart] = useState(false)
+
+  // Opening or starting a video takes you into it, wherever you pressed it from.
+  useEffect(() => {
+    if (projectId) {
+      setWhere('video')
+      setStep('clips')
+    }
+  }, [projectId])
 
   if (!ready) {
     return <div className="coming">Starting up...</div>
   }
 
+  const inVideo = where === 'video' && projectId
+
   return (
     <div className="app">
       <header className="topbar">
         <h1>Ranking Video Maker</h1>
+
+        <nav className="places">
+          <button
+            className="place"
+            aria-current={where === 'videos'}
+            onClick={async () => {
+              if (projectId) await closeProject()
+              setWhere('videos')
+            }}
+          >
+            My videos
+          </button>
+          <button
+            className="place"
+            aria-current={where === 'apart'}
+            onClick={() => setWhere('apart')}
+          >
+            Take a video apart
+          </button>
+        </nav>
+
         <span className="spacer" />
         {health?.ok
           ? <span className="engine-ok">Video engine ready</span>
           : <span className="engine-bad">Video engine missing</span>}
       </header>
 
-      <nav className="steps">
-        {STEPS.map((s, i) => (
+      {inVideo && (
+        <div className="openbar">
           <button
-            key={s.id}
-            className="step"
-            aria-current={step === s.id}
-            disabled={!BUILT[s.id]}
-            onClick={() => setStep(s.id)}
+            className="btn small ghost"
+            disabled={busyProject}
+            onClick={async () => { await closeProject(); setWhere('videos') }}
           >
-            <span className="num">{i + 1}</span>
-            {s.label}
-            {!BUILT[s.id] && <span style={{ fontSize: 12 }}>(next)</span>}
+            All my videos
           </button>
-        ))}
-      </nav>
+          <strong className="open-name">{projectName}</strong>
+          <span className="hint" style={{ margin: 0 }}>
+            {clips.length === 0
+              ? 'Saved as you work'
+              : `${clips.length} clip${clips.length === 1 ? '' : 's'} - saved as you work`}
+          </span>
+        </div>
+      )}
 
-      <div className="main">
+      {inVideo && (
+        <nav className="steps">
+          {STEPS.map((s, i) => (
+            <button
+              key={s.id}
+              className="step"
+              aria-current={step === s.id}
+              onClick={() => setStep(s.id)}
+            >
+              <span className="num">{i + 1}</span>
+              {s.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <div className={`main${inVideo ? '' : ' solo'}`}>
         <div className="work">
           <ErrorNote />
           {!health?.ok && health?.help && <EngineMissing help={health.help} />}
 
-          {step === 'order' && <OrderList />}
-          {step === 'title' && <TitleEditor />}
-          {step === 'captions' && <CaptionEditor />}
-          {step === 'sound' && <SoundPanel />}
-          {step === 'export' && <ExportPanel />}
+          {where === 'videos' && <Library onTakeApart={() => setWhere('apart')} />}
 
-          {step === 'clips' && (apart ? (
-            <TakeApart onClose={() => setApart(false)} />
-          ) : (
+          {where === 'apart' && (
+            <TakeApart
+              onClose={() => setWhere(projectId ? 'video' : 'videos')}
+              onStartedVideo={() => setWhere('video')}
+            />
+          )}
+
+          {inVideo && (
             <>
-              <DropZone />
-              <div className="apart-offer">
-                <div>
-                  <strong>Got a finished ranking video?</strong>
-                  <p className="hint" style={{ margin: '2px 0 0' }}>
-                    Take the clips back out of it - writing cut away, one file per clip.
-                  </p>
-                </div>
-                <button className="btn" onClick={() => setApart(true)}>Take it apart</button>
-              </div>
-              {clips.length > 0 && (
-                <div className="clips">
-                  {clips.map((clip, i) => (
-                    <ClipCard key={clip.id} clip={clip} index={i} />
-                  ))}
-                </div>
+              {step === 'order' && <OrderList />}
+              {step === 'title' && <TitleEditor />}
+              {step === 'captions' && <CaptionEditor />}
+              {step === 'sound' && <SoundPanel />}
+              {step === 'export' && <ExportPanel />}
+
+              {step === 'clips' && (
+                <>
+                  <DropZone />
+                  <div className="panel apart-offer">
+                    <div>
+                      <strong>Got a finished ranking video?</strong>
+                      <p className="hint" style={{ margin: '2px 0 0' }}>
+                        Take the clips back out of it - writing cut away, one file per clip.
+                      </p>
+                    </div>
+                    <button className="btn" onClick={() => setWhere('apart')}>Take it apart</button>
+                  </div>
+                  {clips.length > 0 && (
+                    <div className="clips">
+                      {clips.map((clip, i) => (
+                        <ClipCard key={clip.id} clip={clip} index={i} />
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </>
-          ))}
+          )}
         </div>
 
-        <aside className="side">
-          <PhonePreview />
-        </aside>
+        {inVideo && (
+          <aside className="side">
+            <PhonePreview />
+          </aside>
+        )}
       </div>
     </div>
   )

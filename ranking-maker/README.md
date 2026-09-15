@@ -84,9 +84,31 @@ black window and on screen, with these same instructions.
 
 ---
 
+## My videos
+
+The app opens on **My videos** — everything you have made or are still making, newest
+first. Each one is saved on its own: its clips, its wording, its music and its look.
+
+- **Start a new video** makes a fresh one and opens it. The one you were on stays exactly
+  where it was.
+- **Open** carries on with a video from before — it comes back exactly as you left it.
+- **Rename** gives it a name you will recognise next month (double-clicking the name works
+  too). **Duplicate** makes a second version to try something on without risking the first.
+- **Delete** throws one away, along with any clip only that video was using. Videos you have
+  already saved into the `output` folder are never touched.
+
+There is no Save button anywhere in this app: the video you have open is written to disk a
+moment after every change. **All my videos** at the top left puts it away and takes you back
+to the list.
+
+Along the top there are two places you can always get to: **My videos**, and **Take a video
+apart** (below).
+
+---
+
 ## Making a video
 
-The app walks you along five steps, left to right across the top.
+Open a video from the list and the app walks you along six steps, left to right.
 
 **1. Clips** — Drag your video files onto the big dashed box, or click *Choose files*.
 MP4, MOV and WebM all work. Between 3 and 10 clips is the sweet spot; 10 is the limit.
@@ -110,26 +132,7 @@ of it:
 The band is measured on the finished upright frame, which is the frame you are dragging it
 over, so what you cover is exactly what goes. The preview on the right shows the result.
 
-*Take it apart* is the other way to get clips: drop in a **finished ranking video** and the
-app hands you back the clips it was made from, one file each, with the writing cut off them.
-It looks through the video and works out two things for you:
-
-- **Which part of the screen is picture.** The title band, the list down the side and the
-  caption are painted on top, and the give-away is that they never move while the clips
-  change underneath. You get a box over the part that is only ever picture — drag its edges
-  if you disagree, or press *Keep the full width* to keep more and deal with the leftovers
-  afterwards. The little picture behind the box is the whole video averaged into one frame,
-  so anything painted on shows up sharp against a blur of everything that moved.
-- **Where the cuts are.** Every clip is listed with its length and a *Watch* button. If two
-  clips were not split apart, slide *Split at* towards "every change"; if one clip got split
-  in half, slide it towards "big cuts only". Nothing is looked through twice — it answers as
-  you drag.
-
-Then *Cut out the clips* saves them into a folder of their own, and *Add them to my video*
-drops them straight into the one you are making. Two things it cannot do: the music that was
-playing over the finished video comes with the clips, and anything that was painted **over**
-the picture is gone for good — cutting it off is the only honest answer, which is why you
-can see exactly what is being kept.
+*Take a video apart*, along the top of the app, is the other way to get clips - see below.
 
 **2. Order** — Drag the rows around, or use the ↑ ↓ buttons. *Shuffle the order* mixes
 them up for you.
@@ -275,17 +278,47 @@ next to it — handy for knowing what you are about to upload.
 
 ---
 
+## Take a video apart
+
+This is the other way to get clips, and it has a place of its own along the top — reach it
+whether or not a video is open. Drop in a **finished ranking video** and the app hands you
+back the clips it was made from, one file each, with the writing cut off them.
+
+It looks through the video and works out two things for you:
+
+- **Which part of the screen is picture.** The title band, the list down the side and the
+  caption are painted on top, and the give-away is that they never move while the clips
+  change underneath. You get a box over the part that is only ever picture — drag its edges
+  if you disagree, or press *Keep the full width* to keep more and deal with the leftovers
+  afterwards. The little picture behind the box is the whole video averaged into one frame,
+  so anything painted on shows up sharp against a blur of everything that moved.
+- **Where the cuts are.** Every clip is listed with its length and a *Watch* button. If two
+  clips were not split apart, slide *Split at* towards "every change"; if one clip got split
+  in half, slide it towards "big cuts only". Nothing is looked through twice — it answers as
+  you drag.
+
+Then *Cut out the clips* saves them into a folder of their own. From there, **Start a new
+video with these** makes a whole new video out of them and opens it, and — if you had one
+open already — *Add them to "..."* drops them into that one instead. Two things it cannot do: the music that was
+playing over the finished video comes with the clips, and anything that was painted **over**
+the picture is gone for good — cutting it off is the only honest answer, which is why you
+can see exactly what is being kept.
+
+---
+
 ## Things worth knowing
 
 **The preview is honest.** The writing you see in the phone frame on the right is drawn by
 the same code that burns it into the finished video, so what you see really is what you
 get.
 
-**Your look is remembered.** Sizes, colours and positions carry over to your next video —
-you set your style once, not every time.
+**Your look is remembered.** A new video starts out looking like the last one you worked
+on, so you set your style once rather than every time. After that the look belongs to that
+video — changing the colours on one never reaches another.
 
-**Your work is saved as you go.** Refresh the page or come back tomorrow; your clips,
-trims, title and captions are still there.
+**Your work is saved as you go.** Refresh the page or come back tomorrow; every video is
+where you left it, clips, trims, title and captions and all. Nothing is ever cleared to
+make room for the next one — the next one is simply a new video in the list.
 
 **Downloaded clips work.** A clip saved off TikTok, Instagram, YouTube or anywhere else
 imports and exports normally, whatever it was saved as. Occasionally one arrives in a
@@ -317,7 +350,7 @@ thing that ends up in the MP4.
 |---|---|
 | `output` | Your finished videos, and the clips taken out of any video you took apart. |
 | `media` | Copies of the clips you imported, and any music you added. Safe to empty when you're done with a video. |
-| `data` | Your saved style settings, your saved looks, and the video you are working on. |
+| `data` | Your saved looks and settings, and `projects`, where every video you have made is kept - one small file each. |
 
 None of those three folders are ever shared or backed up anywhere.
 
@@ -348,6 +381,22 @@ your clips and captions are saved.
   ffmpeg, then starts the Express engine (port 5190) and Vite (port 5191) together. Both
   ports are pinned so the `.bat` and `.url` shortcuts always work.
 - The engine shells out to the system ffmpeg. Not ffmpeg.wasm — real ffmpeg is far faster.
+- **Every video is one file under `data/projects`** (`server/projects.js`), holding its
+  clips, its wording AND its style. `data/style.json` is no longer "the" look — it is only
+  the look a brand new video starts from, i.e. the last one you used, which is what lets an
+  old video come back on screen exactly as it was left. The page opens on the list and holds
+  no video until you pick one; the autosave writes to the open video's own file, and
+  switching or closing flushes whatever was still waiting first, so the last keystrokes
+  cannot go with the screen.
+- The single `data/project.json` from before this existed is brought across on first start
+  (`bringOldProjectAcross`) and becomes the first video in the list. It is READ, never
+  written or deleted, and a marker file stops it being brought across twice.
+- Deleting a video removes any clip or music file **no other video is using** — duplicating
+  a video shares its clip files rather than copying them, so that check is what keeps a
+  duplicate and its original from breaking each other.
+- `npm run verify:projects` checks all of the above: saving, opening, renaming (an autosave
+  cannot undo a rename), duplicating, deleting, shared files, the migration, and that a
+  made-up id cannot reach outside the folder. It cleans up after itself.
 - `src/lib/proven.ts` is the one-press look. The fixed part of it is the format; the rest is
   fitted by measuring - `measureTextLines` and `measureRail`, exported from `overlay.ts`, use
   the same font, wrapping and row maths the drawing does, so a size that measures as fitting

@@ -1,5 +1,7 @@
 // Every conversation with the local engine. Nothing here leaves your computer.
-import type { Clip, Health, MusicTrack, Project, SfxName, Style, Template } from './types'
+import type {
+  Clip, Health, MusicTrack, Project, ProjectCard, SfxName, Style, Template,
+} from './types'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -103,9 +105,39 @@ export const api = {
     fetch('/api/style', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(style) }),
   styleDefaults: () => fetch('/api/style/defaults').then(json<Style>),
 
-  getProject: () => fetch('/api/project').then(json<Project | null>),
-  putProject: (project: Project) =>
-    fetch('/api/project', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(project) }),
+  // --- your videos, one saved file each --------------------------------------
+  listProjects: () => fetch('/api/projects').then(json<ProjectCard[]>),
+
+  newProject: (body: {
+    name?: string
+    style?: Style
+    title?: string
+    titleColors?: Record<string, string>
+    subtitle?: string
+    strapline?: string
+    clips?: Clip[]
+  }) =>
+    fetch('/api/projects', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }).then(json<Project>),
+
+  getProject: (id: string) => fetch(`/api/projects/${encodeURIComponent(id)}`).then(json<Project>),
+
+  putProject: (id: string, project: Partial<Project>) =>
+    fetch(`/api/projects/${encodeURIComponent(id)}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(project),
+    }).then(json<ProjectCard>),
+
+  renameProject: (id: string, name: string) =>
+    fetch(`/api/projects/${encodeURIComponent(id)}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
+    }).then(json<ProjectCard>),
+
+  copyProject: (id: string) =>
+    fetch(`/api/projects/${encodeURIComponent(id)}/copy`, { method: 'POST' }).then(json<ProjectCard>),
+
+  deleteProject: (id: string) =>
+    fetch(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(json<ProjectCard[]>),
 
   addMusic: (file: File) => {
     const form = new FormData()

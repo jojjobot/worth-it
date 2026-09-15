@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 import { buildTimeline, MIN_CLIP, type Timeline } from '../lib/playback'
 import type {
   CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, OpenerStyle,
-  PanelStyle, Project, RailStyle, SoundStyle, Style, Template,
+  PanelStyle, Project, ProjectCard, RailStyle, SoundStyle, Style, Template,
 } from '../lib/types'
 
 // The engine sends the settings, but a copy of it may still be running from before any of
@@ -54,6 +54,9 @@ const whole = (s: Style): Style => ({
   sound: { ...SOUND, ...(s.sound ?? {}) },
 })
 
+/** The most clips one video can hold. Everything that adds clips checks against this. */
+export const MAX_CLIPS = 10
+
 /** "my_best_goal (2).mp4" -> "my best goal" - the last-resort side-list name. */
 function labelFrom(fileName: string): string {
   return String(fileName || '')
@@ -77,6 +80,26 @@ function withLabel(clip: Clip): Clip {
 }
 
 /**
+ * Clips the engine has just imported, tidied up and given their countdown numbers.
+ * Used by dropping files in, by clips cut out of a finished video, and by starting a
+ * whole new video from those clips - all three have to agree.
+ */
+function settle(before: Clip[], added: Partial<Clip>[]): Clip[] {
+  const room = Math.max(0, MAX_CLIPS - before.length)
+  const next: Clip[] = [
+    ...before,
+    ...added.slice(0, room).map((c) => ({
+      ...(c as Clip),
+      caption: c.caption ?? '',
+      label: c.label || labelFrom(c.name ?? ''),   // a caption may replace this later
+      rank: c.rank ?? null,
+    })),
+  ]
+  // Numbers that belong to clips start out matching the countdown.
+  return next.map((c, i) => ({ ...c, rank: c.rank ?? next.length - i }))
+}
+
+/**
  * Older videos painted every chosen word the one highlight colour. Now each word carries
  * its own colour, so those old choices are read across rather than thrown away.
  */
@@ -92,6 +115,24 @@ type Ctx = {
   health: Health | null
   problem: string | null
   setProblem: (message: string | null) => void
+
+  // --- your videos ------------------------------------------------------------
+  /** Every saved video, newest worked-on first. */
+  projects: ProjectCard[]
+  /** The one open right now, or null while you are on the list screen. */
+  projectId: string | null
+  projectName: string
+  /** True while a video is being opened or made, so the screen can say so. */
+  busyProject: boolean
+  openProject: (id: string) => Promise<void>
+  /** Start a fresh video. Returns its id, so the caller can go straight into it. */
+  newProject: (opts?: { name?: string; template?: Template; clips?: Clip[] }) => Promise<string | null>
+  /** Put the open video away and go back to the list. */
+  closeProject: () => Promise<void>
+  renameProject: (id: string, name: string) => Promise<void>
+  copyProject: (id: string) => Promise<void>
+  deleteProject: (id: string) => Promise<void>
+  refreshProjects: () => Promise<void>
 
   clips: Clip[]
   title: string
@@ -138,7 +179,7 @@ type Ctx = {
   templates: Template[]
   saveTemplate: (name: string) => Promise<void>
   applyTemplate: (template: Template) => void
-  /** Apply a saved look AND clear the clips, ready for the next video. */
+  /** Start a brand new video from a saved look. The one you are on is left alone. */
   startFromTemplate: (template: Template) => Promise<void>
   deleteTemplate: (id: string) => Promise<void>
 
@@ -161,6 +202,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [health, setHealth] = useState<Health | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
+  const [projects, setProjects] = useState<ProjectCard[]>([])
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const [projectName, setProjectName] = useState('')
+  const [busyProject, setBusyProject] = useState(false)
+
   const [clips, setClips] = useState<Clip[]>([])
   const [title, setTitle] = useState('')
   const [titleColors, setTitleColors] = useState<Record<string, string>>({})
@@ -177,27 +223,23 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [unshowable, setUnshowable] = useState<string[]>([])
   const [converting, setConverting] = useState<string | null>(null)
 
-  // Load everything that was saved last time.
+  // The look a BRAND NEW video starts from - the last one you were using. Each saved video
+  // carries its own look, so this is only ever a starting point.
+  const lastLook = useRef<Style | null>(null)
+
+  // Load the list of videos, and the look the next new one would start from. No video is
+  // opened: the app now begins on the list screen.
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       try {
-        const [h, s, p] = await Promise.all([api.health(), api.getStyle(), api.getProject()])
+        const [h, s, list] = await Promise.all([api.health(), api.getStyle(), api.listProjects()])
         if (cancelled) return
-        const filled = whole(s)
         setHealth(h)
-        setStyle(filled)
-        if (p) {
-          setClips((p.clips ?? []).map(withLabel))
-          setTitle(p.title ?? '')
-          setTitleColors(colorsFrom(p, filled))
-          setSubtitle(p.subtitle ?? '')
-          setStrapline(p.strapline ?? '')
-          setMusic(p.music ?? null)
-          setRankMode(p.rankMode ?? 'position')
-        }
+        lastLook.current = whole(s)
+        setProjects(list)
         // Saved looks are a nicety - the app works perfectly without any.
-        api.getTemplates().then((list) => { if (!cancelled) setTemplates(list) }).catch(() => {})
+        api.getTemplates().then((t) => { if (!cancelled) setTemplates(t) }).catch(() => {})
       } catch (err) {
         if (!cancelled) setProblem((err as Error).message)
       } finally {
@@ -209,24 +251,42 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { clipsRef.current = clips }, [clips])
 
-  // Save the project a moment after any change, so nothing is lost on a refresh.
+  // --- saving the open video ---------------------------------------------------
+  // The change is held for a moment and then written to that video's own file. Whatever is
+  // waiting to be written is kept in a ref as well, so closing or switching videos can
+  // write it out FIRST - otherwise the last few keystrokes would go with the screen.
   const saveTimer = useRef<number | undefined>(undefined)
-  useEffect(() => {
-    if (!ready) return
-    window.clearTimeout(saveTimer.current)
-    saveTimer.current = window.setTimeout(() => {
-      const project: Project = {
-        clips, title, titleColors, subtitle, strapline, music, rankMode,
-      }
-      api.putProject(project).catch(() => { /* saving is a nicety, never interrupt the user */ })
-    }, 400)
-    return () => window.clearTimeout(saveTimer.current)
-  }, [ready, clips, title, titleColors, subtitle, strapline, music, rankMode])
+  const waiting = useRef<{ id: string; project: Partial<Project> } | null>(null)
 
-  // Same for style settings, which should survive between videos.
+  const flush = useCallback(async () => {
+    window.clearTimeout(saveTimer.current)
+    const job = waiting.current
+    waiting.current = null
+    if (!job) return
+    try {
+      const card = await api.putProject(job.id, job.project)
+      setProjects((prev) => prev.map((p) => (p.id === card.id ? card : p)))
+    } catch {
+      /* saving is a nicety, never interrupt the user */
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!ready || !projectId || !style) return
+    waiting.current = {
+      id: projectId,
+      project: { clips, title, titleColors, subtitle, strapline, music, rankMode, style },
+    }
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => { flush() }, 400)
+    return () => window.clearTimeout(saveTimer.current)
+  }, [ready, projectId, clips, title, titleColors, subtitle, strapline, music, rankMode, style, flush])
+
+  // The look is also kept on its own, as the one the NEXT new video starts from.
   const styleTimer = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (!ready || !style) return
+    lastLook.current = style
     window.clearTimeout(styleTimer.current)
     styleTimer.current = window.setTimeout(() => {
       api.putStyle(style).catch(() => { /* as above */ })
@@ -234,6 +294,145 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(styleTimer.current)
   }, [ready, style])
 
+  // Anything the user might close the window on is written out first.
+  useEffect(() => {
+    const leaving = () => { flush() }
+    window.addEventListener('beforeunload', leaving)
+    return () => window.removeEventListener('beforeunload', leaving)
+  }, [flush])
+
+  // --- which video is open -----------------------------------------------------
+  const takeOn = useCallback((project: Project) => {
+    const filled = whole(project.style ?? lastLook.current ?? ({} as Style))
+    setStyle(filled)
+    setClips((project.clips ?? []).map(withLabel))
+    setTitle(project.title ?? '')
+    setTitleColors(colorsFrom(project, filled))
+    setSubtitle(project.subtitle ?? '')
+    setStrapline(project.strapline ?? '')
+    setMusic(project.music ?? null)
+    setRankMode(project.rankMode ?? 'position')
+    setUnshowable([])
+    setProjectId(project.id)
+    setProjectName(project.name)
+    setJumpRequest((prev) => ({ index: 0, token: prev.token + 1 }))
+  }, [])
+
+  const refreshProjects = useCallback(async () => {
+    try {
+      setProjects(await api.listProjects())
+    } catch (err) {
+      setProblem((err as Error).message)
+    }
+  }, [])
+
+  const openProject = useCallback(async (id: string) => {
+    await flush()                       // whatever was open is written out before it goes
+    setBusyProject(true)
+    setProblem(null)
+    try {
+      takeOn(await api.getProject(id))
+    } catch (err) {
+      setProblem((err as Error).message)
+      refreshProjects()                 // it has probably been deleted in another window
+    } finally {
+      setBusyProject(false)
+    }
+  }, [flush, takeOn, refreshProjects])
+
+  const newProject = useCallback(async (opts?: {
+    name?: string; template?: Template; clips?: Clip[]
+  }): Promise<string | null> => {
+    await flush()
+    setBusyProject(true)
+    setProblem(null)
+    try {
+      const look = opts?.template ? whole(opts.template.style) : lastLook.current ?? undefined
+      const created = await api.newProject({
+        name: opts?.name || opts?.template?.name || 'Untitled video',
+        style: look,
+        title: opts?.template?.title ?? '',
+        titleColors: opts?.template?.titleColors ?? {},
+        subtitle: opts?.template?.subtitle ?? '',
+        strapline: opts?.template?.strapline ?? '',
+        // Clips handed in (cut out of a finished video) get their numbers and their
+        // side-list names here, exactly as dropped-in files do.
+        clips: settle([], opts?.clips ?? []),
+      })
+      takeOn(created)
+      refreshProjects()
+      return created.id
+    } catch (err) {
+      setProblem((err as Error).message)
+      return null
+    } finally {
+      setBusyProject(false)
+    }
+  }, [flush, takeOn, refreshProjects])
+
+  const closeProject = useCallback(async () => {
+    await flush()
+    setProjectId(null)
+    setProjectName('')
+    setClips([])
+    setTitle('')
+    setTitleColors({})
+    setSubtitle('')
+    setStrapline('')
+    setMusic(null)
+    setRankMode('position')
+    setUnshowable([])
+    setProblem(null)
+    await refreshProjects()
+  }, [flush, refreshProjects])
+
+  const renameProject = useCallback(async (id: string, name: string) => {
+    try {
+      const card = await api.renameProject(id, name)
+      setProjects((prev) => prev.map((p) => (p.id === card.id ? card : p)))
+      if (card.id === projectId) setProjectName(card.name)
+    } catch (err) {
+      setProblem((err as Error).message)
+    }
+  }, [projectId])
+
+  const copyProject = useCallback(async (id: string) => {
+    if (id === projectId) await flush()   // copy what is on screen, not what was last written
+    try {
+      await api.copyProject(id)
+      await refreshProjects()
+    } catch (err) {
+      setProblem((err as Error).message)
+    }
+  }, [projectId, flush, refreshProjects])
+
+  const deleteProject = useCallback(async (id: string) => {
+    try {
+      // Nothing waiting to be written must be allowed to put a deleted video back.
+      if (waiting.current?.id === id) {
+        window.clearTimeout(saveTimer.current)
+        waiting.current = null
+      }
+      const left = await api.deleteProject(id)
+      setProjects(left)
+      if (id === projectId) {
+        setProjectId(null)
+        setProjectName('')
+        setClips([])
+        setTitle('')
+        setTitleColors({})
+        setSubtitle('')
+        setStrapline('')
+        setMusic(null)
+        setRankMode('position')
+        setUnshowable([])
+      }
+    } catch (err) {
+      setProblem((err as Error).message)
+    }
+  }, [projectId])
+
+  // --- clips -------------------------------------------------------------------
   const addFiles = useCallback(async (files: File[]) => {
     const videos = files.filter((f) => /\.(mp4|mov|webm|m4v)$/i.test(f.name))
     const skipped = files.length - videos.length
@@ -249,20 +448,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setUploading(0)
     try {
       const { added, rejected } = await api.addClips(videos, setUploading)
-      setClips((prev) => {
-        const room = Math.max(0, 10 - prev.length)
-        const fitting = added.slice(0, room)
-        const next = [
-          ...prev,
-          ...fitting.map((c) => ({ ...c, caption: '', label: labelFrom(c.name), rank: null })),  // a caption may replace this later
-        ]
-        // Numbers that belong to clips start out matching the countdown.
-        return next.map((c, i) => ({ ...c, rank: c.rank ?? next.length - i }))
-      })
-      const overflow = added.length - Math.max(0, 10 - clips.length)
+      setClips((prev) => settle(prev, added))
+      const overflow = added.length - Math.max(0, MAX_CLIPS - clips.length)
       const notes: string[] = []
       if (rejected.length) notes.push(rejected.map((r) => `"${r.name}": ${r.message}`).join(' '))
-      if (overflow > 0) notes.push(`Only 10 clips fit in one video, so ${overflow} were left out.`)
+      if (overflow > 0) notes.push(`Only ${MAX_CLIPS} clips fit in one video, so ${overflow} were left out.`)
       if (skipped) notes.push(`${skipped} file${skipped > 1 ? 's were' : ' was'} not a video and ${skipped > 1 ? 'were' : 'was'} skipped.`)
       setProblem(notes.length ? notes.join(' ') : null)
     } catch (err) {
@@ -275,14 +465,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   // Clips cut out of a finished video are already in the media folder, so they only have to
   // be taken into the list - the same tidying up as a dropped-in file gets.
   const takeClips = useCallback((added: Clip[]) => {
-    setClips((prev) => {
-      const room = Math.max(0, 10 - prev.length)
-      const next = [
-        ...prev,
-        ...added.slice(0, room).map((c) => ({ ...c, caption: '', label: labelFrom(c.name), rank: null })),
-      ]
-      return next.map((c, i) => ({ ...c, rank: c.rank ?? next.length - i }))
-    })
+    setClips((prev) => settle(prev, added))
   }, [])
 
   const removeClip = useCallback((id: string) => {
@@ -449,16 +632,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setStrapline(template.strapline ?? '')
   }, [])
 
+  // A saved look now starts a whole new video rather than emptying this one. The video you
+  // were on stays exactly as it is, in the list, with its clips.
   const startFromTemplate = useCallback(async (template: Template) => {
-    applyTemplate(template)
-    // The clips belong to the video that has just been finished, not to the look.
-    // The music stays - a channel usually keeps one bed across a whole series.
-    const going = clipsRef.current
-    setClips([])
-    setUnshowable([])
-    setRankMode('position')
-    await Promise.all(going.map((c) => api.removeClip(c.id).catch(() => {})))
-  }, [applyTemplate])
+    await newProject({ name: template.name, template })
+  }, [newProject])
 
   const deleteTemplate = useCallback(async (id: string) => {
     try {
@@ -488,6 +666,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   const value: Ctx = {
     ready, health, problem, setProblem,
+    projects, projectId, projectName, busyProject,
+    openProject, newProject, closeProject, renameProject, copyProject, deleteProject, refreshProjects,
     clips, title, titleColors, subtitle, strapline, music, rankMode, style,
     addFiles, uploading, removeClip, takeClips, updateClip, reorder, shuffle, mixUpOrder, setRank,
     unshowable, markUnshowable, convertClip, converting,

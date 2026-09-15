@@ -24,6 +24,7 @@ const FRIENDLY = {
   BAD_MUSIC: 'That file could not be opened as music. Try an MP3, M4A, WAV or OGG file.',
   UNKNOWN_SOUND: 'That cut sound is not one this app knows. Pick another one in the Sound step.',
   SOUND_FAILED: 'The cut sound could not be made. Choose "No sound" in the Sound step and try again.',
+  NO_PROJECT: 'That video is not on this computer any more. Go back to My videos and pick another one.',
   NO_TEMPLATE_NAME: 'Give the saved look a name first.',
   TOO_MANY_TEMPLATES: 'There are already 40 saved looks. Delete one you no longer use.',
 }

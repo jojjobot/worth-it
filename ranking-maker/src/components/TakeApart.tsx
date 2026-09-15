@@ -5,7 +5,7 @@ import {
   type Box, type Look, type Piece, type Settings,
 } from '../lib/takeapart'
 import type { Clip } from '../lib/types'
-import { useProject } from '../state/ProjectContext'
+import { MAX_CLIPS, useProject } from '../state/ProjectContext'
 
 type Cut = { folder: string; clips: { file: string; name: string; seconds: number }[] }
 
@@ -17,6 +17,19 @@ type Stage =
   | { kind: 'cutting'; percent: number }
   | { kind: 'done'; cut: Cut; added: number }
 
+/** "top 5 facts [7648590].mp4" -> "Clips from top 5 facts" - a name for the new video. */
+function nameFor(fileName?: string): string {
+  const base = String(fileName || '')
+    .replace(/\.[a-z0-9]+$/i, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  // Cut it at a word, not in the middle of one: "...the deep se" reads like a mistake.
+  const short = base.length <= 40 ? base : base.slice(0, 40).replace(/\s+\S*$/, '')
+  return short ? `Clips from ${short}` : 'Clips from a video'
+}
+
 const EDGES = ['top', 'right', 'bottom', 'left'] as const
 type Edge = (typeof EDGES)[number] | 'middle'
 
@@ -26,9 +39,16 @@ type Edge = (typeof EDGES)[number] | 'middle'
  * The engine works out which part of the screen is picture rather than painted-on writing,
  * and where every cut is. This screen shows both, lets them be corrected by hand, and then
  * saves each piece as its own file.
+ *
+ * It is a place of its own in the app, reachable whether or not a video is open, so the
+ * clips that come out can either join the video you are making or start a new one.
  */
-export function TakeApart({ onClose }: { onClose: () => void }) {
-  const { clips, takeClips, setProblem } = useProject()
+export function TakeApart({ onClose, onStartedVideo }: {
+  onClose: () => void
+  /** Called once clips have started a NEW video, so the app can go into it. */
+  onStartedVideo?: () => void
+}) {
+  const { clips, takeClips, setProblem, projectId, projectName, newProject } = useProject()
   const [stage, setStage] = useState<Stage>({ kind: 'waiting' })
   const [over, setOver] = useState(false)
   const [source, setSource] = useState<{ file: string; name: string } | null>(null)
@@ -55,7 +75,9 @@ export function TakeApart({ onClose }: { onClose: () => void }) {
   const scraps = useMemo(() => scrapsFrom(look, settings), [look, settings])
   const pixels = cropPixels(look, box)
   const leftOver = coveredInside(look, box)
-  const room = Math.max(0, 10 - clips.length)
+  // How many more clips the OPEN video could take. A brand new one always has room for all.
+  const room = projectId ? Math.max(0, MAX_CLIPS - clips.length) : 0
+  const backLabel = projectId ? 'Back to my clips' : 'Back to my videos'
 
   // --- dropping the video in ----------------------------------------------------
   const send = useCallback(async (file: File) => {
@@ -192,12 +214,24 @@ export function TakeApart({ onClose }: { onClose: () => void }) {
     }
   }
 
-  async function useThem(cut: Cut) {
+  /**
+   * Take the clips that just came out into a video. Either the one already open, or a
+   * brand new one of their own - which is the usual way round when you have just opened
+   * the app, dropped a video in, and have nothing else on the go.
+   */
+  async function useThem(cut: Cut, where: 'open' | 'new') {
     try {
       const added: Clip[] = await api.addApart(
         cut.clips.map((c) => ({ file: c.file, name: c.name })),
-        room,
+        where === 'new' ? MAX_CLIPS : room,
       )
+      if (where === 'new') {
+        const made = await newProject({ name: nameFor(source?.name), clips: added })
+        if (!made) return                     // the message is already on screen
+        setStage({ kind: 'done', cut, added: added.length })
+        onStartedVideo?.()
+        return
+      }
       takeClips(added)
       setStage({ kind: 'done', cut, added: added.length })
     } catch (err) {
@@ -269,7 +303,7 @@ export function TakeApart({ onClose }: { onClose: () => void }) {
         )}
 
         <div style={{ marginTop: 18 }}>
-          <button className="btn ghost" onClick={onClose}>Back to my clips</button>
+          <button className="btn ghost" onClick={onClose}>{backLabel}</button>
         </div>
       </div>
     )
@@ -299,16 +333,27 @@ export function TakeApart({ onClose }: { onClose: () => void }) {
         <div className="subs-actions">
           <button
             className="btn primary"
-            disabled={added > 0 || room === 0}
-            onClick={() => useThem(cut)}
+            disabled={added > 0}
+            onClick={() => useThem(cut, 'new')}
           >
-            {room === 0 ? 'Your video is full (10 clips)' : 'Add them to my video'}
+            Start a new video with these
           </button>
+          {projectId && (
+            <button
+              className="btn"
+              disabled={added > 0 || room === 0}
+              onClick={() => useThem(cut, 'open')}
+            >
+              {room === 0
+                ? `"${projectName}" is full (${MAX_CLIPS} clips)`
+                : `Add them to "${projectName}"`}
+            </button>
+          )}
           <button className="btn" onClick={() => api.reveal(cut.clips[0]?.file ?? cut.folder)}>
             Open the folder
           </button>
           <button className="btn ghost" onClick={startAgain}>Take another video apart</button>
-          <button className="btn ghost" onClick={onClose}>Back to my clips</button>
+          <button className="btn ghost" onClick={onClose}>{backLabel}</button>
         </div>
       </div>
     )
@@ -522,7 +567,7 @@ export function TakeApart({ onClose }: { onClose: () => void }) {
                 Cut out {kept.length} clip{kept.length === 1 ? '' : 's'}
               </button>
               <button className="btn ghost" onClick={startAgain}>Use a different video</button>
-              <button className="btn ghost" onClick={onClose}>Back to my clips</button>
+              <button className="btn ghost" onClick={onClose}>{backLabel}</button>
             </div>
           )}
         </div>

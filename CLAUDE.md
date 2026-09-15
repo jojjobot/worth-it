@@ -23,7 +23,7 @@ To play any game: open the `.html` file directly in a browser.
 | `shooter_game.html` | 2D side-scrolling Canvas shooter (800×450px). Player: cyan. 3 enemy types. Physics with gravity, 6 platforms, particle effects. Game states: start → playing → gameover. |
 | `hoops/index.html` | 3D basketball quick match (Three.js, NBA-2K-style). 3v3 full court; you control one MyPlayer. Timing-based shot meter, dunking, AI teammates/opponents, 3:00 + 24s shot clock. Block-primitive models. |
 | `fortnite-org-sim/` | **Exception to the single-file rule** — a React + Vite + TypeScript + Tailwind app (esports org management **DUOS** sim). Run with `START.bat` or `npm start`. See its own README.md / TUNING.md / MATCH-SIM.md. |
-| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — music bed, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, and taking a finished video APART into the clips it was made from. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
+| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — music bed, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, and taking a finished video APART into the clips it was made from. Opens on a MY VIDEOS list — every video saved on its own — with take-apart as a place of its own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
 
@@ -140,6 +140,21 @@ errors, no jargon on screen.
 - **Real system ffmpeg, never ffmpeg.wasm.** `server/ffmpeg.js` finds it on PATH and
   also inside the winget package folder, so a fresh `winget install Gyan.FFmpeg`
   works without restarting the shell.
+- **It is a multi-project app.** Every video is ONE file under `data/projects`
+  (`server/projects.js`), holding its clips, its wording AND its style — so an old
+  video reopens exactly as it was left. `data/style.json` is no longer "the" look,
+  only the look a BRAND NEW video starts from (the last one used). The shell has
+  three places (`App.tsx` → `Where`): the **My videos** list (`Library.tsx`, the home
+  screen), the open video (the six steps), and **Take a video apart**, which is now a
+  place of its own reachable with or without a video open — its clips either join the
+  open video or start a new one. The page holds no video until one is picked; the
+  autosave writes to the open video's own file and is FLUSHED before switching or
+  closing, or the last keystrokes would go with the screen. The pre-existing single
+  `data/project.json` is READ once (`bringOldProjectAcross`) and becomes the first
+  video in the list — never written, never deleted, marker file stops a second import.
+  Deleting a video removes only clip/music files no OTHER video uses (duplicating
+  shares clip files rather than copying them). `npm run verify:projects` proves the
+  lot and cleans up after itself.
 - **All overlay drawing lives in `src/lib/overlay.ts` and nowhere else.** The preview
   draws it to an on-screen canvas; the export draws the identical thing to an
   off-screen 1080x1920 canvas per clip and posts it as a transparent PNG, which

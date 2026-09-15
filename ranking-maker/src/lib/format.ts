@@ -16,6 +16,24 @@ export function megabytes(bytes: number): string {
   return `${mb < 100 ? mb.toFixed(1) : Math.round(mb)} MB`
 }
 
+/**
+ * When something was last touched, said the way a person would say it:
+ * "just now", "20 minutes ago", "yesterday", "3 days ago", then the date itself.
+ */
+export function whenever(iso: string): string {
+  const then = Date.parse(iso)
+  if (!Number.isFinite(then)) return 'some time ago'
+  const mins = Math.round((Date.now() - then) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'} ago`
+  const hours = Math.round(mins / 60)
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
+  const days = Math.round(hours / 24)
+  if (days === 1) return 'yesterday'
+  if (days < 14) return `${days} days ago`
+  return new Date(then).toLocaleDateString()
+}
+
 /** 4.25 -> "4.3 seconds", 0.5 -> "0.5 seconds" */
 export function seconds(value: number): string {
   const v = Math.max(0, value)

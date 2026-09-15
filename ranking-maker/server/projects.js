@@ -1,0 +1,253 @@
+// Every video you have made or are still making, each one saved in its own file under
+// data/projects. The app opens on a list of these, so finishing one video and starting the
+// next no longer means throwing the first one away.
+//
+// A project owns its clips, its wording AND its look. style.json is no longer the look of
+// "the video" - it is only the look a BRAND NEW project starts from, i.e. the last one you
+// used. That is what lets an old project come back on screen exactly as you left it.
+import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+
+import { DATA_DIR, MEDIA_DIR, THUMB_DIR, MUSIC_DIR } from './paths.js'
+import { readJson, writeJson, loadStyle, withDefaults, DEFAULT_STYLE } from './store.js'
+
+const PROJECTS_DIR = path.join(DATA_DIR, 'projects')
+const LEGACY_FILE = path.join(DATA_DIR, 'project.json')
+// Written once the old single project has been brought across, so it is never brought
+// across twice. The old file itself is left exactly where it is, untouched.
+const MIGRATED_FILE = path.join(PROJECTS_DIR, '.brought-across.json')
+
+const MAX_NAME = 60
+
+function folder() {
+  mkdirSync(PROJECTS_DIR, { recursive: true })
+  return PROJECTS_DIR
+}
+
+/** Only ever look at a file we made ourselves, whatever the page asks for. */
+function fileFor(id) {
+  const safe = String(id ?? '').replace(/[^a-zA-Z0-9-]/g, '')
+  if (!safe || safe.length > 64) throw new Error('NO_PROJECT')
+  return path.join(folder(), `${safe}.json`)
+}
+
+function tidyName(name, fallback = 'Untitled video') {
+  const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME)
+  return clean || fallback
+}
+
+/** A name nobody else is using, so two videos are never impossible to tell apart. */
+function freeName(wanted) {
+  const taken = new Set(listProjects().map((p) => p.name.toLowerCase()))
+  const base = tidyName(wanted)
+  if (!taken.has(base.toLowerCase())) return base
+  for (let n = 2; n < 500; n++) {
+    const tried = `${base} ${n}`
+    if (!taken.has(tried.toLowerCase())) return tried
+  }
+  return `${base} ${Date.now()}`
+}
+
+/** Fill in anything a project saved before an option existed is missing. */
+function whole(saved, id) {
+  const now = new Date().toISOString()
+  return {
+    id: String(saved?.id || id),
+    name: tidyName(saved?.name),
+    createdAt: saved?.createdAt || now,
+    updatedAt: saved?.updatedAt || now,
+    clips: Array.isArray(saved?.clips) ? saved.clips : [],
+    title: String(saved?.title ?? ''),
+    titleColors: saved?.titleColors && typeof saved.titleColors === 'object' ? saved.titleColors : {},
+    subtitle: String(saved?.subtitle ?? ''),
+    strapline: String(saved?.strapline ?? ''),
+    music: saved?.music ?? null,
+    rankMode: saved?.rankMode === 'clip' ? 'clip' : 'position',
+    style: withDefaults(saved?.style),
+    // Old projects painted every chosen word one colour. The page reads this across.
+    highlightedWords: Array.isArray(saved?.highlightedWords) ? saved.highlightedWords : undefined,
+  }
+}
+
+/** The short version for the list screen - never the whole clip list. */
+function card(project) {
+  const clips = project.clips ?? []
+  const seconds = clips.reduce(
+    (total, c) => total + Math.max(0, Number(c?.trimEnd ?? 0) - Number(c?.trimStart ?? 0)),
+    0,
+  )
+  return {
+    id: project.id,
+    name: project.name,
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt,
+    clipCount: clips.length,
+    seconds,
+    title: project.title ?? '',
+    // The first clip's thumbnail stands in for the whole video on the list screen.
+    cover: clips[0]?.id ?? null,
+  }
+}
+
+// --- the list -----------------------------------------------------------------
+
+export function listProjects() {
+  const dir = folder()
+  const cards = []
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith('.json') || name.startsWith('.')) continue
+    const saved = readJson(path.join(dir, name), null)
+    if (!saved) continue                          // a damaged file is skipped, never fatal
+    cards.push(card(whole(saved, path.basename(name, '.json'))))
+  }
+  // Most recently worked on first - that is nearly always the one being opened.
+  return cards.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+}
+
+export function readProject(id) {
+  const file = fileFor(id)
+  if (!existsSync(file)) throw new Error('NO_PROJECT')
+  return whole(readJson(file, null) ?? {}, id)
+}
+
+export function writeProject(id, incoming) {
+  const file = fileFor(id)
+  if (!existsSync(file)) throw new Error('NO_PROJECT')
+  const before = whole(readJson(file, null) ?? {}, id)
+  const next = whole({
+    ...before,
+    ...incoming,
+    id: before.id,
+    // The name is changed by renaming, not by the autosave, so a stale page cannot
+    // put an old name back over one you have just typed.
+    name: before.name,
+    createdAt: before.createdAt,
+    updatedAt: new Date().toISOString(),
+  }, id)
+  writeJson(file, next)
+  return card(next)
+}
+
+export function createProject({ name, style, title, titleColors, subtitle, strapline, clips } = {}) {
+  const now = new Date().toISOString()
+  const project = whole({
+    id: randomUUID(),
+    name: freeName(name || 'Untitled video'),
+    createdAt: now,
+    updatedAt: now,
+    // A new video starts from the look you were last using, unless a saved look was picked.
+    style: style ?? loadStyle(),
+    title: title ?? '',
+    titleColors: titleColors ?? {},
+    subtitle: subtitle ?? '',
+    strapline: strapline ?? '',
+    clips: Array.isArray(clips) ? clips : [],
+  })
+  writeJson(fileFor(project.id), project)
+  return project
+}
+
+export function renameProject(id, name) {
+  const project = readProject(id)
+  const wanted = tidyName(name, project.name)
+  // Renaming to the name it already has must not turn into "My video 2".
+  const next = {
+    ...project,
+    name: wanted.toLowerCase() === project.name.toLowerCase() ? project.name : freeName(wanted),
+    updatedAt: new Date().toISOString(),
+  }
+  writeJson(fileFor(id), next)
+  return card(next)
+}
+
+export function copyProject(id) {
+  const project = readProject(id)
+  // The clips are shared with the original rather than copied on disk: deleting either
+  // video checks every other one before it removes a file, so neither can break the other.
+  const copy = createProject({
+    name: `${project.name} copy`,
+    style: project.style,
+    title: project.title,
+    titleColors: project.titleColors,
+    subtitle: project.subtitle,
+    strapline: project.strapline,
+    clips: project.clips,
+  })
+  const withMusic = { ...copy, music: project.music, rankMode: project.rankMode }
+  writeJson(fileFor(copy.id), withMusic)
+  return card(withMusic)
+}
+
+/**
+ * Throw a video away, and with it any clip or music file no OTHER video is using.
+ * The finished MP4s in the output folder are yours and are never touched.
+ */
+export function deleteProject(id) {
+  const going = readProject(id)
+  const file = fileFor(id)
+
+  const stillWanted = new Set()
+  for (const other of listProjects()) {
+    if (other.id === going.id) continue
+    const project = readProject(other.id)
+    for (const clip of project.clips ?? []) {
+      if (clip?.file) stillWanted.add(String(clip.file))
+    }
+    if (project.music?.file) stillWanted.add(String(project.music.file))
+  }
+
+  for (const clip of going.clips ?? []) {
+    if (!clip?.file || stillWanted.has(String(clip.file))) continue
+    remove(path.join(MEDIA_DIR, path.basename(String(clip.file))))
+    if (clip.id) remove(path.join(THUMB_DIR, `${path.basename(String(clip.id))}.jpg`))
+  }
+  if (going.music?.file && !stillWanted.has(String(going.music.file))) {
+    remove(path.join(MUSIC_DIR, path.basename(String(going.music.file))))
+  }
+
+  remove(file)
+  return listProjects()
+}
+
+function remove(file) {
+  if (!existsSync(file)) return
+  try { unlinkSync(file) } catch { /* in use by something else; leaving it costs nothing */ }
+}
+
+// --- the one project that existed before this screen did -----------------------
+
+/**
+ * Bring the old single saved project across the first time the app starts with this
+ * screen in it, so nobody loses the video they were in the middle of. The old
+ * data/project.json is READ and left exactly where it is.
+ */
+export function bringOldProjectAcross() {
+  folder()
+  if (existsSync(MIGRATED_FILE)) return null
+  const old = readJson(LEGACY_FILE, null)
+  if (!old || !Array.isArray(old.clips) || old.clips.length === 0) {
+    // Nothing worth keeping. Note that we looked, so an empty old file is not re-read
+    // every single launch.
+    writeJson(MIGRATED_FILE, { at: new Date().toISOString(), broughtAcross: null })
+    return null
+  }
+
+  const name = tidyName(String(old.title || '').replace(/\s+/g, ' ').trim(), 'My first video')
+  const project = createProject({
+    name,
+    style: loadStyle(),
+    title: old.title ?? '',
+    titleColors: old.titleColors ?? {},
+    subtitle: old.subtitle ?? '',
+    strapline: old.strapline ?? '',
+    clips: old.clips,
+  })
+  const filled = { ...project, music: old.music ?? null, rankMode: old.rankMode ?? 'position' }
+  if (old.highlightedWords) filled.highlightedWords = old.highlightedWords
+  writeJson(fileFor(project.id), filled)
+  writeJson(MIGRATED_FILE, { at: new Date().toISOString(), broughtAcross: project.id, from: 'data/project.json' })
+  return card(filled)
+}
+
+export { DEFAULT_STYLE }

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useProject } from '../state/ProjectContext'
+import { MAX_CLIPS, useProject } from '../state/ProjectContext'
 
 /** The big area you drop video files onto. Clicking it opens the normal file picker. */
 export function DropZone() {
@@ -27,13 +27,13 @@ export function DropZone() {
         </>
       ) : full ? (
         <>
-          <h3>That is 10 clips - the most one video can hold</h3>
+          <h3>That is {MAX_CLIPS} clips - the most one video can hold</h3>
           <p>Remove one below if you want to swap it for another.</p>
         </>
       ) : clips.length ? (
         <>
           <h3>Add another clip</h3>
-          <p>Drag it here, or pick it from your folders. {10 - clips.length} more will fit.</p>
+          <p>Drag it here, or pick it from your folders. {MAX_CLIPS - clips.length} more will fit.</p>
           <button className="btn" onClick={() => fileInput.current?.click()}>
             Choose files
           </button>

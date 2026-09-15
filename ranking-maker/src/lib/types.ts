@@ -157,7 +157,17 @@ export type MusicTrack = {
   duration: number
 }
 
+/**
+ * One whole video, saved in a file of its own. A project owns its look as well as its
+ * clips, so opening one you made last week brings back exactly what you left.
+ */
 export type Project = {
+  id: string
+  name: string
+  createdAt: string
+  updatedAt: string
+  /** The look this video was left with. Missing only on a project saved before looks moved in. */
+  style?: Style
   clips: Clip[]
   title: string
   /** Word number in the title -> the colour it is painted. Keys are strings, as JSON stores them. */
@@ -168,6 +178,20 @@ export type Project = {
   rankMode: 'position' | 'clip'
   /** Old projects painted every chosen word one colour. Read on load, then dropped. */
   highlightedWords?: number[]
+}
+
+/** A video as it appears on the list screen - enough to show a card, never the whole thing. */
+export type ProjectCard = {
+  id: string
+  name: string
+  createdAt: string
+  updatedAt: string
+  clipCount: number
+  /** Seconds of clip in it, before breaks and the ending are counted. */
+  seconds: number
+  title: string
+  /** The first clip, whose thumbnail stands in for the video. Null while it is empty. */
+  cover: string | null
 }
 
 /** A whole look, saved by name so the next video can start from it. */
