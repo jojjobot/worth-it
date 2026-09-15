@@ -289,6 +289,9 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
   box-shadow: inset 0 0 0 9999px #ffffff14; touch-action: none;
 }
 .subs-band.cut { box-shadow: none; }
+/* Taking the writing out touches the letters and nothing else, so the band is drawn as an
+   outline rather than a wash - a wash would suggest the whole strip is going. */
+.subs-band.clean { box-shadow: inset 0 0 0 9999px #ffffff08; }
 .subs-band .grab {
   position: absolute; left: 0; right: 0; height: 16px;
   cursor: ns-resize; background: var(--accent); opacity: 0.45;
@@ -300,6 +303,13 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 .subs-modes .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .subs-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .subs-warn { color: var(--warn); font-size: 14px; margin: 8px 0 0; }
+/* The engine's own before-and-after of the band. A browser cannot run these filters, so
+   this picture is the only honest preview there is. */
+.subs-shot { margin-top: 14px; }
+.subs-shot img {
+  display: block; width: 100%; border: 1px solid var(--line); border-radius: var(--radius);
+  background: #000;
+}
 
 /* What the one-press tune-up changed, and what is still down to you. */
 .did { margin: 14px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }
@@ -362,6 +372,23 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 }
 .apart-piece .when { flex: 1; font-variant-numeric: tabular-nums; font-size: 14px; }
 .apart-piece .len { color: var(--muted); }
+/* A boundary the WRITING agreed with - the rank badge or the side list changed there too,
+   which is the strongest sign of a real clip start there is. */
+.apart-piece .by-writing { color: var(--good); }
+
+/* Saying how many clips the video is made of, which beats guessing at a bar. */
+.apart-count-pick { margin-bottom: 14px; }
+.apart-count-pick > label {
+  display: block; margin-bottom: 8px; font-size: 14px; color: var(--muted);
+}
+.apart-count-pick .btn[aria-pressed="true"] {
+  background: var(--accent-soft); border-color: var(--accent);
+}
+
+/* Putting a cut right by hand, which always beats both of the other two. */
+.apart-hand {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+}
 
 .working { margin-top: 10px; }
 .working h3 { margin: 0 0 10px; font-size: 17px; }

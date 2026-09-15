@@ -196,21 +196,49 @@ report(
 )
 
 // --- the cuts -----------------------------------------------------------------
-const SAME_CUT = 0.35
 const ON_THE_JOIN = 0.05
 const A_BREAK_AT_MOST = 1.5
 const SHORTEST = 0.5
+const ONE_CUT = 1.2
+const WRITING_COUNTS = 3
+const A_FAIR_SHARE = 0.35
+const CONFIDENT = 0.55
 /** The same sums src/lib/takeapart.ts does, written out again so a mistake there cannot
- *  agree with itself and pass. */
-function piecesFrom(look, keenness, trim) {
-  const edges = [0]
-  for (const cut of look.cuts) {
-    if (cut.score < keenness) continue
-    if (cut.at - edges[edges.length - 1] < SAME_CUT) continue
-    if (look.duration - cut.at < SAME_CUT) continue
-    edges.push(cut.at)
+ *  agree with itself and pass.
+ *
+ *  `want` is how many clips the video is said to be made of, or null for "however many
+ *  stand out". Candidates are taken STRONGEST FIRST, not in time order, so that when a
+ *  swoosh and the real join both score within a second of each other the join wins - and
+ *  when the count is known, the picking relaxes one thing at a time so that neither one
+ *  flashy clip nor one near-miss can take every place. */
+function edgesFrom(look, { keenness = 0.3, want = null } = {}) {
+  const chosen = []
+  const offered = look.cuts
+    .filter((c) => c.at > SHORTEST && look.duration - c.at > SHORTEST)
+    .map((c) => ({ at: c.at, how: c.score + c.writing * WRITING_COUNTS }))
+    .sort((a, b) => b.how - a.how)
+  const best = offered[0]?.how ?? 0
+  const spread = Math.max(ONE_CUT, (look.duration / Math.max(2, want ?? 2)) * A_FAIR_SHARE)
+  const goes = want == null ? [{ apart: ONE_CUT, least: 0 }] : [
+    { apart: spread, least: best * CONFIDENT },
+    { apart: ONE_CUT, least: best * CONFIDENT },
+    { apart: ONE_CUT, least: 0 },
+  ]
+  for (const go of goes) {
+    for (const cut of offered) {
+      if (want != null && chosen.length >= want - 1) break
+      if (want == null && cut.how < keenness) break
+      if (cut.how < go.least) break
+      if (chosen.some((k) => Math.abs(k - cut.at) < go.apart)) continue
+      chosen.push(cut.at)
+    }
+    if (want == null || chosen.length >= want - 1) break
   }
-  edges.push(look.duration)
+  return chosen.sort((a, b) => a - b)
+}
+
+function piecesFrom(look, keenness, trim, want = null) {
+  const edges = [0, ...edgesFrom(look, { keenness, want }), look.duration]
   const pieces = []
   for (let i = 0; i < edges.length - 1; i++) {
     let start = edges[i]
@@ -229,15 +257,45 @@ function piecesFrom(look, keenness, trim) {
 }
 
 if (process.env.APART_DEBUG) {
-  console.log('  cuts:', look.cuts.map((c) => `${c.at.toFixed(2)}@${c.score.toFixed(3)}`).join(' ') || 'none')
+  console.log('  cuts:', look.cuts.map((c) => `${c.at.toFixed(2)}@${c.score.toFixed(3)}/${c.writing.toFixed(3)}`).join(' ') || 'none')
   console.log('  dead:', look.dead.map((d) => `${d.kind} ${d.from.toFixed(2)}-${d.to.toFixed(2)}`).join('  ') || 'none')
 }
 
 // The app's own default keenness, so this proves what a user would actually get.
-const pieces = piecesFrom(look, 0.25, 0)
+const pieces = piecesFrom(look, 0.3, 0)
 report(
   'it found every clip', pieces.length === MADE_OF.length,
   `${pieces.length} found, ${MADE_OF.length} went in`,
+)
+
+// Every cut is scored twice over, and both have to be alive: the picture inside the crop,
+// and the writing painted on top of it. If the writing scan ever stops reaching the page,
+// this is what notices.
+report(
+  'both measurements reach the page',
+  look.cuts.some((c) => c.score > 0) && look.cuts.some((c) => c.writing > 0),
+  `${look.cuts.filter((c) => c.score > 0).length} scored on the picture, `
+  + `${look.cuts.filter((c) => c.writing > 0).length} on the writing`,
+)
+
+// Saying how many clips it is made of is the control that does not need a good guess at a
+// bar, so it has to hold at every count, not only the right one.
+for (const want of [2, 3, MADE_OF.length, MADE_OF.length + 1]) {
+  const asked = piecesFrom(look, 0.3, 0, want)
+  report(
+    `asked for ${want} clips`, asked.length === want,
+    `${asked.length} came back`,
+  )
+}
+
+// Told the right number, it must land on the right JOINS, not just the right count.
+const told = piecesFrom(look, 0.3, 0, MADE_OF.length)
+const slip = told.reduce((worst, piece, i) => (
+  truth[i] ? Math.max(worst, Math.abs(piece.start - truth[i].start)) : worst
+), 0)
+report(
+  'and on the right joins', slip < 0.35,
+  `worst start is ${slip.toFixed(2)}s out`,
 )
 
 let worstStart = 0

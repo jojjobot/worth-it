@@ -498,6 +498,31 @@ report(
   `the band is ${underBar.toFixed(1)} bright, the picture above it still ${aboveBar.toFixed(1)}`,
 )
 
+// Taking the writing out, on the hardest possible band: a fine checkerboard is thin strokes
+// from edge to edge, so the letter mask covers nearly all of it and this behaves much like a
+// blur. That is the point - it has to hold up on a band it cannot win on, without blacking
+// anything out or moving the picture. How much BETTER it is than a blur on a band that is
+// mostly picture is measured properly, against a known right answer, by verify:clean.
+const cleaned = await hidden('subs-clean', { ...BAND, mode: 'clean' })
+const cleanedBand = await contrastAt(cleaned, 1, BAND_CROP)
+const cleanedLight = await brightnessAt(cleaned, 1, BAND_CROP)
+report(
+  'taking the writing out hides it too', cleanedBand < writingContrast * 0.5,
+  `the band runs ${cleanedBand.toFixed(0)} dark-to-light, down from ${writingContrast.toFixed(0)}`,
+)
+report(
+  'and leaves the picture where it was', Math.abs(cleanedLight - writingLight) < 20,
+  `the band is still ${cleanedLight.toFixed(1)} bright, not blacked out or cut away`,
+)
+// The picture WELL AWAY from the band must be untouched to the pixel - that is the whole
+// difference between taking the letters out and smearing the strip.
+const cleanAway = await brightnessAt(cleaned, 1, 'crop=1080:400:0:600')
+const foundAway = await brightnessAt(asFound, 1, 'crop=1080:400:0:600')
+report(
+  'nothing above the band moved at all', Math.abs(cleanAway - foundAway) < 2,
+  `${cleanAway.toFixed(1)} bright against ${foundAway.toFixed(1)} before`,
+)
+
 const cut = await hidden('subs-cut', { ...BAND, mode: 'cut' })
 const cutBand = await contrastAt(cut, 1, BAND_CROP)
 const cutCorner = await brightnessAt(cut, 1, 'crop=120:120:0:1800')
@@ -520,6 +545,16 @@ await check('subtitles: cut off', withPart({ motion: { mode: 'in', amount: 0.15 
 await check('subtitles: covered, looping', withPart({ ending: { mode: 'loop', seconds: 0.6 } }), {
   perClip: { [`${PREFIX}a.mp4`]: { subs: { ...BAND, mode: 'block' } } },
 })
+// Taking the writing out is by far the longest filter chain in the app - a letter mask,
+// then the picture crept into the letters five times over. It has to survive being stacked
+// under a push and a loop-back ending, where the clip is rendered twice.
+await check('subtitles: taken out', base, {
+  perClip: { [`${PREFIX}a.mp4`]: { subs: { ...BAND, mode: 'clean' } } },
+})
+await check('subtitles: taken out, pushed, looping',
+  withPart({ motion: { mode: 'in', amount: 0.15 }, ending: { mode: 'loop', seconds: 0.6 } }), {
+    perClip: { [`${PREFIX}a.mp4`]: { subs: { ...BAND, mode: 'clean' } } },
+  })
 
 try { rmSync(path.join(MEDIA_DIR, `${PREFIX}burned.mp4`), { force: true }) } catch { /* leave it */ }
 

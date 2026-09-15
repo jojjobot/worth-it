@@ -241,7 +241,18 @@ errors, no jargon on screen.
 - **Saved looks** (`data/templates.json`) hold every setting plus the wording, never the
   clips. `loadTemplates` runs each through `withDefaults`, so an old look does not blank
   out settings added since.
-- **Writing burned into somebody else's clip** is hidden per clip (`Clip.subs`): `blur`
+- **Writing burned into somebody else's clip** is hidden per clip (`Clip.subs`): **`clean`
+  (the default) TAKES THE LETTERS OUT** rather than smearing the strip — a top-hat/bottom-hat
+  letter mask (erosion/dilation opening and closing, `lighten`, threshold, grow, feather),
+  then `boxblur` → `alphamerge` → `overlay` five times over, so the picture creeps into the
+  letters and everything between them is left untouched. Measured against a known-clean
+  original: blur 20 dB, this 26 dB, and 50+ dB everywhere outside the band (`verify:clean`).
+  **Every picture branch is pinned `format=yuv420p`** — a `split` gives all its outputs one
+  format and the mask asks for `gray`, so without the pins the whole clip comes out black and
+  white. Normalised filling (divide by the blurred mask) is sharper but blows the band out to
+  white where letters cover most of it — tried and rejected. A browser can run none of this,
+  so `coverPreview()` renders a real before/after still and `measureCover()` says what share
+  of the band is being painted over. Also `blur`
   (split → crop → boxblur power 2 → overlay back), `cut` (crop that end off, then re-fill
   the frame) or `block` (`drawbox=t=fill`). The band is in shares of the FINISHED
   1080x1920 frame, so the patch goes on AFTER framing and BEFORE the push — that is what
@@ -254,23 +265,44 @@ errors, no jargon on screen.
   and ignores the edge of a tree; a row must also leave both side margins alone; the bar is
   set from the clip's own busyness; and it returns null rather than guessing.
 - **Taking a finished video APART** (`server/takeapart.js` + `src/lib/takeapart.ts`,
-  `TakeApart.tsx` off the Clips step) gives back the clips a downloaded ranking Short was
-  made from. Two answers: WHICH PART OF THE SCREEN IS PICTURE — overlays do not move, so
+  `TakeApart.tsx`, its own top-level place) gives back the clips a downloaded ranking Short
+  was made from. Two answers: WHICH PART OF THE SCREEN IS PICTURE — overlays do not move, so
   each cell of a 27x48 grid is scored for change across 48 sampled frames plus letter-stroke
   density, both relative to that video, and the biggest all-clean rectangle is the crop (a
-  full-width alternative is offered too) — and WHERE THE CUTS ARE. **The two ffmpeg
-  measurements must run in SEPARATE `split` BRANCHES**: with blackdetect/freezedetect in the
-  same chain, a cut scoring 0.29 comes out at 0.02 and vanishes. Every candidate + score goes
-  to the page so the sensitivity slider re-decides instantly. Black/frozen break frames are
-  trimmed off a piece ONLY when it begins or ends inside one (slow footage holds still all
-  the time). **Scene detection is about movement, not colour** — two flat colours cut
-  together score zero, which is why `verify:takeapart` uses a panning test pattern.
-  `npm run verify:takeapart` builds a finished video of known clips and takes it apart again.
+  full-width alternative is offered too) — and WHERE THE CUTS ARE. **The ffmpeg measurements
+  must run in SEPARATE `split` BRANCHES**: with blackdetect/freezedetect in the same chain, a
+  cut scoring 0.29 comes out at 0.02 and vanishes.
+- **Cuts are scored TWICE, and the screen map decides both**, so `lookThrough` maps the
+  screen BEFORE it scans. The PICTURE is scored inside the crop — scoring the whole screen
+  lets the never-changing overlay damp every real cut (0.23-0.32 whole-screen vs 0.33-0.42
+  inside, against a 0.25 bar: three real cuts missed). The WRITING is scored through a 27x48
+  PGM mask of the painted-on cells, because a rank badge/side list changes ONLY at a clip
+  boundary — the one signal that separates a ranking video's own cuts from cuts already
+  inside somebody's stock footage. Weighted x3 (`WRITING_COUNTS`); evidence, not proof.
+  ffmpeg runs with the scan folder as its **cwd** so `metadata=print:file=` takes a bare name
+  (a path in a filter graph must escape `:` `\` `,` — and this repo's folder is
+  `claude code !!!!!!!!!!!!!!!!!!` on `C:`).
+- **No detector can be right here** — a stock clip contains its own cuts, which look exactly
+  like clip boundaries. So the page offers three ways: SAY HOW MANY CLIPS (a top 5 is five —
+  takes the strongest, best-spread joins), the bar, and BY HAND (join/split, which wins).
+  Candidates are taken STRONGEST-FIRST, not in time order (the first of a swoosh/flash/join
+  burst is usually the swoosh), and with a count given the picking relaxes one rung at a
+  time: confident+spread, confident anywhere, anything.
+  Black/frozen break frames are trimmed off a piece ONLY when it begins or ends inside one
+  (slow footage holds still all the time). **Scene detection is about movement, not colour**
+  — two flat colours cut together score zero, which is why `verify:takeapart` uses a panning
+  test pattern. `npm run verify:takeapart` builds a finished video of known clips and takes
+  it apart again, checking the count, the joins and both measurements.
 - Every failure is mapped to a sentence in `server/errors.js`. A raw ffmpeg/ffprobe
   error must never reach the screen.
 - `npm run verify:render` renders every combination the page can ask for against throwaway
   clips and checks the length, that a black break IS black, that a push really zooms, and
   that music and stingers reach the mix. Run it after touching `server/render.js`.
+- `npm run verify:clean` burns subtitles into a clip it kept a clean copy of, then measures
+  in dB how close each way of hiding them gets back to that copy — so "better" is a number,
+  not an opinion. Run it after touching `server/subtitles.js`. **Build the fixture over
+  MOVING, DETAILED picture**: over a flat or out-of-focus band a blur costs nothing and the
+  test agrees with anything.
 
 ## tiktok-saver (TikTok Saver)
 

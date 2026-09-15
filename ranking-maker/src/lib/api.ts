@@ -1,6 +1,6 @@
 // Every conversation with the local engine. Nothing here leaves your computer.
 import type {
-  Clip, Health, MusicTrack, Project, ProjectCard, SfxName, Style, Template,
+  Clip, Health, MusicTrack, Project, ProjectCard, SfxName, Style, SubCover, Template,
 } from './types'
 
 async function json<T>(res: Response): Promise<T> {
@@ -52,6 +52,24 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ file, from, to }),
     }).then(json<{ band: { y: number; height: number } | null }>),
+
+  /**
+   * One frame of the band, as it arrived and as the finished video will have it, drawn by
+   * the engine itself. `covered` is what share of the band the letter mask is painting
+   * over, so the page can warn when the picture is too busy for it to work.
+   */
+  coverPreview: (id: string, body: {
+    file: string
+    cover: SubCover
+    at: number
+    from: number
+    to: number
+  }) =>
+    fetch(`/api/clips/${id}/cover-preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(json<{ picture: string; covered: number | null; spread: number | null; tooBusy: boolean }>),
 
   /** Drop a finished video in to be taken apart. Comes back with a job to watch. */
   takeApart: (file: File, onProgress?: (pct: number) => void) =>
@@ -174,6 +192,8 @@ export const api = {
 }
 
 export const clipUrl = (clip: { file: string }) => `/api/media/${encodeURIComponent(clip.file)}`
+/** A still the engine drew of what hiding the writing will really do to this clip. */
+export const coverPreviewUrl = (picture: string) => `/api/preview/${encodeURIComponent(picture)}`
 /** The video dropped in to be taken apart, and the ghost picture made of it. */
 export const apartUrl = (file: string) => `/api/media/apart/${encodeURIComponent(file)}`
 export const thumbUrl = (clip: { id: string }) => `/api/media/thumbs/${encodeURIComponent(clip.id)}.jpg`

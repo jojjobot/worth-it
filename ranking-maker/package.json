@@ -12,7 +12,8 @@
     "check": "tsc --noEmit",
     "verify:render": "node scripts/verify-render.mjs",
     "verify:takeapart": "node scripts/verify-takeapart.mjs",
-    "verify:projects": "node scripts/verify-projects.mjs"
+    "verify:projects": "node scripts/verify-projects.mjs",
+    "verify:clean": "node scripts/verify-clean.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",

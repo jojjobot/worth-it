@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, clipUrl, thumbUrl } from '../lib/api'
+import { api, clipUrl, coverPreviewUrl, thumbUrl } from '../lib/api'
 import { cutWarning, describeCover, DEFAULT_COVER, MIN_BAND, planCover } from '../lib/subtitles'
 import type { Clip, SubCover, SubMode } from '../lib/types'
 import { useProject } from '../state/ProjectContext'
 
 const MODES: { mode: SubMode; label: string; sub: string }[] = [
-  { mode: 'blur', label: 'Blur it out', sub: 'Smears the writing away. Keeps the whole picture.' },
+  { mode: 'clean', label: 'Take it out', sub: 'Paints over the letters alone. The picture around them stays sharp.' },
+  { mode: 'blur', label: 'Blur it out', sub: 'Smears the whole band away. Always works, but the picture goes with it.' },
   { mode: 'cut', label: 'Cut it off', sub: 'Removes that strip and fills the frame again. Nothing smeared, but closer in.' },
   { mode: 'block', label: 'Cover it up', sub: 'A solid bar. Nothing can show through.' },
 ]
@@ -26,6 +27,9 @@ export function SubtitleCover({ clip }: { clip: Clip }) {
   const [note, setNote] = useState<string | null>(null)
   const [at, setAt] = useState(clip.trimStart)
 
+  const [shot, setShot] = useState<{ picture: string; covered: number | null; spread: number | null; tooBusy: boolean } | null>(null)
+  const [drawing, setDrawing] = useState(false)
+
   const videoRef = useRef<HTMLVideoElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ kind: 'move' | 'top' | 'bottom'; from: number; y: number; height: number } | null>(null)
@@ -33,6 +37,33 @@ export function SubtitleCover({ clip }: { clip: Clip }) {
   const cover = clip.subs ?? null
   const plan = planCover(cover)
   const canShow = !unshowable.includes(clip.id)
+
+  /**
+   * Ask the engine to draw what this will really look like. Taking the writing out is
+   * erosions and a letter mask, which no browser can do, so a stand-in drawn on the page
+   * would be a promise the finished video might not keep.
+   */
+  async function drawIt() {
+    if (!cover) return
+    setDrawing(true)
+    setNote(null)
+    try {
+      setShot(await api.coverPreview(clip.id, {
+        file: clip.file,
+        cover,
+        at: at,
+        from: clip.trimStart,
+        to: clip.trimEnd,
+      }))
+    } catch (err) {
+      setProblem((err as Error).message)
+    } finally {
+      setDrawing(false)
+    }
+  }
+
+  // A picture of the old band would be a lie once the band has moved or the mode changed.
+  useEffect(() => { setShot(null) }, [cover?.mode, cover?.y, cover?.height, at])
 
   // Show a real frame of the clip, so the band goes over the writing itself.
   useEffect(() => {
@@ -271,9 +302,38 @@ export function SubtitleCover({ clip }: { clip: Clip }) {
         {warning && <p className="subs-warn">{warning}</p>}
         {note && <p className="hint" style={{ margin: '6px 0 0' }}>{note}</p>}
 
+        {/* The engine's own picture of the band: as it arrived on top, as it will be below. */}
+        {shot && (
+          <div className="subs-shot">
+            <img src={coverPreviewUrl(shot.picture)} alt="The band before and after" />
+            <p className="hint" style={{ margin: '6px 0 0' }}>
+              The band as it arrived, and as it will be in the finished video.
+            </p>
+            {cover?.mode === 'clean' && shot.covered != null && (
+              shot.tooBusy ? (
+                <p className="subs-warn">
+                  Careful with this one. The picture in this band is full of thin lines of its
+                  own - the writing is not the only thing being painted over, it is happening
+                  right through the band. Look hard at the two pictures above: if the writing
+                  has gone and the rest still looks right, keep it. If the picture has gone
+                  soft, blur the band or cut it off instead.
+                </p>
+              ) : (
+                <p className="hint" style={{ margin: '4px 0 0', color: 'var(--good)' }}>
+                  Only {Math.round(shot.covered * 100)}% of the band is being touched, and it
+                  is in the rows the writing is on. The rest is exactly as it arrived.
+                </p>
+              )
+            )}
+          </div>
+        )}
+
         <div className="subs-actions">
           <button className="btn small" onClick={findIt} disabled={looking}>
             {looking ? 'Looking...' : 'Find the writing for me'}
+          </button>
+          <button className="btn small" onClick={drawIt} disabled={drawing || !cover}>
+            {drawing ? 'Drawing...' : shot ? 'Show me again' : 'Show me what it will look like'}
           </button>
           <button className="btn small ghost" onClick={() => setOpen(false)}>Done</button>
           <button className="btn small ghost" onClick={turnOff}>No subtitles on this one</button>

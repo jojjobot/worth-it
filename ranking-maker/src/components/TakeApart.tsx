@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, apartUrl } from '../lib/api'
 import {
-  coveredInside, cropPixels, DEFAULTS, KEEN_HIGH, KEEN_LOW, keptShare, piecesFrom, scrapsFrom,
+  byTheWriting, coveredInside, cropPixels, DEFAULTS, edgesFrom, joinAt, KEEN_HIGH, KEEN_LOW,
+  keptShare, MOST_CLIPS, piecesFrom, scrapsFrom, splitAt, touchedByHand,
   type Box, type Look, type Piece, type Settings,
 } from '../lib/takeapart'
 import type { Clip } from '../lib/types'
@@ -60,6 +61,8 @@ export function TakeApart({ onClose, onStartedVideo }: {
   const [upright, setUpright] = useState(false)
   const [showGhost, setShowGhost] = useState(true)
   const [showMap, setShowMap] = useState(true)
+  /** Where in the video the little player is, so a split can land exactly there. */
+  const [watching, setWatching] = useState(0)
 
   const fileInput = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -68,6 +71,7 @@ export function TakeApart({ onClose, onStartedVideo }: {
   const drag = useRef<{ edge: Edge; fromX: number; fromY: number; box: Box } | null>(null)
 
   const pieces = useMemo(() => piecesFrom(look, settings), [look, settings])
+  const edges = useMemo(() => edgesFrom(look, settings), [look, settings])
   const kept = useMemo(
     () => pieces.filter((_, i) => !dropped.includes(i)),
     [pieces, dropped],
@@ -172,14 +176,37 @@ export function TakeApart({ onClose, onStartedVideo }: {
     const video = videoRef.current
     if (!video) return
     function watch() {
+      setWatching(video!.currentTime)
       if (stopAt.current != null && video!.currentTime >= stopAt.current) {
         video!.pause()
         stopAt.current = null
       }
     }
     video.addEventListener('timeupdate', watch)
-    return () => video.removeEventListener('timeupdate', watch)
+    video.addEventListener('seeked', watch)
+    return () => {
+      video.removeEventListener('timeupdate', watch)
+      video.removeEventListener('seeked', watch)
+    }
   }, [stage.kind, showGhost])
+
+  // --- putting the cuts right by hand ---------------------------------------------
+  // Nothing can tell a ranking video's own cuts from cuts that were already inside
+  // somebody's stock footage, so the last word belongs to whoever is watching it.
+  function splitHere() {
+    setSettings((was) => splitAt(look, was, watching))
+    setDropped([])
+  }
+
+  function join(index: number) {
+    setSettings((was) => joinAt(look, was, index))
+    setDropped([])
+  }
+
+  function askFor(want: number | null) {
+    setSettings((was) => ({ ...was, want, added: [], removed: [] }))
+    setDropped([])
+  }
 
   // --- cutting it up -------------------------------------------------------------
   async function cutItUp() {
@@ -326,7 +353,9 @@ export function TakeApart({ onClose, onStartedVideo }: {
         {added > 0 && (
           <p className="hint" style={{ color: 'var(--good)' }}>
             {added} of them {added === 1 ? 'is' : 'are'} now in the video you are making.
-            {' '}Anything still written on them can be blurred out on the clip card.
+            {' '}If somebody's subtitles are still burned into one, open it on the clip card
+            and press "Take it out" - that paints over the letters alone and leaves the rest
+            of the picture as sharp as it arrived.
           </p>
         )}
 
@@ -468,23 +497,55 @@ export function TakeApart({ onClose, onStartedVideo }: {
             {scraps > 0 && <span className="hint"> - {scraps} scrap{scraps === 1 ? '' : 's'} too short to keep</span>}
           </h3>
 
-          <div className="trim" style={{ marginBottom: 14 }}>
-            <div className="row">
-              <label>Split at</label>
-              <input
-                type="range"
-                min={KEEN_LOW}
-                max={KEEN_HIGH}
-                step={0.01}
-                value={settings.keenness}
-                onChange={(e) => {
-                  setSettings({ ...settings, keenness: Number(e.target.value) })
-                  setDropped([])
-                }}
-                aria-label="How keen to split the video"
-              />
-              <span className="value">{settings.keenness <= 0.2 ? 'every change' : settings.keenness >= 0.45 ? 'big cuts only' : 'normal'}</span>
+          {/* The control that needs no guessing. A top 5 is five clips; told that, the app
+              takes the five best-spaced, strongest pieces and stops. It matters because a
+              stock clip can hold its own cuts, which look exactly like a clip boundary. */}
+          <div className="apart-count-pick">
+            <label>How many clips is it made of?</label>
+            <div className="subs-modes">
+              <button
+                className="btn small"
+                aria-pressed={settings.want == null}
+                onClick={() => askFor(null)}
+              >
+                Let the app decide
+              </button>
+              {[3, 4, 5, 6, 7, 8, 10].filter((n) => n <= MOST_CLIPS).map((n) => (
+                <button
+                  key={n}
+                  className="btn small"
+                  aria-pressed={settings.want === n}
+                  onClick={() => askFor(n)}
+                >
+                  {n}
+                </button>
+              ))}
             </div>
+            <p className="hint" style={{ margin: '8px 0 0' }}>
+              Most ranking Shorts say so in the title. If the pieces below are not the right
+              ones, join or split them by hand - that always wins.
+            </p>
+          </div>
+
+          <div className="trim" style={{ marginBottom: 14 }}>
+            {settings.want == null && (
+              <div className="row">
+                <label>Split at</label>
+                <input
+                  type="range"
+                  min={KEEN_LOW}
+                  max={KEEN_HIGH}
+                  step={0.01}
+                  value={settings.keenness}
+                  onChange={(e) => {
+                    setSettings({ ...settings, keenness: Number(e.target.value) })
+                    setDropped([])
+                  }}
+                  aria-label="How keen to split the video"
+                />
+                <span className="value">{settings.keenness <= 0.22 ? 'every change' : settings.keenness >= 0.5 ? 'big cuts only' : 'normal'}</span>
+              </div>
+            )}
             <div className="row">
               <label>Trim each end</label>
               <input
@@ -504,17 +565,46 @@ export function TakeApart({ onClose, onStartedVideo }: {
             second off each end and it goes with it.
           </p>
 
+          <div className="apart-hand">
+            <button className="btn small" onClick={splitHere} disabled={showGhost}>
+              Split here ({watching.toFixed(1)}s)
+            </button>
+            <span className="hint" style={{ margin: 0 }}>
+              {showGhost
+                ? 'Press Watch on a piece first, then pause where a clip really starts.'
+                : 'Wherever the little player is paused.'}
+            </span>
+            {touchedByHand(settings) && (
+              <button className="btn small ghost" onClick={() => askFor(null)}>
+                Undo my changes
+              </button>
+            )}
+          </div>
+
           <div className="apart-list">
             {pieces.map((piece, i) => {
               const out = dropped.includes(i)
+              // Was the writing on the screen - the rank, the side list - what said this
+              // piece starts here? That is the strongest sign there is of a real boundary.
+              const sure = byTheWriting(look, edges[i - 1] ?? -1)
               return (
                 <div key={i} className={`apart-piece${out ? ' out' : ''}`}>
                   <span className="num">{i + 1}</span>
                   <span className="when">
                     {piece.start.toFixed(1)}s - {piece.end.toFixed(1)}s
                     <span className="len"> ({(piece.end - piece.start).toFixed(1)} sec)</span>
+                    {sure && <span className="len by-writing"> the rank changed here</span>}
                   </span>
                   <button className="btn small ghost" onClick={() => play(piece)}>Watch</button>
+                  {i < pieces.length - 1 && (
+                    <button
+                      className="btn small ghost"
+                      title="These two are really one clip - put them back together"
+                      onClick={() => join(i)}
+                    >
+                      Join to next
+                    </button>
+                  )}
                   <button
                     className="btn small ghost"
                     onClick={() => setDropped(out ? dropped.filter((n) => n !== i) : [...dropped, i])}

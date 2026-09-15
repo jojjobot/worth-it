@@ -19,11 +19,12 @@ export type Clip = {
 }
 
 /**
- * How writing that is burned into somebody else's clip gets hidden.
- * 'cut' throws that end of the picture away and fills the frame again, 'blur' smears the
- * band until nothing can be read, 'block' lays a solid bar over it.
+ * What is done about writing that is burned into somebody else's clip.
+ * 'clean' takes the letters out and leaves the picture around them alone, 'cut' throws that
+ * end of the picture away and fills the frame again, 'blur' smears the whole band until
+ * nothing can be read, 'block' lays a solid bar over it.
  */
-export type SubMode = 'cut' | 'blur' | 'block'
+export type SubMode = 'clean' | 'cut' | 'blur' | 'block'
 export type SubCover = {
   mode: SubMode
   /** The band, measured on the FINISHED 9:16 frame. 0 = top of the video, 1 = bottom. */

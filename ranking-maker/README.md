@@ -120,17 +120,29 @@ you are keeping.
 *Hide subtitles on this clip* deals with a clip that came with writing already burned into
 it — somebody else's captions, which would otherwise sit under your own. Press it and a
 little picture of the clip appears with a band you drag over the writing; *Find the writing
-for me* has a look through the clip and puts the band on it for you. Three ways to get rid
+for me* has a look through the clip and puts the band on it for you. Four ways to get rid
 of it:
 
-- **Blur it out** — smears the band until nothing can be read. Keeps the whole picture, and
-  is what to reach for first.
+- **Take it out** — finds the letters themselves and paints each one over with the picture
+  that surrounds it. Everything between and around the letters is left exactly as it
+  arrived, so the clip stays sharp instead of going to mush. This is what to reach for
+  first, and it is what the band starts on.
+- **Blur it out** — smears the whole band until nothing can be read. It always works, but
+  the picture in that strip goes with the writing.
 - **Cut it off** — throws that strip away and fills the frame again. Nothing is smeared,
   but the picture ends up a little closer in, so it is best when the writing is near an edge.
 - **Cover it up** — a solid bar in a colour you pick. Plain, but nothing can show through.
 
 The band is measured on the finished upright frame, which is the frame you are dragging it
-over, so what you cover is exactly what goes. The preview on the right shows the result.
+over, so what you cover is exactly what goes.
+
+**Show me what it will look like** draws the band twice, as it arrived and as it will be in
+the finished video. It is worth pressing, because taking the writing out is the one thing
+the phone preview cannot show you honestly — no browser can run those filters, so this
+still is drawn by the very thing that makes the video. It also says how much of the band is
+being painted over. A few percent means only the letters; if the picture in that strip is
+itself full of thin lines — a chain-link fence, a city at night, lines scratched into a
+desert — it will say so, and blurring or cutting is the better answer there.
 
 *Take a video apart*, along the top of the app, is the other way to get clips - see below.
 
@@ -292,10 +304,26 @@ It looks through the video and works out two things for you:
   if you disagree, or press *Keep the full width* to keep more and deal with the leftovers
   afterwards. The little picture behind the box is the whole video averaged into one frame,
   so anything painted on shows up sharp against a blur of everything that moved.
-- **Where the cuts are.** Every clip is listed with its length and a *Watch* button. If two
-  clips were not split apart, slide *Split at* towards "every change"; if one clip got split
-  in half, slide it towards "big cuts only". Nothing is looked through twice — it answers as
-  you drag.
+- **Where the cuts are.** Every clip is listed with its length and a *Watch* button, and
+  nothing is ever looked through twice — the list answers as you change your mind.
+
+  The thing to know is that no app can be certain here, and it is not for want of trying:
+  the clips somebody built their video from often have cuts of their own inside them, and a
+  cut inside a clip looks exactly like the join between two clips. So there are three ways
+  to get to the right answer, in the order worth reaching for them:
+
+  1. **Say how many clips it is made of.** Most of these videos say so in the title — a top
+     5 is five clips. Told that, the app takes the five strongest, best-spread pieces and
+     stops, and the *Split at* slider disappears because it is no longer guessing.
+  2. **The slider**, for a video whose length you do not know. Towards "every change" splits
+     more, towards "big cuts only" splits less.
+  3. **By hand**, which beats both. *Join to next* puts two pieces back together; press
+     *Watch*, pause where a clip really starts, and *Split here* cuts it there. *Undo my
+     changes* puts it all back.
+
+  Where a piece says **the rank changed here**, the number or the list painted on the video
+  changed at that moment too — which is the strongest sign there is that a new clip really
+  did start, because those only change when one does.
 
 Then *Cut out the clips* saves them into a folder of their own. From there, **Start a new
 video with these** makes a whole new video out of them and opens it, and — if you had one
@@ -419,15 +447,60 @@ your clips and captions are saved.
   sliding off it. `cut` is `crop` then a re-fill, `block` is `drawbox=t=fill`, `blur` is
   `split` → `crop` → `boxblur` (power 2) → `overlay` back in place. A loop-back ending
   re-renders the first clip, so it gets the same patch or the writing would flash back at the
-  very end. The preview reproduces all three: a CSS transform for the cut, and a
-  `backdrop-filter` band for the blur — a browser has no box blur, so that one is a close
-  cousin rather than the identical filter, but the writing is unreadable in both.
+  very end. The preview reproduces the cut with a CSS transform and the blur with a
+  `backdrop-filter` band — a browser has no box blur, so that one is a close cousin rather
+  than the identical filter, but the writing is unreadable in both.
+- **`clean` takes the writing OUT rather than smearing over it**, and is the default. Two
+  halves: find the letters, then fill them.
+  - *Finding* is a top-hat and a bottom-hat — the band, less the band with thin bright things
+    removed (`erosion`×n then `dilation`×n), and the same for thin dark things — `lighten`ed
+    together, thresholded, grown past the stroke and feathered. That catches white letters,
+    their black outline, and coloured text, because all of them are thin strokes and almost
+    nothing else in a picture is.
+  - *Filling* is `boxblur` → `alphamerge` with the mask → `overlay`, five times over. Each
+    pass creeps the surrounding picture a little further into the letters, so what is left of
+    them fades by a fraction each time, and nothing can leave the range a pixel is allowed.
+    Normalising instead (blur the picture times the mask, divide by the blurred mask) is
+    sharper and was tried, but it blows the band out to white wherever the letters cover most
+    of it — which is exactly the busy clip you most want this for.
+  - **Every branch that carries picture is pinned with `format=yuv420p`.** A `split` hands all
+    of its outputs one format and the mask asks for `gray` part-way down one of them, so
+    without the pins ffmpeg quietly settles on gray for the whole split and the finished clip
+    comes out black and white. `verify:clean` measures saturation for exactly that reason.
+  - A browser cannot run any of this, so there is no page-side stand-in. `coverPreview()`
+    renders one frame of the band before and after instead, and `measureCover()` reports what
+    share of the band the mask covers so the page can warn when the picture is too busy.
+  - `npm run verify:clean` burns subtitles into a clip it kept a clean copy of and measures
+    how close each way gets back to it: blur ~20 dB, taking it out ~26 dB, and everything
+    outside the band untouched at 50+ dB. Run it after touching `server/subtitles.js`.
 - **Taking a finished video apart is `server/takeapart.js`**, with the piece-building in
-  `src/lib/takeapart.ts`. Two measurements, and they must run in SEPARATE BRANCHES of one
-  decode (`split=2`): `blackdetect`/`freezedetect` sit between the frames and `select`'s
+  `src/lib/takeapart.ts`. Three measurements, and they must run in SEPARATE BRANCHES of one
+  decode (`split=3`): `blackdetect`/`freezedetect` sit between the frames and `select`'s
   scene score, and a cut that scores 0.29 on its own comes out at 0.02 through them — a real
-  cut simply vanishes. The engine returns EVERY candidate with its score, so the sensitivity
-  slider re-decides on the page without looking through the video again.
+  cut simply vanishes. The engine returns EVERY candidate with its scores, so the controls on
+  the page re-decide without looking through the video again.
+- **The picture is scored INSIDE THE CROP, and the writing through a mask of everything
+  outside it.** Scoring the whole screen sounds safer and is not: the painted-on parts never
+  change, so they quieten every frame equally and drag every real cut down towards the noise.
+  On the video this was built against, the cuts score 0.23–0.32 across the whole screen —
+  with a bar at 0.25, three of them are missed — and 0.33–0.42 inside the picture, clear of
+  everything else. The writing is the second signal because a rank badge and a side list
+  change **only** when a new clip starts, which is the one thing that tells a ranking video's
+  own cuts from cuts that were already inside somebody's stock footage. It is weighted ×3
+  (`WRITING_COUNTS`) because it moves a much smaller number, and it is evidence rather than
+  proof — plenty of videos have none, and then the picture decides alone.
+- The mask handed to that branch is a **27×48 PGM**, written by hand: a header and 1296
+  bytes, which beats adding an image library. ffmpeg for both scene scans is run with the
+  scan folder as its **working directory** so `metadata=print:file=` can take a bare name —
+  a path inside a filter graph has to escape its colons, backslashes and commas, and this
+  app lives in a folder called `claude code !!!!!!!!!!!!!!!!!!` on a `C:` drive.
+- **Candidates are taken strongest-first, not in time order.** A swoosh, a flash and the real
+  join all score within a second of each other, and the first of them is usually the swoosh.
+  Told how many clips the video has, the picking relaxes one thing at a time: confident joins
+  spread out the way real clips are, then confident joins anywhere, then anything. Without
+  the first rung one flashy clip takes every place (5 clips came back as 20.2s, 1.6, 1.8, 2.1,
+  7.5); without the last, a strong join is turned down for being a second too close and a much
+  weaker one elsewhere takes it.
 - The overlay is found by how little it MOVES. Each cell of a 27x48 grid is scored for how
   much it changes across 48 sampled frames and for how thick it is with letter strokes, both
   measured against what is usual for that video; then the biggest rectangle of clean cells is
@@ -444,9 +517,10 @@ your clips and captions are saved.
   video of very similar clips may need the slider.
 - `npm run verify:takeapart` builds a finished video out of four clips of known colour and
   known length, with a title band and a side list painted over them, then takes it apart
-  again and checks the crop clears the band, that every clip is found, that the break is left
-  out, and that each finished file is the right piece — by its colour. Run it after touching
-  `server/takeapart.js`.
+  again and checks the crop clears the band, that every clip is found, that both measurements
+  reach the page, that asking for a set number of clips returns that many AND lands on the
+  right joins, that the break is left out, and that each finished file is the right piece —
+  by its colour. Run it after touching `server/takeapart.js`.
 - `findBand()` in the same file is the *Find the writing for me* button. It samples 12 frames
   as small grey pictures and scores each ROW by how much of it is **thin stroke** — pixels
   brighter than what is on *both* sides of them, or darker than both. A tree against the sky

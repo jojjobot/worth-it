@@ -19,7 +19,9 @@ export const MIN_BAND = 0.03
 
 /** What the band is set to the first time you turn it on - where subtitles nearly always are. */
 export const DEFAULT_COVER: SubCover = {
-  mode: 'blur',
+  // Taking the letters out keeps the picture, so it is what a clip starts on. Blurring is
+  // still one press away for a band the letters cannot be picked out of.
+  mode: 'clean',
   y: 0.78,
   height: 0.12,
   color: '#000000',
@@ -28,10 +30,12 @@ export const DEFAULT_COVER: SubCover = {
 const clamp = (n: number, low: number, high: number) =>
   Math.max(low, Math.min(high, Number.isFinite(n) ? n : low))
 
+const MODES: SubMode[] = ['clean', 'cut', 'blur', 'block']
+
 /** Read what was saved, refusing anything that could not be drawn. */
 export function readCover(cover: SubCover | null | undefined): SubCover | null {
   if (!cover) return null
-  const mode: SubMode = cover.mode === 'cut' || cover.mode === 'block' ? cover.mode : 'blur'
+  const mode: SubMode = MODES.includes(cover.mode) ? cover.mode : 'blur'
   const y = clamp(cover.y, 0, 1 - MIN_BAND)
   const height = clamp(cover.height, MIN_BAND, 1 - y)
   const color = /^#[0-9a-f]{6}$/i.test(String(cover.color || '')) ? cover.color : '#000000'
@@ -119,6 +123,10 @@ export function describeCover(cover: SubCover | null | undefined): string {
   const plan = planCover(cover)
   if (!plan) return 'Nothing hidden on this clip.'
   const band = Math.round((plan.bottom - plan.top) * 100)
+  if (plan.mode === 'clean') {
+    return 'Takes the letters out and paints each one over with the picture around it. '
+      + 'Everything between the letters stays exactly as sharp as it arrived.'
+  }
   if (plan.mode === 'cut') {
     const gone = Math.round((1 - plan.keep) * 100)
     return `Cuts the ${plan.edge} ${gone}% off and fills the frame again - nothing is smeared, `

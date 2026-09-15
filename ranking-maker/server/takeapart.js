@@ -13,12 +13,32 @@
 //      candidate and its score is handed to the page, so the sensitivity slider there can
 //      re-decide instantly without looking through the video again.
 //
+//      Two things are scored, not one, because neither alone is enough:
+//
+//      THE PICTURE, inside the crop. Scoring the whole screen sounds safer but is not: the
+//      painted-on parts never change, so they quieten every frame equally and drag every
+//      real cut down towards the noise. On the video this was built against, the cuts score
+//      0.23-0.32 across the whole screen - with the bar at 0.25, three of them are missed -
+//      and 0.33-0.42 inside the picture, clear of everything else.
+//
+//      THE WRITING, through a mask of the painted-on cells. The rank badge and the side
+//      list change ONLY when a new clip starts, so a change there is the best evidence of a
+//      clip boundary there is. It is evidence and not proof - plenty of ranking videos have
+//      no per-clip writing at all - so it lifts a candidate rather than deciding it.
+//
+//      Why both: a stock clip can contain its OWN cuts, which look exactly like clip
+//      boundaries in the picture and nothing like them in the writing. Nothing can tell
+//      those apart with certainty, which is why the page can also be told how many clips
+//      the video is made of, and why every cut can be added or dropped by hand.
+//
 // Nothing here can put back what was painted over - a caption sits on top of the picture,
 // not beside it. Cropping it away is the honest answer, which is why the page shows exactly
 // what is being kept and lets it be dragged.
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { existsSync, mkdirSync, copyFileSync } from 'node:fs'
+import {
+  existsSync, mkdirSync, mkdtempSync, copyFileSync, readFileSync, rmSync, writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
@@ -50,8 +70,14 @@ const LEAST_SIDE = 0.35
 const STROKE = 3
 const RIDGE = 24
 
-/** Every cut ffmpeg is asked about; the page decides which ones count. */
-const LOOK_FOR = 0.05
+/** Every cut ffmpeg is asked about; the page decides which ones count. Set low, because
+ *  the page can only choose from what it has been handed. */
+const LOOK_FOR = 0.04
+/** The writing covers a small part of the screen, so a change in it moves a much smaller
+ *  number than a cut does, and it needs a bar of its own. */
+const LOOK_FOR_WRITING = 0.02
+/** Two moments this close together are one moment, seen by both measurements. */
+const NEARLY = 0.2
 
 const clamp = (n, low, high) => Math.max(low, Math.min(high, Number.isFinite(Number(n)) ? Number(n) : low))
 const even = (n) => Math.max(2, Math.round(n / 2) * 2)
@@ -201,31 +227,58 @@ function biggestClean(dirty) {
 
 // --- 2. where are the cuts? ---------------------------------------------------
 
-/**
- * Every moment that might be a cut, with the score ffmpeg gave it, plus the stretches that
- * are black or frozen - which is what a break between two clips looks like, and what has to
- * come off the end of a piece before it is worth keeping.
- */
-function readCuts(text) {
-  const cuts = []
-  const seen = new Set()
+/** Every pts_time / scene_score pair ffmpeg printed, strongest kept when one repeats. */
+function readScores(text) {
+  const found = new Map()
   // pts_time and the score are printed as a pair, one block per selected frame.
   const block = /pts_time:([\d.]+)[\s\S]{0,200}?scene_score=([\d.]+)/g
-  let found
-  while ((found = block.exec(text))) {
-    const at = Number(found[1])
-    if (seen.has(at)) continue
-    seen.add(at)
-    cuts.push({ at, score: Number(found[2]) })
+  let hit
+  while ((hit = block.exec(text))) {
+    const at = Number(hit[1])
+    const score = Number(hit[2])
+    if (!found.has(at) || found.get(at) < score) found.set(at, score)
+  }
+  return found
+}
+
+/** The strongest score the other scan found within a frame or two of this moment. */
+function nearBy(scores, at) {
+  let best = 0
+  for (const [when, score] of scores) {
+    if (Math.abs(when - at) <= NEARLY && score > best) best = score
+  }
+  return best
+}
+
+/**
+ * Every moment that might be a cut, with both scores, plus the stretches that are black or
+ * frozen - which is what a break between two clips looks like, and what has to come off the
+ * end of a piece before it is worth keeping.
+ *
+ * The two scene scans write to their own files rather than into the log, so there is never
+ * any question of which score came from which.
+ */
+function readCuts(pictureText, writingText, log) {
+  const picture = readScores(pictureText)
+  const writing = readScores(writingText)
+
+  const cuts = [...picture.entries()]
+    .map(([at, score]) => ({ at, score, writing: nearBy(writing, at) }))
+
+  // A change in the writing that the picture did not notice is still worth offering: the
+  // next clip may simply look a lot like the one before it.
+  for (const [at, score] of writing) {
+    if ([...picture.keys()].some((seen) => Math.abs(seen - at) <= NEARLY)) continue
+    cuts.push({ at, score: 0, writing: score })
   }
 
   const dead = []
-  for (const m of text.matchAll(/black_start:([\d.]+)\s+black_end:([\d.]+)/g)) {
+  for (const m of log.matchAll(/black_start:([\d.]+)\s+black_end:([\d.]+)/g)) {
     dead.push({ from: Number(m[1]), to: Number(m[2]), kind: 'black' })
   }
   // freezedetect prints the start and the end in separate lines, in order.
-  const starts = [...text.matchAll(/freeze_start:\s*([\d.]+)/g)].map((m) => Number(m[1]))
-  const ends = [...text.matchAll(/freeze_end:\s*([\d.]+)/g)].map((m) => Number(m[1]))
+  const starts = [...log.matchAll(/freeze_start:\s*([\d.]+)/g)].map((m) => Number(m[1]))
+  const ends = [...log.matchAll(/freeze_end:\s*([\d.]+)/g)].map((m) => Number(m[1]))
   starts.forEach((from, i) => {
     if (ends[i] != null) dead.push({ from, to: ends[i], kind: 'still' })
   })
@@ -283,15 +336,26 @@ export async function lookThrough(file, onProgress = () => {}) {
   }
 
   // --- the cuts ---
-  // Looked for across the WHOLE screen rather than inside the crop. What ffmpeg notices is
-  // how much of the picture changed from one frame to the next, so a painted-on band, which
-  // never changes, only quietens every frame equally and cannot invent a cut - while a crop
-  // that happens to land on a plain piece of sky would hide real ones.
+  // This runs AFTER the screen has been mapped, because both measurements need that map:
+  // the picture is scored inside the crop, and the writing through a mask of everything
+  // outside it. See the note at the top of this file for why neither alone will do.
   onProgress(40)
-  const text = await scan(ffmpegPath, file, duration, (pct) => {
-    onProgress(40 + Math.round(pct * 0.58))
-  })
-  const { cuts, dead } = readCuts(text)
+  const work = mkdtempSync(path.join(APART_DIR, 'scan-'))
+  let cuts = []
+  let dead = []
+  try {
+    let mask = null
+    if (dirty.some(Boolean) && dirty.some((bad) => !bad)) {
+      mask = path.join(work, 'writing.pgm')
+      writeMask(dirty, mask)
+    }
+    const said = await scan(ffmpegPath, file, {
+      duration, crop, mask, width: about.width, height: about.height, into: work,
+    }, (pct) => onProgress(40 + Math.round(pct * 0.58)))
+    ;({ cuts, dead } = readCuts(said.picture, said.writing, said.log))
+  } finally {
+    try { rmSync(work, { recursive: true, force: true }) } catch { /* it will go with the folder */ }
+  }
 
   onProgress(100)
   return {
@@ -309,22 +373,57 @@ export async function lookThrough(file, onProgress = () => {}) {
   }
 }
 
-/** One pass that scores every frame against the one before it and notes black and frozen
- *  stretches at the same time. Returns everything ffmpeg said. */
-function scan(ffmpegPath, file, duration, onProgress) {
+/** What the two scene scans write, as BARE names. ffmpeg is run with the scan folder as its
+ *  working directory on purpose: a filename inside a filter graph has to escape colons,
+ *  backslashes, commas and quotes, and this app lives in a folder called
+ *  "claude code !!!!!!!!!!!!!!!!!!" on a C: drive. A bare name has nothing to escape. */
+const PICTURE_FILE = 'picture.txt'
+const WRITING_FILE = 'writing.txt'
+
+/** A grey picture one pixel per cell, white where something is painted on the screen and
+ *  black where it is picture. ffmpeg reads a PGM, and a PGM is a header and some bytes -
+ *  which beats bringing in an image library to write 1296 pixels. */
+function writeMask(dirty, file) {
+  const head = Buffer.from(`P5\n${COLS} ${ROWS}\n255\n`, 'ascii')
+  writeFileSync(file, Buffer.concat([head, Buffer.from(dirty.map((bad) => (bad ? 255 : 0)))]))
+}
+
+/**
+ * One decode, three measurements: black and frozen stretches, how much the PICTURE changed,
+ * and how much the WRITING changed. Returns what each one said.
+ *
+ * The measurements run in SEPARATE BRANCHES of one decode, never in one chain. blackdetect
+ * and freezedetect sit between frames and the scene score, and a cut that scores 0.29 on
+ * its own comes out at 0.02 through them - so a real cut can go missing entirely. Splitting
+ * costs nothing and keeps every answer honest.
+ */
+function scan(ffmpegPath, file, { duration, crop, mask, width, height, into }, onProgress) {
   return new Promise((resolve, reject) => {
-    // The two measurements run in SEPARATE BRANCHES of one decode, never in one chain.
-    // blackdetect and freezedetect sit between frames and the scene score, and a cut that
-    // scores 0.29 on its own comes out at 0.02 through them - so a real cut can go missing
-    // entirely. Splitting costs nothing and keeps both answers honest.
-    const graph = '[0:v]split=2[dead][cuts];'
-      + '[dead]blackdetect=d=0.05:pix_th=0.10,freezedetect=n=0.001:d=0.2,nullsink;'
-      + `[cuts]select='gt(scene,${LOOK_FOR})',metadata=print[out]`
+    // Inside the crop, so a painted-on band that never changes cannot quieten a real cut.
+    const box = crop ?? { x: 0, y: 0, w: 1, h: 1 }
+    const inside = `crop=iw*${box.w.toFixed(5)}:ih*${box.h.toFixed(5)}`
+      + `:iw*${box.x.toFixed(5)}:ih*${box.y.toFixed(5)}`
+
+    const parts = [
+      '[0:v]split=3[dead][picture][writing]',
+      '[dead]blackdetect=d=0.05:pix_th=0.10,freezedetect=n=0.001:d=0.2,nullsink',
+      `[picture]${inside},select='gt(scene,${LOOK_FOR})',`
+      + `metadata=print:file=${PICTURE_FILE}[out]`,
+      // Everything that is NOT painted on is blacked out, so only the rank badge and the
+      // side list are left to change.
+      mask
+        ? `[1:v]scale=${width}:${height}:flags=neighbor,format=gray[m];`
+        + `[writing]format=gray[w];[w][m]blend=all_mode=multiply,`
+        + `select='gt(scene,${LOOK_FOR_WRITING})',metadata=print:file=${WRITING_FILE},nullsink`
+        : '[writing]nullsink',
+    ]
+
     const child = spawn(ffmpegPath, [
       '-hide_banner', '-v', 'info', '-i', file,
-      '-filter_complex', graph, '-map', '[out]',
+      ...(mask ? ['-i', mask] : []),
+      '-filter_complex', parts.join(';'), '-map', '[out]',
       '-f', 'null', '-progress', 'pipe:1', '-nostats', '-',
-    ], { windowsHide: true })
+    ], { windowsHide: true, cwd: into })
 
     let said = ''
     child.stderr.on('data', (chunk) => { said += String(chunk) })
@@ -336,8 +435,16 @@ function scan(ffmpegPath, file, duration, onProgress) {
     })
     child.on('error', () => reject(new Error('NO_FFMPEG')))
     child.on('close', (code) => {
-      if (code === 0) resolve(said)
-      else reject(new Error('SCAN_FAILED'))
+      if (code !== 0) {
+        console.error('[take apart] ffmpeg said:\n' + said.slice(-3000))
+        return reject(new Error('SCAN_FAILED'))
+      }
+      // A video with no cut in it writes no file at all, which is an answer, not a failure.
+      const read = (name) => {
+        const f = path.join(into, name)
+        return existsSync(f) ? readFileSync(f, 'utf8') : ''
+      }
+      resolve({ picture: read(PICTURE_FILE), writing: read(WRITING_FILE), log: said })
     })
   })
 }

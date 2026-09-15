@@ -4,11 +4,11 @@ import express from 'express'
 import multer from 'multer'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { existsSync, statSync, unlinkSync } from 'node:fs'
+import { existsSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 
 import { findFfmpeg, installHelp } from './ffmpeg.js'
-import { MEDIA_DIR, THUMB_DIR, MUSIC_DIR, APART_DIR, OUTPUT_DIR, ensureFolders } from './paths.js'
+import { MEDIA_DIR, THUMB_DIR, MUSIC_DIR, APART_DIR, OUTPUT_DIR, TMP_DIR, ensureFolders } from './paths.js'
 import { inspect, makeThumbnail } from './probe.js'
 import {
   loadStyle, saveStyle, DEFAULT_STYLE,
@@ -21,7 +21,7 @@ import {
 import { friendly } from './errors.js'
 import { startRender } from './render.js'
 import { convertToH264 } from './convert.js'
-import { findBand } from './subtitles.js'
+import { findBand, coverPreview, measureCover } from './subtitles.js'
 import { lookThrough, cutUp, adopt } from './takeapart.js'
 import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
@@ -122,6 +122,51 @@ app.post('/api/clips/:id/subtitles', async (req, res, next) => {
     next(err)
   }
 })
+
+// Taking the writing OUT is real image work - erosions, a letter mask, the picture crept
+// into the letters - and a browser has no way to run any of it. So the only honest preview
+// is a still made by the very thing that will make the video: one frame of the band, as it
+// arrived and as it will be, one above the other.
+app.post('/api/clips/:id/cover-preview', async (req, res, next) => {
+  try {
+    if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+    const file = path.join(MEDIA_DIR, path.basename(String(req.body?.file || '')))
+    if (!existsSync(file)) return res.status(404).json(friendly('CLIP_MISSING'))
+
+    const id = path.basename(req.params.id)
+    // One picture per clip, overwritten each time, named so the browser cannot serve a
+    // stale one back after the band has been moved.
+    const name = `${id}-cover-${Date.now().toString(36)}.png`
+    await coverPreview(file, req.body?.cover, Number(req.body?.at) || 0, path.join(TMP_DIR, name))
+    for (const old of readdirSync(TMP_DIR)) {
+      if (old.startsWith(`${id}-cover-`) && old !== name) {
+        try { unlinkSync(path.join(TMP_DIR, old)) } catch { /* in use, leave it */ }
+      }
+    }
+
+    // Only worth measuring for the mode that can be defeated by a busy picture.
+    let measured = null
+    if (req.body?.cover?.mode === 'clean') {
+      try {
+        measured = await measureCover(file, req.body.cover, {
+          from: Number(req.body?.from) || 0,
+          to: Number(req.body?.to) || 0,
+        })
+      } catch { /* the picture is still worth showing without the numbers */ }
+    }
+    res.json({
+      picture: name,
+      covered: measured?.covered ?? null,
+      spread: measured?.spread ?? null,
+      tooBusy: measured?.tooMuch ?? false,
+    })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Those stills. They live in the same throwaway folder the render uses for its overlays.
+app.use('/api/preview', express.static(TMP_DIR, { maxAge: 0 }))
 
 // Serving the clip itself, so the preview can play and scrub it.
 app.use('/api/media', express.static(MEDIA_DIR, { acceptRanges: true, maxAge: 0 }))
