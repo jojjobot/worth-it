@@ -8,6 +8,10 @@
 // it arrives as its OWN see-through picture: this file lays it over the first clip with a
 // timer on it, so it can go again without the rest of the writing going with it.
 //
+// When that mark SPRINGS in, one picture cannot say it, so the page sends a run of pictures
+// instead - one per frame - and they come in here as an image sequence at the video's own
+// frame rate. Either way the page drew them, so the preview and the MP4 cannot disagree.
+//
 // The one thing it DOES draw itself is the break between clips, because that happens under
 // the overlay rather than in it. Everything about how long a break is lives in
 // src/lib/playback.ts, which the preview reads too, so the two can never drift apart.
@@ -18,7 +22,7 @@ import { randomUUID } from 'node:crypto'
 
 import { findFfmpeg } from './ffmpeg.js'
 import { MEDIA_DIR, MUSIC_DIR, OUTPUT_DIR, TMP_DIR, ensureFolders } from './paths.js'
-import { ensureSfx, isSfxName } from './sfx.js'
+import { ensureSfx, isCutSfxName, isOpenerSfxName } from './sfx.js'
 import { coverGraph } from './subtitles.js'
 
 const WIDTH = 1080
@@ -79,6 +83,14 @@ function readOpenerSeconds(seconds, firstClipLength) {
   return Math.max(0, Math.min(Number(seconds) || 0, MAX_OPENER, firstClipLength))
 }
 
+/** The sound as the opening mark arrives, if it was asked for one. */
+function readOpenerSound(opener) {
+  return {
+    sound: isOpenerSfxName(opener?.sound) ? opener.sound : 'none',
+    volume: clamp(opener?.soundVolume ?? 0.6, 0, 2),
+  }
+}
+
 function readEnding(ending) {
   const mode = ['hold', 'loop'].includes(ending?.mode) ? ending.mode : 'off'
   const seconds = mode === 'off' ? 0 : clamp(ending?.seconds, 0.1, MAX_ENDING)
@@ -90,7 +102,7 @@ function readSound(sound) {
     musicVolume: clamp(sound?.musicVolume ?? 0.25, 0, 2),
     clipVolume: clamp(sound?.clipVolume ?? 1, 0, 2),
     fadeOut: clamp(sound?.fadeOut ?? 1.2, 0, 10),
-    sfx: isSfxName(sound?.sfx) ? sound.sfx : 'none',
+    sfx: isCutSfxName(sound?.sfx) ? sound.sfx : 'none',
     sfxVolume: clamp(sound?.sfxVolume ?? 0.5, 0, 2),
   }
 }
@@ -209,7 +221,10 @@ export function validate(clips, music) {
  * meant to loop back to its own opening.
  */
 function buildCommand(plan, outFile) {
-  const { clips, overlayFiles, openerFile, openerSeconds, gap, ending, sound, musicFile, sfxFile } = plan
+  const {
+    clips, overlayFiles, openerFile, openerPattern, openerSeconds, openerSound, openerSfxFile,
+    gap, ending, sound, musicFile, sfxFile,
+  } = plan
   const args = ['-hide_banner', '-loglevel', 'error', '-y']
 
   clips.forEach((clip) => {
@@ -223,9 +238,14 @@ function buildCommand(plan, outFile) {
 
   // The opening mark, if there is one. It goes in here so every input counted after it
   // still lines up.
+  //
+  // One still picture if the mark just sits there; a run of pictures, one per frame, if it
+  // springs in. A sequence must be told its frame rate BEFORE the -i - left to itself
+  // ffmpeg reads images at 25 a second, and the spring would land late and slow.
   let openerInput = null
-  if (openerFile && openerSeconds > 0) {
-    args.push('-i', openerFile)
+  if (openerSeconds > 0 && (openerPattern || openerFile)) {
+    if (openerPattern) args.push('-framerate', String(FPS), '-i', openerPattern)
+    else args.push('-i', openerFile)
     openerInput = nextInput++
   }
 
@@ -263,6 +283,13 @@ function buildCommand(plan, outFile) {
       args.push('-i', sfxFile)
       sfxInputs.push(nextInput++)
     }
+  }
+
+  // The mark's own sound. One input, right at the top of the video.
+  let openerSfxInput = null
+  if (openerSfxFile && openerSeconds > 0) {
+    args.push('-i', openerSfxFile)
+    openerSfxInput = nextInput++
   }
 
   // The opening of the first clip again, so the replay has nothing visible to give it away.
@@ -376,9 +403,13 @@ function buildCommand(plan, outFile) {
     // takes it away again while the clip carries on.
     let over = `base${i}`
     if (i === 0 && openerInput != null) {
+      // A still has to be told to REPEAT, or it would be over after a single frame. A run of
+      // pictures has to be told the opposite - when it runs out, let the clip carry on by
+      // itself - or its last frame would stick there for the rest of the clip.
+      const atEnd = openerPattern ? 'pass' : 'repeat'
       steps.push(
         `[base0][${openerInput}:v]overlay=0:0:` +
-        `enable='lt(t,${openerSeconds.toFixed(3)})':eof_action=repeat[marked0]`,
+        `enable='lt(t,${openerSeconds.toFixed(3)})':eof_action=${atEnd},format=yuv420p[marked0]`,
       )
       over = 'marked0'
     }
@@ -469,6 +500,15 @@ function buildCommand(plan, outFile) {
     mixInputs.push(`[sfx${n}]`)
   })
 
+  // The mark lands at the very start of the video, so this one needs no delay at all.
+  if (openerSfxInput != null) {
+    steps.push(
+      `[${openerSfxInput}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,` +
+      `volume=${openerSound.volume.toFixed(3)}[aopener]`,
+    )
+    mixInputs.push('[aopener]')
+  }
+
   if (mixInputs.length > 1) {
     steps.push(
       `${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first:dropout_transition=0:normalize=0,` +
@@ -528,14 +568,33 @@ export function startRender(request, onProgress) {
     return file
   })
 
-  // The opening ring or arrow, drawn on its own by the page.
+  // The opening ring or arrow, drawn on its own by the page: ONE still picture if it simply
+  // sits there, or a run of them - one per frame of the video - if it springs in.
+  const savePng = (data, file) => {
+    const raw = String(data).replace(/^data:image\/png;base64,/, '')
+    writeFileSync(file, Buffer.from(raw, 'base64'))
+    return file
+  }
+
   const firstLength = Number(clips[0]?.trimEnd) - Number(clips[0]?.trimStart)
-  const openerSeconds = opener?.image ? readOpenerSeconds(opener.seconds, firstLength) : 0
+  const sent = Array.isArray(opener?.frames) ? opener.frames : null
+  const openerSeconds = (sent?.length || opener?.image)
+    ? readOpenerSeconds(opener.seconds, firstLength)
+    : 0
+  const openerSound = readOpenerSound(opener)
+
   let openerFile = null
-  if (openerSeconds > 0) {
-    const data = String(opener.image).replace(/^data:image\/png;base64,/, '')
-    openerFile = path.join(workDir, 'opener.png')
-    writeFileSync(openerFile, Buffer.from(data, 'base64'))
+  let openerPattern = null
+  if (openerSeconds > 0 && sent?.length) {
+    // The mark can be cut short here by a first clip shorter than the page thought, so only
+    // as many pictures are kept as there is video to put them on.
+    const wanted = Math.max(1, Math.round(openerSeconds * FPS))
+    sent.slice(0, wanted).forEach((frame, n) => {
+      savePng(frame, path.join(workDir, `opener-${String(n).padStart(4, '0')}.png`))
+    })
+    openerPattern = path.join(workDir, 'opener-%04d.png')
+  } else if (openerSeconds > 0) {
+    openerFile = savePng(opener.image, path.join(workDir, 'opener.png'))
   }
 
   const outFile = path.join(OUTPUT_DIR, `${slug(title)}-${stamp()}.mp4`)
@@ -548,11 +607,15 @@ export function startRender(request, onProgress) {
     // The cut sound is made by ffmpeg the first time it is ever asked for, so this is
     // the one step that can happen before the render proper starts.
     const sfxFile = sound.sfx === 'none' ? null : await ensureSfx(sound.sfx)
+    const openerSfxFile = openerSeconds > 0 && openerSound.sound !== 'none'
+      ? await ensureSfx(openerSound.sound)
+      : null
     if (cancelled) throw new Error('CANCELLED')
 
     const { args, totalSeconds } = buildCommand(
       {
-        clips, overlayFiles, openerFile, openerSeconds,
+        clips, overlayFiles, openerFile, openerPattern, openerSeconds,
+        openerSound, openerSfxFile,
         gap, ending, sound, musicFile, sfxFile, motion: style?.motion,
       },
       outFile,

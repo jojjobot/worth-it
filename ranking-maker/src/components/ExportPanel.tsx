@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { clock, megabytes } from '../lib/format'
-import { CANVAS_H, CANVAS_W, drawOpener, drawOverlay } from '../lib/overlay'
-import { openerSeconds } from '../lib/playback'
+import { CANVAS_H, CANVAS_W, drawOpener, drawOverlay, openerBeat } from '../lib/overlay'
+import { FPS, openerSeconds } from '../lib/playback'
+import type { OpenerSfxName } from '../lib/types'
 import { useProject } from '../state/ProjectContext'
 import { LengthMeter } from './LengthMeter'
 
@@ -48,20 +49,55 @@ export function ExportPanel() {
   }
 
   /**
+   * What the engine is handed for the opening mark: one still picture, or a run of them if
+   * it springs in, plus the sound it makes as it arrives.
+   */
+  type OpenerRequest = {
+    image?: string
+    frames?: string[]
+    seconds: number
+    sound: OpenerSfxName
+    soundVolume: number
+  }
+
+  /**
    * The opening ring or arrow, drawn on its own. It is the one thing on the overlay that
    * comes and goes with time, so the engine gets it as a separate picture and puts a timer
    * on it rather than having it baked into the first clip's overlay for the whole clip.
+   *
+   * A mark that SPRINGS in cannot be one picture, so it is drawn once for every frame it is
+   * on screen for and sent as a run of them. It is the same drawing code the preview uses,
+   * beat for beat, which is what stops the spring landing in one place on screen and
+   * somewhere else in the finished file.
    */
-  function openerPicture(): { image: string; seconds: number } | null {
-    const seconds = openerSeconds(style?.opener, timeline.lengths[0] ?? 0)
-    if (!style?.opener?.show || seconds <= 0) return null
+  function openerPicture(): OpenerRequest | null {
+    const opener = style?.opener
+    const seconds = openerSeconds(opener, timeline.lengths[0] ?? 0)
+    if (!opener?.show || seconds <= 0) return null
+
     const canvas = document.createElement('canvas')
     canvas.width = CANVAS_W
     canvas.height = CANVAS_H
     const ctx = canvas.getContext('2d')
     if (!ctx) return null
-    drawOpener(ctx, style.opener)
-    return { image: canvas.toDataURL('image/png'), seconds }
+
+    // What it sounds like as it lands goes along with it, so the engine has the whole mark
+    // in one place rather than half of it here and half in the sound settings.
+    const heard = { sound: opener.sound, soundVolume: opener.soundVolume }
+
+    if (!opener.pop) {
+      drawOpener(ctx, opener)
+      return { image: canvas.toDataURL('image/png'), seconds, ...heard }
+    }
+
+    const frames: string[] = []
+    const count = Math.max(1, Math.round(seconds * FPS))
+    for (let n = 0; n < count; n++) {
+      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
+      drawOpener(ctx, opener, openerBeat(opener, n / FPS, seconds))
+      frames.push(canvas.toDataURL('image/png'))
+    }
+    return { frames, seconds, ...heard }
   }
 
   async function makeVideo() {

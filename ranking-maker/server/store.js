@@ -100,6 +100,9 @@ export const DEFAULT_STYLE = {
     thickness: 24,
     seconds: 1.2,        // from the very start of the video
     from: 'below',       // which side the arrow comes in from
+    pop: true,           // does it SPRING in, or is it simply there from frame one
+    sound: 'swoosh-up',  // 'none', 'swoosh-up', 'pop-in' or 'sparkle'
+    soundVolume: 0.6,
   },
   // The little break between one clip and the next.
   gap: {

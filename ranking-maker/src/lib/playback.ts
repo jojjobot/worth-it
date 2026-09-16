@@ -8,6 +8,12 @@ import type { Clip, EndingStyle, GapStyle, MotionMode, MotionStyle, OpenerStyle 
 export const MIN_CLIP = 0.5
 /** However keen you are, a mark held longer than this stops being a hint and starts nagging. */
 export const MAX_OPENER = 3
+/**
+ * The finished video runs at this, and so does the run of pictures the opening mark is drawn
+ * as - one picture per frame it is on screen for. server/render.js has the same number in it;
+ * change one and you must change the other, or the mark would spring in at the wrong speed.
+ */
+export const FPS = 30
 
 export type Timeline = {
   /** Where each clip's picture starts in the finished video. */

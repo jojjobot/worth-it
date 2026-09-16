@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { clipUrl, musicUrl, sfxUrl } from '../lib/api'
 import { clock } from '../lib/format'
-import { CANVAS_H, CANVAS_W, drawOverlay } from '../lib/overlay'
+import { CANVAS_H, CANVAS_W, drawOpener, drawOverlay, openerBeat, SETTLED } from '../lib/overlay'
 import {
   gapBlur, gapDim, gapScale, locate, motionFor, motionScale, openerSeconds,
   settleBlur, settleScale, settleSeconds,
@@ -28,6 +28,11 @@ export function PhonePreview() {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const musicRef = useRef<HTMLAudioElement>(null)
+  /** The opening mark's own layer. Separate from the writing because it is the one thing
+   *  on the overlay that moves while a clip is playing. */
+  const markRef = useRef<HTMLCanvasElement>(null)
+  /** Whether the mark was on screen last frame, so it is cleared once rather than every frame. */
+  const markShown = useRef(false)
   const pendingSeek = useRef<number | null>(null)
   const rafRef = useRef<number>(0)
 
@@ -77,7 +82,7 @@ export function PhonePreview() {
   }, [clips.length, index])
 
   /** Draw everything on top of the picture. Only ever called when something has changed. */
-  const redraw = useCallback((dim: number, shown: number | null, showOpener: boolean) => {
+  const redraw = useCallback((dim: number, shown: number | null) => {
     const canvas = canvasRef.current
     if (!canvas || !style) return
     const ctx = canvas.getContext('2d')
@@ -89,7 +94,6 @@ export function PhonePreview() {
       subtitle,
       strapline,
       caption: (shown != null ? clips[shown]?.caption : clip?.caption) ?? '',
-      showOpener,
       rank: clips.length && shown != null ? rankOf(shown) : null,
       entries: railEntries,
       playing: clips.length ? shown : null,
@@ -97,13 +101,43 @@ export function PhonePreview() {
     })
   }, [style, title, titleColors, subtitle, strapline, clips, clip, rankOf, railEntries])
 
+  /**
+   * The opening mark, on a layer of its own UNDER the writing - which is exactly where the
+   * export puts it, as its own picture over the first clip.
+   *
+   * It has its own canvas because it is the one thing that moves while a clip plays: giving
+   * it one means a ring is redrawn thirty times a second instead of every word of the title.
+   *
+   * `at` is how far into the video we are. `null` draws it settled - which is what you need
+   * while you are placing it, or you would be looking at it caught halfway through springing
+   * in - and `false` takes it away.
+   */
+  const drawMark = useCallback((at: number | null | false, life: number) => {
+    const ctx = markRef.current?.getContext('2d')
+    if (!ctx) return
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
+    const opener = style?.opener
+    if (at === false || !opener?.show) return
+    drawOpener(ctx, opener, at == null ? SETTLED : openerBeat(opener, at, life))
+  }, [style?.opener])
+
+  /** The sound as the mark lands - the real file the engine made, not a stand-in. */
+  const playOpenerSound = useCallback(() => {
+    const opener = style?.opener
+    if (!opener?.show || opener.sound === 'none' || muted) return
+    const audio = new Audio(sfxUrl(opener.sound))
+    audio.volume = Math.min(1, opener.soundVolume)
+    audio.play().catch(() => { /* a missing sound is not worth interrupting anybody */ })
+  }, [style?.opener, muted])
+
   // Anything about the look changed: draw it again straight away. While the settings for
   // the opening ring are being played with, it is shown whatever the clock says - otherwise
   // it would only ever be visible for its first second and could not be positioned at all.
   useEffect(() => {
     lastDrawn.current = ''
-    redraw(dimNow.current, clips.length ? safeIndex : null, openerNow.current)
-  }, [redraw, safeIndex, clips.length])
+    redraw(dimNow.current, clips.length ? safeIndex : null)
+    drawMark(openerNow.current ? null : false, 0)
+  }, [redraw, drawMark, safeIndex, clips.length])
 
   /** The little sound on a cut - the real file the engine made, not a stand-in. */
   const playCutSound = useCallback(() => {
@@ -254,9 +288,16 @@ export function PhonePreview() {
       // The opening mark belongs to the START OF THE VIDEO, not to a clip, so it is read
       // off the clock rather than off which clip is on screen.
       const opener = style?.opener
-      const showOpener = clips.length > 0
-        && time < openerSeconds(opener, timeline.lengths[0] ?? 0)
+      const markLife = openerSeconds(opener, timeline.lengths[0] ?? 0)
+      const showOpener = clips.length > 0 && time < markLife
       openerNow.current = showOpener
+
+      // Redrawn every frame while it is up, which is what lets it spring in at all. It sits
+      // alone on its layer, so that costs one ring rather than a screen full of writing.
+      // Paused, it is drawn settled: you cannot place a mark you are only seeing mid-flight.
+      if (showOpener) drawMark(playing ? time : null, markLife)
+      else if (markShown.current) drawMark(false, markLife)
+      markShown.current = showOpener
 
       const stage = stageRef.current
       if (video && stage && where && clip) {
@@ -292,17 +333,17 @@ export function PhonePreview() {
 
       // Redrawing 1080x1920 of text every frame would be wasteful, so it only happens
       // when the clip on screen changes or the break has visibly moved on.
-      const key = `${shown}|${Math.round(dim * 50)}|${showOpener ? 'mark' : ''}`
+      const key = `${shown}|${Math.round(dim * 50)}`
       if (key !== lastDrawn.current) {
         lastDrawn.current = key
-        redraw(dim, shown, showOpener)
+        redraw(dim, shown)
       }
 
       rafRef.current = requestAnimationFrame(frame)
     }
     rafRef.current = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(rafRef.current)
-  }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, style?.motion,
+  }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, drawMark, style?.motion,
     style?.opener, gap, ending])
 
   function togglePlay() {
@@ -314,6 +355,10 @@ export function PhonePreview() {
       setPlaying(false)
     } else {
       if (time >= timeline.total - 0.05) seek(0)
+      // The mark lands as the video starts, so its sound goes with the press of play. Worked
+      // out from where playback is ABOUT to begin, which after a rewind is not where it is.
+      const from = time >= timeline.total - 0.05 ? 0 : time
+      if (from < openerSeconds(style?.opener, timeline.lengths[0] ?? 0)) playOpenerSound()
       const track = musicRef.current
       if (track) {
         if (music?.duration) track.currentTime = time % music.duration
@@ -366,6 +411,8 @@ export function PhonePreview() {
             Your video appears here once you add clips.
           </div>
         )}
+        {/* Under the writing, over the picture - the order the export composites them in. */}
+        <canvas ref={markRef} width={CANVAS_W} height={CANVAS_H} />
         <canvas ref={canvasRef} width={CANVAS_W} height={CANVAS_H} />
 
         {clip && unshowable.includes(clip.id) && (

@@ -7,7 +7,7 @@
 //   npm run verify:render
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { existsSync, mkdirSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import path from 'node:path'
 
 import { findFfmpeg } from '../server/ffmpeg.js'
@@ -637,7 +637,122 @@ report(
   `silent clips ${quiet.toFixed(1)} dB, with a whoosh ${withSting.toFixed(1)} dB`,
 )
 
+// --- does the opening mark actually SPRING in? ---------------------------------
+// One picture cannot move, so a mark that pops is sent as a RUN of pictures, one per frame.
+// These stand in for the ring springing out: a white block travelling DOWN the frame over a
+// black clip. If the sequence really arrives frame by frame, a spot low in the picture starts
+// dark, is covered as the block reaches it, and is dark again the moment the mark's time is
+// up. A still picture would give the same answer at all three moments, which is the point.
+//
+// It is drawn by moving an overlay rather than by growing a box, because drawbox's numbers
+// cannot be worked out per frame - only overlay's x and y know what frame they are on.
+const MARK_SECONDS = 0.8
+
+/** The run of see-through pictures the page would send for a mark that springs in. */
+async function markSequence(seconds) {
+  const dir = path.join(MEDIA_DIR, `${PREFIX}seq`)
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+  await run(ffmpegPath, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', `color=c=black@0.0:s=1080x1920:d=${seconds}:r=30,format=rgba`,
+    '-f', 'lavfi', '-i', `color=c=white:s=400x400:d=${seconds}:r=30,format=rgba`,
+    '-filter_complex', "[0:v][1:v]overlay=x=340:y='100+40*n':format=auto[v]",
+    '-map', '[v]',
+    path.join(dir, 'mark-%04d.png'),
+  ], { windowsHide: true })
+  const frames = readdirSync(dir).sort()
+    .map((f) => `data:image/png;base64,${readFileSync(path.join(dir, f)).toString('base64')}`)
+  rmSync(dir, { recursive: true, force: true })
+  return frames
+}
+
+// A black clip, so white paint on it is unarguable.
+await run(ffmpegPath, [
+  '-hide_banner', '-loglevel', 'error', '-y',
+  '-f', 'lavfi', '-i', 'color=c=black:s=720x1280:d=3:r=30',
+  '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+  path.join(MEDIA_DIR, `${PREFIX}dark.mp4`),
+], { windowsHide: true })
+
+const markClips = [
+  { file: `${PREFIX}dark.mp4`, trimStart: 0, trimEnd: 2.5, hasAudio: false },
+  { file: `${PREFIX}b.mp4`, trimStart: 0, trimEnd: 1.2, hasAudio: false },
+]
+const markFrames = await markSequence(MARK_SECONDS)
+
+// Low in the finished frame: the block has not reached it early on, sits over it by the end
+// of the spring, and is gone with the mark.
+const SPOT = 'crop=80:80:500:1160'
+
+const sprung = await render({
+  title: `${PREFIX}mark-springs`,
+  clips: markClips,
+  overlays: markClips.map(() => overlay),
+  style: base,
+  opener: { frames: markFrames, seconds: MARK_SECONDS, sound: 'none', soundVolume: 0 },
+})
+made.push(sprung)
+
+const early = await brightnessAt(sprung, 0.1, SPOT)
+const late = await brightnessAt(sprung, 0.7, SPOT)
+const after = await brightnessAt(sprung, MARK_SECONDS + 0.4, SPOT)
+report(
+  'the mark springs in', late - early > 60,
+  `that spot is ${early.toFixed(0)} early on and ${late.toFixed(0)} as it lands`,
+)
+report(
+  'and goes when its time is up', after < 40,
+  `${after.toFixed(0)} once the ${MARK_SECONDS}s is up`,
+)
+
+// The other half of the same question: with the spring turned off the page sends ONE
+// picture, and that picture has to stay put for the whole time rather than vanish after a
+// single frame. Same spot, same video, and now it must NOT change.
+const stillMark = await render({
+  title: `${PREFIX}mark-still`,
+  clips: markClips,
+  overlays: markClips.map(() => overlay),
+  style: base,
+  opener: {
+    image: markFrames[markFrames.length - 1], seconds: MARK_SECONDS,
+    sound: 'none', soundVolume: 0,
+  },
+})
+made.push(stillMark)
+const stillEarly = await brightnessAt(stillMark, 0.1, SPOT)
+const stillLate = await brightnessAt(stillMark, 0.7, SPOT)
+report(
+  'a still mark stays put', stillEarly > 150 && Math.abs(stillLate - stillEarly) < 12,
+  `${stillEarly.toFixed(0)} early on, ${stillLate.toFixed(0)} as it ends`,
+)
+
+// --- and does it make a sound? -------------------------------------------------
+const markQuiet = await render({
+  title: `${PREFIX}mark-quiet`,
+  clips: markClips,
+  overlays: markClips.map(() => overlay),
+  style: base,
+  opener: { frames: markFrames, seconds: MARK_SECONDS, sound: 'none', soundVolume: 0 },
+})
+made.push(markQuiet)
+const markLoud = await render({
+  title: `${PREFIX}mark-loud`,
+  clips: markClips,
+  overlays: markClips.map(() => overlay),
+  style: base,
+  opener: { frames: markFrames, seconds: MARK_SECONDS, sound: 'swoosh-up', soundVolume: 1 },
+})
+made.push(markLoud)
+const withoutSound = await loudness(markQuiet)
+const withSound = await loudness(markLoud)
+report(
+  'the mark lands on a sound', withSound > withoutSound + 10,
+  `silent clips ${withoutSound.toFixed(1)} dB, with a swoosh ${withSound.toFixed(1)} dB`,
+)
+
 try { rmSync(path.join(MEDIA_DIR, `${PREFIX}square.mp4`), { force: true }) } catch { /* leave it */ }
+try { rmSync(path.join(MEDIA_DIR, `${PREFIX}dark.mp4`), { force: true }) } catch { /* leave it */ }
 
 // --- tidy up -------------------------------------------------------------------
 for (const file of made) { try { rmSync(file, { force: true }) } catch { /* leave it */ } }

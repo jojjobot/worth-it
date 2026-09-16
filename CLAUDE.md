@@ -182,7 +182,18 @@ errors, no jargon on screen.
   first second, to stop the scroll. It is the ONLY overlay part that is not on screen for a
   whole clip, so it is NOT in the clip's overlay PNG: the page draws it alone and
   `render.js` lays it over clip 0 with `overlay=...:enable='lt(t,SECONDS)'`, under the
-  writing. `openerSeconds()` in playback.ts clamps it to the first clip's length and
+  writing. It **SPRINGS in** (`opener.pop`, on by default) — blob, overshoot, breath, duck
+  out — all of it worked out by `openerBeat()` in overlay.ts and nowhere else. A moving mark
+  cannot be one still, so the page sends a RUN of pictures (one per frame) and the engine
+  takes them as an image sequence: **`-framerate 30` must come BEFORE the `-i`** or ffmpeg
+  reads them at 25, and the overlay needs **`eof_action=pass`** (a still wants `repeat`; a
+  sequence told to repeat would stick its last frame for the rest of the clip). Spring off
+  still sends one still. In the preview the mark has **its own canvas** under the writing,
+  for the same reason the export gives it its own input — otherwise every word of the title
+  would be redrawn 30x a second; paused, it is drawn SETTLED or you could not place it. It
+  also lands on a sound (`opener.sound`), generated like the cut stingers, and **each sound's
+  file is named after a hash of its recipe** so changing a recipe cannot leave a stale wav
+  cached. `openerSeconds()` in playback.ts clamps it to the first clip's length and
   render.js mirrors that. Drawn by hand on purpose (the ring overshoots and wobbles, the
   arrow tapers into a proportional head) - a stamped circle reads as a watermark. Positioned
   by TAPPING a little 9:16 pad in the Title step, not by two sliders, and every change jumps

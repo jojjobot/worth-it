@@ -30,8 +30,6 @@ export type OverlayInput = {
   /** The small line along the bottom. */
   strapline?: string
   caption: string
-  /** True only while the opening ring or arrow is still on screen. */
-  showOpener?: boolean
   rank: number | null
   /** Every number in the countdown, so the whole list can sit there the whole video. */
   entries?: RailEntry[]
@@ -339,6 +337,132 @@ function drawBadge(ctx: CanvasRenderingContext2D, rank: number, style: Style['ba
  *  clip as well as a dark one. */
 const OPENER_EDGE = 0.22
 
+// --- the pop ------------------------------------------------------------------
+//
+// A mark that is simply THERE on frame one is a mark the eye has already finished reading
+// by the time anybody notices it. What stops a scroll is something ARRIVING: a blob bursting
+// out behind it and the mark springing in past its own size and settling back.
+//
+// All of it is worked out by openerBeat() and nowhere else, so the preview on screen and the
+// run of pictures the export burns in cannot drift apart.
+
+/** How long the mark takes to spring in, and to duck away again at the end. */
+const POP_IN = 0.34
+const POP_OUT = 0.16
+/** How hard it overshoots on the way in. Bigger is bouncier; past about 4 it looks broken. */
+const OVERSHOOT = 2.6
+/** The slow breath it keeps once it has landed, so it never sits dead on the screen. */
+const BREATH = 0.03
+const BREATHS_A_SECOND = 1.1
+/** The soft blob that bursts out behind it - the part that actually catches the eye. */
+const BLOB_FOR = 0.5
+const BLOB_TO = 1.9
+const BLOB_ALPHA = 0.5
+
+/** Where the mark is in its life: how big, how tilted, and how far the blob has opened. */
+export type OpenerBeat = {
+  /** How big the mark is drawn, 1 being its settled size. 0 means do not draw it at all. */
+  scale: number
+  /** A few degrees of wobble as it lands, in radians. */
+  spin: number
+  /** How far the blob behind it has opened out, 0 to 1. 0 means it is over. */
+  blob: number
+}
+
+/** The mark standing still, which is what it looks like with the pop turned off. */
+export const SETTLED: OpenerBeat = { scale: 1, spin: 0, blob: 0 }
+
+/** 0 to 1, going past 1 on the way and coming back - the spring in a spring. */
+function overshoot(p: number): number {
+  const back = OVERSHOOT + 1
+  return 1 + back * (p - 1) ** 3 + OVERSHOOT * (p - 1) ** 2
+}
+
+/**
+ * What the opening mark is doing `at` seconds into the video, given how long it is up for.
+ * Read by the preview every frame and by the export once per picture it burns.
+ */
+export function openerBeat(
+  opener: OpenerStyle | undefined,
+  at: number,
+  seconds: number,
+): OpenerBeat {
+  if (!opener?.show || !(seconds > 0)) return SETTLED
+  if (opener.pop === false) return SETTLED
+  const t = Math.max(0, at)
+  if (t >= seconds) return { scale: 0, spin: 0, blob: 0 }
+
+  const landing = Math.min(1, t / POP_IN)
+  let scale = overshoot(landing)
+  // The tilt is strongest as it lands and gone by the time it has settled.
+  const spin = (1 - landing) * Math.sin(landing * Math.PI * 2) * 0.09
+
+  if (t > POP_IN) {
+    scale *= 1 + BREATH * Math.sin((t - POP_IN) * Math.PI * 2 * BREATHS_A_SECOND)
+  }
+
+  // It only ducks away if there is room to - on a short mark that would be most of its life,
+  // and it would read as a glitch rather than as an ending.
+  const leaving = seconds - POP_OUT
+  if (seconds > POP_IN + POP_OUT + 0.15 && t > leaving) {
+    const gone = (t - leaving) / POP_OUT
+    scale *= 1 - gone * gone
+  }
+
+  return {
+    scale: Math.max(0, scale),
+    spin,
+    blob: t < BLOB_FOR ? t / BLOB_FOR : 0,
+  }
+}
+
+/** '#rrggbb' at some transparency, which is what a gradient stop needs. */
+function tint(color: string, alpha: number): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(String(color || ''))
+  if (!hex) return `rgba(255, 212, 0, ${alpha})`
+  const n = parseInt(hex[1], 16)
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
+}
+
+/**
+ * The blob: a soft round splash that opens out from behind the mark and fades as it goes.
+ * Out of round on purpose, like everything else here - a stamped circle reads as a
+ * watermark and the eye skates over it.
+ */
+function drawBlob(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string,
+  open: number,
+) {
+  // Fastest at the start, the way anything that bursts is.
+  const eased = 1 - (1 - open) ** 3
+  const r = (size / 2) * (0.45 + (BLOB_TO - 0.45) * eased)
+  const alpha = (1 - open) * BLOB_ALPHA
+  if (alpha <= 0.01 || r <= 1) return
+
+  const paint = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r)
+  paint.addColorStop(0, tint(color, alpha))
+  paint.addColorStop(0.55, tint(color, alpha * 0.55))
+  paint.addColorStop(1, tint(color, 0))
+
+  const STEPS = 64
+  ctx.beginPath()
+  for (let i = 0; i <= STEPS; i++) {
+    const angle = (i / STEPS) * Math.PI * 2
+    const wobble = 1 + Math.sin(angle * 3 + open * 4) * 0.06 + Math.sin(angle * 5 - open * 3) * 0.035
+    const x = cx + Math.cos(angle) * r * 1.06 * wobble
+    const y = cy + Math.sin(angle) * r * wobble
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  ctx.closePath()
+  ctx.fillStyle = paint
+  ctx.fill()
+}
+
 function ringPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
   const START = -0.7
   const SWEEP = Math.PI * 2 * 1.09   // past its own beginning, the way a real pen does
@@ -430,7 +554,11 @@ function arrowPath(
  * goes with time, which is why the export draws this one on its own and composites it with
  * a timer rather than baking it into the first clip's picture.
  */
-export function drawOpener(ctx: CanvasRenderingContext2D, opener: OpenerStyle) {
+export function drawOpener(
+  ctx: CanvasRenderingContext2D,
+  opener: OpenerStyle,
+  beat: OpenerBeat = SETTLED,
+) {
   if (!opener?.show) return
   const size = Math.max(40, CANVAS_W * opener.size)
   const x = CANVAS_W * opener.x
@@ -439,9 +567,21 @@ export function drawOpener(ctx: CanvasRenderingContext2D, opener: OpenerStyle) {
   // The dark edge is a share of the pen, or a fine pen would lose its edge altogether.
   const edge = Math.max(3, thickness * OPENER_EDGE)
 
+  // The blob goes down first, so the mark lands on top of its own splash.
+  if (beat.blob > 0) drawBlob(ctx, x, y, size, opener.color, beat.blob)
+  if (beat.scale <= 0.001) return
+
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
+  // Grown about the very spot it is marking, so it springs OUT of that spot rather than
+  // sliding across the picture towards it.
+  if (beat.scale !== 1 || beat.spin !== 0) {
+    ctx.translate(x, y)
+    ctx.scale(beat.scale, beat.scale)
+    ctx.rotate(beat.spin)
+    ctx.translate(-x, -y)
+  }
 
   if (opener.kind === 'circle') {
     ringPath(ctx, x, y, size / 2)
@@ -471,8 +611,7 @@ export function drawOpener(ctx: CanvasRenderingContext2D, opener: OpenerStyle) {
 /** Draw everything that sits on top of the video for one moment in time. */
 export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) {
   const {
-    style, title, titleColors, subtitle, strapline, caption, showOpener, rank, entries,
-    playing, dim,
+    style, title, titleColors, subtitle, strapline, caption, rank, entries, playing, dim,
   } = input
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
   ctx.save()
@@ -484,11 +623,10 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) 
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
   }
 
-  // Under the writing on purpose: it marks the PICTURE, and a title is not something to
-  // put an arrow through.
-  if (showOpener && style.opener?.show) {
-    drawOpener(ctx, style.opener)
-  }
+  // The opening mark is NOT drawn here. It is the one part of the overlay that moves while
+  // a clip plays, so it lives on its own layer under this one - a separate canvas in the
+  // preview, a separate run of pictures in the export. Anything else would mean redrawing
+  // every word of the title thirty times a second to animate one ring.
 
   if (title.trim()) {
     drawPanel(ctx, style.titleBox, CANVAS_H * style.title.y)

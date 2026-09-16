@@ -1,11 +1,22 @@
+import { useEffect, useRef } from 'react'
+import { sfxUrl } from '../lib/api'
 import { MAX_OPENER } from '../lib/playback'
-import type { OpenerStyle } from '../lib/types'
+import type { OpenerSfxName, OpenerStyle } from '../lib/types'
 import { useProject } from '../state/ProjectContext'
 
 type Props = {
   value: OpenerStyle
   onChange: (patch: Partial<OpenerStyle>) => void
 }
+
+/** The sounds it can land on, in plain words. These are made by the engine on first use,
+ *  so the one you hear when you pick it is the one that goes into the video. */
+const MARK_SOUNDS: { name: OpenerSfxName; label: string; note: string }[] = [
+  { name: 'none', label: 'No sound', note: 'Just the mark' },
+  { name: 'swoosh-up', label: 'A swoosh', note: 'Rushes in. The safe one' },
+  { name: 'pop-in', label: 'A pop', note: 'Short and bouncy' },
+  { name: 'sparkle', label: 'A sparkle', note: 'A bright little glint' },
+]
 
 const SIDES: { from: OpenerStyle['from']; label: string }[] = [
   { from: 'below', label: 'From below' },
@@ -22,6 +33,20 @@ const SIDES: { from: OpenerStyle['from']; label: string }[] = [
  */
 export function OpenerControls({ value, onChange: change }: Props) {
   const { jumpToClip } = useProject()
+  const preview = useRef<HTMLAudioElement | null>(null)
+
+  // Let go of the little audio player when this step is closed, so nothing keeps playing.
+  useEffect(() => () => { preview.current?.pause() }, [])
+
+  /** Play the real sound the engine made, which is the same file the export uses. */
+  function trySound(name: OpenerSfxName, volume: number) {
+    preview.current?.pause()
+    if (name === 'none') return
+    const audio = new Audio(sfxUrl(name))
+    audio.volume = Math.min(1, volume)
+    preview.current = audio
+    audio.play().catch(() => { /* nothing to hear is not worth an error */ })
+  }
 
   // The mark only exists over the opening, so every change here takes the preview back
   // there - otherwise you would be setting up something you cannot see.
@@ -167,6 +192,84 @@ export function OpenerControls({ value, onChange: change }: Props) {
               <span className="value">{value.seconds.toFixed(1)}s</span>
             </div>
           </div>
+
+          <div className="field">
+            <label>
+              How does it arrive?
+              <span className="sub">
+                {' '}A mark that is simply there has been read before anybody notices it.
+              </span>
+            </label>
+            <div className="toggle">
+              <button
+                className="btn"
+                aria-pressed={value.pop}
+                onClick={() => onChange({ pop: true })}
+              >
+                It springs in
+              </button>
+              <button
+                className="btn"
+                aria-pressed={!value.pop}
+                onClick={() => onChange({ pop: false })}
+              >
+                It is just there
+              </button>
+            </div>
+            <p className="hint" style={{ marginBottom: 0 }}>
+              Springing in bursts a soft blob out behind it and lands the mark past its own
+              size before it settles - movement is what catches an eye that is scrolling.
+              Press play to watch it; standing still is how it is shown while you place it.
+            </p>
+          </div>
+
+          <div className="field">
+            <label>
+              And what does it sound like?
+              <span className="sub"> Click one to hear it. This is the real sound.</span>
+            </label>
+            <div className="sounds">
+              {MARK_SOUNDS.map((s) => (
+                <button
+                  key={s.name}
+                  className="sound"
+                  aria-pressed={value.sound === s.name}
+                  onClick={() => {
+                    onChange({ sound: s.name })
+                    trySound(s.name, value.soundVolume)
+                  }}
+                >
+                  <span className="name">{s.label}</span>
+                  <span className="meta">{s.note}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {value.sound !== 'none' && (
+            <div className="field">
+              <label htmlFor="opener-sound-vol">How loud?</label>
+              <div className="slider-row">
+                <input
+                  id="opener-sound-vol"
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={value.soundVolume}
+                  onChange={(e) => onChange({ soundVolume: Number(e.target.value) })}
+                />
+                <span className="value">{Math.round(value.soundVolume * 100)}%</span>
+              </div>
+              <button
+                className="btn small ghost"
+                style={{ marginTop: 10 }}
+                onClick={() => trySound(value.sound, value.soundVolume)}
+              >
+                Hear it
+              </button>
+            </div>
+          )}
 
           <div className="field" style={{ marginBottom: 0 }}>
             <label>Colour</label>

@@ -229,8 +229,14 @@ export function provenLook(input: ProvenInput): ProvenResult {
     // Same for the big #number - the list is already saying which one this is.
     badge: { ...before.badge, show: false },
     rail: fitRail(railBase, entries, railTop, railBottom),
-    // Left exactly as it was: only you know what in your clip is worth ringing.
-    opener: before.opener,
+    // WHAT it rings and where is left alone - only you know what in your clip is worth
+    // marking. HOW it arrives is not a matter of taste: it springs in, and it lands on a
+    // sound. That is the whole job of the thing.
+    opener: {
+      ...before.opener,
+      pop: true,
+      sound: before.opener.sound === 'none' ? 'swoosh-up' : before.opener.sound,
+    },
     // Never quite still, never obviously moving.
     motion: { mode: 'alternate', amount: 0.12 },
     // A short freeze on the cut is the beat the reveal lands on.
@@ -274,6 +280,13 @@ export function provenLook(input: ProvenInput): ProvenResult {
   }
   if (before.badge.show !== false) {
     changed.push('Big #number turned off, for the same reason.')
+  }
+  // Only worth saying if there is a mark at all - otherwise it is a change to nothing.
+  if (before.opener.show && (!before.opener.pop || before.opener.sound !== style.opener.sound)) {
+    changed.push(
+      'Your opening mark now springs in and lands on a sound, instead of simply being '
+      + 'there from the first frame.',
+    )
   }
   if (before.rail.fontSize !== style.rail.fontSize || before.rail.y !== style.rail.y) {
     changed.push(

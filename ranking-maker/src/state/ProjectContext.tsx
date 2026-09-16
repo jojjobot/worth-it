@@ -32,6 +32,8 @@ const STRAP: CaptionStyle = {
 const OPENER: OpenerStyle = {
   show: false, kind: 'circle', x: 0.5, y: 0.55, size: 0.42,
   color: '#ffd400', thickness: 24, seconds: 1.2, from: 'below',
+  // On by default: the whole point of the mark is to arrive.
+  pop: true, sound: 'swoosh-up', soundVolume: 0.6,
 }
 const MOTION: MotionStyle = { mode: 'alternate', amount: 0 }
 const GAP: GapStyle = { kind: 'none', seconds: 0.25 }

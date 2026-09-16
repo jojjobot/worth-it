@@ -257,6 +257,18 @@ as a watermark and the eye skates straight over it. There is a black edge under 
 it shows up on a bright clip too. Changing anything here takes the preview back to the
 opening, which is the only place the mark lives.
 
+The mark **springs in** rather than simply being there: a soft blob bursts out behind it and
+the mark lands past its own size before settling back, with a slow breath afterwards so it is
+never quite still. That is the difference between a mark somebody notices and a mark they
+have already finished reading — a thumb stops for movement, not for a shape. It ducks away
+again at the end instead of blinking out. You can turn all of it off with *It is just there*,
+and while you are placing the mark it is always shown standing still at its real size — press
+play to watch it arrive.
+
+It can also **land on a sound**: a swoosh, a pop or a sparkle. Click one to hear it; that is
+the real file, made by the engine and used by the finished video, not a stand-in. Set how
+loud it is, or choose *No sound* if the video already has enough going on.
+
 **4. Describe** — Two lines of writing for each clip. The top one says **what is happening
 in that clip** — what the moment is, why it is on the list, what to look at. It shows across
 the video while that clip plays and goes again when the next one starts. It is optional for
@@ -545,7 +557,22 @@ your clips and captions are saved.
   it is not baked into the clip's overlay PNG: the page draws it on its own, and the engine
   lays it over the first clip with `overlay=...:enable='lt(t,SECONDS)'`. Both halves clamp it
   to the first clip's length (`openerSeconds` in `playback.ts`, mirrored in `render.js`) — a
-  mark still up after the cut would be pointing at something else entirely. The preview matches that by drawing its black *underneath* the overlay
+  mark still up after the cut would be pointing at something else entirely.
+- **A mark that springs in cannot be one picture**, so with the spring on the page draws it
+  once per frame and sends a *run* of pictures, which the engine takes as an image sequence
+  (`-framerate 30` **before** the `-i`, or ffmpeg reads images at 25 and the spring lands late
+  and slow) and composites with `eof_action=pass` — a still is told to `repeat`, a sequence
+  must be told the opposite or its last frame would stick for the rest of the clip. With the
+  spring off it is still one still picture, exactly as before. Every beat of the movement is
+  worked out by `openerBeat()` in `overlay.ts` and nowhere else, so the spring lands in the
+  MP4 exactly where it lands on screen.
+- For the same reason the mark has **its own canvas in the preview**, under the writing: it is
+  the one part of the overlay that moves while a clip plays, and animating it inside the main
+  overlay would mean redrawing every word of the title thirty times a second. Paused, it is
+  drawn settled — you cannot place a mark you are only ever seeing mid-flight.
+- The mark's sound is generated like the cut stingers (`server/sfx.js`), and **each sound's
+  file on disk is named after its recipe**, so changing how one is made can never leave the
+  old one cached on somebody's computer. The preview matches that by drawing its black *underneath* the overlay
   (`OverlayInput.dim`), which is why the export must never pass `dim`.
 - The two **zoom breaks** are a second `zoompan` over the padded tail, so they stack with any
   push the clip already had. `zoompan` can only zoom *in*, so zooming out first pads the

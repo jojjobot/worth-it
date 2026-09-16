@@ -1,6 +1,6 @@
 // Every conversation with the local engine. Nothing here leaves your computer.
 import type {
-  Clip, Health, MusicTrack, Project, ProjectCard, SfxName, Style, SubCover, Template,
+  Clip, Health, MusicTrack, OpenerSfxName, Project, ProjectCard, SfxName, Style, SubCover, Template,
 } from './types'
 
 async function json<T>(res: Response): Promise<T> {
@@ -199,4 +199,4 @@ export const apartUrl = (file: string) => `/api/media/apart/${encodeURIComponent
 export const thumbUrl = (clip: { id: string }) => `/api/media/thumbs/${encodeURIComponent(clip.id)}.jpg`
 export const musicUrl = (track: { file: string }) => `/api/media/music/${encodeURIComponent(track.file)}`
 /** The engine makes this sound file, and the export uses the very same one. */
-export const sfxUrl = (name: SfxName) => `/api/sfx/${encodeURIComponent(name)}.wav`
+export const sfxUrl = (name: SfxName | OpenerSfxName) => `/api/sfx/${encodeURIComponent(name)}.wav`

@@ -105,6 +105,31 @@ export type OpenerStyle = {
   seconds: number        // how long it stays, from the very start of the video
   /** Which side the arrow comes in from. The ring ignores it. */
   from: 'left' | 'right' | 'above' | 'below'
+  /**
+   * Whether the mark SPRINGS in rather than simply being there. A mark that is already on
+   * screen at frame one has been read before anybody notices it; one that arrives is the
+   * thing that stops a thumb. Off draws it standing still, exactly as it was before.
+   */
+  pop: boolean
+  /** The little sound as it arrives. 'none' keeps it silent. */
+  sound: OpenerSfxName
+  soundVolume: number
+}
+
+/**
+ * The sound the opening mark makes as it lands. Its own list, separate from the cut
+ * stingers: this one has to read as something ARRIVING, which is a different job from
+ * marking a join.
+ */
+export type OpenerSfxName = 'none' | 'swoosh-up' | 'pop-in' | 'sparkle'
+export const OPENER_SFX_NAMES: OpenerSfxName[] = ['none', 'swoosh-up', 'pop-in', 'sparkle']
+
+/** What each one is called on screen, for somebody who does not care what a bandpass is. */
+export const OPENER_SFX_LABELS: Record<OpenerSfxName, string> = {
+  none: 'No sound',
+  'swoosh-up': 'A swoosh',
+  'pop-in': 'A pop',
+  sparkle: 'A sparkle',
 }
 
 /** What happens in the little break between one clip and the next. */
