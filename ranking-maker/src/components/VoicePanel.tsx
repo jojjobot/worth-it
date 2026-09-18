@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { api, voiceUrl, type VoiceReport } from '../lib/api'
+import { api, voiceUrl, type KeyResult, type VoiceReport } from '../lib/api'
 import { clock } from '../lib/format'
 import { useProject } from '../state/ProjectContext'
 import { HOOK_LINES, OUTRO_LINES, clipLine } from '../lib/voice'
+import { isOnlineVoice } from '../lib/types'
 import type { VoicePreset } from '../lib/types'
 
 /** What a voice says when you press it to hear it, before anything has been written. */
@@ -31,6 +32,13 @@ export function VoicePanel() {
   const [hearing, setHearing] = useState<VoicePreset | null>(null)
   const player = useRef<HTMLAudioElement | null>(null)
 
+  // The ElevenLabs key. Typed here, checked with them, and kept on this computer - the page
+  // only ever gets its last four characters back, so it cannot put the key on screen again.
+  const [key, setKey] = useState('')
+  const [keySaving, setKeySaving] = useState(false)
+  const [keyResult, setKeyResult] = useState<KeyResult | null>(null)
+  const [keyProblem, setKeyProblem] = useState<string | null>(null)
+
   useEffect(() => {
     let dropped = false
     api.voices()
@@ -48,6 +56,10 @@ export function VoicePanel() {
 
   /** Speak one line with a voice and play it - the real file, the one the export uses. */
   async function hear(preset: VoicePreset, text: string) {
+    // A voice that has to be fetched cannot say anything without a key, and asking anyway
+    // would answer a click with an error. The key box is the useful answer instead.
+    if (isOnlineVoice(preset) && !keyIsIn) return
+
     player.current?.pause()
     setHearing(preset)
     try {
@@ -68,6 +80,30 @@ export function VoicePanel() {
 
   const engineMissing = !health?.ok
   const cannotSpeak = report && !report.canSpeak
+  const keyIsIn = Boolean(keyResult?.saved ?? report?.key.saved)
+  const keyTail = keyResult?.tail ?? report?.key.tail ?? null
+  /** The chosen voice is a paid one, so the key box has to be reachable while it is chosen. */
+  const usingOnline = isOnlineVoice(voice.preset)
+
+  async function keepKey() {
+    setKeySaving(true)
+    setKeyProblem(null)
+    try {
+      const result = await api.saveVoiceKey(key)
+      setKeyResult(result)
+      setKey('')
+    } catch (err) {
+      setKeyProblem(err instanceof Error ? err.message : 'That key could not be saved.')
+    } finally {
+      setKeySaving(false)
+    }
+  }
+
+  async function dropKey() {
+    await api.forgetVoiceKey().catch(() => null)
+    setKeyResult({ saved: false, tail: null, tier: null, left: null, voice: null })
+    setKeyProblem(null)
+  }
 
   return (
     <>
@@ -75,8 +111,9 @@ export function VoicePanel() {
         <h2>A voice reading it out</h2>
         <p className="hint">
           The thing that keeps somebody watching. A line over the opening to stop the scroll,
-          the number said out loud as each clip lands, and an ask at the end. Windows speaks
-          it on this computer - nothing you write is sent anywhere.
+          the number said out loud as each clip lands, and an ask at the end. Five of the six
+          voices are made by this computer and never leave it. Snap is the exception - it is
+          fetched from ElevenLabs with your own key, so those lines do go to them.
         </p>
 
         {engineMissing && (
@@ -141,7 +178,11 @@ export function VoicePanel() {
                     {hearing === preset.name && ' ...'}
                   </span>
                   <span className="meta">{preset.note}</span>
-                  {preset.using && (
+                  {preset.online ? (
+                    <span className="meta" style={{ opacity: 0.65 }}>
+                      {keyIsIn ? 'ElevenLabs - your key is in' : 'ElevenLabs - put your key in below'}
+                    </span>
+                  ) : preset.using && (
                     <span className="meta" style={{ opacity: 0.65 }}>
                       Using {preset.using}{preset.neural ? ' - a natural voice' : ''}
                     </span>
@@ -150,8 +191,64 @@ export function VoicePanel() {
               ))}
             </div>
 
-            {report?.upgrade && (
+            {report?.upgrade && !usingOnline && (
               <p className="hint" style={{ marginTop: 14, marginBottom: 0 }}>{report.upgrade}</p>
+            )}
+
+            {usingOnline && (
+              <div className="field" style={{ marginTop: 16, marginBottom: 0 }}>
+                <label htmlFor="voice-key">
+                  Your ElevenLabs key
+                  <span className="sub">
+                    {' '}Snap is theirs, not this computer's, so it needs your account. The key is kept
+                    on this computer only. Get it from their website: your picture, then API Keys.
+                  </span>
+                </label>
+
+                {keyIsIn ? (
+                  <>
+                    <p className="hint" style={{ margin: '4px 0 10px' }}>
+                      Saved{keyTail ? ' - the one ending ' + keyTail : ''}
+                      {keyResult?.tier ? ' on the ' + keyResult.tier + ' plan' : ''}
+                      {typeof keyResult?.left === 'number'
+                        ? ' - ' + keyResult.left.toLocaleString() + ' characters left this month'
+                        : ''}
+                      .
+                    </p>
+                    {keyResult && keyResult.voice === null && (
+                      <p className="problem">
+                        That key works, but Snap is not on the account. Add the voice to your voices
+                        on the ElevenLabs website, then press a voice here again.
+                      </p>
+                    )}
+                    <button className="btn small ghost" onClick={dropKey}>Forget this key</button>
+                  </>
+                ) : (
+                  <>
+                    <div className="row">
+                      <input
+                        id="voice-key"
+                        type="password"
+                        value={key}
+                        placeholder="sk_..."
+                        autoComplete="off"
+                        spellCheck={false}
+                        onChange={(e) => setKey(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' && key.trim()) keepKey() }}
+                      />
+                      <button className="btn" disabled={!key.trim() || keySaving} onClick={keepKey}>
+                        {keySaving ? 'Checking...' : 'Keep it'}
+                      </button>
+                    </div>
+                    <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
+                      It is checked with ElevenLabs before it is kept, so you find out now rather
+                      than halfway through a video.
+                    </p>
+                  </>
+                )}
+
+                {keyProblem && <p className="problem">{keyProblem}</p>}
+              </div>
             )}
 
             <div className="field" style={{ marginTop: 18 }}>
@@ -355,6 +452,27 @@ export function VoicePanel() {
               In order, at the moment each one starts. These are the real lines, already
               spoken - the preview plays them and your video gets these very files.
             </p>
+
+            {/*
+              A paid voice is never spoken by itself. Windows is free, so those lines are said
+              the moment the typing stops; Snap is charged by the character, so saying a hook
+              again on every pause would spend somebody's money while they were still deciding
+              what to write. One press, when the wording is settled.
+            */}
+            {spoken.onlyWhenAsked && spoken.waiting > 0 && (
+              <div className="field">
+                <button className="btn" disabled={!keyIsIn || spoken.busy} onClick={spoken.sayThem}>
+                  {spoken.busy
+                    ? 'Snap is saying them...'
+                    : `Say ${spoken.waiting} line${spoken.waiting === 1 ? '' : 's'} with Snap`}
+                </button>
+                <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
+                  {keyIsIn
+                    ? 'Nothing is sent to ElevenLabs until you press this. A line you have already had said is kept, so it is never paid for twice - and your video cannot be made until these have been said.'
+                    : 'Put your key in above first.'}
+                </p>
+              </div>
+            )}
 
             {spoken.problem && <p className="problem">{spoken.problem}</p>}
 

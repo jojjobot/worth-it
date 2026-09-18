@@ -245,6 +245,19 @@ errors, no jargon on screen.
   is most of the impression** — `tiktokBand` (48k → 24k → 48k, i.e. a 12 kHz ceiling) plus
   hard compression, without which a neural voice is too clean to read as a TikTok voice.
   A machine with no voices at all must keep every other feature working.
+- **One voice is NOT made on this computer: Snap** (`server/eleven.js`), a character voice
+  fetched from ElevenLabs with the user's own key. It is the only outbound connection in the
+  whole app, so the rules around it are the point: nothing is sent until a key is saved (kept
+  in `data/elevenlabs.json`, git-ignored, and only its last 4 characters ever go back to the
+  page); a line is cached under the same recipe hash as every other, so it is paid for once
+  and an old video reopens free and offline; and **the page never speaks an online voice by
+  itself** — `useSpokenLines` auto-speaks only local voices, because saying a hook again on
+  every typing pause would spend the user's money while they were still deciding. It arrives
+  as mp3 and is written where Windows would have written its wav, so from the ffmpeg shaping
+  onwards an online voice and a local one are the same code path. Unlike the local presets it
+  is NOT band-limited or hard-compressed — it arrives already acted, and the TikTok treatment
+  that makes Zira pass would take it further from itself. `verify:voice` skips it LOUDLY when
+  no key is saved; with one it also checks the cache, because that is what stops it costing.
 - **`src/lib/voice.ts` decides every line and every timing; the engine only renders them** —
   the same discipline as `playback.ts`, so a line cannot land in one place in the preview and
   somewhere else in the MP4. A written hook OWNS the first clip (no competing "number five"),

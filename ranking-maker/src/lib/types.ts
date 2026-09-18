@@ -147,13 +147,21 @@ export type EndingStyle = {
 }
 
 /**
- * The voices on offer. Each is a RECREATION of the reader a viewer already associates with
- * this kind of video - the closest voice installed on this computer, plus the speed, pitch
- * and processing that make up the rest of the impression. Nothing is sent anywhere to make
- * them: Windows says the words and ffmpeg shapes them.
+ * The voices on offer. The first five are RECREATIONS of the reader a viewer already
+ * associates with this kind of video - the closest voice installed on this computer, plus
+ * the speed, pitch and processing that make up the rest of the impression. Nothing is sent
+ * anywhere to make them: Windows says the words and ffmpeg shapes them.
+ *
+ * SNAP is the exception, and the only part of this app that talks to the internet: it is a
+ * real character voice fetched from ElevenLabs with your own key. It is listed here beside
+ * the others because from the video's point of view it is the same thing - a line, a length
+ * and a moment - but it costs money per line and cannot be made without a connection.
  */
-export type VoicePreset = 'jessie' | 'narrator' | 'deep' | 'hype' | 'british'
-export const VOICE_PRESETS: VoicePreset[] = ['jessie', 'narrator', 'deep', 'hype', 'british']
+export type VoicePreset = 'jessie' | 'narrator' | 'deep' | 'hype' | 'british' | 'snap'
+export const VOICE_PRESETS: VoicePreset[] = ['jessie', 'narrator', 'deep', 'hype', 'british', 'snap']
+/** The ones that are fetched rather than made here. */
+export const ONLINE_PRESETS: VoicePreset[] = ['snap']
+export const isOnlineVoice = (preset: VoicePreset) => ONLINE_PRESETS.includes(preset)
 
 /**
  * How the spoken lines sound, and which of them are spoken at all. WHAT is said belongs to

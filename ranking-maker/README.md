@@ -287,13 +287,23 @@ the same switch, over in step 3.
 **5. Voice** — Have the video read out loud. It starts **off**, and off leaves your video
 exactly as it was; press *Read it out* and the rest of the step appears.
 
-*Which voice* offers five readers, and each one is built to sound like a voice you already
+*Which voice* offers six readers. Five of them are built to sound like a voice you already
 know from this kind of video — **Jessie** (the bright quick female one on more ranking
 videos than all the others put together), the **Narrator**, a **Deep narrator**, a **Hype**
-voice and a **British** one. None of them are recordings of anybody: your computer says the
+voice and a **British** one. None of those are recordings of anybody: your computer says the
 words and the app shapes what comes back, so nothing you write ever leaves this machine.
 Click a voice to hear it say your own hook. The speed, how loud it is, and *how far the
 music gets out of its way* are three sliders underneath.
+
+**Snap** is the sixth, and it is different in three ways worth knowing. It is a real
+character voice from **ElevenLabs**, so it is the one part of this app that uses the
+internet: the lines you write are sent to them to be spoken. It needs **your own ElevenLabs
+key** — a box appears under the voices when you pick Snap, and the key is checked with them
+and then kept on this computer only. And because they charge by the character, **Snap never
+says anything on its own**. The other voices speak the moment you stop typing; Snap waits
+for you to press *Say these lines with Snap* at the bottom of the step, once the wording is
+settled. A line it has already said is kept, so the same words are never paid for twice —
+and reopening an old video costs nothing at all.
 
 *The hook* is the line over the opening — the one that stops the scroll. Type your own, or
 pick one of the suggestions to start from. Where a hook is written, the first clip does not

@@ -27,6 +27,7 @@ import { existsSync, statSync, writeFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { keyState, readKey, speakLine } from './eleven.js'
 import { findFfmpeg } from './ffmpeg.js'
 import { TMP_DIR, VOICE_DIR, ensureFolders } from './paths.js'
 
@@ -126,9 +127,31 @@ export const PRESETS = {
     pitch: 1,
     shape: ['highpass=f=90', 'equalizer=f=2800:width_type=o:w=1.5:g=3', punchy, ...tiktokBand],
   },
+
+  /**
+   * Snap, from ElevenLabs. The one voice here that is not made on this computer (eleven.js).
+   *
+   * It is a PERFORMANCE, not a reading, and that changes what should be done to it. The
+   * Windows voices are pushed hard because they arrive flat and have to be made to sound
+   * like a phone app; this one arrives already acted, already close, already the character.
+   * So it keeps its own pitch and its own pace, keeps its top end, and is only levelled to
+   * sit with the others - the band limit and the heavy compression that make Zira pass for
+   * a TikTok voice would take this one further from itself, not closer.
+   */
+  snap: {
+    label: 'Snap',
+    note: 'The character voice, straight from ElevenLabs. Needs your own key and an internet connection - the rest of the app never leaves this computer.',
+    source: 'online',
+    voiceId: 'gWaDC0oXAheKoZfljzuI',
+    rate: 1,
+    pitch: 1,
+    shape: ['highpass=f=70', gentle],
+  },
 }
 
 export const PRESET_NAMES = Object.keys(PRESETS)
+/** A voice that is fetched rather than made here. Costs money per line, so it is never spoken unasked. */
+export const isOnline = (name) => PRESETS[name]?.source === 'online'
 export const isPreset = (name) => Object.hasOwn(PRESETS, String(name))
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, Number(value) || 0))
@@ -231,6 +254,12 @@ export async function voiceFor(preset) {
   const wanted = PRESETS[preset]
   if (!wanted) throw new Error('UNKNOWN_VOICE')
 
+  // An online voice is the same voice on every computer - that is the whole point of it -
+  // so there is nothing to match and nothing that can be missing but the key.
+  if (wanted.source === 'online') {
+    return { id: wanted.voiceId, name: `${wanted.label} (ElevenLabs)`, engine: 'eleven', neural: true }
+  }
+
   const { voices } = await listVoices()
   if (!voices.length) return null
 
@@ -243,6 +272,8 @@ export async function voiceFor(preset) {
 export async function voiceReport() {
   const { voices, hasNeural, canSpeak } = await listVoices()
 
+  const key = keyState()
+
   const presets = []
   for (const name of PRESET_NAMES) {
     const voice = await voiceFor(name)
@@ -253,14 +284,21 @@ export async function voiceReport() {
       /** The real voice doing it here, so nobody has to guess what they are about to hear. */
       using: voice ? voice.name : null,
       neural: Boolean(voice?.neural),
+      /** Fetched rather than made here: costs money, needs a key, and is never spoken unasked. */
+      online: isOnline(name),
+      /** An online voice with no key saved yet cannot say anything, and the page says so. */
+      ready: isOnline(name) ? key.saved : Boolean(voice),
     })
   }
 
   return {
-    canSpeak,
+    // One online voice is enough to be able to speak, whatever Windows has or has not got.
+    canSpeak: canSpeak || key.saved,
     hasNeural,
     count: voices.length,
     presets,
+    /** Whether a key is saved, and its last four characters - never the key itself. */
+    key,
     /**
      * Said on screen when this computer has only the old voices. It is written as a MAY,
      * on purpose: Windows keeps its natural voices in more than one place, and the ones
@@ -365,6 +403,11 @@ export async function ensureLine({ text, preset = 'jessie', speed = 1 }) {
   const { ffmpegPath } = findFfmpeg()
   if (!ffmpegPath) throw new Error('NO_FFMPEG')
 
+  // Only now, after the cache has been asked. A line said once keeps working with no key and
+  // no internet - which matters, because re-opening an old video must not cost anything.
+  const online = PRESETS[preset].source === 'online'
+  if (online && !readKey()) throw new Error('NO_KEY')
+
   // The words go to Windows in a file of their own. A hook line is somebody's writing and
   // may hold quotes and apostrophes; putting it on a command line would mangle it.
   //
@@ -373,17 +416,25 @@ export async function ensureLine({ text, preset = 'jessie', speed = 1 }) {
   // vanishing in there is the sort of thing anything watching the folder trips over.
   const stem = path.join(TMP_DIR, `say-${randomUUID()}`)
   const textFile = `${stem}.txt`
-  const rawFile = `${stem}.raw.wav`
-  writeFileSync(textFile, words, 'utf8')
+  const rawFile = `${stem}.raw.${online ? 'mp3' : 'wav'}`
+  if (!online) writeFileSync(textFile, words, 'utf8')
 
   try {
-    await runPowerShell([
-      '-Mode', 'speak',
-      '-Engine', voice.engine,
-      '-Voice', voice.id,
-      '-TextFile', textFile,
-      '-OutFile', rawFile,
-    ])
+    if (online) {
+      // Their sound arrives as mp3 bytes and is put on disk unshaped, exactly where Windows
+      // would have put its wav. Everything after this line is the same for both - the same
+      // shaping, the same levelling, the same file name made from the same recipe - which is
+      // why an online voice needs no separate path through the preview or the render.
+      writeFileSync(rawFile, await speakLine({ text: words, voiceId: voice.id }))
+    } else {
+      await runPowerShell([
+        '-Mode', 'speak',
+        '-Engine', voice.engine,
+        '-Voice', voice.id,
+        '-TextFile', textFile,
+        '-OutFile', rawFile,
+      ])
+    }
     if (!existsSync(rawFile) || statSync(rawFile).size < 1000) throw new Error('VOICE_FAILED')
 
     await new Promise((resolve, reject) => {

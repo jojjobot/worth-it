@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import type { SpokenSound } from '../lib/api'
 import type { Timeline } from '../lib/playback'
+import { isOnlineVoice } from '../lib/types'
 import type { Clip, Style } from '../lib/types'
 import { buildVoicePlan, spaceOut } from '../lib/voice'
 import type { SpokenLine } from '../lib/voice'
@@ -30,9 +31,22 @@ export type SpokenState = {
   busy: boolean
   /** Said on screen when a line could not be spoken at all. */
   problem: string | null
+  /**
+   * How many lines are written but not yet spoken. Always 0 for a voice made on this
+   * computer, because those are said the moment typing stops. For a paid voice this is the
+   * number waiting to be paid for, and the page shows it as a button rather than spending it.
+   */
+  waiting: number
+  /** Say the waiting lines now. This is the only thing that ever spends credits. */
+  sayThem: () => void
+  /** True when this voice costs money, so nothing is spoken until it is asked for. */
+  onlyWhenAsked: boolean
 }
 
-const EMPTY: SpokenState = { lines: [], soundFor: new Map(), busy: false, problem: null }
+const EMPTY: SpokenState = {
+  lines: [], soundFor: new Map(), busy: false, problem: null,
+  waiting: 0, sayThem: () => {}, onlyWhenAsked: false,
+}
 
 export function useSpokenLines(opts: {
   clips: Clip[]
@@ -62,8 +76,15 @@ export function useSpokenLines(opts: {
   const missing = plan.filter((line) => !heard.current.has(line.key))
   const wanted = missing.map((line) => line.key).join('|')
 
+  // A voice made on this computer costs nothing, so it is spoken as soon as the typing
+  // stops. A voice fetched from ElevenLabs is charged by the character, and saying a hook
+  // again on every pause would quietly spend somebody's money while they were still
+  // deciding what to write. So for those, nothing happens until the button is pressed.
+  const onlyWhenAsked = isOnlineVoice(style?.voice.preset ?? 'jessie')
+  const [asked, setAsked] = useState(0)
+
   useEffect(() => {
-    if (!wanted) { setBusy(false); return undefined }
+    if (!wanted || (onlyWhenAsked && !asked)) { setBusy(false); return undefined }
 
     let dropped = false
     setBusy(true)
@@ -88,7 +109,10 @@ export function useSpokenLines(opts: {
     return () => { dropped = true; clearTimeout(timer) }
     // The plan is rebuilt on every render, so the WORDS are what this watches, not the array.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted])
+  }, [wanted, asked, onlyWhenAsked])
+
+  // A press is spent by the effect above; asking again after the words change needs another.
+  useEffect(() => { setAsked(0) }, [wanted])
 
   return useMemo(() => {
     if (!plan.length) return EMPTY
@@ -103,8 +127,16 @@ export function useSpokenLines(opts: {
       }
     }
 
-    return { lines: spaceOut(plan, lengths, timeline.total), soundFor, busy, problem }
+    return {
+      lines: spaceOut(plan, lengths, timeline.total),
+      soundFor,
+      busy,
+      problem,
+      waiting: plan.filter((line) => !heard.current.has(line.key)).length,
+      sayThem: () => setAsked((n) => n + 1),
+      onlyWhenAsked,
+    }
     // heard is a ref, so `beat` is what says its contents have moved on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, timeline.total, busy, problem, beat])
+  }, [plan, timeline.total, busy, problem, beat, onlyWhenAsked])
 }

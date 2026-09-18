@@ -20,9 +20,32 @@ export type VoiceReport = {
   /** True once a real neural voice is installed, which is what makes these sound close. */
   hasNeural: boolean
   count: number
-  presets: { name: VoicePreset; label: string; note: string; using: string | null; neural: boolean }[]
+  presets: {
+    name: VoicePreset
+    label: string
+    note: string
+    using: string | null
+    neural: boolean
+    /** Fetched from ElevenLabs rather than made here: needs a key, costs money, never spoken unasked. */
+    online: boolean
+    /** Can this voice say anything right now - a local voice exists, or a key is saved. */
+    ready: boolean
+  }[]
+  /** Whether an ElevenLabs key is saved, and its last four characters. Never the key itself. */
+  key: { saved: boolean; tail: string | null }
   /** What to tell somebody whose computer only has the old robotic voices. Null once it does not apply. */
   upgrade: string | null
+}
+
+/** What came back when a key was put in: whose account it is, and what is left on it. */
+export type KeyResult = {
+  saved: boolean
+  tail: string | null
+  tier: string | null
+  /** Characters left this month, or null when they do not say. */
+  left: number | null
+  /** What the voice is called on that account, or null when it is not on it at all. */
+  voice: string | null
 }
 
 async function json<T>(res: Response): Promise<T> {
@@ -142,6 +165,15 @@ export const api = {
 
   /** What this computer can speak with, and which real voice each preset gets here. */
   voices: () => fetch('/api/voice').then(json<VoiceReport>),
+
+  /** Keep an ElevenLabs key on this computer. Checked with them before it is kept. */
+  saveVoiceKey: (key: string) =>
+    fetch('/api/voice/key', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }),
+    }).then(json<KeyResult>),
+
+  /** Forget the key again. */
+  forgetVoiceKey: () => fetch('/api/voice/key', { method: 'DELETE' }).then(json<{ saved: boolean }>),
 
   /**
    * Say a batch of lines, and find out how long each one runs.

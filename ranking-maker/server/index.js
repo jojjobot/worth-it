@@ -24,6 +24,7 @@ import { convertToH264 } from './convert.js'
 import { findBand, coverPreview, measureCover } from './subtitles.js'
 import { lookThrough, cutUp, adopt } from './takeapart.js'
 import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
+import { checkKey, forgetKey, keyState, saveKey, voiceNamed } from './eleven.js'
 import { ensureLine, voiceReport, MAX_LINE } from './voice.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
@@ -368,6 +369,39 @@ app.post('/api/voice/lines', async (req, res, next) => {
   } catch (err) {
     next(err)
   }
+})
+
+/**
+ * The ElevenLabs key, for the voices that are not made on this computer.
+ *
+ * It is checked against them before it is kept, so a key with a character missing is found
+ * out here rather than halfway through making a video. It is written to data/, which never
+ * leaves this machine and is not in the repository, and only its last four characters are
+ * ever sent back to the page.
+ */
+app.post('/api/voice/key', async (req, res, next) => {
+  try {
+    const key = String(req.body?.key ?? '').trim()
+    if (!key) return res.status(400).json(friendly('NO_KEY'))
+
+    const account = await checkKey(key)
+    saveKey(key)
+
+    // Say straight away whether the voice this app wants is actually on that account -
+    // a key that works but cannot reach Snap is the confusing case worth naming early.
+    let voice = null
+    try { voice = await voiceNamed('gWaDC0oXAheKoZfljzuI', key) } catch { voice = null }
+
+    res.json({ ...keyState(), tier: account.tier, left: account.left, voice })
+  } catch (err) {
+    next(err)
+  }
+})
+
+/** Forget it again - the same button, the other way round. */
+app.delete('/api/voice/key', (_req, res) => {
+  forgetKey()
+  res.json(keyState())
 })
 
 /** One already-spoken line, for the preview to play. */

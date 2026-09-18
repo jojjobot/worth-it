@@ -15,7 +15,8 @@ import path from 'node:path'
 import { findFfmpeg } from '../server/ffmpeg.js'
 import { MEDIA_DIR, MUSIC_DIR, ensureFolders } from '../server/paths.js'
 import { startRender } from '../server/render.js'
-import { ensureLine, listVoices, voiceReport, PRESET_NAMES } from '../server/voice.js'
+import { readKey } from '../server/eleven.js'
+import { ensureLine, isOnline, listVoices, voiceReport, PRESET_NAMES } from '../server/voice.js'
 
 const run = promisify(execFile)
 const PREFIX = 'verify-voice-'
@@ -127,20 +128,51 @@ report(
 )
 
 // --- the presets really are different -------------------------------------------------
+// Only the ones made here. A paid voice is left out on purpose: a check that spends somebody's
+// money every time it runs is a check nobody dares run.
+const HERE = PRESET_NAMES.filter((name) => !isOnline(name))
 const said = {}
-for (const preset of PRESET_NAMES) {
+for (const preset of HERE) {
   said[preset] = await ensureLine({ text: 'These are the five craziest ever recorded.', preset })
 }
 const files = new Set(Object.values(said).map((s) => s.file))
 report(
-  'each voice is its own recording', files.size === PRESET_NAMES.length,
-  `${files.size} different files from ${PRESET_NAMES.length} voices`,
+  'each voice is its own recording', files.size === HERE.length,
+  `${files.size} different files from ${HERE.length} voices`,
 )
 report(
   'the deep one is slower than the hyper one',
   said.deep.seconds > said.hype.seconds,
   `deep ${said.deep.seconds.toFixed(2)}s, hype ${said.hype.seconds.toFixed(2)}s`,
 )
+
+// --- the voice that is not made here ----------------------------------------------------
+//
+// Skipped, loudly, when no key is saved: every other check must still run on a computer that
+// has never had one, and a silent skip would read as a pass.
+const ONLINE = PRESET_NAMES.filter((name) => isOnline(name))
+if (!readKey()) {
+  console.log('')
+  console.log(`skip  ${'the ElevenLabs voices'.padEnd(34)} no key saved - nothing was sent, nothing was spent`)
+} else {
+  console.log('')
+  for (const preset of ONLINE) {
+    const words = 'These are the five craziest ever recorded.'
+    const one = await ensureLine({ text: words, preset })
+    report(
+      `${preset} is really fetched and spoken`,
+      existsSync(one.file) && statSync(one.file).size > 5000 && one.seconds > 0.6,
+      `${one.seconds.toFixed(2)}s, ${(statSync(one.file).size / 1024).toFixed(0)} kB, via ${one.voice}`,
+    )
+
+    const heardIt = await loudness(one.file)
+    report(`and ${preset} is not silence`, heardIt > -40, `${heardIt.toFixed(1)} dB`)
+
+    // The one that actually matters for a paid voice: asking twice must cost once.
+    const twice = await ensureLine({ text: words, preset })
+    report(`${preset} is never paid for twice`, twice.file === one.file, 'same file came back')
+  }
+}
 
 // --- and now the video ------------------------------------------------------------------
 console.log('')
