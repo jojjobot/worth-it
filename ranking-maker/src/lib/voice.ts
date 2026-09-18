@@ -4,7 +4,7 @@
 // the preview, and then hands that very plan to the engine to render. The engine never
 // works out its own timings, so a line cannot land in one place on screen and somewhere
 // else in the MP4 - the way the overlay pictures are drawn once and used twice.
-import type { Clip, Style, VoicePreset } from './types'
+import type { Clip, OwnVoice, Style, VoicePreset } from './types'
 import type { Timeline } from './playback'
 
 /** One thing the voice says, and the moment it starts. */
@@ -21,6 +21,11 @@ export type VoiceLine = {
   part: 'hook' | 'clip' | 'outro'
   /** The clip it sits on, or -1 for the line at the end. */
   index: number
+  /**
+   * Set when this line is a recording brought in rather than one the app says. Then the words
+   * are only a label on screen, and this is what actually gets played and rendered.
+   */
+  sound?: string
 }
 
 /** A line once the engine has said it and we know how long it really runs. */
@@ -127,6 +132,86 @@ export function buildVoicePlan(opts: {
 }
 
 /**
+ * The same plan, but for a video whose voice was recorded somewhere else.
+ *
+ * It deliberately produces the very same shape as buildVoicePlan, and is handed to the very
+ * same spaceOut and duckWindows below, because the arranging is not what changes when the
+ * voice comes from a file - only where the sound came from. The hook still owns the opening,
+ * the numbers still land with their clips, the closing line is still pulled back to finish on
+ * the last frame, and the music still gets out of the way.
+ *
+ * Two differences, both in this app's favour: a recording's length is already KNOWN, so the
+ * timings are exact with nothing spoken and no waiting at all; and a clip's recording is
+ * found by the clip's own id, so re-ordering the countdown carries each voice with its clip.
+ */
+export function buildOwnPlan(opts: {
+  clips: Clip[]
+  timeline: Timeline
+  style: Style
+  own: OwnVoice
+  rankOf: (index: number) => number
+}): { lines: VoiceLine[]; lengths: Map<string, number> } {
+  const { clips, timeline, style, own, rankOf } = opts
+  const voice = style.voice
+  const lines: VoiceLine[] = []
+  const lengths = new Map<string, number>()
+
+  const add = (
+    line: Omit<VoiceLine, 'preset' | 'speed' | 'volume'> & { seconds: number },
+  ) => {
+    const { seconds, ...rest } = line
+    lines.push({ ...rest, preset: voice.preset, speed: 1, volume: voice.volume })
+    lengths.set(line.key, seconds)
+  }
+
+  if (own.hook) {
+    add({
+      key: `own|hook|${own.hook.sound}`,
+      text: own.hook.name,
+      at: 0,
+      part: 'hook',
+      index: 0,
+      sound: own.hook.sound,
+      seconds: own.hook.seconds,
+    })
+  }
+
+  clips.forEach((clip, index) => {
+    const line = own.clips[clip.id]
+    // The hook owns the first clip here for the same reason it does when the app speaks:
+    // two voices over the same second is the one arrangement that always sounds like a fault.
+    if (!line || (own.hook && index === 0)) return
+    add({
+      key: `own|clip|${clip.id}|${line.sound}`,
+      text: line.name,
+      at: timeline.starts[index] ?? 0,
+      part: 'clip',
+      index,
+      sound: line.sound,
+      seconds: line.seconds,
+    })
+  })
+
+  if (own.outro) {
+    add({
+      key: `own|outro|${own.outro.sound}`,
+      text: own.outro.name,
+      at: Math.max(0, timeline.total - own.outro.seconds - 0.1),
+      part: 'outro',
+      index: -1,
+      sound: own.outro.sound,
+      seconds: own.outro.seconds,
+    })
+  }
+
+  // rankOf is not needed to place a recording - it is only what the NUMBERS would have been -
+  // but taking it keeps this function's shape the same as the one above it.
+  void rankOf
+
+  return { lines: lines.sort((a, b) => a.at - b.at), lengths }
+}
+
+/**
  * Push lines apart so that no two are ever speaking at once.
  *
  * Nothing else can do this job: a line's length is not known until the engine has actually
@@ -138,6 +223,7 @@ export function buildVoicePlan(opts: {
  * frame - a call to action cut off halfway is worse than one that starts a little early.
  */
 export function spaceOut(lines: VoiceLine[], lengths: Map<string, number>, total: number): SpokenLine[] {
+  // A line that says nothing and points at no file cannot be placed at all.
   const known = lines
     .map((line) => ({ ...line, seconds: lengths.get(line.key) ?? 0 }))
     .filter((line) => line.seconds > 0)

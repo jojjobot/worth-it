@@ -3,9 +3,11 @@ import {
 } from 'react'
 import { api } from '../lib/api'
 import { buildTimeline, MIN_CLIP, type Timeline } from '../lib/playback'
+import { EMPTY_OWN_VOICE } from '../lib/types'
 import type {
   CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, OpenerStyle,
-  PanelStyle, Project, ProjectCard, RailStyle, SoundStyle, Style, Template, VoiceStyle,
+  OwnVoice, PanelStyle, Project, ProjectCard, RailStyle, SoundStyle, Style, Template,
+  VoiceSource, VoiceStyle,
 } from '../lib/types'
 import { useSpokenLines, type SpokenState } from './useSpokenLines'
 
@@ -150,6 +152,12 @@ type Ctx = {
   /** The line the voice says over the opening, and the one it says at the end. */
   voiceHook: string
   voiceOutro: string
+  /** Whether the app speaks this video or recordings brought in do. */
+  voiceSource: VoiceSource
+  setVoiceSource: (source: VoiceSource) => void
+  /** The recordings brought in: the hook, one per clip, and the line at the end. */
+  voiceOwn: OwnVoice
+  setVoiceOwn: (own: OwnVoice | ((was: OwnVoice) => OwnVoice)) => void
   music: MusicTrack | null
   rankMode: 'position' | 'clip'
   style: Style | null
@@ -233,6 +241,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [strapline, setStrapline] = useState('')
   const [voiceHook, setVoiceHook] = useState('')
   const [voiceOutro, setVoiceOutro] = useState('')
+  // Where this video's voice comes from, and the recordings brought in for it. Both belong to
+  // the VIDEO rather than to the look: they are what it says, not how it looks, so a saved
+  // look can never arrive carrying somebody else's recordings.
+  const [voiceSource, setVoiceSource] = useState<VoiceSource>('made')
+  const [voiceOwn, setVoiceOwn] = useState<OwnVoice>(EMPTY_OWN_VOICE)
   const [music, setMusic] = useState<MusicTrack | null>(null)
   const [loadingMusic, setLoadingMusic] = useState(false)
   const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
@@ -296,12 +309,16 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     if (!ready || !projectId || !style) return
     waiting.current = {
       id: projectId,
-      project: { clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro, music, rankMode, style },
+      project: {
+        clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
+        voiceSource, voiceOwn, music, rankMode, style,
+      },
     }
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => { flush() }, 400)
     return () => window.clearTimeout(saveTimer.current)
   }, [ready, projectId, clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
+    voiceSource, voiceOwn,
       music, rankMode, style, flush])
 
   // The look is also kept on its own, as the one the NEXT new video starts from.
@@ -334,6 +351,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setStrapline(project.strapline ?? '')
     setVoiceHook(project.voiceHook ?? '')
     setVoiceOutro(project.voiceOutro ?? '')
+    setVoiceSource(project.voiceSource === 'own' ? 'own' : 'made')
+    setVoiceOwn(project.voiceOwn ?? EMPTY_OWN_VOICE)
     setMusic(project.music ?? null)
     setRankMode(project.rankMode ?? 'position')
     setUnshowable([])
@@ -381,6 +400,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         strapline: opts?.template?.strapline ?? '',
         voiceHook: opts?.template?.voiceHook ?? '',
         voiceOutro: opts?.template?.voiceOutro ?? '',
+        // A brand new video is spoken by the app until somebody says otherwise. A saved look
+        // carries no recordings, so it can never start one halfway into somebody else's.
+        voiceSource: 'made',
+        voiceOwn: EMPTY_OWN_VOICE,
         // Clips handed in (cut out of a finished video) get their numbers and their
         // side-list names here, exactly as dropped-in files do.
         clips: settle([], opts?.clips ?? []),
@@ -696,13 +719,17 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   // The written lines, actually spoken. Everything that needs to know how LONG a line runs
   // reads this - the preview, the ducking, and what gets handed to the export.
-  const spoken = useSpokenLines({ clips, timeline, style, hook: voiceHook, outro: voiceOutro, rankOf })
+  const spoken = useSpokenLines({
+    clips, timeline, style, hook: voiceHook, outro: voiceOutro, rankOf,
+    source: voiceSource, own: voiceOwn,
+  })
 
   const value: Ctx = {
     ready, health, problem, setProblem,
     projects, projectId, projectName, busyProject,
     openProject, newProject, closeProject, renameProject, copyProject, deleteProject, refreshProjects,
-    clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro, music, rankMode, style,
+    clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
+    voiceSource, setVoiceSource, voiceOwn, setVoiceOwn, music, rankMode, style,
     addFiles, uploading, removeClip, takeClips, updateClip, reorder, shuffle, mixUpOrder, setRank,
     unshowable, markUnshowable, convertClip, converting,
     setTitle, setTitleColors, paintWords, setSubtitle, setStrapline, setVoiceHook, setVoiceOutro,

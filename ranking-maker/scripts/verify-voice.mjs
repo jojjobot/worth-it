@@ -16,7 +16,9 @@ import { findFfmpeg } from '../server/ffmpeg.js'
 import { MEDIA_DIR, MUSIC_DIR, ensureFolders } from '../server/paths.js'
 import { startRender } from '../server/render.js'
 import { readKey } from '../server/eleven.js'
-import { ensureLine, isOnline, listVoices, voiceReport, PRESET_NAMES } from '../server/voice.js'
+import {
+  bringInOwnLine, ensureLine, isOnline, listVoices, ownPath, voiceReport, PRESET_NAMES,
+} from '../server/voice.js'
 
 const run = promisify(execFile)
 const PREFIX = 'verify-voice-'
@@ -174,6 +176,48 @@ if (!readKey()) {
   }
 }
 
+// --- speech made somewhere else ----------------------------------------------------------
+//
+// The point of these checks is that an imported line is INDISTINGUISHABLE from a spoken one
+// from the render's point of view: same folder, same loudness, same placing, same ducking.
+// So the file is deliberately made WRONG on the way in - far too quiet - and has to come out
+// levelled like everything else.
+console.log('')
+const outsideFile = path.join(MEDIA_DIR, `${PREFIX}outside.mp3`)
+await run(ffmpegPath, [
+  '-hide_banner', '-loglevel', 'error', '-y',
+  // Something with a shape to it rather than a flat tone, at a fifth of full scale, opening
+  // with the breath of silence that every real exported voice line opens with.
+  '-f', 'lavfi', '-i', 'sine=frequency=320:duration=2.4',
+  '-af', 'tremolo=f=6:d=0.7,volume=0.2,adelay=150:all=1',
+  '-c:a', 'libmp3lame', '-b:a', '128k', outsideFile,
+], { windowsHide: true })
+made.push(outsideFile)
+
+const quietIn = await loudness(outsideFile)
+const brought = await bringInOwnLine(outsideFile)
+const broughtFile = ownPath(brought.sound)
+made.push(broughtFile)
+
+report(
+  'a recording of your own comes in',
+  existsSync(broughtFile) && statSync(broughtFile).size > 5000 && brought.seconds > 2,
+  `${brought.seconds.toFixed(2)}s, ${(statSync(broughtFile).size / 1024).toFixed(0)} kB`,
+)
+
+const loudOut = await loudness(broughtFile)
+report(
+  'and is levelled to sit with the rest',
+  loudOut > quietIn + 6 && loudOut > -22 && loudOut < -8,
+  `came in at ${quietIn.toFixed(1)} dB, kept at ${loudOut.toFixed(1)} dB`,
+)
+
+report(
+  'its length is known without saying anything',
+  Math.abs(brought.seconds - 2.55) < 0.25,
+  `${brought.seconds.toFixed(2)}s measured, 2.55s made`,
+)
+
 // --- and now the video ------------------------------------------------------------------
 console.log('')
 console.log('Building a throwaway video to check the mix...')
@@ -249,6 +293,27 @@ made.push(survives)
 const { stdout } = await run(ffprobePath, [
   '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', survives,
 ], { windowsHide: true })
+// The same video again, but the line is the file brought in rather than anything spoken.
+const ownLine = { sound: brought.sound, at: LINE_AT, volume: 1 }
+const withOwn = await render({
+  title: `${PREFIX}own`, clips, overlays: clips.map(() => overlay), style,
+  opener: null, music: { file: `${PREFIX}music.mp3` }, voice: { lines: [ownLine], duck: 0.6 },
+})
+made.push(withOwn)
+
+const ownWhile = await loudness(withOwn, LINE_AT + 0.3, 1.6)
+report(
+  'a brought-in line reaches the video', ownWhile > quietWhile + 1.5,
+  `music alone ${quietWhile.toFixed(1)} dB, with the recording ${ownWhile.toFixed(1)} dB`,
+)
+
+// The same window the spoken line's duck is measured in, so the two answer the same question.
+const ownBefore = await loudness(withOwn, LINE_AT - 0.02, 0.1)
+report(
+  'and the music ducks for it too', ownBefore < quietBefore - 2,
+  `${quietBefore.toFixed(1)} dB normally, ${ownBefore.toFixed(1)} dB as it starts`,
+)
+
 report(
   'an unsayable line does not lose the video',
   Math.abs(Number(stdout.trim()) - 8) < 0.15,

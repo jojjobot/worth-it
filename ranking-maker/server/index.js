@@ -25,7 +25,7 @@ import { findBand, coverPreview, measureCover } from './subtitles.js'
 import { lookThrough, cutUp, adopt } from './takeapart.js'
 import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
 import { checkKey, forgetKey, keyState, saveKey, voiceNamed } from './eleven.js'
-import { ensureLine, voiceReport, MAX_LINE } from './voice.js'
+import { bringInOwnLine, ensureLine, isOwnSound, ownPath, voiceReport, MAX_LINE, MAX_OWN_SECONDS, OWN_AUDIO } from './voice.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
 const PORT = 5190
@@ -404,10 +404,63 @@ app.delete('/api/voice/key', (_req, res) => {
   res.json(keyState())
 })
 
+// --- lines you recorded somewhere else ----------------------------------------------------
+// Made in ElevenLabs, or anywhere else, downloaded, and dropped in here. The file is re-made
+// at the app's own loudness on the way in (voice.js), so an imported line and a spoken one
+// behave identically from that point on - same folder, same serving, same ducking.
+const uploadOwnVoice = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, TMP_DIR),
+    filename: (_req, file, cb) => cb(null, `${randomUUID()}${path.extname(file.originalname).toLowerCase()}`),
+  }),
+  limits: { fileSize: 60 * 1024 * 1024 }, // a spoken line is seconds long; this is generous
+})
+
+app.post('/api/voice/own', uploadOwnVoice.array('files'), async (req, res, next) => {
+  try {
+    if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+    const files = req.files ?? []
+    if (!files.length) return res.status(400).json(friendly('NO_RECORDING'))
+
+    const added = []
+    const rejected = []
+    for (const file of files) {
+      try {
+        if (!OWN_AUDIO.has(path.extname(file.filename).toLowerCase())) throw new Error('BAD_RECORDING')
+        const { sound, seconds } = await bringInOwnLine(file.path)
+        if (seconds > MAX_OWN_SECONDS) {
+          try { unlinkSync(ownPath(sound)) } catch { /* already gone */ }
+          throw new Error('LONG_RECORDING')
+        }
+        added.push({ sound, seconds, name: file.originalname })
+      } catch (err) {
+        rejected.push({ name: file.originalname, message: friendly(err).message })
+      } finally {
+        try { unlinkSync(file.path) } catch { /* the scratch copy is no loss */ }
+      }
+    }
+
+    res.json({ added, rejected })
+  } catch (err) {
+    next(err)
+  }
+})
+
+/** Throw one away again. Only ever a file this app made from an import. */
+app.delete('/api/voice/own/:file', (req, res) => {
+  const name = path.basename(String(req.params.file))
+  if (isOwnSound(name) && existsSync(ownPath(name))) {
+    try { unlinkSync(ownPath(name)) } catch { /* in use, leave it */ }
+  }
+  res.json({ ok: true })
+})
+
 /** One already-spoken line, for the preview to play. */
 app.get('/api/voice/sound/:file', (req, res) => {
   const name = path.basename(String(req.params.file))
-  if (!/^line-[a-f0-9]{16}\.wav$/.test(name)) return res.status(404).json(friendly('NO_TEXT'))
+  if (!/^line-[a-f0-9]{16}\.wav$/.test(name) && !isOwnSound(name)) {
+    return res.status(404).json(friendly('NO_TEXT'))
+  }
   const file = path.join(VOICE_DIR, name)
   if (!existsSync(file)) return res.status(404).json(friendly('NO_TEXT'))
   res.sendFile(file)

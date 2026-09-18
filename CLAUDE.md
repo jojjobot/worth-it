@@ -258,6 +258,18 @@ errors, no jargon on screen.
   is NOT band-limited or hard-compressed — it arrives already acted, and the TikTok treatment
   that makes Zira pass would take it further from itself. `verify:voice` skips it LOUDLY when
   no key is saved; with one it also checks the cache, because that is what stops it costing.
+- **Speech can also be BROUGHT IN rather than made** (the Voice step's first choice: *let the
+  app say it* / *use my own recordings*; `OwnVoicePanel.tsx`, `buildOwnPlan` in voice.ts,
+  `bringInOwnLine` in server/voice.js). A file dropped in is RE-MADE, not copied: same
+  loudnorm the spoken lines end with, into `data/voice` as `own-<uuid>.wav`, so from the
+  render's point of view an imported line and a spoken one are the same thing — same folder,
+  same serving route, same ducking. `buildOwnPlan` deliberately returns the same shape as
+  `buildVoicePlan` and goes through the same `spaceOut`/`duckWindows`, because where the
+  sound came from is the only thing that changes. A line's length is known as it lands, so
+  the timings are exact with nothing spoken. Recordings are keyed by **CLIP ID**, never by
+  position, or re-ordering the countdown would move the voices; and they live on the PROJECT,
+  never in a Style, so a saved look can never arrive carrying somebody else's recordings.
+  `deleteProject` clears them under the same "no other video uses it" rule as clips.
 - **`src/lib/voice.ts` decides every line and every timing; the engine only renders them** —
   the same discipline as `playback.ts`, so a line cannot land in one place in the preview and
   somewhere else in the MP4. A written hook OWNS the first clip (no competing "number five"),

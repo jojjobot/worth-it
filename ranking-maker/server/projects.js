@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
-import { DATA_DIR, MEDIA_DIR, THUMB_DIR, MUSIC_DIR } from './paths.js'
+import { DATA_DIR, MEDIA_DIR, THUMB_DIR, MUSIC_DIR, VOICE_DIR } from './paths.js'
 import { readJson, writeJson, loadStyle, withDefaults, DEFAULT_STYLE } from './store.js'
 
 const PROJECTS_DIR = path.join(DATA_DIR, 'projects')
@@ -30,6 +30,29 @@ function fileFor(id) {
   const safe = String(id ?? '').replace(/[^a-zA-Z0-9-]/g, '')
   if (!safe || safe.length > 64) throw new Error('NO_PROJECT')
   return path.join(folder(), `${safe}.json`)
+}
+
+/**
+ * The recordings brought in for a video, read back defensively.
+ *
+ * Every field is checked because these name FILES: a project file edited by hand, or written
+ * by an older version, must not be able to point the engine at something that is not one of
+ * its own imported lines.
+ */
+function readOwnLine(line) {
+  const sound = String(line?.sound ?? '')
+  const seconds = Number(line?.seconds)
+  if (!/^own-[a-f0-9-]{36}\.wav$/.test(sound) || !(seconds > 0)) return null
+  return { sound, seconds, name: String(line?.name ?? '') }
+}
+
+function readOwnVoice(own) {
+  const clips = {}
+  for (const [id, line] of Object.entries(own?.clips ?? {})) {
+    const kept = readOwnLine(line)
+    if (kept) clips[String(id)] = kept
+  }
+  return { hook: readOwnLine(own?.hook), outro: readOwnLine(own?.outro), clips }
 }
 
 function tidyName(name, fallback = 'Untitled video') {
@@ -64,6 +87,9 @@ function whole(saved, id) {
     strapline: String(saved?.strapline ?? ''),
     voiceHook: String(saved?.voiceHook ?? ''),
     voiceOutro: String(saved?.voiceOutro ?? ''),
+    // Saved before recordings could be brought in? Then it is spoken by the app, as it was.
+    voiceSource: saved?.voiceSource === 'own' ? 'own' : 'made',
+    voiceOwn: readOwnVoice(saved?.voiceOwn),
     music: saved?.music ?? null,
     rankMode: saved?.rankMode === 'clip' ? 'clip' : 'position',
     style: withDefaults(saved?.style),
@@ -132,7 +158,8 @@ export function writeProject(id, incoming) {
 }
 
 export function createProject({
-  name, style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro, clips,
+  name, style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
+  voiceSource, voiceOwn, clips,
 } = {}) {
   const now = new Date().toISOString()
   const project = whole({
@@ -148,6 +175,8 @@ export function createProject({
     strapline: strapline ?? '',
     voiceHook: voiceHook ?? '',
     voiceOutro: voiceOutro ?? '',
+    voiceSource: voiceSource === 'own' ? 'own' : 'made',
+    voiceOwn: readOwnVoice(voiceOwn),
     clips: Array.isArray(clips) ? clips : [],
   })
   writeJson(fileFor(project.id), project)
@@ -180,6 +209,8 @@ export function copyProject(id) {
     strapline: project.strapline,
     voiceHook: project.voiceHook,
     voiceOutro: project.voiceOutro,
+    voiceSource: project.voiceSource,
+    voiceOwn: project.voiceOwn,
     clips: project.clips,
   })
   const withMusic = { ...copy, music: project.music, rankMode: project.rankMode }
@@ -203,6 +234,7 @@ export function deleteProject(id) {
       if (clip?.file) stillWanted.add(String(clip.file))
     }
     if (project.music?.file) stillWanted.add(String(project.music.file))
+    for (const line of ownLinesOf(project)) stillWanted.add(line.sound)
   }
 
   for (const clip of going.clips ?? []) {
@@ -213,9 +245,20 @@ export function deleteProject(id) {
   if (going.music?.file && !stillWanted.has(String(going.music.file))) {
     remove(path.join(MUSIC_DIR, path.basename(String(going.music.file))))
   }
+  // The speech brought in for this video. Same rule as the clips: gone with the video, unless
+  // another video is using the very same recording (which duplicating a video makes normal).
+  for (const line of ownLinesOf(going)) {
+    if (!stillWanted.has(line.sound)) remove(path.join(VOICE_DIR, path.basename(line.sound)))
+  }
 
   remove(file)
   return listProjects()
+}
+
+/** Every recording brought in for one video: the hook, each clip's, and the closing line. */
+function ownLinesOf(project) {
+  const own = project?.voiceOwn ?? {}
+  return [own.hook, own.outro, ...Object.values(own.clips ?? {})].filter((line) => line?.sound)
 }
 
 function remove(file) {
@@ -251,6 +294,8 @@ export function bringOldProjectAcross() {
     strapline: old.strapline ?? '',
     voiceHook: old.voiceHook ?? '',
     voiceOutro: old.voiceOutro ?? '',
+    voiceSource: 'made',
+    voiceOwn: readOwnVoice(null),
     clips: old.clips,
   })
   const filled = { ...project, music: old.music ?? null, rankMode: old.rankMode ?? 'position' }

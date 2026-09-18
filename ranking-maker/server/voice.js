@@ -37,6 +37,8 @@ const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'voice.ps
 export const MAX_LINE = 220
 /** Past this a line stops being a hook and starts being a podcast. */
 export const MAX_SECONDS = 15
+/** A line you recorded yourself may run a little longer than one this app says - but only a little. */
+export const MAX_OWN_SECONDS = 20
 
 /**
  * The colour of each voice, as an ffmpeg chain.
@@ -458,6 +460,55 @@ export async function ensureLine({ text, preset = 'jessie', speed = 1 }) {
   return { file, seconds: await probeSeconds(file), voice: voice.name, engine: voice.engine }
 }
 
+/** Everything this app will take as a recording of your own. */
+export const OWN_AUDIO = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.flac', '.webm'])
+
+/** A line that was imported rather than spoken. The name is how the page asks for it back. */
+export const ownPath = (sound) => path.join(VOICE_DIR, path.basename(String(sound || '')))
+export const isOwnSound = (sound) => /^own-[a-f0-9-]{36}\.wav$/.test(String(sound || ''))
+
+/**
+ * Take an audio file somebody made elsewhere - in ElevenLabs, or anywhere else - and make it
+ * into a line this app can use.
+ *
+ * It is RE-MADE rather than merely copied, and that is the whole job. A downloaded mp3
+ * arrives at whatever loudness that website felt like, and the app's own lines are all
+ * levelled to -14 LUFS so that the ducking, the music and the clip sound all sit where they
+ * were designed to. An import that skipped this would be the one line in the video that is
+ * too quiet to hear or loud enough to clip - so it is put through the same last few steps of
+ * the same chain the spoken lines end with.
+ */
+export async function bringInOwnLine(source) {
+  ensureFolders()
+  const { ffmpegPath } = findFfmpeg()
+  if (!ffmpegPath) throw new Error('NO_FFMPEG')
+
+  const file = path.join(VOICE_DIR, `own-${randomUUID()}.wav`)
+  await new Promise((resolve, reject) => {
+    const child = spawn(ffmpegPath, [
+      '-hide_banner', '-loglevel', 'error', '-y',
+      '-i', source,
+      '-af', 'aformat=sample_fmts=fltp:sample_rates=48000,loudnorm=I=-14:TP=-1.5:LRA=7,aresample=48000,aformat=channel_layouts=stereo',
+      '-vn', '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le',
+      file,
+    ], { windowsHide: true })
+    child.on('error', () => reject(new Error('NO_FFMPEG')))
+    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error('BAD_RECORDING'))))
+  })
+
+  if (!existsSync(file) || statSync(file).size < 2000) {
+    try { rmSync(file, { force: true }) } catch { /* nothing to clean up */ }
+    throw new Error('BAD_RECORDING')
+  }
+
+  const seconds = await probeSeconds(file)
+  if (!seconds) {
+    try { rmSync(file, { force: true }) } catch { /* nothing to clean up */ }
+    throw new Error('BAD_RECORDING')
+  }
+  return { sound: path.basename(file), seconds }
+}
+
 /**
  * Make every line of a video at once, keeping the running order and dropping any that
  * cannot be spoken. A video is not worth failing to render over one line - if a line will
@@ -468,6 +519,16 @@ export async function ensureLines(lines) {
   for (const line of Array.isArray(lines) ? lines : []) {
     const at = Math.max(0, Number(line?.at) || 0)
     try {
+      // A line the user recorded elsewhere is already on disk and already levelled. There is
+      // nothing to say, nothing to fetch and nothing to pay for - only a file to place.
+      if (isOwnSound(line?.sound)) {
+        const file = ownPath(line.sound)
+        if (!existsSync(file)) continue
+        const seconds = await probeSeconds(file)
+        if (seconds > 0) made.push({ file, at, seconds, volume: clamp(line?.volume ?? 1, 0, 2) })
+        continue
+      }
+
       const { file, seconds } = await ensureLine({
         text: line?.text,
         preset: line?.preset,

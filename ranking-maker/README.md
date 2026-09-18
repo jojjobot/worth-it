@@ -287,6 +287,9 @@ the same switch, over in step 3.
 **5. Voice** — Have the video read out loud. It starts **off**, and off leaves your video
 exactly as it was; press *Read it out* and the rest of the step appears.
 
+Then one choice decides everything below it: **let the app say it**, or **use your own
+recordings**.
+
 *Which voice* offers six readers. Five of them are built to sound like a voice you already
 know from this kind of video — **Jessie** (the bright quick female one on more ranking
 videos than all the others put together), the **Narrator**, a **Deep narrator**, a **Hype**
@@ -317,6 +320,30 @@ that writing is already on screen, because hearing it read word for word is what
 video sound automated.
 
 *The line at the end* is the ask for the follow, timed to finish on the last frame.
+
+### Using your own recordings
+
+The other way. Make the lines wherever you like — ElevenLabs is the obvious one, but anything
+that gives you an audio file works — download them, and drop them in. This app generates
+nothing and sends nothing anywhere; it only fits what you made into the video.
+
+Drop the files onto the big box and they fill the slots below in order, top to bottom: the
+hook, then one per clip, then the line at the end. Or drop a file straight onto one slot, or
+press *Put one here*. A slot left empty is simply silent — you do not have to fill them all.
+
+Two things the app does for you, which is the reason to bring them in here rather than lay
+them over the video yourself:
+
+- **Every recording is levelled** to sit with your music exactly as the app's own voices do.
+  A download from a voice website arrives at whatever loudness that site felt like, and would
+  otherwise be the one line too quiet to hear.
+- **The timing is worked out the same way**, so the numbers land with their clips, no two
+  lines talk over each other, the closing line is pulled back to finish on the last frame, and
+  the music gets out of the way under each one. Because the length of a file is known the
+  moment it lands, all of that is exact straight away, with no waiting at all.
+
+Each clip's recording is remembered **by the clip**, so re-ordering the countdown — or
+*Mix up the reveal order* — carries each line along with its clip.
 
 **Everything it will say** lists every line, in order, with the second it starts on and how
 long it runs. These are the real recordings, not a guess: the preview plays the very files

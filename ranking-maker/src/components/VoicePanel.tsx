@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { api, voiceUrl, type KeyResult, type VoiceReport } from '../lib/api'
 import { clock } from '../lib/format'
+import { OwnVoicePanel } from './OwnVoicePanel'
 import { useProject } from '../state/ProjectContext'
 import { HOOK_LINES, OUTRO_LINES, clipLine } from '../lib/voice'
 import { isOnlineVoice } from '../lib/types'
@@ -22,7 +23,7 @@ const MAX_HOOK = 120
 export function VoicePanel() {
   const {
     style, updateStyle, voiceHook, setVoiceHook, voiceOutro, setVoiceOutro,
-    clips, spoken, health, timeline,
+    voiceSource, setVoiceSource, clips, spoken, health, timeline,
   } = useProject()
 
   const [report, setReport] = useState<VoiceReport | null>(null)
@@ -148,6 +149,36 @@ export function VoicePanel() {
       </div>
 
       {voice.on && (
+        <>
+          <div className="panel">
+            <h2>Where the voice comes from</h2>
+            <p className="hint">
+              Either this app says your lines, or you bring in speech you made somewhere else -
+              in ElevenLabs, say - and it fits them into the video for you.
+            </p>
+            <div className="toggle">
+              <button
+                className="btn"
+                aria-pressed={voiceSource === 'made'}
+                onClick={() => setVoiceSource('made')}
+              >
+                Let the app say it
+              </button>
+              <button
+                className="btn"
+                aria-pressed={voiceSource === 'own'}
+                onClick={() => setVoiceSource('own')}
+              >
+                Use my own recordings
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {voice.on && voiceSource === 'own' && <OwnVoicePanel />}
+
+      {voice.on && voiceSource === 'made' && (
         <>
           <div className="panel">
             <h2>Which voice</h2>

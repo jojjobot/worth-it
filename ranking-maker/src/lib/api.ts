@@ -1,7 +1,7 @@
 // Every conversation with the local engine. Nothing here leaves your computer.
 import type {
   Clip, Health, MusicTrack, OpenerSfxName, Project, ProjectCard, SfxName, Style, SubCover,
-  Template, VoicePreset,
+  OwnVoice, Template, VoicePreset, VoiceSource,
 } from './types'
 
 /** One line the engine has said, and the file it put it in. */
@@ -176,6 +176,20 @@ export const api = {
   forgetVoiceKey: () => fetch('/api/voice/key', { method: 'DELETE' }).then(json<{ saved: boolean }>),
 
   /**
+   * Bring in speech made somewhere else - an ElevenLabs download, or any other audio file.
+   * Several at once is normal: a countdown is a hook, five numbers and an ending.
+   */
+  bringInVoice: (files: File[]) => {
+    const body = new FormData()
+    for (const file of files) body.append('files', file)
+    return fetch('/api/voice/own', { method: 'POST', body }).then(json<BroughtIn>)
+  },
+
+  /** Throw a brought-in recording away again. */
+  dropVoice: (sound: string) =>
+    fetch(`/api/voice/own/${encodeURIComponent(sound)}`, { method: 'DELETE' }).then(json<{ ok: boolean }>),
+
+  /**
    * Say a batch of lines, and find out how long each one runs.
    *
    * The lengths are why this exists. Nothing can space the lines out, duck the music under
@@ -205,6 +219,8 @@ export const api = {
     strapline?: string
     voiceHook?: string
     voiceOutro?: string
+    voiceSource?: VoiceSource
+    voiceOwn?: OwnVoice
     clips?: Clip[]
   }) =>
     fetch('/api/projects', {
@@ -272,5 +288,11 @@ export const thumbUrl = (clip: { id: string }) => `/api/media/thumbs/${encodeURI
 export const musicUrl = (track: { file: string }) => `/api/media/music/${encodeURIComponent(track.file)}`
 /** The engine makes this sound file, and the export uses the very same one. */
 export const sfxUrl = (name: SfxName | OpenerSfxName) => `/api/sfx/${encodeURIComponent(name)}.wav`
+/** A recording brought in, once the engine has re-made it at the app's own loudness. */
+export type BroughtIn = {
+  added: { sound: string; seconds: number; name: string }[]
+  rejected: { name: string; message: string }[]
+}
+
 /** A line the engine has already spoken. The export uses this very file. */
 export const voiceUrl = (sound: string) => `/api/voice/sound/${encodeURIComponent(sound)}`

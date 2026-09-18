@@ -15,8 +15,8 @@ import { api } from '../lib/api'
 import type { SpokenSound } from '../lib/api'
 import type { Timeline } from '../lib/playback'
 import { isOnlineVoice } from '../lib/types'
-import type { Clip, Style } from '../lib/types'
-import { buildVoicePlan, spaceOut } from '../lib/voice'
+import type { Clip, OwnVoice, Style, VoiceSource } from '../lib/types'
+import { buildOwnPlan, buildVoicePlan, spaceOut } from '../lib/voice'
 import type { SpokenLine } from '../lib/voice'
 
 /** Long enough that typing a hook does not send a request per keystroke. */
@@ -55,8 +55,22 @@ export function useSpokenLines(opts: {
   hook: string
   outro: string
   rankOf: (index: number) => number
+  /** Where the speech comes from: the app's own voices, or recordings brought in. */
+  source: VoiceSource
+  own: OwnVoice
 }): SpokenState {
-  const { clips, timeline, style, hook, outro, rankOf } = opts
+  const { clips, timeline, style, hook, outro, rankOf, source, own } = opts
+
+  /**
+   * A video spoken by recordings brought in needs nothing said at all: every length was
+   * measured when the file came in, so the timings are exact the moment they are dropped.
+   * That is why this sits before every hook below that talks to the engine - those all fall
+   * idle when there is nothing to ask for.
+   */
+  const brought = useMemo(
+    () => (style && source === 'own' ? buildOwnPlan({ clips, timeline, style, own, rankOf }) : null),
+    [style, source, clips, timeline, own, rankOf],
+  )
 
   // Everything ever spoken in this session, so going back to a wording you had before is
   // instant and costs no request at all.
@@ -67,8 +81,8 @@ export function useSpokenLines(opts: {
   const [problem, setProblem] = useState<string | null>(null)
 
   const plan = useMemo(
-    () => (style ? buildVoicePlan({ clips, timeline, style, hook, outro, rankOf }) : []),
-    [clips, timeline, style, hook, outro, rankOf],
+    () => (style && !brought ? buildVoicePlan({ clips, timeline, style, hook, outro, rankOf }) : []),
+    [clips, timeline, style, hook, outro, rankOf, brought],
   )
 
   // What is written but has not been said yet. Keyed, so changing one clip's description
@@ -115,6 +129,16 @@ export function useSpokenLines(opts: {
   useEffect(() => { setAsked(0) }, [wanted])
 
   return useMemo(() => {
+    if (brought) {
+      const soundFor = new Map<string, string>()
+      for (const line of brought.lines) if (line.sound) soundFor.set(line.key, line.sound)
+      return {
+        ...EMPTY,
+        lines: spaceOut(brought.lines, brought.lengths, timeline.total),
+        soundFor,
+      }
+    }
+
     if (!plan.length) return EMPTY
 
     const lengths = new Map<string, number>()
@@ -138,5 +162,5 @@ export function useSpokenLines(opts: {
     }
     // heard is a ref, so `beat` is what says its contents have moved on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, timeline.total, busy, problem, beat, onlyWhenAsked])
+  }, [plan, brought, timeline.total, busy, problem, beat, onlyWhenAsked])
 }

@@ -118,11 +118,13 @@ function readEnding(ending) {
 function readVoice(voice) {
   const lines = (Array.isArray(voice?.lines) ? voice.lines : []).slice(0, 24).map((line) => ({
     text: String(line?.text ?? ''),
+    /** Set when the line is a recording the user brought in - then there are no words to say. */
+    sound: line?.sound ? String(line.sound) : null,
     preset: line?.preset,
     speed: clamp(line?.speed ?? 1, 0.6, 1.8),
     at: Math.max(0, Number(line?.at) || 0),
     volume: clamp(line?.volume ?? 1, 0, 2),
-  })).filter((line) => line.text.trim())
+  })).filter((line) => line.sound || line.text.trim())
 
   return { lines, duck: clamp(voice?.duck ?? 0, 0, 1) }
 }

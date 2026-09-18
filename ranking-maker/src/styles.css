@@ -456,3 +456,27 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
   .project .shot { width: 84px; }
   .project .doings { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* ---------- speech brought in from somewhere else ---------- */
+.ownlines { display: grid; gap: 10px; }
+.ownline {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 12px 14px; border-radius: 12px;
+  border: 1px dashed var(--line); background: var(--panel-2);
+}
+/* A filled slot is solid; an empty one stays dashed, so what is still missing reads at a glance. */
+.ownline.has { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
+.ownline .what { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ownline .name { font-weight: 600; }
+.ownline .meta {
+  color: var(--muted); font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ownline .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.ownline .row .meta { max-width: 260px; }
+.drop.busy { opacity: 0.6; }
+
+@media (max-width: 620px) {
+  .ownline { grid-template-columns: minmax(0, 1fr); }
+  .ownline .row { justify-content: flex-start; }
+}

@@ -127,6 +127,8 @@ export function ExportPanel() {
           lines: style?.voice?.on
             ? spoken.lines.map((line) => ({
               text: line.text,
+              // A line brought in names its file; the engine plays that instead of speaking.
+              sound: line.sound ?? null,
               preset: line.preset,
               speed: line.speed,
               at: line.at,

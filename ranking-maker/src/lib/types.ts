@@ -185,6 +185,39 @@ export type VoiceStyle = {
   readCaptions: boolean
 }
 
+/**
+ * One line of speech the user made somewhere else - in ElevenLabs, most likely - downloaded,
+ * and brought in here. The file has already been re-made at this app's own loudness, and its
+ * length was measured on the way in, which is why nothing has to be "said" for the timings to
+ * be exact.
+ */
+export type OwnLine = {
+  /** The file in the engine's voice folder. Also how the preview asks for it back. */
+  sound: string
+  seconds: number
+  /** What the file was called when it was dropped in, so the slot can say which one it is. */
+  name: string
+}
+
+/**
+ * Where the speaking comes from.
+ *
+ * 'made' is the app's own voices. 'own' is recordings brought in - and those live on the
+ * PROJECT rather than in the look, because they are what this video SAYS, not how it looks.
+ * A saved look must never carry somebody else's recordings, nor a mode with no files behind it.
+ */
+export type VoiceSource = 'made' | 'own'
+
+/** The recordings brought in for one video: one for the hook, one per clip, one for the end. */
+export type OwnVoice = {
+  hook: OwnLine | null
+  outro: OwnLine | null
+  /** Keyed by CLIP ID, never by position - re-ordering the clips must not move the voices. */
+  clips: Record<string, OwnLine | null>
+}
+
+export const EMPTY_OWN_VOICE: OwnVoice = { hook: null, outro: null, clips: {} }
+
 export type SfxName = 'none' | 'whoosh' | 'ding' | 'pop' | 'thud'
 export const SFX_NAMES: SfxName[] = ['none', 'whoosh', 'ding', 'pop', 'thud']
 
@@ -245,6 +278,10 @@ export type Project = {
   voiceHook: string
   /** The line spoken at the very end - the ask for the follow. */
   voiceOutro: string
+  /** Whether this video is spoken by the app or by recordings brought in. */
+  voiceSource: VoiceSource
+  /** The brought-in recordings, when that is where the voice comes from. */
+  voiceOwn: OwnVoice
   music: MusicTrack | null
   rankMode: 'position' | 'clip'
   /** Old projects painted every chosen word one colour. Read on load, then dropped. */
