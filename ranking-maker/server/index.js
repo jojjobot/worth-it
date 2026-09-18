@@ -58,6 +58,15 @@ app.get('/api/health', (_req, res) => {
   res.json({ ...ff, help: ff.ok ? null : installHelp() })
 })
 
+// Only the launcher asks for this, and only to clear up an engine left behind by a window
+// that was closed badly. A page that has gone while the engine still holds its port is what
+// makes the app look broken for ever, because the shortcut then believes it is running.
+// The server only ever listens on 127.0.0.1, so nothing off this computer can reach it.
+app.post('/api/stop', (_req, res) => {
+  res.json({ ok: true })
+  setTimeout(() => process.exit(0), 50)
+})
+
 // --- clips --------------------------------------------------------------------
 app.post('/api/clips', upload.array('files'), async (req, res) => {
   const ff = findFfmpeg()
