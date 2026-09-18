@@ -5,8 +5,9 @@ import { api } from '../lib/api'
 import { buildTimeline, MIN_CLIP, type Timeline } from '../lib/playback'
 import type {
   CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, OpenerStyle,
-  PanelStyle, Project, ProjectCard, RailStyle, SoundStyle, Style, Template,
+  PanelStyle, Project, ProjectCard, RailStyle, SoundStyle, Style, Template, VoiceStyle,
 } from '../lib/types'
+import { useSpokenLines, type SpokenState } from './useSpokenLines'
 
 // The engine sends the settings, but a copy of it may still be running from before any of
 // these were added. Filling the gaps here means the page never sees a half-built style -
@@ -41,6 +42,10 @@ const ENDING: EndingStyle = { mode: 'off', seconds: 0.6 }
 const SOUND: SoundStyle = {
   musicVolume: 0.25, clipVolume: 1, fadeOut: 1.2, sfx: 'none', sfxVolume: 0.5,
 }
+const VOICE: VoiceStyle = {
+  on: false, preset: 'jessie', speed: 1, volume: 1, duck: 0.55,
+  sayNumbers: true, readCaptions: false,
+}
 
 const whole = (s: Style): Style => ({
   ...s,
@@ -54,6 +59,7 @@ const whole = (s: Style): Style => ({
   gap: { ...GAP, ...(s.gap ?? {}) },
   ending: { ...ENDING, ...(s.ending ?? {}) },
   sound: { ...SOUND, ...(s.sound ?? {}) },
+  voice: { ...VOICE, ...(s.voice ?? {}) },
 })
 
 /** The most clips one video can hold. Everything that adds clips checks against this. */
@@ -141,6 +147,9 @@ type Ctx = {
   titleColors: Record<string, string>
   subtitle: string
   strapline: string
+  /** The line the voice says over the opening, and the one it says at the end. */
+  voiceHook: string
+  voiceOutro: string
   music: MusicTrack | null
   rankMode: 'position' | 'clip'
   style: Style | null
@@ -171,6 +180,8 @@ type Ctx = {
   paintWords: (indexes: number[], color: string | null) => void
   setSubtitle: (text: string) => void
   setStrapline: (text: string) => void
+  setVoiceHook: (text: string) => void
+  setVoiceOutro: (text: string) => void
   setRankMode: (mode: 'position' | 'clip') => void
   updateStyle: (patch: (s: Style) => Style) => void
 
@@ -191,6 +202,12 @@ type Ctx = {
   railEntries: { rank: number; label: string; order: number }[]
   /** When each clip starts, the breaks between them, and how long the whole thing is. */
   timeline: Timeline
+  /**
+   * Every spoken line, at the moment it really starts and with the length it really runs -
+   * which is only knowable once the engine has actually said it. The preview plays these
+   * and the export is handed these, so the two cannot disagree.
+   */
+  spoken: SpokenState
 
   /** Ask the preview to jump to a clip - used when you click a row while captioning. */
   jumpToClip: (index: number) => void
@@ -214,6 +231,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [titleColors, setTitleColors] = useState<Record<string, string>>({})
   const [subtitle, setSubtitle] = useState('')
   const [strapline, setStrapline] = useState('')
+  const [voiceHook, setVoiceHook] = useState('')
+  const [voiceOutro, setVoiceOutro] = useState('')
   const [music, setMusic] = useState<MusicTrack | null>(null)
   const [loadingMusic, setLoadingMusic] = useState(false)
   const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
@@ -277,12 +296,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     if (!ready || !projectId || !style) return
     waiting.current = {
       id: projectId,
-      project: { clips, title, titleColors, subtitle, strapline, music, rankMode, style },
+      project: { clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro, music, rankMode, style },
     }
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => { flush() }, 400)
     return () => window.clearTimeout(saveTimer.current)
-  }, [ready, projectId, clips, title, titleColors, subtitle, strapline, music, rankMode, style, flush])
+  }, [ready, projectId, clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
+      music, rankMode, style, flush])
 
   // The look is also kept on its own, as the one the NEXT new video starts from.
   const styleTimer = useRef<number | undefined>(undefined)
@@ -312,6 +332,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setTitleColors(colorsFrom(project, filled))
     setSubtitle(project.subtitle ?? '')
     setStrapline(project.strapline ?? '')
+    setVoiceHook(project.voiceHook ?? '')
+    setVoiceOutro(project.voiceOutro ?? '')
     setMusic(project.music ?? null)
     setRankMode(project.rankMode ?? 'position')
     setUnshowable([])
@@ -357,6 +379,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         titleColors: opts?.template?.titleColors ?? {},
         subtitle: opts?.template?.subtitle ?? '',
         strapline: opts?.template?.strapline ?? '',
+        voiceHook: opts?.template?.voiceHook ?? '',
+        voiceOutro: opts?.template?.voiceOutro ?? '',
         // Clips handed in (cut out of a finished video) get their numbers and their
         // side-list names here, exactly as dropped-in files do.
         clips: settle([], opts?.clips ?? []),
@@ -618,13 +642,15 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const saveTemplate = useCallback(async (name: string) => {
     if (!style) return
     try {
-      const saved = await api.saveTemplate({ name, style, title, titleColors, subtitle, strapline })
+      const saved = await api.saveTemplate({
+        name, style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
+      })
       setTemplates((prev) => [saved, ...prev.filter((t) => t.id !== saved.id && t.name.toLowerCase() !== saved.name.toLowerCase())])
       setProblem(null)
     } catch (err) {
       setProblem((err as Error).message)
     }
-  }, [style, title, titleColors, subtitle, strapline])
+  }, [style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro])
 
   const applyTemplate = useCallback((template: Template) => {
     setStyle(whole(template.style))
@@ -632,6 +658,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setTitleColors(template.titleColors ?? {})
     setSubtitle(template.subtitle ?? '')
     setStrapline(template.strapline ?? '')
+    setVoiceHook(template.voiceHook ?? '')
+    setVoiceOutro(template.voiceOutro ?? '')
   }, [])
 
   // A saved look now starts a whole new video rather than emptying this one. The video you
@@ -666,17 +694,22 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     [clips, style?.gap, style?.ending],
   )
 
+  // The written lines, actually spoken. Everything that needs to know how LONG a line runs
+  // reads this - the preview, the ducking, and what gets handed to the export.
+  const spoken = useSpokenLines({ clips, timeline, style, hook: voiceHook, outro: voiceOutro, rankOf })
+
   const value: Ctx = {
     ready, health, problem, setProblem,
     projects, projectId, projectName, busyProject,
     openProject, newProject, closeProject, renameProject, copyProject, deleteProject, refreshProjects,
-    clips, title, titleColors, subtitle, strapline, music, rankMode, style,
+    clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro, music, rankMode, style,
     addFiles, uploading, removeClip, takeClips, updateClip, reorder, shuffle, mixUpOrder, setRank,
     unshowable, markUnshowable, convertClip, converting,
-    setTitle, setTitleColors, paintWords, setSubtitle, setStrapline, setRankMode, updateStyle,
+    setTitle, setTitleColors, paintWords, setSubtitle, setStrapline, setVoiceHook, setVoiceOutro,
+    setRankMode, updateStyle,
     addMusic, removeMusic, loadingMusic,
     templates, saveTemplate, applyTemplate, startFromTemplate, deleteTemplate,
-    rankOf, railEntries, timeline, jumpToClip, jumpRequest,
+    rankOf, railEntries, timeline, spoken, jumpToClip, jumpRequest,
   }
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>

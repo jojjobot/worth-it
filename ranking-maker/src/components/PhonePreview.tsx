@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { clipUrl, musicUrl, sfxUrl } from '../lib/api'
+import { clipUrl, musicUrl, sfxUrl, voiceUrl } from '../lib/api'
 import { clock } from '../lib/format'
 import { CANVAS_H, CANVAS_W, drawOpener, drawOverlay, openerBeat, SETTLED } from '../lib/overlay'
 import {
@@ -7,6 +7,7 @@ import {
   settleBlur, settleScale, settleSeconds,
 } from '../lib/playback'
 import { cutTransform, planCover, previewBlurPx } from '../lib/subtitles'
+import { duckAt, duckWindows } from '../lib/voice'
 import { useProject } from '../state/ProjectContext'
 
 /** What the preview is doing right now. */
@@ -21,7 +22,8 @@ type Phase = 'clip' | 'gap' | 'tail'
  */
 export function PhonePreview() {
   const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
-    rankOf, railEntries, jumpRequest, unshowable, markUnshowable, convertClip, converting } = useProject()
+    rankOf, railEntries, spoken, jumpRequest, unshowable, markUnshowable, convertClip,
+    converting } = useProject()
   const videoRef = useRef<HTMLVideoElement>(null)
   // The picture and the patch over any burned-in subtitles move together, so the push and
   // the break's smear are put on the pair of them rather than on the video alone.
@@ -48,6 +50,10 @@ export function PhonePreview() {
   // never costs a re-render.
   const phase = useRef<Phase>('clip')
   const phaseStart = useRef(0)
+  /** The spoken line playing right now, so moving the scrubber can cut it off. */
+  const sayingRef = useRef<HTMLAudioElement | null>(null)
+  /** Which lines have already been started this time through, by key. */
+  const saidRef = useRef(new Set<string>())
   const lastDrawn = useRef('')
   const dimNow = useRef(0)
   const openerNow = useRef(false)
@@ -147,6 +153,17 @@ export function PhonePreview() {
     audio.play().catch(() => { /* a missing stinger is not worth interrupting anybody */ })
   }, [sound, muted])
 
+  /**
+   * Line up which lines have "already been said" with a moment in the video, and stop
+   * whatever is mid-sentence. Anything before that moment counts as said, so jumping about
+   * never makes a line go off twice; anything after it is due again.
+   */
+  const resyncSaid = useCallback((at: number) => {
+    sayingRef.current?.pause()
+    sayingRef.current = null
+    saidRef.current = new Set(spoken.lines.filter((line) => line.at < at).map((line) => line.key))
+  }, [spoken.lines])
+
   /** Move to a clip and start it from its trim point. */
   const goTo = useCallback((next: number, withSound: boolean) => {
     phase.current = 'clip'
@@ -175,8 +192,9 @@ export function PhonePreview() {
       }
       const track = musicRef.current
       if (track && music?.duration) track.currentTime = clamped % music.duration
+      resyncSaid(clamped)
     },
-    [clips, timeline, safeIndex, music],
+    [clips, timeline, safeIndex, music, resyncSaid],
   )
 
   // A new clip is loaded: move to the right moment inside it, and keep playing if we were.
@@ -203,6 +221,7 @@ export function PhonePreview() {
     setTime(timeline.starts[i])
     if (i === safeIndex && video) video.currentTime = clips[i].trimStart + 0.001
     else { pendingSeek.current = null; setIndex(i) }
+    resyncSaid(timeline.starts[i])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpRequest.token])
 
@@ -213,11 +232,14 @@ export function PhonePreview() {
     if (video && clip && video.videoWidth === 0) markUnshowable(clip.id)
   }
 
-  // Keep the sound levels in step with the Sound step without restarting anything.
+  // Keep the sound levels in step with the Sound step without restarting anything. While
+  // the video is running the heartbeat sets these every frame instead, because the voice
+  // ducks them - this is what gets them right while it is paused.
   useEffect(() => {
+    if (playing) return
     if (videoRef.current) videoRef.current.volume = muted ? 0 : Math.min(1, sound?.clipVolume ?? 1)
     if (musicRef.current) musicRef.current.volume = muted ? 0 : Math.min(1, sound?.musicVolume ?? 0)
-  }, [sound?.clipVolume, sound?.musicVolume, muted, safeIndex])
+  }, [sound?.clipVolume, sound?.musicVolume, muted, safeIndex, playing])
 
   // The heartbeat: follow the video, sit through the break, and redraw when it matters.
   useEffect(() => {
@@ -274,6 +296,39 @@ export function PhonePreview() {
             phaseStart.current = now - elapsed * 1000
           }
         }
+      }
+
+      // --- the voice ------------------------------------------------------------------
+      // Started off the clock rather than off which clip is showing, because a line belongs
+      // to a moment in the finished video, not to a clip - the hook and the closing line
+      // have no clip of their own at all. These are the very files the export is handed.
+      if (playing && !muted) {
+        for (const line of spoken.lines) {
+          if (saidRef.current.has(line.key)) continue
+          if (time + 0.05 < line.at) continue
+          saidRef.current.add(line.key)
+          // Far enough past its moment to be a scrub rather than playback - saying it now
+          // would put it over the wrong clip.
+          if (time > line.at + 0.4) continue
+          const file = spoken.soundFor.get(line.key)
+          if (!file) continue
+          sayingRef.current?.pause()
+          const say = new Audio(voiceUrl(file))
+          say.volume = Math.min(1, line.volume)
+          sayingRef.current = say
+          say.play().catch(() => { /* a line that will not play is not worth stopping for */ })
+        }
+      }
+
+      // The music and the clips get out of the way while a line is being spoken, by the
+      // same sums the render uses - so the preview ducks in the same places, by the same
+      // amount, for the same length.
+      const under = duckAt(duckWindows(spoken.lines), time, style?.voice?.on ? style.voice.duck : 0)
+      if (videoRef.current) {
+        videoRef.current.volume = muted ? 0 : Math.min(1, (sound?.clipVolume ?? 1) * under)
+      }
+      if (musicRef.current) {
+        musicRef.current.volume = muted ? 0 : Math.min(1, (sound?.musicVolume ?? 0) * under)
       }
 
       // --- what the picture and the writing should look like at this instant ---------
@@ -344,7 +399,7 @@ export function PhonePreview() {
     rafRef.current = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(rafRef.current)
   }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, drawMark, style?.motion,
-    style?.opener, gap, ending])
+    style?.opener, style?.voice, gap, ending, spoken, muted, sound])
 
   function togglePlay() {
     const video = videoRef.current
@@ -352,9 +407,12 @@ export function PhonePreview() {
     if (playing) {
       video.pause()
       musicRef.current?.pause()
+      // A line left talking over a paused picture is the one thing here that sounds broken.
+      sayingRef.current?.pause()
       setPlaying(false)
     } else {
       if (time >= timeline.total - 0.05) seek(0)
+      else resyncSaid(time)
       // The mark lands as the video starts, so its sound goes with the press of play. Worked
       // out from where playback is ABOUT to begin, which after a rewind is not where it is.
       const from = time >= timeline.total - 0.05 ? 0 : time

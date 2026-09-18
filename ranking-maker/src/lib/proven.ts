@@ -54,6 +54,8 @@ export type ProvenInput = {
   /** What is written about each clip. Nothing written means nothing to make room for. */
   captions: string[]
   hasMusic: boolean
+  /** The spoken hook, so the voice can be switched on without overwriting what is written. */
+  voiceHook: string
   /** How long the finished video runs, for the advice at the end. */
   totalSeconds: number
 }
@@ -138,7 +140,7 @@ const tidy = (n: number) => Number(n.toFixed(3))
 
 export function provenLook(input: ProvenInput): ProvenResult {
   const {
-    style: before, title, subtitle, strapline, entries, captions, hasMusic, totalSeconds,
+    style: before, title, subtitle, strapline, entries, captions, hasMusic, voiceHook, totalSeconds,
   } = input
 
   // --- the title, and the black band behind it --------------------------------------
@@ -250,6 +252,21 @@ export function provenLook(input: ProvenInput): ProvenResult {
       sfx: 'whoosh',
       sfxVolume: 0.55,
     },
+    // A read countdown is the format, not a flourish: the number spoken as each clip lands
+    // is what keeps somebody watching for the next one. The WORDS are never touched here -
+    // a hook you wrote is yours - so this only turns the voice on and sets how it sounds.
+    // Descriptions stay unread: the caption is already on screen, and hearing it read out
+    // word for word is the thing that makes a video sound automated.
+    voice: {
+      ...before.voice,
+      on: true,
+      preset: before.voice.preset,
+      speed: 1,
+      volume: 1,
+      duck: 0.55,
+      sayNumbers: true,
+      readCaptions: false,
+    },
   }
 
   // --- say what just happened --------------------------------------------------------
@@ -312,6 +329,12 @@ export function provenLook(input: ProvenInput): ProvenResult {
   if (before.sound.sfx !== style.sound.sfx || before.sound.musicVolume !== style.sound.musicVolume) {
     changed.push('A whoosh on every cut, and the music set to sit under the clips.')
   }
+  if (!before.voice.on) {
+    changed.push(
+      'The voice switched on to read the countdown out - "number five" as each clip lands, '
+      + 'with the music ducking under it. Your own wording is untouched.',
+    )
+  }
   if (!changed.length) changed.push('Nothing needed changing - this one already looks the part.')
 
   // --- and what it cannot do for you --------------------------------------------------
@@ -346,6 +369,13 @@ export function provenLook(input: ProvenInput): ProvenResult {
   }
   if (!hasMusic) {
     notes.push('No music yet. Add a bed on the Sound step - silence gets scrolled past.')
+  }
+  if (!voiceHook.trim()) {
+    notes.push(
+      'The voice is now counting the list down, but there is no spoken hook over the '
+      + 'opening - the one line that decides whether anybody stays. Write it on the Voice '
+      + 'step, or pick one of the ready-made ones there.',
+    )
   }
   if (totalSeconds > 62) {
     notes.push(

@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto'
 import { findFfmpeg } from './ffmpeg.js'
 import { MEDIA_DIR, MUSIC_DIR, OUTPUT_DIR, TMP_DIR, ensureFolders } from './paths.js'
 import { ensureSfx, isCutSfxName, isOpenerSfxName } from './sfx.js'
+import { ensureLines } from './voice.js'
 import { coverGraph } from './subtitles.js'
 
 const WIDTH = 1080
@@ -46,6 +47,18 @@ const GAP_ZOOM = 0.22
 const ZOOM_OUT = { push: 0.8, from: 0.5, settle: 0.3, blur: 8 }
 /** How many steps the smear is ramped in. Commands cost nothing; this is only smoothness. */
 const BLUR_STEPS = 8
+
+/**
+ * The music and the clips are pulled down around every spoken line. These four numbers say
+ * by how much and how abruptly, and src/lib/voice.ts holds the same four so the preview
+ * ducks in exactly the same places - change one and you must change the other.
+ *
+ * DUCK_RAMP is what stops it clicking: the gain slides down over it rather than stepping.
+ */
+const DUCK_RAMP = 0.12   // seconds to slide down, and back up again
+const DUCK_PRE = 0.12    // start going down this long BEFORE the first syllable
+const DUCK_POST = 0.2    // ...and stay down this long after the last one
+const DUCK_JOIN = 0.25   // two lines closer than this duck once, not twice
 
 /** A short clip must not spend half its life settling out of the break before it. */
 function settleSeconds(clipLength) {
@@ -95,6 +108,58 @@ function readEnding(ending) {
   const mode = ['hold', 'loop'].includes(ending?.mode) ? ending.mode : 'off'
   const seconds = mode === 'off' ? 0 : clamp(ending?.seconds, 0.1, MAX_ENDING)
   return { mode, seconds }
+}
+
+/**
+ * The spoken lines the page worked out and has already heard in the preview. Every timing
+ * here was decided by the page (src/lib/voice.ts) precisely so that the two cannot drift -
+ * this end only says the words and puts them where it was told.
+ */
+function readVoice(voice) {
+  const lines = (Array.isArray(voice?.lines) ? voice.lines : []).slice(0, 24).map((line) => ({
+    text: String(line?.text ?? ''),
+    preset: line?.preset,
+    speed: clamp(line?.speed ?? 1, 0.6, 1.8),
+    at: Math.max(0, Number(line?.at) || 0),
+    volume: clamp(line?.volume ?? 1, 0, 2),
+  })).filter((line) => line.text.trim())
+
+  return { lines, duck: clamp(voice?.duck ?? 0, 0, 1) }
+}
+
+/**
+ * The windows the music and clips have to get out of the way for, merged so that two lines
+ * in quick succession do not bob the music back up between them. Mirrors duckWindows() in
+ * src/lib/voice.ts.
+ */
+function duckWindows(spoken) {
+  const merged = []
+  for (const line of [...spoken].sort((a, b) => a.at - b.at)) {
+    const from = Math.max(0, line.at - DUCK_PRE)
+    const to = line.at + line.seconds + DUCK_POST
+    const last = merged[merged.length - 1]
+    if (last && from <= last.to + DUCK_JOIN) last.to = Math.max(last.to, to)
+    else merged.push({ from, to })
+  }
+  return merged
+}
+
+/**
+ * The gain curve as one ffmpeg expression: 1 normally, 1-duck inside a window, sliding
+ * between the two over DUCK_RAMP so nothing clicks.
+ *
+ * Every comma is escaped, because a bare one inside a filter's arguments is read as the end
+ * of that filter - quoting alone does not save you here.
+ */
+function duckExpression(windows, duck) {
+  if (!windows.length || duck <= 0) return null
+  const c = String.raw`\,`
+  const ramp = DUCK_RAMP.toFixed(3)
+  // 0 outside the window, 1 inside it, on a slope at each edge.
+  const shapes = windows.map(({ from, to }) =>
+    `min(1${c}max(0${c}min((t-${from.toFixed(3)})/${ramp}${c}(${to.toFixed(3)}-t)/${ramp})))`)
+  const deepest = shapes.reduce((sum, shape) => (sum ? `max(${sum}${c}${shape})` : shape), '')
+  return `volume=eval=frame:volume='1-${duck.toFixed(3)}*${deepest}'`
 }
 
 function readSound(sound) {
@@ -223,7 +288,7 @@ export function validate(clips, music) {
 function buildCommand(plan, outFile) {
   const {
     clips, overlayFiles, openerFile, openerPattern, openerSeconds, openerSound, openerSfxFile,
-    gap, ending, sound, musicFile, sfxFile,
+    gap, ending, sound, musicFile, sfxFile, voice, spokenLines,
   } = plan
   const args = ['-hide_banner', '-loglevel', 'error', '-y']
 
@@ -284,6 +349,14 @@ function buildCommand(plan, outFile) {
       sfxInputs.push(nextInput++)
     }
   }
+
+  // One input per spoken line. They are already made and sitting in data/voice - the page
+  // had to have them to play the preview and to find out how long each one runs.
+  const voiceInputs = []
+  spokenLines.forEach((line) => {
+    args.push('-i', line.file)
+    voiceInputs.push(nextInput++)
+  })
 
   // The mark's own sound. One input, right at the top of the video.
   let openerSfxInput = null
@@ -468,8 +541,15 @@ function buildCommand(plan, outFile) {
   const totalSeconds =
     segmentLength.reduce((sum, len) => sum + len, 0) + loopBack
 
+  // Everything the voice has to be heard over gets pulled down around each line. Doing it
+  // by a written-out gain curve rather than a sidechain is what lets the preview duck in
+  // exactly the same places, to exactly the same depth.
+  const ducking = duckExpression(duckWindows(spokenLines), voice.duck)
+
   const mixInputs = []
-  steps.push(`[aclips]volume=${sound.clipVolume.toFixed(3)}[aclipsv]`)
+  steps.push(
+    `[aclips]volume=${sound.clipVolume.toFixed(3)}${ducking ? `,${ducking}` : ''}[aclipsv]`,
+  )
   mixInputs.push('[aclipsv]')
 
   if (musicInput != null) {
@@ -480,6 +560,7 @@ function buildCommand(plan, outFile) {
       'asetpts=PTS-STARTPTS',
       `volume=${sound.musicVolume.toFixed(3)}`,
     ]
+    if (ducking) musicChain.push(ducking)
     if (fade > 0.05) {
       musicChain.push(`afade=t=out:st=${(totalSeconds - fade).toFixed(3)}:d=${fade.toFixed(3)}`)
     }
@@ -498,6 +579,19 @@ function buildCommand(plan, outFile) {
       `volume=${sound.sfxVolume.toFixed(3)},adelay=${Math.round(at * 1000)}:all=1[sfx${n}]`,
     )
     mixInputs.push(`[sfx${n}]`)
+  })
+
+  // The lines themselves, each held back to the moment the page put it at. They are NOT
+  // ducked, obviously - they are what everything else is getting out of the way for.
+  voiceInputs.forEach((input, n) => {
+    const line = spokenLines[n]
+    const delay = Math.round(line.at * 1000)
+    steps.push(
+      `[${input}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,` +
+      `volume=${line.volume.toFixed(3)}` +
+      `${delay > 0 ? `,adelay=${delay}:all=1` : ''}[say${n}]`,
+    )
+    mixInputs.push(`[say${n}]`)
   })
 
   // The mark lands at the very start of the video, so this one needs no delay at all.
@@ -556,6 +650,7 @@ export function startRender(request, onProgress) {
   const gap = readGap(style?.gap)
   const ending = readEnding(style?.ending)
   const sound = readSound(style?.sound)
+  const voice = readVoice(request.voice)
 
   const workDir = path.join(TMP_DIR, randomUUID())
   mkdirSync(workDir, { recursive: true })
@@ -610,6 +705,11 @@ export function startRender(request, onProgress) {
     const openerSfxFile = openerSeconds > 0 && openerSound.sound !== 'none'
       ? await ensureSfx(openerSound.sound)
       : null
+
+    // The spoken lines. Almost always already on disk - the page had to make them to play
+    // the preview - so this normally costs nothing. A line that will not speak is dropped
+    // rather than thrown: a whole video is not worth losing over one line of wording.
+    const spokenLines = voice.lines.length ? await ensureLines(voice.lines) : []
     if (cancelled) throw new Error('CANCELLED')
 
     const { args, totalSeconds } = buildCommand(
@@ -617,6 +717,7 @@ export function startRender(request, onProgress) {
         clips, overlayFiles, openerFile, openerPattern, openerSeconds,
         openerSound, openerSfxFile,
         gap, ending, sound, musicFile, sfxFile, motion: style?.motion,
+        voice, spokenLines,
       },
       outFile,
     )

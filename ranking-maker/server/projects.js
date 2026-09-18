@@ -62,6 +62,8 @@ function whole(saved, id) {
     titleColors: saved?.titleColors && typeof saved.titleColors === 'object' ? saved.titleColors : {},
     subtitle: String(saved?.subtitle ?? ''),
     strapline: String(saved?.strapline ?? ''),
+    voiceHook: String(saved?.voiceHook ?? ''),
+    voiceOutro: String(saved?.voiceOutro ?? ''),
     music: saved?.music ?? null,
     rankMode: saved?.rankMode === 'clip' ? 'clip' : 'position',
     style: withDefaults(saved?.style),
@@ -129,7 +131,9 @@ export function writeProject(id, incoming) {
   return card(next)
 }
 
-export function createProject({ name, style, title, titleColors, subtitle, strapline, clips } = {}) {
+export function createProject({
+  name, style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro, clips,
+} = {}) {
   const now = new Date().toISOString()
   const project = whole({
     id: randomUUID(),
@@ -142,6 +146,8 @@ export function createProject({ name, style, title, titleColors, subtitle, strap
     titleColors: titleColors ?? {},
     subtitle: subtitle ?? '',
     strapline: strapline ?? '',
+    voiceHook: voiceHook ?? '',
+    voiceOutro: voiceOutro ?? '',
     clips: Array.isArray(clips) ? clips : [],
   })
   writeJson(fileFor(project.id), project)
@@ -172,6 +178,8 @@ export function copyProject(id) {
     titleColors: project.titleColors,
     subtitle: project.subtitle,
     strapline: project.strapline,
+    voiceHook: project.voiceHook,
+    voiceOutro: project.voiceOutro,
     clips: project.clips,
   })
   const withMusic = { ...copy, music: project.music, rankMode: project.rankMode }
@@ -241,6 +249,8 @@ export function bringOldProjectAcross() {
     titleColors: old.titleColors ?? {},
     subtitle: old.subtitle ?? '',
     strapline: old.strapline ?? '',
+    voiceHook: old.voiceHook ?? '',
+    voiceOutro: old.voiceOutro ?? '',
     clips: old.clips,
   })
   const filled = { ...project, music: old.music ?? null, rankMode: old.rankMode ?? 'position' }

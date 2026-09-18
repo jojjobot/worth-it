@@ -1,0 +1,110 @@
+// Turns the lines somebody has WRITTEN into lines that have actually been SPOKEN.
+//
+// This is the one place that knows how long each line really runs, and everything downstream
+// needs that: the preview cannot play a line without it, the plan cannot space two lines
+// apart without it, the music cannot duck for the right length without it, and the closing
+// line cannot be pulled back to fit inside the video without it. A line's length depends on
+// the voice, the speed and the words, so the only way to know is to have the engine say it.
+//
+// The engine keeps every line it has ever said, filed under the recipe it was made from, so
+// asking again for a line that has not changed costs nothing at all. That is what makes
+// typing in the Voice step feel instant after the first go.
+import { useEffect, useMemo, useRef, useState } from 'react'
+
+import { api } from '../lib/api'
+import type { SpokenSound } from '../lib/api'
+import type { Timeline } from '../lib/playback'
+import type { Clip, Style } from '../lib/types'
+import { buildVoicePlan, spaceOut } from '../lib/voice'
+import type { SpokenLine } from '../lib/voice'
+
+/** Long enough that typing a hook does not send a request per keystroke. */
+const SETTLE = 500
+
+export type SpokenState = {
+  /** Every line, at the moment it really starts, with the length it really runs. */
+  lines: SpokenLine[]
+  /** Which file to play for a line, by its key. */
+  soundFor: Map<string, string>
+  /** True while the engine is saying something that has just been written. */
+  busy: boolean
+  /** Said on screen when a line could not be spoken at all. */
+  problem: string | null
+}
+
+const EMPTY: SpokenState = { lines: [], soundFor: new Map(), busy: false, problem: null }
+
+export function useSpokenLines(opts: {
+  clips: Clip[]
+  timeline: Timeline
+  style: Style | null
+  hook: string
+  outro: string
+  rankOf: (index: number) => number
+}): SpokenState {
+  const { clips, timeline, style, hook, outro, rankOf } = opts
+
+  // Everything ever spoken in this session, so going back to a wording you had before is
+  // instant and costs no request at all.
+  const heard = useRef(new Map<string, SpokenSound>())
+  // A ref cannot be a dependency, so this counter is how a newly spoken line reaches the memo.
+  const [beat, bump] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const plan = useMemo(
+    () => (style ? buildVoicePlan({ clips, timeline, style, hook, outro, rankOf }) : []),
+    [clips, timeline, style, hook, outro, rankOf],
+  )
+
+  // What is written but has not been said yet. Keyed, so changing one clip's description
+  // never re-speaks the other four.
+  const missing = plan.filter((line) => !heard.current.has(line.key))
+  const wanted = missing.map((line) => line.key).join('|')
+
+  useEffect(() => {
+    if (!wanted) { setBusy(false); return undefined }
+
+    let dropped = false
+    setBusy(true)
+    const timer = setTimeout(async () => {
+      try {
+        const asking = plan.filter((line) => !heard.current.has(line.key))
+        if (!asking.length) return
+        const { lines } = await api.speak(asking.map((line) => ({
+          key: line.key, text: line.text, preset: line.preset, speed: line.speed,
+        })))
+        if (dropped) return
+        for (const said of lines) heard.current.set(said.key, said)
+        setProblem(lines.find((said) => said.problem)?.problem ?? null)
+        bump((n) => n + 1)
+      } catch (err) {
+        if (!dropped) setProblem(err instanceof Error ? err.message : 'Those lines could not be spoken.')
+      } finally {
+        if (!dropped) setBusy(false)
+      }
+    }, SETTLE)
+
+    return () => { dropped = true; clearTimeout(timer) }
+    // The plan is rebuilt on every render, so the WORDS are what this watches, not the array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted])
+
+  return useMemo(() => {
+    if (!plan.length) return EMPTY
+
+    const lengths = new Map<string, number>()
+    const soundFor = new Map<string, string>()
+    for (const line of plan) {
+      const said = heard.current.get(line.key)
+      if (said?.sound && said.seconds > 0) {
+        lengths.set(line.key, said.seconds)
+        soundFor.set(line.key, said.sound)
+      }
+    }
+
+    return { lines: spaceOut(plan, lengths, timeline.total), soundFor, busy, problem }
+    // heard is a ref, so `beat` is what says its contents have moved on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, timeline.total, busy, problem, beat])
+}

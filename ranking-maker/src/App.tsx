@@ -7,6 +7,7 @@ import { ClipCard } from './components/ClipCard'
 import { OrderList } from './components/OrderList'
 import { TitleEditor } from './components/TitleEditor'
 import { CaptionEditor } from './components/CaptionEditor'
+import { VoicePanel } from './components/VoicePanel'
 import { SoundPanel } from './components/SoundPanel'
 import { ExportPanel } from './components/ExportPanel'
 import { PhonePreview } from './components/PhonePreview'
@@ -17,6 +18,7 @@ const STEPS = [
   { id: 'order', label: 'Order' },
   { id: 'title', label: 'Title' },
   { id: 'captions', label: 'Describe' },
+  { id: 'voice', label: 'Voice' },
   { id: 'sound', label: 'Sound' },
   { id: 'export', label: 'Save video' },
 ] as const
@@ -133,6 +135,7 @@ export function App() {
               {step === 'order' && <OrderList />}
               {step === 'title' && <TitleEditor />}
               {step === 'captions' && <CaptionEditor />}
+              {step === 'voice' && <VoicePanel />}
               {step === 'sound' && <SoundPanel />}
               {step === 'export' && <ExportPanel />}
 

@@ -14,9 +14,10 @@ export const DATA_DIR = path.join(ROOT, 'data')       // saved settings
 export const OUTPUT_DIR = path.join(ROOT, 'output')   // finished videos
 export const TMP_DIR = path.join(DATA_DIR, 'tmp')     // overlay images while rendering
 export const SFX_DIR = path.join(DATA_DIR, 'sfx')     // the little cut sounds, made once and kept
+export const VOICE_DIR = path.join(DATA_DIR, 'voice')  // the spoken lines, made once and kept
 
 export function ensureFolders() {
-  for (const dir of [MEDIA_DIR, THUMB_DIR, MUSIC_DIR, APART_DIR, DATA_DIR, OUTPUT_DIR, TMP_DIR, SFX_DIR]) {
+  for (const dir of [MEDIA_DIR, THUMB_DIR, MUSIC_DIR, APART_DIR, DATA_DIR, OUTPUT_DIR, TMP_DIR, SFX_DIR, VOICE_DIR]) {
     mkdirSync(dir, { recursive: true })
   }
 }

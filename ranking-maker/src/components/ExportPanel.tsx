@@ -16,7 +16,7 @@ type Stage =
 /** The last step. Make the finished MP4. */
 export function ExportPanel() {
   const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
-    rankOf, railEntries, health } = useProject()
+    rankOf, railEntries, health, spoken } = useProject()
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const poll = useRef<number | undefined>(undefined)
 
@@ -118,6 +118,22 @@ export function ExportPanel() {
         overlays: clips.map((_, i) => overlayFor(i)),
         opener: openerPicture(),
         music,
+        // The spoken lines, already said and already heard in the preview - the engine is
+        // handed the finished times rather than working any of them out for itself, exactly
+        // as it is handed the drawn overlays. That is what makes the MP4 sound like the
+        // preview did.
+        voice: {
+          duck: style?.voice?.on ? style.voice.duck : 0,
+          lines: style?.voice?.on
+            ? spoken.lines.map((line) => ({
+              text: line.text,
+              preset: line.preset,
+              speed: line.speed,
+              at: line.at,
+              volume: line.volume,
+            }))
+            : [],
+        },
         // The engine reads the breaks, the push, the ending and the sound levels from here.
         style: {
           motion: style?.motion,

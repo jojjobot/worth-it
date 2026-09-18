@@ -146,6 +146,37 @@ export type EndingStyle = {
   seconds: number
 }
 
+/**
+ * The voices on offer. Each is a RECREATION of the reader a viewer already associates with
+ * this kind of video - the closest voice installed on this computer, plus the speed, pitch
+ * and processing that make up the rest of the impression. Nothing is sent anywhere to make
+ * them: Windows says the words and ffmpeg shapes them.
+ */
+export type VoicePreset = 'jessie' | 'narrator' | 'deep' | 'hype' | 'british'
+export const VOICE_PRESETS: VoicePreset[] = ['jessie', 'narrator', 'deep', 'hype', 'british']
+
+/**
+ * How the spoken lines sound, and which of them are spoken at all. WHAT is said belongs to
+ * the video (Project.voiceHook / voiceOutro and each clip's own caption); how it sounds is
+ * a look, and travels with a saved look like everything else here.
+ */
+export type VoiceStyle = {
+  on: boolean
+  preset: VoicePreset
+  /** On top of the speed the preset already has. 1 leaves the preset alone. */
+  speed: number
+  volume: number
+  /**
+   * How far the music and the clips drop while a line is being spoken. 0 leaves them alone
+   * and the voice fights them; 1 would silence them entirely.
+   */
+  duck: number
+  /** Say "Number five" as each clip lands. */
+  sayNumbers: boolean
+  /** Read each clip's own description out, so the writing on screen is spoken too. */
+  readCaptions: boolean
+}
+
 export type SfxName = 'none' | 'whoosh' | 'ding' | 'pop' | 'thud'
 export const SFX_NAMES: SfxName[] = ['none', 'whoosh', 'ding', 'pop', 'thud']
 
@@ -170,6 +201,8 @@ export type Style = {
   rail: RailStyle
   /** The ring or arrow over the first second of the video. */
   opener: OpenerStyle
+  /** The spoken lines - the hook, the numbers, and the line at the end. */
+  voice: VoiceStyle
   motion: MotionStyle
   gap: GapStyle
   ending: EndingStyle
@@ -200,6 +233,10 @@ export type Project = {
   titleColors: Record<string, string>
   subtitle: string
   strapline: string
+  /** The line spoken over the opening, the one that stops the scroll. */
+  voiceHook: string
+  /** The line spoken at the very end - the ask for the follow. */
+  voiceOutro: string
   music: MusicTrack | null
   rankMode: 'position' | 'clip'
   /** Old projects painted every chosen word one colour. Read on load, then dropped. */
@@ -230,6 +267,8 @@ export type Template = {
   titleColors: Record<string, string>
   subtitle: string
   strapline: string
+  voiceHook: string
+  voiceOutro: string
 }
 
 export type Health = {

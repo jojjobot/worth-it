@@ -1,7 +1,29 @@
 // Every conversation with the local engine. Nothing here leaves your computer.
 import type {
-  Clip, Health, MusicTrack, OpenerSfxName, Project, ProjectCard, SfxName, Style, SubCover, Template,
+  Clip, Health, MusicTrack, OpenerSfxName, Project, ProjectCard, SfxName, Style, SubCover,
+  Template, VoicePreset,
 } from './types'
+
+/** One line the engine has said, and the file it put it in. */
+export type SpokenSound = {
+  key: string
+  /** The file name to play it back with, or null when that line could not be spoken. */
+  sound: string | null
+  seconds: number
+  voice?: string
+  problem?: string
+}
+
+/** What this computer can speak with. */
+export type VoiceReport = {
+  canSpeak: boolean
+  /** True once a real neural voice is installed, which is what makes these sound close. */
+  hasNeural: boolean
+  count: number
+  presets: { name: VoicePreset; label: string; note: string; using: string | null; neural: boolean }[]
+  /** What to tell somebody whose computer only has the old robotic voices. Null once it does not apply. */
+  upgrade: string | null
+}
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -118,6 +140,22 @@ export const api = {
   dropApart: (file: string) =>
     fetch(`/api/apart/${encodeURIComponent(file)}`, { method: 'DELETE' }).then(json),
 
+  /** What this computer can speak with, and which real voice each preset gets here. */
+  voices: () => fetch('/api/voice').then(json<VoiceReport>),
+
+  /**
+   * Say a batch of lines, and find out how long each one runs.
+   *
+   * The lengths are why this exists. Nothing can space the lines out, duck the music under
+   * them or tell whether the closing line still fits until the words have actually been
+   * spoken - it depends on the voice, the speed and the wording. Lines said before cost
+   * nothing: the engine finds them on disk by the recipe they were made from.
+   */
+  speak: (lines: { key: string; text: string; preset: VoicePreset; speed: number }[]) =>
+    fetch('/api/voice/lines', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines }),
+    }).then(json<{ lines: SpokenSound[] }>),
+
   getStyle: () => fetch('/api/style').then(json<Style>),
   putStyle: (style: Style) =>
     fetch('/api/style', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(style) }),
@@ -133,6 +171,8 @@ export const api = {
     titleColors?: Record<string, string>
     subtitle?: string
     strapline?: string
+    voiceHook?: string
+    voiceOutro?: string
     clips?: Clip[]
   }) =>
     fetch('/api/projects', {
@@ -200,3 +240,5 @@ export const thumbUrl = (clip: { id: string }) => `/api/media/thumbs/${encodeURI
 export const musicUrl = (track: { file: string }) => `/api/media/music/${encodeURIComponent(track.file)}`
 /** The engine makes this sound file, and the export uses the very same one. */
 export const sfxUrl = (name: SfxName | OpenerSfxName) => `/api/sfx/${encodeURIComponent(name)}.wav`
+/** A line the engine has already spoken. The export uses this very file. */
+export const voiceUrl = (sound: string) => `/api/voice/sound/${encodeURIComponent(sound)}`

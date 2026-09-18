@@ -233,6 +233,20 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 .sound .name { font-weight: 600; }
 .sound .meta { color: var(--muted); font-size: 13px; }
 
+/* ---------- everything the voice will say, in order ---------- */
+.saidlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.saidlist li {
+  display: grid; grid-template-columns: 58px 1fr auto; gap: 12px; align-items: baseline;
+  padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line);
+}
+.saidlist .value { width: auto; text-align: left; }
+.saidlist .name { font-weight: 600; }
+.saidlist .meta { color: var(--muted); font-size: 13px; white-space: nowrap; }
+@media (max-width: 560px) {
+  .saidlist li { grid-template-columns: 58px 1fr; }
+  .saidlist .meta { grid-column: 2; }
+}
+
 /* ---------- how long the video runs ---------- */
 .meter { height: 14px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
 .meter .fill { height: 100%; background: var(--accent); transition: width 200ms; }

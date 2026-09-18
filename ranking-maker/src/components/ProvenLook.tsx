@@ -14,7 +14,7 @@ import { useProject } from '../state/ProjectContext'
  */
 export function ProvenLook() {
   const {
-    style, title, subtitle, strapline, railEntries, clips, music, timeline, updateStyle,
+    style, title, subtitle, strapline, voiceHook, railEntries, clips, music, timeline, updateStyle,
   } = useProject()
   const [changed, setChanged] = useState<string[] | null>(null)
   const [notes, setNotes] = useState<string[]>([])
@@ -32,6 +32,7 @@ export function ProvenLook() {
       entries: railEntries,
       captions: clips.map((c) => c.caption),
       hasMusic: !!music,
+      voiceHook,
       totalSeconds: timeline.total,
     })
     setUndo(style)

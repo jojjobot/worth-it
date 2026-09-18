@@ -8,7 +8,7 @@ import { existsSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 
 import { findFfmpeg, installHelp } from './ffmpeg.js'
-import { MEDIA_DIR, THUMB_DIR, MUSIC_DIR, APART_DIR, OUTPUT_DIR, TMP_DIR, ensureFolders } from './paths.js'
+import { MEDIA_DIR, THUMB_DIR, MUSIC_DIR, APART_DIR, OUTPUT_DIR, TMP_DIR, VOICE_DIR, ensureFolders } from './paths.js'
 import { inspect, makeThumbnail } from './probe.js'
 import {
   loadStyle, saveStyle, DEFAULT_STYLE,
@@ -24,6 +24,7 @@ import { convertToH264 } from './convert.js'
 import { findBand, coverPreview, measureCover } from './subtitles.js'
 import { lookThrough, cutUp, adopt } from './takeapart.js'
 import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
+import { ensureLine, voiceReport, MAX_LINE } from './voice.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
 const PORT = 5190
@@ -305,6 +306,68 @@ app.get('/api/sfx/:name', async (req, res, next) => {
   } catch (err) {
     next(err)
   }
+})
+
+// --- the spoken lines ---------------------------------------------------------
+// Windows says the words, ffmpeg shapes them, and the result is kept in data/voice. The
+// page plays that exact file in the preview, so the voice you choose by is the voice that
+// lands in the MP4 - the same bargain as the cut sounds.
+
+/** What this computer can speak with, and which real voice each preset gets here. */
+app.get('/api/voice', async (_req, res, next) => {
+  try {
+    res.json(await voiceReport())
+  } catch (err) {
+    next(err)
+  }
+})
+
+/**
+ * Say a batch of lines and hand back how long each one runs.
+ *
+ * The lengths are the point. The page cannot space its lines out, duck the music under
+ * them or know whether the outro still fits until it knows how long each one really takes,
+ * and that depends on the voice, the speed and the words. Already-made lines cost nothing -
+ * they are found on disk by the recipe they were made from.
+ */
+app.post('/api/voice/lines', async (req, res, next) => {
+  try {
+    if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
+    const wanted = Array.isArray(req.body?.lines) ? req.body.lines.slice(0, 24) : []
+
+    const made = []
+    for (const line of wanted) {
+      try {
+        const spoken = await ensureLine({
+          text: String(line?.text ?? '').slice(0, MAX_LINE),
+          preset: line?.preset,
+          speed: Number(line?.speed) || 1,
+        })
+        made.push({
+          key: String(line?.key ?? ''),
+          sound: path.basename(spoken.file),
+          seconds: spoken.seconds,
+          voice: spoken.voice,
+        })
+      } catch (err) {
+        // One line that will not speak must not cost the page the other seven, so it comes
+        // back marked rather than throwing the whole batch away.
+        made.push({ key: String(line?.key ?? ''), sound: null, seconds: 0, problem: friendly(err).message })
+      }
+    }
+    res.json({ lines: made })
+  } catch (err) {
+    next(err)
+  }
+})
+
+/** One already-spoken line, for the preview to play. */
+app.get('/api/voice/sound/:file', (req, res) => {
+  const name = path.basename(String(req.params.file))
+  if (!/^line-[a-f0-9]{16}\.wav$/.test(name)) return res.status(404).json(friendly('NO_TEXT'))
+  const file = path.join(VOICE_DIR, name)
+  if (!existsSync(file)) return res.status(404).json(friendly('NO_TEXT'))
+  res.sendFile(file)
 })
 
 // --- saved settings -----------------------------------------------------------

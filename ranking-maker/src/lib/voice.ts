@@ -1,0 +1,218 @@
+// What gets said, and when.
+//
+// The same discipline as playback.ts: the PAGE works the whole plan out here, plays it in
+// the preview, and then hands that very plan to the engine to render. The engine never
+// works out its own timings, so a line cannot land in one place on screen and somewhere
+// else in the MP4 - the way the overlay pictures are drawn once and used twice.
+import type { Clip, Style, VoicePreset } from './types'
+import type { Timeline } from './playback'
+
+/** One thing the voice says, and the moment it starts. */
+export type VoiceLine = {
+  /** Stable while the words and the voice are unchanged, so the preview knows what it has played. */
+  key: string
+  text: string
+  /** Seconds into the finished video. */
+  at: number
+  preset: VoicePreset
+  speed: number
+  volume: number
+  /** Which part of the video it belongs to, for the list on screen. */
+  part: 'hook' | 'clip' | 'outro'
+  /** The clip it sits on, or -1 for the line at the end. */
+  index: number
+}
+
+/** A line once the engine has said it and we know how long it really runs. */
+export type SpokenLine = VoiceLine & { seconds: number }
+
+/** How long the app leaves between one line finishing and the next starting. */
+const BREATH = 0.15
+/** The outro aims to start this long before the end, so it finishes on the last frame. */
+const OUTRO_ROOM = 2.4
+
+const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
+
+const NUMBER_WORDS = [
+  'zero', 'one', 'two', 'three', 'four', 'five',
+  'six', 'seven', 'eight', 'nine', 'ten',
+]
+
+/**
+ * "5" -> "five". Speech engines read a bare digit inconsistently - some say "five", some
+ * say "number five" twice over once the word is already there - so the word is written out.
+ */
+export function numberWord(n: number): string {
+  return NUMBER_WORDS[n] ?? String(n)
+}
+
+/** Text with nothing to say in it should never reach the engine. */
+const said = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+/**
+ * What the voice says over one clip: its number, its description, or both.
+ * Comes back empty when neither was asked for, and that clip is simply silent.
+ */
+export function clipLine(
+  caption: string,
+  rank: number,
+  { sayNumbers, readCaptions }: { sayNumbers: boolean; readCaptions: boolean },
+): string {
+  const parts: string[] = []
+  if (sayNumbers) parts.push(`Number ${numberWord(rank)}.`)
+  if (readCaptions && said(caption)) parts.push(said(caption))
+  return said(parts.join(' '))
+}
+
+/**
+ * Every line this video should speak, in order, at the moment it nominally starts.
+ *
+ * The hook OWNS the first clip. A hook and a "number five" fighting over the same second
+ * is the one arrangement that reliably sounds like a mistake, so where a hook is written
+ * the first clip does not get a line of its own.
+ */
+export function buildVoicePlan(opts: {
+  clips: Clip[]
+  timeline: Timeline
+  style: Style
+  hook: string
+  outro: string
+  rankOf: (index: number) => number
+}): VoiceLine[] {
+  const { clips, timeline, style, rankOf } = opts
+  const voice = style.voice
+  if (!voice?.on || !clips.length) return []
+
+  const speed = clamp(Number(voice.speed) || 1, 0.6, 1.8)
+  const volume = clamp(Number(voice.volume) ?? 1, 0, 2)
+  const common = { preset: voice.preset, speed, volume }
+
+  const lines: VoiceLine[] = []
+  const hook = said(opts.hook)
+  const outro = said(opts.outro)
+
+  if (hook) {
+    lines.push({ key: `hook|${hook}|${voice.preset}|${speed}`, text: hook, at: 0, part: 'hook', index: 0, ...common })
+  }
+
+  clips.forEach((clip, i) => {
+    if (i === 0 && hook) return
+    const text = clipLine(clip.caption ?? '', rankOf(i), voice)
+    if (!text) return
+    lines.push({
+      key: `clip|${i}|${text}|${voice.preset}|${speed}`,
+      text,
+      at: timeline.starts[i] ?? 0,
+      part: 'clip',
+      index: i,
+      ...common,
+    })
+  })
+
+  if (outro) {
+    // As late as it can go and still finish inside the video. Its real length is not known
+    // until the engine has said it, so this is only where it WANTS to be - spaceOut moves
+    // it for real once the length is known.
+    lines.push({
+      key: `outro|${outro}|${voice.preset}|${speed}`,
+      text: outro,
+      at: Math.max(0, timeline.total - OUTRO_ROOM),
+      part: 'outro',
+      index: -1,
+      ...common,
+    })
+  }
+
+  return lines.sort((a, b) => a.at - b.at)
+}
+
+/**
+ * Push lines apart so that no two are ever speaking at once.
+ *
+ * Nothing else can do this job: a line's length is not known until the engine has actually
+ * said it, because it depends on the voice, the speed and the words. So the plan is built
+ * with where each line WANTS to start, the engine is asked how long each one runs, and then
+ * this settles the real times. Both the preview and the export use what comes out.
+ *
+ * A line that would run past the end of the video is pulled back so it finishes on the last
+ * frame - a call to action cut off halfway is worse than one that starts a little early.
+ */
+export function spaceOut(lines: VoiceLine[], lengths: Map<string, number>, total: number): SpokenLine[] {
+  const known = lines
+    .map((line) => ({ ...line, seconds: lengths.get(line.key) ?? 0 }))
+    .filter((line) => line.seconds > 0)
+    .sort((a, b) => a.at - b.at)
+
+  const out: SpokenLine[] = []
+  let free = 0
+
+  for (const line of known) {
+    let at = Math.max(line.at, free)
+    // The last line is allowed to start earlier than it asked in order to fit; the ones
+    // before it are not, or a number would be read over the wrong clip.
+    if (line.part === 'outro') at = Math.min(at, Math.max(free, total - line.seconds))
+    if (at >= total) continue
+    out.push({ ...line, at })
+    free = at + line.seconds + BREATH
+  }
+
+  return out
+}
+
+/** When the music and the clips should be pulled down, so the voice is not fighting them. */
+export type DuckWindow = { from: number; to: number }
+
+/**
+ * One window per line, with a little either side: the music has to be on its way down
+ * BEFORE the first syllable, or the start of the line is the part that gets lost.
+ */
+export function duckWindows(lines: SpokenLine[]): DuckWindow[] {
+  const windows = lines
+    .map((line) => ({ from: Math.max(0, line.at - 0.12), to: line.at + line.seconds + 0.2 }))
+    .sort((a, b) => a.from - b.from)
+
+  // Two lines close together should be one long duck, not a dip back up between them that
+  // sounds like a fault.
+  const merged: DuckWindow[] = []
+  for (const window of windows) {
+    const last = merged[merged.length - 1]
+    if (last && window.from <= last.to + 0.25) last.to = Math.max(last.to, window.to)
+    else merged.push({ ...window })
+  }
+  return merged
+}
+
+/** How loud the music and clips are at a moment, given the ducking. 1 = untouched. */
+export function duckAt(windows: DuckWindow[], time: number, duck: number): number {
+  const inside = windows.some((w) => time >= w.from && time <= w.to)
+  return inside ? 1 - clamp(duck, 0, 1) : 1
+}
+
+// --- lines that are known to work ---------------------------------------------------------
+//
+// A hook has about three seconds and eight to fifteen words to stop a thumb, and the two
+// shapes that keep winning are the BOLD CLAIM ("these are the five craziest ever recorded")
+// and the CURIOSITY GAP ("number one is not what you think"). Every line below is one or
+// the other, written to be spoken rather than read, and short enough to land before the
+// first clip has finished.
+
+export type WrittenLine = { text: string; note: string }
+
+export const HOOK_LINES: WrittenLine[] = [
+  { text: 'Number one is not what you think it is.', note: 'A gap to close. The most reliable opening there is.' },
+  { text: 'Wait until you see number two. Seriously.', note: 'Names a specific one, so there is something to wait for.' },
+  { text: 'These are the five craziest ones ever caught on camera.', note: 'A bold claim. Say what the list IS, immediately.' },
+  { text: 'Bet you cannot guess what number one is.', note: 'A challenge. People stay to prove you wrong.' },
+  { text: 'Only one of these is real. Keep watching.', note: 'Stakes. Turns watching into a game.' },
+  { text: 'Number three should not have been possible.', note: 'Disbelief, aimed at a specific number.' },
+  { text: 'You have never seen anything like number one.', note: 'The promise version. Works when the last clip really delivers.' },
+  { text: 'Most people scroll before number two. Do not.', note: 'Talks straight to the thumb that is already moving.' },
+]
+
+export const OUTRO_LINES: WrittenLine[] = [
+  { text: 'Follow for part two.', note: 'The plain one, and still the one that works.' },
+  { text: 'Comment which one you would try.', note: 'Asks for the comment, which is the reply the algorithm counts hardest.' },
+  { text: 'Watch it again. You missed something.', note: 'Buys a second view, which is what a loop ending is for.' },
+  { text: 'Part two is already up.', note: 'Only use it when it really is.' },
+  { text: 'Follow so you do not miss number six.', note: 'A reason to follow rather than an instruction to.' },
+]

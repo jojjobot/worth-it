@@ -23,7 +23,7 @@ To play any game: open the `.html` file directly in a browser.
 | `shooter_game.html` | 2D side-scrolling Canvas shooter (800×450px). Player: cyan. 3 enemy types. Physics with gravity, 6 platforms, particle effects. Game states: start → playing → gameover. |
 | `hoops/index.html` | 3D basketball quick match (Three.js, NBA-2K-style). 3v3 full court; you control one MyPlayer. Timing-based shot meter, dunking, AI teammates/opponents, 3:00 + 24s shot clock. Block-primitive models. |
 | `fortnite-org-sim/` | **Exception to the single-file rule** — a React + Vite + TypeScript + Tailwind app (esports org management **DUOS** sim). Run with `START.bat` or `npm start`. See its own README.md / TUNING.md / MATCH-SIM.md. |
-| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — music bed, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, and taking a finished video APART into the clips it was made from. Opens on a MY VIDEOS list — every video saved on its own — with take-apart as a place of its own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
+| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, and taking a finished video APART into the clips it was made from. Opens on a MY VIDEOS list — every video saved on its own — with take-apart as a place of its own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
 
@@ -145,7 +145,7 @@ errors, no jargon on screen.
   video reopens exactly as it was left. `data/style.json` is no longer "the" look,
   only the look a BRAND NEW video starts from (the last one used). The shell has
   three places (`App.tsx` → `Where`): the **My videos** list (`Library.tsx`, the home
-  screen), the open video (the six steps), and **Take a video apart**, which is now a
+  screen), the open video (the seven steps), and **Take a video apart**, which is now a
   place of its own reachable with or without a video open — its clips either join the
   open video or start a new one. The page holds no video until one is picked; the
   autosave writes to the open video's own file and is FLUSHED before switching or
@@ -234,6 +234,26 @@ errors, no jargon on screen.
   (the user wants the CapCut move: full-frame, rushing outward, going soft). Zoom out is also
   deliberately NOT prescaled - magnifying the frame itself is what makes it go soft. The numbers
   are `GAP_ZOOM` / `ZOOM_OUT` in `playback.ts` AND copied into `render.js` - change both.
+- **The video can read itself out loud** (step 5, *Voice*). Nothing is shipped or fetched:
+  `server/voice.ps1` drives Windows' own speech engine, `server/voice.js` colours what comes
+  back with ffmpeg, and the wav is kept in `data/voice` under **a hash of its recipe** (words
+  + voice + speed), so changing any of them cannot leave a stale file cached and the preview
+  plays the very file the export uses — the same bargain as the cut stingers. The five
+  presets are RECREATIONS of the readers a viewer already associates with the format (Jessie
+  / narrator / deep / hype / british): the closest voice the machine really has, matched by
+  gender + locale + a name preference list, plus a baked-in rate and pitch. **The processing
+  is most of the impression** — `tiktokBand` (48k → 24k → 48k, i.e. a 12 kHz ceiling) plus
+  hard compression, without which a neural voice is too clean to read as a TikTok voice.
+  A machine with no voices at all must keep every other feature working.
+- **`src/lib/voice.ts` decides every line and every timing; the engine only renders them** —
+  the same discipline as `playback.ts`, so a line cannot land in one place in the preview and
+  somewhere else in the MP4. A written hook OWNS the first clip (no competing "number five"),
+  digits are spelled out (`numberWord`), lines never overlap (`BREATH`), and the outro is
+  aimed to finish on the last frame (`OUTRO_ROOM`). The ducking numbers live in
+  `src/lib/voice.ts` AND `server/render.js` — change both. `npm run verify:voice` speaks real
+  lines, proves caching and per-voice/per-speed distinctness, then measures in dB that the
+  line reaches the mix, that the music ducks for it and comes back up, and that an unsayable
+  line still yields a full-length video.
 - **The cut sounds are generated by ffmpeg, not shipped** (`server/sfx.js`, cached in
   `data/sfx`), and `/api/sfx/<name>.wav` serves that same file to the page — so what you
   hear when choosing is what lands in the video. Music is a `-stream_loop -1` input; it and

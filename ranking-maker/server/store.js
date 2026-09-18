@@ -104,6 +104,17 @@ export const DEFAULT_STYLE = {
     sound: 'swoosh-up',  // 'none', 'swoosh-up', 'pop-in' or 'sparkle'
     soundVolume: 0.6,
   },
+  // The spoken lines. Off until asked for - a video that starts talking on its own would
+  // be a nasty surprise, and the words have to be written before there is anything to say.
+  voice: {
+    on: false,
+    preset: 'jessie',    // 'jessie', 'narrator', 'deep', 'hype' or 'british'
+    speed: 1,            // on TOP of the speed the chosen voice already has
+    volume: 1,
+    duck: 0.55,          // how far the music and clips drop while a line is being spoken
+    sayNumbers: true,    // "Number five" as each clip lands
+    readCaptions: false, // read each clip's description out as well
+  },
   // The little break between one clip and the next.
   gap: {
     kind: 'none',        // 'none', 'black', 'freeze', 'fade', 'zoomin' or 'zoomout'
@@ -189,6 +200,8 @@ export function saveTemplate(entry) {
     titleColors: entry.titleColors && typeof entry.titleColors === 'object' ? entry.titleColors : {},
     subtitle: String(entry.subtitle ?? ''),
     strapline: String(entry.strapline ?? ''),
+    voiceHook: String(entry.voiceHook ?? ''),
+    voiceOutro: String(entry.voiceOutro ?? ''),
   }
 
   // Saving under a name that already exists replaces it, rather than quietly making a

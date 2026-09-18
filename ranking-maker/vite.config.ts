@@ -9,6 +9,13 @@ export default defineConfig({
     port: 5191,
     strictPort: true,
     open: true,
+    // Vite watches the whole folder for changes, and none of these hold any source. They
+    // DO hold files the engine writes and deletes while it works - a spoken line being
+    // shaped, an overlay mid-render - and a watcher that catches one of those while ffmpeg
+    // still has it open dies with EBUSY and takes the whole page server down with it.
+    watch: {
+      ignored: ['**/data/**', '**/media/**', '**/output/**'],
+    },
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:5190',

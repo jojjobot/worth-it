@@ -108,7 +108,7 @@ apart** (below).
 
 ## Making a video
 
-Open a video from the list and the app walks you along six steps, left to right.
+Open a video from the list and the app walks you along seven steps, left to right.
 
 **1. Clips** — Drag your video files onto the big dashed box, or click *Choose files*.
 MP4, MOV and WebM all work. Between 3 and 10 clips is the sweet spot; 10 is the limit.
@@ -284,7 +284,39 @@ and if you write something while it is hidden the page says so and offers to swi
 on, rather than leaving you wondering where it went. The big **#3** number in the middle has
 the same switch, over in step 3.
 
-**5. Sound** — Drop in a music file (MP3, M4A, WAV or OGG) and it runs the whole way
+**5. Voice** — Have the video read out loud. It starts **off**, and off leaves your video
+exactly as it was; press *Read it out* and the rest of the step appears.
+
+*Which voice* offers five readers, and each one is built to sound like a voice you already
+know from this kind of video — **Jessie** (the bright quick female one on more ranking
+videos than all the others put together), the **Narrator**, a **Deep narrator**, a **Hype**
+voice and a **British** one. None of them are recordings of anybody: your computer says the
+words and the app shapes what comes back, so nothing you write ever leaves this machine.
+Click a voice to hear it say your own hook. The speed, how loud it is, and *how far the
+music gets out of its way* are three sliders underneath.
+
+*The hook* is the line over the opening — the one that stops the scroll. Type your own, or
+pick one of the suggestions to start from. Where a hook is written, the first clip does not
+also get a "number five" on top of it; two lines fighting over the same second is the one
+arrangement that always sounds wrong.
+
+*Through the countdown* has the two switches that do the most work. **Say the number as
+each clip lands** is what makes it sound like a countdown rather than five clips in a row.
+**Read out what you wrote about each clip** speaks your Describe writing — leave it off if
+that writing is already on screen, because hearing it read word for word is what makes a
+video sound automated.
+
+*The line at the end* is the ask for the follow, timed to finish on the last frame.
+
+**Everything it will say** lists every line, in order, with the second it starts on and how
+long it runs. These are the real recordings, not a guess: the preview plays the very files
+that go into your MP4. If a line is running late because the one before it is still
+talking, the list says so and tells you what to shorten.
+
+If your computer has no speech voices at all, the step says so plainly and everything else
+in the app carries on as normal.
+
+**6. Sound** — Drop in a music file (MP3, M4A, WAV or OGG) and it runs the whole way
 through, underneath your clips. A track shorter than the video simply starts again, and it
 fades out at the end. Two sliders set how loud the music is and how loud the clips
 themselves are, so you can have the music leading or sitting right under.
@@ -294,7 +326,7 @@ ding, a pop or a thud. It is the thing that makes a countdown feel edited rather
 joined together. Click one to hear it: that is the real sound, the same file that goes into
 your video.
 
-**6. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
+**7. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
 shows you exactly where the file is and **how big it came out in MB**, and gives you an
 **Open the folder** button, plus a player so you can watch it back before uploading. The
 size is read off the finished file itself, so it is the same number your computer shows
@@ -597,3 +629,18 @@ your clips and captions are saved.
   ask for, checking each comes out the right length, that a black break really is black, that
   a push really zooms, and that the music and stingers really reach the mix. Run it after
   touching `server/render.js`.
+- **The spoken lines are made here, not downloaded** (`server/voice.js` + `server/voice.ps1`,
+  kept in `data/voice`). Windows' own speech engine says the words and ffmpeg colours what
+  comes back — band-limited to a 12 kHz ceiling and hard-compressed, which is most of what
+  makes a clean neural voice read as "a TikTok voice" rather than an audiobook. Each file is
+  named after a hash of its recipe, so changing a voice, a speed or a word cannot leave a
+  stale wav behind, and the page plays that same file in the preview.
+- **The page decides every timing, the engine only renders them** (`src/lib/voice.ts`) —
+  the same bargain as `playback.ts`, so a line cannot land in one place in the preview and
+  somewhere else in the MP4. The music and clips duck around each line from one shared set
+  of numbers held in both `src/lib/voice.ts` and `server/render.js`.
+- `npm run verify:voice` speaks real lines, checks they are not silence, that the same line
+  is never made twice, that each voice and speed gives its own recording, then builds a
+  throwaway video and measures in dB that the line reaches the mix and the music ducks for
+  it and comes back up. A line that cannot be spoken must never lose you the video — that
+  is checked too.
