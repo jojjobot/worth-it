@@ -179,6 +179,11 @@ export function provenLook(input: ProvenInput): ProvenResult {
     // The title looks after itself too: a longer one shrinks rather than pushing the
     // black band over the clip, and the band grows to hold it.
     titleFit: { on: true, maxLines: TITLE_LINES },
+    // The cold open is left exactly as it was found. Whether a video opens on a scrambled
+    // teaser is a decision about THIS video - some clips give themselves away pixelated
+    // and some are all the better for it - and it is not a thing to switch on behind
+    // somebody's back the way a colour or a size can be.
+    intro: before.intro,
     title: {
       fontSize: titleSize,
       color: '#ffffff',

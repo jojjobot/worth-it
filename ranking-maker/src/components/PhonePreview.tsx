@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clipUrl, musicUrl, sfxUrl, voiceUrl } from '../lib/api'
 import { clock } from '../lib/format'
-import { CANVAS_H, CANVAS_W, drawOpener, drawOverlay, openerBeat, SETTLED } from '../lib/overlay'
 import {
-  gapBlur, gapDim, gapScale, locate, motionFor, motionScale, openerSeconds,
+  CANVAS_H, CANVAS_W, drawIntroMoment, drawIntroWriting, drawOpener, drawOverlay,
+  drawPixelated, openerBeat, SETTLED,
+} from '../lib/overlay'
+import {
+  gapBlur, gapDim, gapScale, locate, markLife, motionFor, motionScale,
   settleBlur, settleScale, settleSeconds,
 } from '../lib/playback'
 import { cutTransform, planCover, previewBlurPx } from '../lib/subtitles'
-import { duckAt, duckWindows } from '../lib/voice'
+import { chunkAt, duckAt, duckWindows, sayingChunks } from '../lib/voice'
 import { useProject } from '../state/ProjectContext'
 
 /** What the preview is doing right now. */
-type Phase = 'clip' | 'gap' | 'tail'
+type Phase = 'intro' | 'clip' | 'gap' | 'tail'
 
 /**
  * Plays your clips one after another, in a phone-shaped frame, with everything that goes on
@@ -23,7 +26,7 @@ type Phase = 'clip' | 'gap' | 'tail'
 export function PhonePreview() {
   const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
     rankOf, railEntries, spoken, jumpRequest, unshowable, markUnshowable, convertClip,
-    converting } = useProject()
+    converting, voiceHook } = useProject()
   const videoRef = useRef<HTMLVideoElement>(null)
   // The picture and the patch over any burned-in subtitles move together, so the push and
   // the break's smear are put on the pair of them rather than on the video alone.
@@ -31,8 +34,15 @@ export function PhonePreview() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const musicRef = useRef<HTMLAudioElement>(null)
   /** The opening mark's own layer. Separate from the writing because it is the one thing
-   *  on the overlay that moves while a clip is playing. */
+   *  on the overlay that moves while a clip is playing - and in a cold open it carries the
+   *  hook being written up as well, for exactly the same reason. */
   const markRef = useRef<HTMLCanvasElement>(null)
+  /** The scrambled picture during the cold open. A mosaic is not something CSS can do, so
+   *  the picture is redrawn here rather than filtered - the same squash-and-blow-up the
+   *  render does with ffmpeg. */
+  const introRef = useRef<HTMLCanvasElement>(null)
+  /** Whether the intro was on screen last frame, so its layers are cleared exactly once. */
+  const introShown = useRef(false)
   /** Whether the mark was on screen last frame, so it is cleared once rather than every frame. */
   const markShown = useRef(false)
   const pendingSeek = useRef<number | null>(null)
@@ -66,6 +76,21 @@ export function PhonePreview() {
   const sound = style?.sound
   const gap = style?.gap
   const ending = style?.ending
+  const intro = style?.intro
+
+  // --- the cold open ----------------------------------------------------------------
+  // The spoken hook is what the intro is BUILT round: it decides how long the intro runs
+  // (in ProjectContext) and it is what gets written up on screen here. The words come from
+  // what was typed rather than from the line, because a line spoken by a recording brought
+  // in carries the file's name, not the sentence.
+  const hookLine = spoken.lines.find((line) => line.part === 'hook') ?? null
+  const hookWords = voiceHook.trim() || hookLine?.text || ''
+  const hookChunks = useMemo(
+    () => (hookLine ? sayingChunks(hookWords, hookLine.seconds, intro?.subs.words ?? 3) : []),
+    [hookLine, hookWords, intro?.subs.words],
+  )
+  /** How long the opening mark lives - the intro's business when there is one. */
+  const markSeconds = markLife(style?.opener, timeline.intro, timeline.lengths[0] ?? 0)
 
   useEffect(() => {
     const stage = stageRef.current
@@ -77,13 +102,31 @@ export function PhonePreview() {
     return () => watch.disconnect()
   }, [clips.length])
 
+  // A cold open that has just been switched on (or off) changes what the very start of
+  // the video IS, so the preview goes back to the top rather than sitting in the middle
+  // of an intro that no longer exists.
+  useEffect(() => {
+    const video = videoRef.current
+    video?.pause()
+    musicRef.current?.pause()
+    setPlaying(false)
+    setIndex(0)
+    setTime(0)
+    phase.current = timeline.intro > 0 ? 'intro' : 'clip'
+    lastDrawn.current = ''
+    if (timeline.intro <= 0) clearIntro()
+    if (video && clips[0]) video.currentTime = clips[0].trimStart + 0.001
+    // Only when the intro appears or disappears - not every time its length is nudged.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeline.intro > 0])
+
   // If clips are added, removed or reordered, don't point at a clip that has gone.
   useEffect(() => {
     if (index > clips.length - 1) {
       setIndex(0)
       setTime(0)
       setPlaying(false)
-      phase.current = 'clip'
+      phase.current = timeline.intro > 0 ? 'intro' : 'clip'
     }
   }, [clips.length, index])
 
@@ -127,6 +170,37 @@ export function PhonePreview() {
     drawOpener(ctx, opener, at == null ? SETTLED : openerBeat(opener, at, life))
   }, [style?.opener])
 
+  /**
+   * The cold open, in its three layers - the same three the export sends to ffmpeg.
+   *
+   * The picture is SCRAMBLED rather than blurred, and a mosaic is not something a browser
+   * can do to a video, so it is redrawn here every frame by the same sum the render uses.
+   * The writing over it is only the title; the words of the hook and the mark ride on the
+   * moving layer above it.
+   */
+  const paintIntroPicture = useCallback(() => {
+    const ctx = introRef.current?.getContext('2d')
+    if (!ctx) return
+    const video = videoRef.current
+    if (!intro || intro.background === 'black' || !video?.videoWidth) {
+      ctx.fillStyle = '#000000'
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+      return
+    }
+    drawPixelated(ctx, video, video.videoWidth, video.videoHeight, intro.pixels)
+  }, [intro])
+
+  const redrawIntroWriting = useCallback(() => {
+    const ctx = canvasRef.current?.getContext('2d')
+    if (!ctx || !style) return
+    drawIntroWriting(ctx, { style, title, titleColors })
+  }, [style, title, titleColors])
+
+  /** Take the cold open off the screen: its picture goes, and the video shows through. */
+  const clearIntro = useCallback(() => {
+    introRef.current?.getContext('2d')?.clearRect(0, 0, CANVAS_W, CANVAS_H)
+  }, [])
+
   /** The sound as the mark lands - the real file the engine made, not a stand-in. */
   const playOpenerSound = useCallback(() => {
     const opener = style?.opener
@@ -141,9 +215,14 @@ export function PhonePreview() {
   // it would only ever be visible for its first second and could not be positioned at all.
   useEffect(() => {
     lastDrawn.current = ''
-    redraw(dimNow.current, clips.length ? safeIndex : null)
-    drawMark(openerNow.current ? null : false, 0)
-  }, [redraw, drawMark, safeIndex, clips.length])
+    if (phase.current === 'intro') {
+      redrawIntroWriting()
+      paintIntroPicture()
+    } else {
+      redraw(dimNow.current, clips.length ? safeIndex : null)
+      drawMark(openerNow.current ? null : false, 0)
+    }
+  }, [redraw, drawMark, redrawIntroWriting, paintIntroPicture, safeIndex, clips.length])
 
   /** The little sound on a cut - the real file the engine made, not a stand-in. */
   const playCutSound = useCallback(() => {
@@ -173,6 +252,26 @@ export function PhonePreview() {
     if (withSound && next > 0) playCutSound()
   }, [timeline, playCutSound])
 
+  /**
+   * Into the video proper, out of the cold open. The first clip goes back to its very
+   * first frame - the whole point of the intro is that you see the opening again, this
+   * time in focus and with nothing over it.
+   */
+  const startTheVideo = useCallback((andPlay: boolean) => {
+    const video = videoRef.current
+    const first = clips[0]
+    clearIntro()
+    phase.current = 'clip'
+    pendingSeek.current = null
+    setIndex(0)
+    setTime(timeline.starts[0] ?? 0)
+    lastDrawn.current = ''
+    if (video && first) {
+      video.currentTime = first.trimStart + 0.001
+      if (andPlay) video.play().catch(() => { /* the clock carries on regardless */ })
+    }
+  }, [clips, timeline, clearIntro])
+
   /** Jump to a moment in the finished video. */
   const seek = useCallback(
     (global: number) => {
@@ -180,8 +279,26 @@ export function PhonePreview() {
       const clamped = Math.max(0, Math.min(global, timeline.total - 0.01))
       const where = locate(timeline, clamped)
       setTime(clamped)
-      phase.current = where.inGap ? 'gap' : 'clip'
+      phase.current = where.inIntro ? 'intro' : where.inGap ? 'gap' : 'clip'
       phaseStart.current = performance.now() - where.gapProgress * (timeline.gaps[where.index] || 0) * 1000
+
+      // Scrubbed into the cold open: the clock runs from the top of the intro, and the
+      // picture behind it is the first clip at the same moment - so dragging through the
+      // intro shows the opening going by, scrambled, exactly as it will.
+      if (where.inIntro) {
+        phaseStart.current = performance.now() - clamped * 1000
+        const first = clips[0]
+        if (videoRef.current && first) {
+          videoRef.current.currentTime = intro?.background === 'clip'
+            ? Math.min(first.trimStart + clamped, first.trimEnd - 0.01)
+            : first.trimStart + 0.001
+        }
+        if (safeIndex !== 0) setIndex(0)
+        resyncSaid(clamped)
+        lastDrawn.current = ''
+        return
+      }
+      clearIntro()
 
       const local = clips[where.index].trimStart + where.into
       if (where.index === safeIndex && videoRef.current) {
@@ -194,7 +311,7 @@ export function PhonePreview() {
       if (track && music?.duration) track.currentTime = clamped % music.duration
       resyncSaid(clamped)
     },
-    [clips, timeline, safeIndex, music, resyncSaid],
+    [clips, timeline, safeIndex, music, resyncSaid, intro?.background, clearIntro],
   )
 
   // A new clip is loaded: move to the right moment inside it, and keep playing if we were.
@@ -248,7 +365,23 @@ export function PhonePreview() {
       const last = clips.length - 1
 
       if (clips.length && clip) {
-        if (phase.current === 'clip' && video) {
+        if (phase.current === 'intro') {
+          // The cold open runs on its own clock. With the clip behind it the video is
+          // playing underneath, scrambled; when it runs out of clip it simply holds, and
+          // nothing about the intro's length changes.
+          const elapsed = (now - phaseStart.current) / 1000
+          if (!playing) {
+            phaseStart.current = now - elapsed * 1000
+          } else if (elapsed >= timeline.intro) {
+            startTheVideo(true)
+          } else {
+            setTime(elapsed)
+            if (video && intro?.background === 'clip' && clip
+                && video.currentTime >= clip.trimEnd - 0.02) {
+              video.pause()
+            }
+          }
+        } else if (phase.current === 'clip' && video) {
           if (video.currentTime >= clip.trimEnd - 0.02) {
             video.pause()
             if (safeIndex < last) {
@@ -325,7 +458,10 @@ export function PhonePreview() {
       // amount, for the same length.
       const under = duckAt(duckWindows(spoken.lines), time, style?.voice?.on ? style.voice.duck : 0)
       if (videoRef.current) {
-        videoRef.current.volume = muted ? 0 : Math.min(1, (sound?.clipVolume ?? 1) * under)
+        // Nothing of the clip is heard under the cold open - the render lays silence
+        // there, so the preview must be silent too or the two would not match.
+        const hush = phase.current === 'intro' ? 0 : 1
+        videoRef.current.volume = muted ? 0 : Math.min(1, (sound?.clipVolume ?? 1) * under * hush)
       }
       if (musicRef.current) {
         musicRef.current.volume = muted ? 0 : Math.min(1, (sound?.musicVolume ?? 0) * under)
@@ -333,6 +469,7 @@ export function PhonePreview() {
 
       // --- what the picture and the writing should look like at this instant ---------
       const where = clips.length ? locate(timeline, time) : null
+      const inIntro = phase.current === 'intro' && !!where?.inIntro
       const shown = where ? (phase.current === 'tail' && ending?.mode === 'loop' ? 0 : where.index) : null
 
       const dim = where && where.inGap && phase.current === 'gap' && gap
@@ -341,21 +478,42 @@ export function PhonePreview() {
       dimNow.current = dim
 
       // The opening mark belongs to the START OF THE VIDEO, not to a clip, so it is read
-      // off the clock rather than off which clip is on screen.
-      const opener = style?.opener
-      const markLife = openerSeconds(opener, timeline.lengths[0] ?? 0)
-      const showOpener = clips.length > 0 && time < markLife
-      openerNow.current = showOpener
+      // off the clock rather than off which clip is on screen. With a cold open in front,
+      // the start of the video IS the cold open, and the mark lives there.
+      const showOpener = clips.length > 0 && time < markSeconds
 
-      // Redrawn every frame while it is up, which is what lets it spring in at all. It sits
-      // alone on its layer, so that costs one ring rather than a screen full of writing.
-      // Paused, it is drawn settled: you cannot place a mark you are only seeing mid-flight.
-      if (showOpener) drawMark(playing ? time : null, markLife)
-      else if (markShown.current) drawMark(false, markLife)
-      markShown.current = showOpener
+      if (inIntro) {
+        // The whole cold open, redrawn: the scrambled picture, and over it the words of
+        // the hook as they are said with the mark springing in beside them.
+        paintIntroPicture()
+        const ctx = markRef.current?.getContext('2d')
+        const said = hookLine ? time - hookLine.at : -1
+        const chunk = hookLine ? chunkAt(hookChunks, said) : null
+        if (ctx && style) {
+          drawIntroMoment(ctx, {
+            style,
+            words: chunk?.text ?? '',
+            at: playing ? time : null,
+            markLife: markSeconds,
+          })
+        }
+        openerNow.current = showOpener
+        markShown.current = showOpener
+      } else {
+        if (introShown.current) clearIntro()
+        openerNow.current = showOpener
+        // Redrawn every frame while it is up, which is what lets it spring in at all. It
+        // sits alone on its layer, so that costs one ring rather than a screen full of
+        // writing. Paused, it is drawn settled: you cannot place a mark you are only
+        // seeing mid-flight.
+        if (showOpener) drawMark(playing ? time : null, markSeconds)
+        else if (markShown.current) drawMark(false, markSeconds)
+        markShown.current = showOpener
+      }
+      introShown.current = inIntro
 
       const stage = stageRef.current
-      if (video && stage && where && clip) {
+      if (video && stage && where && clip && !inIntro) {
         const mode = motionFor(clips[where.index], where.index, style?.motion)
         const progress = timeline.lengths[where.index]
           ? where.into / timeline.lengths[where.index]
@@ -388,18 +546,21 @@ export function PhonePreview() {
 
       // Redrawing 1080x1920 of text every frame would be wasteful, so it only happens
       // when the clip on screen changes or the break has visibly moved on.
-      const key = `${shown}|${Math.round(dim * 50)}`
+      const key = inIntro ? 'intro' : `${shown}|${Math.round(dim * 50)}`
       if (key !== lastDrawn.current) {
         lastDrawn.current = key
-        redraw(dim, shown)
+        if (inIntro) redrawIntroWriting()
+        else redraw(dim, shown)
       }
 
       rafRef.current = requestAnimationFrame(frame)
     }
     rafRef.current = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(rafRef.current)
-  }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, drawMark, style?.motion,
-    style?.opener, style?.voice, gap, ending, spoken, muted, sound])
+  }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, drawMark, style,
+    style?.motion, style?.opener, style?.voice, gap, ending, intro, spoken, muted, sound,
+    startTheVideo, paintIntroPicture, redrawIntroWriting, clearIntro, hookLine, hookChunks,
+    markSeconds])
 
   function togglePlay() {
     const video = videoRef.current
@@ -416,11 +577,23 @@ export function PhonePreview() {
       // The mark lands as the video starts, so its sound goes with the press of play. Worked
       // out from where playback is ABOUT to begin, which after a rewind is not where it is.
       const from = time >= timeline.total - 0.05 ? 0 : time
-      if (from < openerSeconds(style?.opener, timeline.lengths[0] ?? 0)) playOpenerSound()
+      if (from < markSeconds) playOpenerSound()
       const track = musicRef.current
       if (track) {
         if (music?.duration) track.currentTime = time % music.duration
         track.play().catch(() => { /* music is a bonus, never a blocker */ })
+      }
+      // The cold open runs on its own clock. The picture under it only rolls when it is
+      // the clip that is behind it; a held frame or a black screen just sits there.
+      if (phase.current === 'intro') {
+        phaseStart.current = performance.now() - from * 1000
+        if (intro?.background === 'clip') {
+          video.play().catch(() => { /* the intro runs on the clock either way */ })
+        } else {
+          video.pause()
+        }
+        setPlaying(true)
+        return
       }
       // In a break the picture is meant to be still, so only the clock runs on.
       if (phase.current === 'gap' || (phase.current === 'tail' && ending?.mode !== 'loop')) {
@@ -469,7 +642,10 @@ export function PhonePreview() {
             Your video appears here once you add clips.
           </div>
         )}
-        {/* Under the writing, over the picture - the order the export composites them in. */}
+        {/* Under the writing, over the picture - the order the export composites them in.
+            The scrambled picture goes under both, because in the cold open it IS the
+            picture. */}
+        <canvas ref={introRef} width={CANVAS_W} height={CANVAS_H} />
         <canvas ref={markRef} width={CANVAS_W} height={CANVAS_H} />
         <canvas ref={canvasRef} width={CANVAS_W} height={CANVAS_H} />
 
@@ -528,7 +704,11 @@ export function PhonePreview() {
           {muted ? 'Sound is off' : 'Sound is on'}
         </button>
         <span className="hint" style={{ margin: 0 }}>
-          {clips.length ? `Clip ${safeIndex + 1} of ${clips.length}` : 'No clips yet'}
+          {!clips.length
+            ? 'No clips yet'
+            : time < timeline.intro
+              ? 'The intro'
+              : `Clip ${safeIndex + 1} of ${clips.length}`}
         </span>
       </div>
     </div>

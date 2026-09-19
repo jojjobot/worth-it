@@ -5,7 +5,7 @@
 // works out its own timings, so a line cannot land in one place on screen and somewhere
 // else in the MP4 - the way the overlay pictures are drawn once and used twice.
 import type { Clip, OwnVoice, Style, VoicePreset } from './types'
-import type { Timeline } from './playback'
+import { hookAt, type Timeline } from './playback'
 
 /** One thing the voice says, and the moment it starts. */
 export type VoiceLine = {
@@ -96,12 +96,23 @@ export function buildVoicePlan(opts: {
   const hook = said(opts.hook)
   const outro = said(opts.outro)
 
+  // With a cold open in front, the hook is spoken THERE - a beat in, so it does not start
+  // on the same frame as the picture - and the first clip gets its own number back, because
+  // the two are no longer fighting over the same second.
+  const over = timeline.intro > 0
   if (hook) {
-    lines.push({ key: `hook|${hook}|${voice.preset}|${speed}`, text: hook, at: 0, part: 'hook', index: 0, ...common })
+    lines.push({
+      key: `hook|${hook}|${voice.preset}|${speed}`,
+      text: hook,
+      at: hookAt(timeline.intro),
+      part: 'hook',
+      index: 0,
+      ...common,
+    })
   }
 
   clips.forEach((clip, i) => {
-    if (i === 0 && hook) return
+    if (i === 0 && hook && !over) return
     const text = clipLine(clip.caption ?? '', rankOf(i), voice)
     if (!text) return
     lines.push({
@@ -168,7 +179,7 @@ export function buildOwnPlan(opts: {
     add({
       key: `own|hook|${own.hook.sound}`,
       text: own.hook.name,
-      at: 0,
+      at: hookAt(timeline.intro),
       part: 'hook',
       index: 0,
       sound: own.hook.sound,
@@ -179,8 +190,9 @@ export function buildOwnPlan(opts: {
   clips.forEach((clip, index) => {
     const line = own.clips[clip.id]
     // The hook owns the first clip here for the same reason it does when the app speaks:
-    // two voices over the same second is the one arrangement that always sounds like a fault.
-    if (!line || (own.hook && index === 0)) return
+    // two voices over the same second is the one arrangement that always sounds like a
+    // fault. With a cold open the hook has a place of its own, so the clip gets its line back.
+    if (!line || (own.hook && index === 0 && timeline.intro <= 0)) return
     add({
       key: `own|clip|${clip.id}|${line.sound}`,
       text: line.name,
@@ -272,6 +284,55 @@ export function duckWindows(lines: SpokenLine[]): DuckWindow[] {
 export function duckAt(windows: DuckWindow[], time: number, duck: number): number {
   const inside = windows.some((w) => time >= w.from && time <= w.to)
   return inside ? 1 - clamp(duck, 0, 1) : 1
+}
+
+// --- the spoken line, written up ----------------------------------------------------------
+//
+// The intro puts the hook on screen as it is said. Nothing measures a speech engine word by
+// word, and nothing here pretends to: the line is cut into lumps and each lump is given the
+// share of the line its LETTERS are worth, plus a fixed bit per word for the breath between
+// them. Over a line of a few seconds that lands close enough to read as being in time, and
+// it costs nothing - no second pass, no alignment engine, no extra file.
+
+/** One lump of a spoken line, on screen for about as long as it is being said. */
+export type SaidChunk = { text: string; from: number; to: number }
+
+/** A word is worth its letters plus this much, for the space around it. */
+const WORD_WEIGHT = 1.6
+
+/**
+ * The line, cut into lumps of `wordsAtATime`, each with the moment it appears and the
+ * moment it goes - measured from the START OF THE LINE, not of the video.
+ */
+export function sayingChunks(text: string, seconds: number, wordsAtATime: number): SaidChunk[] {
+  const words = said(text).split(' ').filter(Boolean)
+  if (!words.length || !(seconds > 0)) return []
+  const per = Math.max(1, Math.round(wordsAtATime) || 1)
+
+  const groups: string[][] = []
+  for (let i = 0; i < words.length; i += per) groups.push(words.slice(i, i + per))
+
+  const weigh = (group: string[]) =>
+    group.reduce((sum, word) => sum + word.length + WORD_WEIGHT, 0)
+  const total = groups.reduce((sum, group) => sum + weigh(group), 0) || 1
+
+  const chunks: SaidChunk[] = []
+  let at = 0
+  for (const group of groups) {
+    const length = (weigh(group) / total) * seconds
+    chunks.push({ text: group.join(' '), from: at, to: at + length })
+    at += length
+  }
+  // Rounding must never leave the last lump ending early - it is the one the eye is on
+  // when the picture cuts.
+  if (chunks.length) chunks[chunks.length - 1].to = seconds
+  return chunks
+}
+
+/** Which lump is on screen at `at` seconds into the line, if any. */
+export function chunkAt(chunks: SaidChunk[], at: number): SaidChunk | null {
+  for (const chunk of chunks) if (at >= chunk.from && at < chunk.to) return chunk
+  return null
 }
 
 // --- lines that are known to work ---------------------------------------------------------

@@ -104,6 +104,32 @@ function readOpenerSound(opener) {
   }
 }
 
+const MAX_INTRO = 12
+
+/**
+ * The cold open, as the page asked for it. Everything is clamped here rather than trusted,
+ * the way every other setting that reaches ffmpeg is.
+ *
+ * The mosaic sum is the one in src/lib/overlay.ts (`mosaicSize`) written out again - the
+ * preview scrambles the picture with a canvas and this scrambles it with ffmpeg, so the
+ * two have to agree about what the slider means. Change one and you must change the other.
+ */
+function readIntro(intro) {
+  const seconds = Math.max(0, Math.min(MAX_INTRO, Number(intro?.seconds) || 0))
+  if (!intro || seconds <= 0) return { seconds: 0 }
+  const block = Math.max(4, Math.min(240, Math.round(Number(intro.pixels) || 0)))
+  return {
+    seconds,
+    background: ['clip', 'freeze', 'black'].includes(intro.background) ? intro.background : 'clip',
+    small: {
+      w: Math.max(2, Math.round(WIDTH / block)),
+      h: Math.max(2, Math.round(HEIGHT / block)),
+    },
+    sound: isOpenerSfxName(intro.sound) ? intro.sound : 'none',
+    soundVolume: Math.max(0, Math.min(1.5, Number(intro.soundVolume) ?? 0.6)),
+  }
+}
+
 function readEnding(ending) {
   const mode = ['hold', 'loop'].includes(ending?.mode) ? ending.mode : 'off'
   const seconds = mode === 'off' ? 0 : clamp(ending?.seconds, 0.1, MAX_ENDING)
@@ -290,6 +316,7 @@ export function validate(clips, music) {
 function buildCommand(plan, outFile) {
   const {
     clips, overlayFiles, openerFile, openerPattern, openerSeconds, openerSound, openerSfxFile,
+    intro, introWritingFile, introPattern, introSfxFile,
     gap, ending, sound, musicFile, sfxFile, voice, spokenLines,
   } = plan
   const args = ['-hide_banner', '-loglevel', 'error', '-y']
@@ -314,6 +341,38 @@ function buildCommand(plan, outFile) {
     if (openerPattern) args.push('-framerate', String(FPS), '-i', openerPattern)
     else args.push('-i', openerFile)
     openerInput = nextInput++
+  }
+
+  // The cold open's inputs: what is behind it, the title that sits over it, the run of
+  // pictures carrying the words and the mark, and the silence it plays under. Nothing of
+  // the clip is heard here - the voice has the whole intro to itself.
+  const head = intro.seconds > 0 ? intro.seconds : 0
+  let introSource = null
+  let introWriting = null
+  let introFrames = null
+  let introSilence = null
+  if (head > 0) {
+    if (intro.background === 'black') {
+      args.push('-f', 'lavfi', '-t', head.toFixed(3),
+        '-i', `color=c=black:s=${WIDTH}x${HEIGHT}:r=${FPS}`)
+    } else {
+      args.push('-i', path.join(MEDIA_DIR, path.basename(clips[0].file)))
+    }
+    introSource = nextInput++
+
+    args.push('-i', introWritingFile)
+    introWriting = nextInput++
+
+    if (introPattern) {
+      // Same rule as the mark: a run of pictures must be told its frame rate BEFORE the
+      // -i, or ffmpeg reads them at 25 a second and the words fall behind the voice.
+      args.push('-framerate', String(FPS), '-i', introPattern)
+      introFrames = nextInput++
+    }
+
+    args.push('-f', 'lavfi', '-t', head.toFixed(3),
+      '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000')
+    introSilence = nextInput++
   }
 
   // The length of every clip once its break and any ending have been padded on, because
@@ -367,6 +426,13 @@ function buildCommand(plan, outFile) {
     openerSfxInput = nextInput++
   }
 
+  // The same sound when the mark is living in the cold open instead.
+  let introSfxInput = null
+  if (introSfxFile && head > 0) {
+    args.push('-i', introSfxFile)
+    introSfxInput = nextInput++
+  }
+
   // The opening of the first clip again, so the replay has nothing visible to give it away.
   let loopInput = null
   let loopSilence = null
@@ -380,6 +446,86 @@ function buildCommand(plan, outFile) {
 
   const steps = []
   const joinInputs = []
+
+  // --- the cold open ----------------------------------------------------------------
+  // One segment in front of everything, built from the same first clip, scrambled. Then
+  // the video starts from its own first frame, so the opening is seen twice: once
+  // pixelated with the voice over it, once for real.
+  if (head > 0) {
+    const first = clips[0]
+    const picture = []
+    if (intro.background === 'black') {
+      picture.push(`fps=${FPS}`, `scale=${WIDTH}:${HEIGHT}`, 'setsar=1')
+    } else {
+      const from = Number(first.trimStart)
+      const clipLength = Number(first.trimEnd) - from
+      if (intro.background === 'freeze') {
+        // One frame, then held. A cold open on a frozen picture gives away nothing at all
+        // about the clip, which is sometimes exactly what is wanted.
+        picture.push(
+          `trim=start=${from.toFixed(3)}:duration=${(1 / FPS).toFixed(3)}`,
+          'setpts=PTS-STARTPTS',
+          `fps=${FPS}`,
+          `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase`,
+          `crop=${WIDTH}:${HEIGHT}`,
+          'setsar=1',
+          `tpad=stop_mode=clone:stop_duration=${head.toFixed(3)}`,
+        )
+      } else {
+        const shown = Math.min(head, clipLength)
+        picture.push(
+          `trim=start=${from.toFixed(3)}:end=${(from + shown).toFixed(3)}`,
+          'setpts=PTS-STARTPTS',
+          `fps=${FPS}`,
+          `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase`,
+          `crop=${WIDTH}:${HEIGHT}`,
+          'setsar=1',
+        )
+        // A clip shorter than the intro simply holds on its last frame rather than
+        // running out and leaving the voice talking over nothing.
+        if (shown < head - 0.01) {
+          picture.push(`tpad=stop_mode=clone:stop_duration=${(head - shown).toFixed(3)}`)
+        }
+      }
+    }
+
+    // The scramble: squashed down to a few blocks and blown straight back up with the
+    // smoothing off, which is all a mosaic is. src/lib/overlay.ts does the identical sum
+    // on a canvas for the preview.
+    //
+    // The way DOWN averages (`area`) and only the way back up is `neighbor`. Squashing with
+    // neighbor as well samples one pixel per block instead of averaging what is in it, which
+    // leaves fine detail - a crowd, a caption, a checkerboard - as legible as it started, and
+    // is not what a browser canvas does either. Averaging is what makes a block a block.
+    picture.push(
+      `scale=${intro.small.w}:${intro.small.h}:flags=area`,
+      `scale=${WIDTH}:${HEIGHT}:flags=neighbor`,
+      'setsar=1',
+      `trim=0:${head.toFixed(3)}`,
+      'setpts=PTS-STARTPTS',
+      'format=yuv420p',
+    )
+    steps.push(`[${introSource}:v]${picture.join(',')}[introBase]`)
+
+    // The title over it, then the words and the mark on top of that - the same order the
+    // page draws them in.
+    steps.push(
+      `[introBase][${introWriting}:v]overlay=0:0:eof_action=repeat,format=yuv420p[introTitled]`,
+    )
+    if (introFrames != null) {
+      steps.push(
+        `[introTitled][${introFrames}:v]overlay=0:0:eof_action=pass,format=yuv420p[vIntro]`,
+      )
+    } else {
+      steps.push('[introTitled]null[vIntro]')
+    }
+
+    steps.push(
+      `[${introSilence}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,` +
+      `apad,atrim=0:${head.toFixed(3)},asetpts=PTS-STARTPTS[aIntro]`,
+    )
+    joinInputs.push('[vIntro][aIntro]')
+  }
 
   clips.forEach((clip, i) => {
     const start = Number(clip.trimStart).toFixed(3)
@@ -534,14 +680,14 @@ function buildCommand(plan, outFile) {
     joinInputs.push('[vLoop][aLoop]')
   }
 
-  const segments = clips.length + (loopBack > 0 ? 1 : 0)
+  const segments = clips.length + (loopBack > 0 ? 1 : 0) + (head > 0 ? 1 : 0)
   steps.push(`${joinInputs.join('')}concat=n=${segments}:v=1:a=1[vout][aclips]`)
 
   // --- the mix ----------------------------------------------------------------
   // Everything is laid over the clip sound rather than replacing it, and amix is told
   // not to normalise, or adding a quiet stinger would duck the whole video under it.
   const totalSeconds =
-    segmentLength.reduce((sum, len) => sum + len, 0) + loopBack
+    head + segmentLength.reduce((sum, len) => sum + len, 0) + loopBack
 
   // Everything the voice has to be heard over gets pulled down around each line. Doing it
   // by a written-out gain curve rather than a sidechain is what lets the preview duck in
@@ -574,7 +720,7 @@ function buildCommand(plan, outFile) {
   // before it - that is the beat a viewer actually reads as the cut.
   sfxInputs.forEach((input, n) => {
     const clipIndex = n + 1
-    let at = 0
+    let at = head
     for (let i = 0; i < clipIndex; i++) at += segmentLength[i]
     steps.push(
       `[${input}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,` +
@@ -595,6 +741,15 @@ function buildCommand(plan, outFile) {
     )
     mixInputs.push(`[say${n}]`)
   })
+
+  // The mark lands at the very start of the intro, which is the very start of the video.
+  if (introSfxInput != null) {
+    steps.push(
+      `[${introSfxInput}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,` +
+      `volume=${intro.soundVolume.toFixed(3)}[aintrosfx]`,
+    )
+    mixInputs.push('[aintrosfx]')
+  }
 
   // The mark lands at the very start of the video, so this one needs no delay at all.
   if (openerSfxInput != null) {
@@ -650,6 +805,7 @@ export function startRender(request, onProgress) {
   if (!ffmpegPath) throw new Error('NO_FFMPEG')
 
   const gap = readGap(style?.gap)
+  const intro = readIntro(request.intro)
   const ending = readEnding(style?.ending)
   const sound = readSound(style?.sound)
   const voice = readVoice(request.voice)
@@ -694,6 +850,27 @@ export function startRender(request, onProgress) {
     openerFile = savePng(opener.image, path.join(workDir, 'opener.png'))
   }
 
+  // The cold open's two layers, drawn by the page exactly as the overlays were: one still
+  // picture for the title, and a run of them for the words being said and the mark
+  // arriving. A run is optional - an intro with no hook written and no mark has nothing
+  // on it that moves.
+  let introWritingFile = null
+  let introPattern = null
+  if (intro.seconds > 0 && request.intro?.writing) {
+    introWritingFile = savePng(request.intro.writing, path.join(workDir, 'intro-writing.png'))
+    const moving = Array.isArray(request.intro.frames) ? request.intro.frames : []
+    if (moving.length) {
+      const wanted = Math.max(1, Math.round(intro.seconds * FPS))
+      moving.slice(0, wanted).forEach((frame, n) => {
+        savePng(frame, path.join(workDir, `intro-${String(n).padStart(4, '0')}.png`))
+      })
+      introPattern = path.join(workDir, 'intro-%04d.png')
+    }
+  } else {
+    // Nothing drawn for it means there is no intro to make, whatever was asked for.
+    intro.seconds = 0
+  }
+
   const outFile = path.join(OUTPUT_DIR, `${slug(title)}-${stamp()}.mp4`)
   const musicFile = music?.file ? path.join(MUSIC_DIR, path.basename(String(music.file))) : null
 
@@ -707,6 +884,9 @@ export function startRender(request, onProgress) {
     const openerSfxFile = openerSeconds > 0 && openerSound.sound !== 'none'
       ? await ensureSfx(openerSound.sound)
       : null
+    const introSfxFile = intro.seconds > 0 && intro.sound !== 'none'
+      ? await ensureSfx(intro.sound)
+      : null
 
     // The spoken lines. Almost always already on disk - the page had to make them to play
     // the preview - so this normally costs nothing. A line that will not speak is dropped
@@ -718,6 +898,7 @@ export function startRender(request, onProgress) {
       {
         clips, overlayFiles, openerFile, openerPattern, openerSeconds,
         openerSound, openerSfxFile,
+        intro, introWritingFile, introPattern, introSfxFile,
         gap, ending, sound, musicFile, sfxFile, motion: style?.motion,
         voice, spokenLines,
       },

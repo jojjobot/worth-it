@@ -6,6 +6,7 @@ import { TitleBoxControls } from './TitleBoxControls'
 import { RailControls } from './RailControls'
 import { TemplatePanel } from './TemplatePanel'
 import { OpenerControls } from './OpenerControls'
+import { IntroControls } from './IntroControls'
 import { ProvenLook } from './ProvenLook'
 
 /**
@@ -350,6 +351,11 @@ export function TitleEditor() {
       <RailControls
         value={style.rail}
         onChange={(patch) => updateStyle((s) => ({ ...s, rail: { ...s.rail, ...patch } }))}
+      />
+
+      <IntroControls
+        value={style.intro}
+        onChange={(patch) => updateStyle((s) => ({ ...s, intro: { ...s.intro, ...patch } }))}
       />
 
       <OpenerControls

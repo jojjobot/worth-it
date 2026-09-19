@@ -2,12 +2,12 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react'
 import { api } from '../lib/api'
-import { buildTimeline, MIN_CLIP, type Timeline } from '../lib/playback'
+import { buildTimeline, introSeconds, MIN_CLIP, type Timeline } from '../lib/playback'
 import { EMPTY_OWN_VOICE } from '../lib/types'
 import type {
   CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, OpenerStyle,
-  OwnVoice, PanelStyle, Project, ProjectCard, RailStyle, SoundStyle, Style, Template,
-  TitleFitStyle, VoiceSource, VoiceStyle,
+  IntroStyle, OwnVoice, PanelStyle, Project, ProjectCard, RailStyle, SoundStyle, Style,
+  Template, TitleFitStyle, VoiceSource, VoiceStyle,
 } from '../lib/types'
 import { useSpokenLines, type SpokenState } from './useSpokenLines'
 
@@ -29,6 +29,13 @@ const RAIL: RailStyle = {
   y: 0.5, spacing: 1.45, keepRevealed: true,
 }
 const TITLE_FIT: TitleFitStyle = { on: true, maxLines: 2 }
+const INTRO: IntroStyle = {
+  on: false, background: 'clip', pixels: 46, length: 'voice', seconds: 3,
+  subs: {
+    show: true, words: 3, fontSize: 64, color: '#ffffff', highlightColor: '#ffd400',
+    outlineColor: '#000000', outlineWidth: 10, y: 0.62, allCaps: true,
+  },
+}
 const SUBTITLE: CaptionStyle = {
   fontSize: 52, color: '#ffffff', highlightColor: '#ffd400',
   outlineColor: '#000000', outlineWidth: 8, y: 0.235, allCaps: false, show: false,
@@ -58,6 +65,9 @@ const whole = (s: Style): Style => ({
   ...s,
   caption: { ...s.caption, show: s.caption?.show ?? true },
   titleFit: { ...TITLE_FIT, ...(s.titleFit ?? {}) },
+  // The subtitles are a section inside a section, so they are filled in on their own -
+  // an intro saved before they existed would otherwise come back with no writing at all.
+  intro: { ...INTRO, ...(s.intro ?? {}), subs: { ...INTRO.subs, ...(s.intro?.subs ?? {}) } },
   titleBox: { ...TITLE_BOX, ...(s.titleBox ?? {}) },
   rail: { ...RAIL, ...(s.rail ?? {}) },
   subtitle: { ...SUBTITLE, ...(s.subtitle ?? {}) },
@@ -718,9 +728,16 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     [clips, rankOf],
   )
 
+  // How long the spoken hook really runs. The cold open is as long as that line takes, and
+  // a line's length is only knowable once the engine has actually said it - so it is kept
+  // here and fed back into the timeline the next time round. It settles in one go: the
+  // length does not depend on where the line sits, only on the words and the voice.
+  const [hookSeconds, setHookSeconds] = useState(0)
+  const intro = introSeconds(style?.intro, hookSeconds)
+
   const timeline = useMemo(
-    () => buildTimeline(clips, style?.gap, style?.ending),
-    [clips, style?.gap, style?.ending],
+    () => buildTimeline(clips, style?.gap, style?.ending, intro),
+    [clips, style?.gap, style?.ending, intro],
   )
 
   // The written lines, actually spoken. Everything that needs to know how LONG a line runs
@@ -729,6 +746,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     clips, timeline, style, hook: voiceHook, outro: voiceOutro, rankOf,
     source: voiceSource, own: voiceOwn,
   })
+
+  const saidHook = spoken.lines.find((line) => line.part === 'hook')?.seconds ?? 0
+  useEffect(() => {
+    setHookSeconds((was) => (Math.abs(was - saidHook) > 0.02 ? saidHook : was))
+  }, [saidHook])
 
   const value: Ctx = {
     ready, health, problem, setProblem,

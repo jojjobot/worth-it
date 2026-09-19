@@ -3,7 +3,9 @@
 //
 // The preview and the export BOTH work this out from here, so a break can never land in
 // one place on screen and somewhere else in the MP4.
-import type { Clip, EndingStyle, GapStyle, MotionMode, MotionStyle, OpenerStyle } from './types'
+import type {
+  Clip, EndingStyle, GapStyle, IntroStyle, MotionMode, MotionStyle, OpenerStyle,
+} from './types'
 
 export const MIN_CLIP = 0.5
 /** However keen you are, a mark held longer than this stops being a hint and starts nagging. */
@@ -16,7 +18,9 @@ export const MAX_OPENER = 3
 export const FPS = 30
 
 export type Timeline = {
-  /** Where each clip's picture starts in the finished video. */
+  /** The pixelated cold open in front of everything. 0 when there is not one. */
+  intro: number
+  /** Where each clip's picture starts in the finished video - the intro included. */
   starts: number[]
   /** How long each clip's picture lasts. */
   lengths: number[]
@@ -47,6 +51,48 @@ export function openerSeconds(
   return Math.max(0, Math.min(Number(opener.seconds) || 0, MAX_OPENER, firstClipLength))
 }
 
+/**
+ * The same thing for a video with a cold open: the mark belongs to the INTRO, so it is the
+ * intro it cannot outlast. Marking the picture twice - once scrambled, once for real -
+ * would only point out that the opening was shown twice.
+ */
+export function markLife(
+  opener: OpenerStyle | undefined,
+  introLength: number,
+  firstClipLength: number,
+): number {
+  return openerSeconds(opener, introLength > 0 ? introLength : firstClipLength)
+}
+
+/** A cold open longer than this stops being a hook and starts being the video. */
+export const MAX_INTRO = 12
+/** The quiet moment before the voice starts, and the beat left after it finishes. */
+export const INTRO_LEAD = 0.25
+export const INTRO_TAIL = 0.45
+
+/**
+ * How long the intro runs.
+ *
+ * On 'voice' it is the spoken hook plus a beat either side, so the video starts the moment
+ * the line lands rather than after a hanging pause. That length is only knowable once the
+ * engine has actually said the line, so until it has, the set length stands in - which is
+ * also what happens when there is no hook written at all.
+ */
+export function introSeconds(
+  intro: IntroStyle | undefined,
+  hookSeconds: number,
+): number {
+  if (!intro?.on) return 0
+  const set = Math.max(0.5, Math.min(MAX_INTRO, Number(intro.seconds) || 0))
+  if (intro.length === 'set' || !(hookSeconds > 0)) return set
+  return Math.max(1, Math.min(MAX_INTRO, INTRO_LEAD + hookSeconds + INTRO_TAIL))
+}
+
+/** When the hook is spoken: a beat into the intro, or the very top of a video without one. */
+export function hookAt(introLength: number): number {
+  return introLength > 0 ? INTRO_LEAD : 0
+}
+
 export function endingLength(ending: EndingStyle | undefined): number {
   if (!ending || ending.mode === 'off') return 0
   return Math.max(0, Math.min(3, Number(ending.seconds) || 0))
@@ -56,22 +102,27 @@ export function buildTimeline(
   clips: Clip[],
   gap?: GapStyle,
   ending?: EndingStyle,
+  intro = 0,
 ): Timeline {
   const lengths = clips.map((c) => Math.max(MIN_CLIP, c.trimEnd - c.trimStart))
   const perGap = gapLength(gap)
   const gaps = clips.map((_, i) => (i < clips.length - 1 ? perGap : 0))
   const tail = clips.length ? endingLength(ending) : 0
+  // No clips, no video to put an intro in front of.
+  const head = clips.length ? Math.max(0, intro) : 0
 
   const starts: number[] = []
-  let acc = 0
+  let acc = head
   for (let i = 0; i < lengths.length; i++) {
     starts.push(acc)
     acc += lengths[i] + gaps[i]
   }
-  return { starts, lengths, gaps, ending: tail, total: acc + tail }
+  return { intro: head, starts, lengths, gaps, ending: tail, total: acc + tail }
 }
 
 export type Where = {
+  /** True while we are still in the cold open, before the video proper has started. */
+  inIntro: boolean
   /** Which clip we are on, or sitting just after. */
   index: number
   /** Seconds into that clip's own picture (clamped to its end while in a break). */
@@ -88,17 +139,23 @@ export type Where = {
 export function locate(timeline: Timeline, time: number): Where {
   const { starts, lengths, gaps, total } = timeline
   if (!lengths.length) {
-    return { index: 0, into: 0, inGap: false, gapProgress: 0, inEnding: false }
+    return { inIntro: false, index: 0, into: 0, inGap: false, gapProgress: 0, inEnding: false }
   }
   const t = Math.max(0, Math.min(time, total))
+
+  // The cold open belongs to no clip - it sits in front of the first one.
+  if (t < timeline.intro) {
+    return { inIntro: true, index: 0, into: 0, inGap: false, gapProgress: 0, inEnding: false }
+  }
 
   for (let i = 0; i < lengths.length; i++) {
     const clipEnd = starts[i] + lengths[i]
     if (t < clipEnd) {
-      return { index: i, into: t - starts[i], inGap: false, gapProgress: 0, inEnding: false }
+      return { inIntro: false, index: i, into: t - starts[i], inGap: false, gapProgress: 0, inEnding: false }
     }
     if (gaps[i] > 0 && t < clipEnd + gaps[i]) {
       return {
+        inIntro: false,
         index: i,
         into: lengths[i],
         inGap: true,
@@ -110,6 +167,7 @@ export function locate(timeline: Timeline, time: number): Where {
 
   const last = lengths.length - 1
   return {
+    inIntro: false,
     index: last,
     into: lengths[last],
     inGap: timeline.ending > 0,

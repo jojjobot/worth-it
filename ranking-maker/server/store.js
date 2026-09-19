@@ -25,6 +25,28 @@ export const DEFAULT_STYLE = {
     on: true,
     maxLines: 2,       // how many lines it may wrap onto before it starts shrinking
   },
+  // The cold open in front of the video: the picture scrambled, the title sharp on top of
+  // it, and the voice reading the hook. Then the video starts for real from frame one - so
+  // with the clip behind it, the opening is seen twice. Off unless it is asked for.
+  intro: {
+    on: false,
+    background: 'clip',   // 'clip' plays the opening, 'freeze' holds frame one, 'black' shows nothing
+    pixels: 46,           // how big one block of the mosaic is on the 1080-wide frame
+    length: 'voice',      // 'voice' runs as long as the hook takes; 'set' uses the seconds below
+    seconds: 3,
+    // The hook, written up on screen as it is spoken.
+    subs: {
+      show: true,
+      words: 3,           // how many words appear at a time
+      fontSize: 64,
+      color: '#ffffff',
+      highlightColor: '#ffd400',
+      outlineColor: '#000000',
+      outlineWidth: 10,
+      y: 0.62,
+      allCaps: true,
+    },
+  },
   // The black block behind the title.
   titleBox: {
     show: true,

@@ -92,6 +92,39 @@ export type RailStyle = {
 }
 
 /**
+ * What is behind the intro: the first seconds of the video playing, the very first frame
+ * held still, or nothing at all.
+ */
+export type IntroBackground = 'clip' | 'freeze' | 'black'
+
+/** The auto subtitles under the intro - the spoken hook, written up as it is said. */
+export type IntroSubsStyle = CaptionStyle & {
+  /** How many words appear at a time. 1 is the karaoke look; 3 reads more like a sentence. */
+  words: number
+}
+
+/**
+ * The cold open: a few seconds in front of the video where the picture is PIXELATED out,
+ * the title is the only thing readable, and the voice says the hook over it. Then the
+ * video starts properly from its first frame - so with the clip behind it you see the
+ * opening of clip one twice, once scrambled with the voice over it and once for real.
+ *
+ * The opening ring or arrow belongs to the intro when there is one: it is the same job -
+ * stop the thumb - and doing it twice would only give the trick away.
+ */
+export type IntroStyle = {
+  on: boolean
+  background: IntroBackground
+  /** How big one block of the mosaic is, in pixels of the 1080-wide frame. Bigger = less to see. */
+  pixels: number
+  /** 'voice' runs it for exactly as long as the hook takes to say; 'set' uses `seconds`. */
+  length: 'voice' | 'set'
+  seconds: number
+  /** The hook, written out on screen as it is spoken. */
+  subs: IntroSubsStyle
+}
+
+/**
  * The slow push into a clip. It is done to the PICTURE only - the writing on top never
  * moves - which is why the overlay can stay one still picture per clip.
  */
@@ -260,6 +293,8 @@ export type Style = {
   title: TextStyle
   /** Whether the title sizes itself to the screen as you type. */
   titleFit: TitleFitStyle
+  /** The pixelated cold open in front of the video. */
+  intro: IntroStyle
   titleBox: PanelStyle
   /** The curiosity line under the title - "last one is insane". */
   subtitle: CaptionStyle

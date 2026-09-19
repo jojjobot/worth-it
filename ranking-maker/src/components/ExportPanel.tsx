@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { clock, megabytes } from '../lib/format'
-import { CANVAS_H, CANVAS_W, drawOpener, drawOverlay, openerBeat } from '../lib/overlay'
-import { FPS, openerSeconds } from '../lib/playback'
-import type { OpenerSfxName } from '../lib/types'
+import {
+  CANVAS_H, CANVAS_W, drawIntroMoment, drawIntroWriting, drawOpener, drawOverlay, openerBeat,
+} from '../lib/overlay'
+import { FPS, markLife, openerSeconds } from '../lib/playback'
+import type { IntroBackground, OpenerSfxName } from '../lib/types'
+import { chunkAt, sayingChunks } from '../lib/voice'
 import { useProject } from '../state/ProjectContext'
 import { LengthMeter } from './LengthMeter'
 
@@ -16,7 +19,7 @@ type Stage =
 /** The last step. Make the finished MP4. */
 export function ExportPanel() {
   const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
-    rankOf, railEntries, health, spoken } = useProject()
+    rankOf, railEntries, health, spoken, voiceHook } = useProject()
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const poll = useRef<number | undefined>(undefined)
 
@@ -74,6 +77,10 @@ export function ExportPanel() {
     const opener = style?.opener
     const seconds = openerSeconds(opener, timeline.lengths[0] ?? 0)
     if (!opener?.show || seconds <= 0) return null
+    // With a cold open in front, the mark belongs to IT - it is drawn into the intro's own
+    // pictures below, and putting it over the first clip as well would mark the same
+    // opening twice and give away that it is the same opening.
+    if (timeline.intro > 0) return null
 
     const canvas = document.createElement('canvas')
     canvas.width = CANVAS_W
@@ -100,6 +107,75 @@ export function ExportPanel() {
     return { frames, seconds, ...heard }
   }
 
+  /**
+   * The cold open, as the engine needs it: how long, what is behind it, how scrambled, and
+   * the two layers of writing.
+   *
+   * The same split as the rest of the overlay, for the same reason. The title does not
+   * move, so it is ONE still picture. The hook appearing word by word and the mark
+   * springing in do move, so they are a run of pictures, one per frame - which is the only
+   * way a moving thing can reach ffmpeg. Both are drawn by the code that draws the preview,
+   * so the intro in the finished file is the intro that was watched here.
+   */
+  type IntroRequest = {
+    seconds: number
+    background: IntroBackground
+    pixels: number
+    writing: string
+    frames: string[]
+    sound: OpenerSfxName
+    soundVolume: number
+  }
+
+  function introPictures(): IntroRequest | null {
+    const intro = style?.intro
+    if (!intro?.on || timeline.intro <= 0 || !style) return null
+
+    const canvas = document.createElement('canvas')
+    canvas.width = CANVAS_W
+    canvas.height = CANVAS_H
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+
+    drawIntroWriting(ctx, { style, title, titleColors })
+    const writing = canvas.toDataURL('image/png')
+
+    const hook = spoken.lines.find((line) => line.part === 'hook') ?? null
+    const words = voiceHook.trim() || hook?.text || ''
+    const chunks = hook ? sayingChunks(words, hook.seconds, intro.subs.words) : []
+    const life = markLife(style.opener, timeline.intro, timeline.lengths[0] ?? 0)
+    const showsWords = intro.subs.show && chunks.length > 0
+    const showsMark = style.opener.show && life > 0
+
+    // Nothing on this layer moves - or it is not there at all - so there is nothing to send.
+    const frames: string[] = []
+    if (showsWords || showsMark) {
+      const count = Math.max(1, Math.round(timeline.intro * FPS))
+      for (let n = 0; n < count; n++) {
+        const at = n / FPS
+        const chunk = hook ? chunkAt(chunks, at - hook.at) : null
+        drawIntroMoment(ctx, {
+          style,
+          words: showsWords ? chunk?.text ?? '' : '',
+          at,
+          markLife: life,
+        })
+        frames.push(canvas.toDataURL('image/png'))
+      }
+    }
+
+    // The mark's sound lands with the mark, which is now at the top of the intro.
+    return {
+      seconds: timeline.intro,
+      background: intro.background,
+      pixels: intro.pixels,
+      writing,
+      frames,
+      sound: showsMark ? style.opener.sound : 'none',
+      soundVolume: style.opener.soundVolume,
+    }
+  }
+
   async function makeVideo() {
     if (!ready) return
     setStage({ kind: 'working', id: '', percent: 0 })
@@ -117,6 +193,7 @@ export function ExportPanel() {
         })),
         overlays: clips.map((_, i) => overlayFor(i)),
         opener: openerPicture(),
+        intro: introPictures(),
         music,
         // The spoken lines, already said and already heard in the preview - the engine is
         // handed the finished times rather than working any of them out for itself, exactly

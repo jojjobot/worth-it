@@ -279,6 +279,27 @@ underneath it.
 *I'll set it myself* goes back to plain size, position and spacing sliders, exactly as they
 were, and the list then stays put whatever the title does.
 
+*The intro before the video starts* is the cold open: a few seconds up front where the
+picture is **pixelated out**, your title is the only thing anybody can read, and the voice
+says your hook over it. Then the video starts for real from its first frame - so with the
+clip behind it you see the opening **twice**, but only the first time is it scrambled and
+spoken over. That second look is the point: the first one buys the three seconds, the
+second one pays them back.
+
+You choose what is behind it - *the opening of your video* playing scrambled, *its first
+frame held still*, or *black* - and how scrambled, from a light mosaic to blocks the size of
+a fist. It runs for **as long as the hook takes to say**, worked out from the line the voice
+actually speaks, or for a set number of seconds if you would rather. The hook is also
+**written up on screen as it is said**, a word or three at a time, because most people watch
+the first seconds with the sound off; that has its own show/hide, its own size and colour,
+and its own position.
+
+Two things move into the intro while there is one. The **opening ring or arrow** is drawn
+there rather than over the video, because marking the same opening twice only points out
+that it is the same opening. And the **hook** is spoken there, which gives your first clip
+its "number five" back - the two are no longer fighting over the same second. Nothing of the
+clip is heard under the intro; the music carries on and ducks for the voice as usual.
+
 *Grab the eye in the first second* draws a **ring round something, or an arrow pointing at
 it**, over the opening of the video — the thing that stops a thumb scrolling past. It is
 there for about a second and then gone, so it never sits on top of your clip. Tap the little
@@ -564,6 +585,22 @@ your clips and captions are saved.
   tall enough piece of screen, squeezed past on width only when it does not.
   `npm run verify:fit` bundles `overlay.ts` with esbuild, hands it a stand-in canvas and
   checks all of that; run it after touching the fitting.
+- **The cold open is one more segment, in front of the clips.** Its picture is the first
+  clip again (or one held frame, or a black source), scrambled by `scale=small:flags=area`
+  then `scale=1080x1920:flags=neighbor` - averaging on the way DOWN is what makes a block a
+  block; sampling with `neighbor` both ways leaves fine detail perfectly readable, and is
+  not what a canvas does either. That same sum is `mosaicSize` in `overlay.ts`, because the
+  preview scrambles its picture with a canvas: change one, change both. Over it go the same
+  two layers the rest of the overlay uses - ONE still PNG for the title, and a run of PNGs
+  (one per frame, `-framerate` before the `-i`) for the hook being written up and the mark
+  springing in. Its audio is silence: the voice has the intro to itself. How long it runs is
+  `introSeconds()` in `playback.ts`, read by the preview and added to the timeline, which
+  shifts every clip, every stinger and every spoken line along with it - and the hook moves
+  into the intro, which is what gives clip one its own line back. `npm run verify:intro`
+  proves the clock and the subtitle timings without ffmpeg; `verify:render` renders the
+  thing and measures that the intro really is pixelated (a checkerboard goes from 255
+  dark-to-light to 4), that the clip plays behind it, and that the video then starts again
+  from its first frame.
 - Render output: H.264 High / yuv420p, 1080×1920, 30fps, AAC 48kHz stereo, `+faststart`.
   Per clip: `trim` → `scale=…:force_original_aspect_ratio=increase` → `crop` → `overlay`,
   audio `atrim` → `loudnorm` → `apad`/`atrim` to an exact length, then one `concat`.

@@ -43,7 +43,9 @@ try {
 }
 
 const app = express()
-app.use(express.json({ limit: '25mb' }))
+// The page posts the overlays as pictures, and a cold open is one more picture per frame
+// on top of those - so the ceiling is generous. It is all local; nothing leaves the machine.
+app.use(express.json({ limit: '96mb' }))
 
 const upload = multer({
   storage: multer.diskStorage({

@@ -78,12 +78,13 @@ async function blankOverlay() {
 // --- what a render is expected to come out at ---------------------------------
 // Deliberately worked out here from scratch rather than imported, so a mistake in the
 // engine's own sums cannot agree with itself and pass.
-function expected(clips, style) {
+function expected(clips, style, intro) {
   const lengths = clips.map((c) => c.trimEnd - c.trimStart)
   const gap = !style.gap || style.gap.kind === 'none' ? 0 : style.gap.seconds
   const breaks = gap * Math.max(0, clips.length - 1)
   const tail = !style.ending || style.ending.mode === 'off' ? 0 : style.ending.seconds
-  return lengths.reduce((sum, len) => sum + len, 0) + breaks + tail
+  const head = intro?.seconds ?? 0
+  return head + lengths.reduce((sum, len) => sum + len, 0) + breaks + tail
 }
 
 /** A see-through 1080x1920 picture with one solid white bar across the middle of it - the
@@ -118,7 +119,7 @@ async function check(name, style, extra = {}) {
     { file: `${PREFIX}b.mp4`, trimStart: 0, trimEnd: 1.2, hasAudio: false },
     { file: `${PREFIX}c.mp4`, trimStart: 0.5, trimEnd: 2.0, hasAudio: true },
   ]
-  const want = expected(clips, style)
+  const want = expected(clips, style, extra.intro)
 
   try {
     const out = await render({
@@ -127,6 +128,7 @@ async function check(name, style, extra = {}) {
       overlays: clips.map(() => overlay),
       style,
       opener: extra.opener ?? null,
+      intro: extra.intro ?? null,
       music: extra.music ?? null,
     })
     made.push(out)
@@ -181,6 +183,28 @@ await check('push, one clip overruled', withPart({ motion: { mode: 'in', amount:
 
 await check('opening mark', base, { opener: { image: mark, seconds: 0.8 } })
 await check('opening mark, longer than its clip', base, { opener: { image: mark, seconds: 9 } })
+
+const coldOpen = (extra = {}) => ({
+  seconds: 2, background: 'clip', pixels: 46, writing: overlay, frames: [],
+  sound: 'none', soundVolume: 0.6, ...extra,
+})
+
+await check('intro: over the clip', base, { intro: coldOpen() })
+await check('intro: on a held frame', base, { intro: coldOpen({ background: 'freeze' }) })
+await check('intro: on black', base, { intro: coldOpen({ background: 'black' }) })
+await check('intro: longer than clip one', base, { intro: coldOpen({ seconds: 4 }) })
+await check('intro: with words moving on it', base, {
+  intro: coldOpen({ frames: Array.from({ length: 60 }, () => overlay) }),
+})
+await check('intro: and everything else too', {
+  motion: { mode: 'alternate', amount: 0.14 },
+  gap: { kind: 'freeze', seconds: 0.3 },
+  ending: { mode: 'loop', seconds: 0.5 },
+  sound: { musicVolume: 0.3, clipVolume: 0.9, fadeOut: 1, sfx: 'whoosh', sfxVolume: 0.6 },
+}, {
+  intro: coldOpen({ sound: 'swoosh-up' }),
+  music: { file: `${PREFIX}bed.mp3`, name: 'bed.mp3', duration: 1.5 },
+})
 
 await check('ending: hold', withPart({ ending: { mode: 'hold', seconds: 0.8 } }))
 await check('ending: loop back', withPart({ ending: { mode: 'loop', seconds: 0.6 } }))
@@ -750,6 +774,134 @@ report(
   'the mark lands on a sound', withSound > withoutSound + 10,
   `silent clips ${withoutSound.toFixed(1)} dB, with a swoosh ${withSound.toFixed(1)} dB`,
 )
+
+// --- the cold open: is it really scrambled, and is the opening really shown twice? ---
+// Coming out the right length says the segment is there. It does not say the picture was
+// pixelated, that the writing landed on it, or that the video went back to its first frame
+// afterwards - which is the whole trick. So each of those is looked at.
+console.log('')
+console.log('Now looking at the cold open itself...')
+
+// A clip that gets steadily brighter, so a frame's brightness says WHERE in the clip it
+// came from. That is what makes "the opening is shown twice" measurable at all.
+await run(ffmpegPath, [
+  '-hide_banner', '-loglevel', 'error', '-y',
+  '-f', 'lavfi', '-i', 'color=c=white:s=720x1280:d=4:r=30',
+  '-vf', 'fade=t=in:st=0:d=4', '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+  path.join(MEDIA_DIR, `${PREFIX}ramp.mp4`),
+], { windowsHide: true })
+
+// ...and a fine checkerboard, because scrambling is only visible on detail. Squash this
+// down to a few dozen blocks and every one of them averages out to grey.
+await run(ffmpegPath, [
+  '-hide_banner', '-loglevel', 'error', '-y',
+  '-f', 'lavfi', '-i', 'nullsrc=s=720x1280:d=3:r=30',
+  '-vf', "geq=lum='255*mod(floor(X/6)+floor(Y/6)\\,2)':cb=128:cr=128,format=yuv420p",
+  '-an', '-c:v', 'libx264',
+  path.join(MEDIA_DIR, `${PREFIX}check.mp4`),
+], { windowsHide: true })
+
+const introClips = (first) => [
+  { file: first, trimStart: 0, trimEnd: 2.5, hasAudio: false },
+  { file: `${PREFIX}a.mp4`, trimStart: 0, trimEnd: 1.5, hasAudio: true },
+]
+
+const HEAD = 2
+const coldLook = (extra = {}) => ({
+  seconds: HEAD, background: 'clip', pixels: 46, writing: overlay, frames: [],
+  sound: 'none', soundVolume: 0.6, ...extra,
+})
+
+async function withIntro(name, first, intro) {
+  const clips = introClips(first)
+  const out = await render({
+    title: `${PREFIX}${name}`,
+    clips,
+    overlays: clips.map(() => overlay),
+    style: base,
+    intro,
+  })
+  made.push(out)
+  return out
+}
+
+// --- is it scrambled? ---
+const scrambled = await withIntro('intro-look', `${PREFIX}check.mp4`, coldLook())
+const introContrast = await contrastAt(scrambled, 1)
+const realContrast = await contrastAt(scrambled, HEAD + 1)
+report(
+  'the intro really is pixelated', introContrast < realContrast * 0.45,
+  `checks run ${introContrast.toFixed(0)} dark-to-light scrambled, ${realContrast.toFixed(0)} after it`,
+)
+
+// --- is the opening shown twice? ---
+const twice = await withIntro('intro-twice', `${PREFIX}ramp.mp4`, coldLook())
+const introStart = await brightnessAt(twice, 0.2)
+const introEnd = await brightnessAt(twice, HEAD - 0.2)
+const videoStart = await brightnessAt(twice, HEAD + 0.2)
+report(
+  'the clip plays behind the intro', introEnd > introStart + 20,
+  `${introStart.toFixed(1)} bright at the top of the intro, ${introEnd.toFixed(1)} by the end of it`,
+)
+report(
+  'and then the video starts again from the beginning',
+  Math.abs(videoStart - introStart) < 12 && videoStart < introEnd - 20,
+  `back to ${videoStart.toFixed(1)} bright, the same opening as the intro's ${introStart.toFixed(1)}`,
+)
+
+// --- a held frame really holds ---
+const frozen = await withIntro('intro-freeze', `${PREFIX}ramp.mp4`, coldLook({ background: 'freeze' }))
+const frozenStart = await brightnessAt(frozen, 0.2)
+const frozenEnd = await brightnessAt(frozen, HEAD - 0.2)
+report(
+  'a held frame does not move at all', Math.abs(frozenEnd - frozenStart) < 6,
+  `${frozenStart.toFixed(1)} bright throughout, against ${frozenEnd.toFixed(1)}`,
+)
+
+// --- black is black ---
+const dark = await withIntro('intro-black', `${PREFIX}ramp.mp4`, coldLook({ background: 'black' }))
+const blackIntro = await brightnessAt(dark, 1)
+const afterBlack = await brightnessAt(dark, HEAD + 1)
+report(
+  'a black intro is black', blackIntro < 20 && afterBlack > blackIntro + 30,
+  `${blackIntro.toFixed(1)} bright in the intro, ${afterBlack.toFixed(1)} once the video starts`,
+)
+
+// --- the title over it, and the words on top of that ---
+const middle = 'crop=400:400:340:760'
+const titled = await withIntro('intro-writing', `${PREFIX}ramp.mp4`, coldLook({ writing: mark }))
+const writingUp = await brightnessAt(titled, 1, middle)
+const writingGone = await brightnessAt(titled, HEAD + 1, middle)
+report(
+  'the writing sits over the intro', writingUp > 200 && writingGone < 200,
+  `${writingUp.toFixed(0)} bright while the intro is up, ${writingGone.toFixed(0)} after it`,
+)
+
+// A run of pictures where nothing shows for the first half and a white bar for the second:
+// if ffmpeg read them at its own 25 a second instead of the video's 30, the bar would turn
+// up late - and if it held the last one, it would still be there over the video.
+const half = Math.round((HEAD * 30) / 2)
+const moving = await withIntro('intro-frames', `${PREFIX}ramp.mp4`, coldLook({
+  frames: [
+    ...Array.from({ length: half }, () => overlay),
+    ...Array.from({ length: HEAD * 30 - half }, () => mark),
+  ],
+}))
+const beforeWords = await brightnessAt(moving, 0.3, middle)
+const afterWords = await brightnessAt(moving, HEAD - 0.3, middle)
+const wordsGone = await brightnessAt(moving, HEAD + 0.5, middle)
+report(
+  'the words arrive on the beat they were drawn for',
+  beforeWords < 200 && afterWords > 200,
+  `${beforeWords.toFixed(0)} bright early on, ${afterWords.toFixed(0)} once they are up`,
+)
+report(
+  'and they do not carry on over the video', wordsGone < 200,
+  `${wordsGone.toFixed(0)} bright after the intro`,
+)
+
+try { rmSync(path.join(MEDIA_DIR, `${PREFIX}ramp.mp4`), { force: true }) } catch { /* leave it */ }
+try { rmSync(path.join(MEDIA_DIR, `${PREFIX}check.mp4`), { force: true }) } catch { /* leave it */ }
 
 try { rmSync(path.join(MEDIA_DIR, `${PREFIX}square.mp4`), { force: true }) } catch { /* leave it */ }
 try { rmSync(path.join(MEDIA_DIR, `${PREFIX}dark.mp4`), { force: true }) } catch { /* leave it */ }

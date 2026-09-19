@@ -155,6 +155,18 @@ errors, no jargon on screen.
   Deleting a video removes only clip/music files no OTHER video uses (duplicating
   shares clip files rather than copying them). `npm run verify:projects` proves the
   lot and cleans up after itself.
+- **The cold open (`style.intro`) is a segment in FRONT of the clips**, not a mode of clip
+  one: the picture scrambled, the title sharp over it, the hook spoken and written up as it
+  is said, then the video starts again from frame one (so the opening is seen twice). The
+  mosaic is `scale=...:flags=area` DOWN then `flags=neighbor` UP - sampling both ways leaves
+  detail readable - and the sum lives in `overlay.ts` (`mosaicSize`) AND `server/render.js`.
+  It is built from the same two layers as everything else: one still PNG (the title) plus a
+  run of PNGs for what moves (words + mark), `-framerate` before the `-i`. Its own audio is
+  silence. `introSeconds()` in playback.ts sets the length from the SPOKEN hook, so the
+  length is fed back from `useSpokenLines` into `buildTimeline` in ProjectContext; the hook
+  then moves into the intro and clip one gets its number line back. The opening mark belongs
+  to the intro whenever there is one (`markLife()`). `npm run verify:intro` for the clock and
+  the subtitle timings, `verify:render` for what the picture actually comes out like.
 - **Nothing fitted is stored: `fitStyle()` runs inside `drawOverlay`.** The title's size,
   the black band's height and the whole side list are worked out from the room left on
   screen every time the overlay is drawn, by the file that draws it - so the preview and

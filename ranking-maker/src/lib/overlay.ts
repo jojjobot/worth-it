@@ -1033,3 +1033,130 @@ export function fitStyle(style: Style, input: FitInput): Style {
   lastFit = next
   return next
 }
+
+// --- the cold open --------------------------------------------------------------------
+// A few seconds in front of the video with the picture scrambled, the title sharp on top
+// of it and the hook being read out. It is drawn here, by the same file as everything
+// else, and in the same two layers the rest of the overlay uses: one STILL picture for the
+// writing that does not move, and one picture PER FRAME for the things that do - the words
+// appearing as they are spoken, and the mark springing in. The export gets exactly these
+// two layers as PNGs, which is why the intro in the preview and the intro in the MP4 are
+// the same intro.
+
+/**
+ * How small the picture is squashed down to before it is blown back up again - which is
+ * all a mosaic is. `pixels` is the size of one block on the finished 1080-wide frame, so
+ * the number on the slider means the same thing here and in ffmpeg.
+ *
+ * server/render.js has this sum in it too; change one and you must change the other, or
+ * the preview would scramble the picture more (or less) than the video does.
+ */
+export function mosaicSize(pixels: number): { w: number; h: number } {
+  const block = Math.max(4, Math.min(240, Math.round(pixels) || 0))
+  return {
+    w: Math.max(2, Math.round(CANVAS_W / block)),
+    h: Math.max(2, Math.round(CANVAS_H / block)),
+  }
+}
+
+// The little canvas the picture is squashed onto. Kept, so a moving intro does not make
+// one thirty times a second.
+let mosaic: HTMLCanvasElement | null = null
+
+/**
+ * Draw a picture into the frame, scrambled: squashed down to a handful of blocks and blown
+ * straight back up with the smoothing off. The source is fitted the way every clip is -
+ * filled to the frame and cropped - so what is scrambled is what would have been on screen.
+ */
+export function drawPixelated(
+  ctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+  pixels: number,
+) {
+  if (!sourceWidth || !sourceHeight) return
+  const { w, h } = mosaicSize(pixels)
+  if (!mosaic) mosaic = document.createElement('canvas')
+  mosaic.width = w
+  mosaic.height = h
+  const small = mosaic.getContext('2d')
+  if (!small) return
+
+  // Fill and crop, exactly as the render frames a clip.
+  const scale = Math.max(CANVAS_W / sourceWidth, CANVAS_H / sourceHeight)
+  const drawW = sourceWidth * scale
+  const drawH = sourceHeight * scale
+  // Smoothing ON for the way down, so each block is the AVERAGE of what was in it. Turning
+  // it off here would sample one pixel per block instead, and fine detail - a crowd, a
+  // caption - would survive the scramble perfectly readable. ffmpeg is told `area` for the
+  // same reason.
+  small.imageSmoothingEnabled = true
+  small.clearRect(0, 0, w, h)
+  small.drawImage(
+    source,
+    ((CANVAS_W - drawW) / 2) * (w / CANVAS_W),
+    ((CANVAS_H - drawH) / 2) * (h / CANVAS_H),
+    drawW * (w / CANVAS_W),
+    drawH * (h / CANVAS_H),
+  )
+
+  ctx.save()
+  ctx.imageSmoothingEnabled = false
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
+  ctx.drawImage(mosaic, 0, 0, w, h, 0, 0, CANVAS_W, CANVAS_H)
+  ctx.restore()
+}
+
+/**
+ * The part of the intro that never moves: the black band and the title, in exactly the
+ * place and at exactly the size the video itself will use them - which is the whole trick.
+ * The cut out of the intro lands with the title unmoved, so it reads as the same video
+ * coming into focus rather than as two videos stuck together.
+ *
+ * Nothing else is drawn. The side list, the rank badge and the writing about a clip all
+ * belong to the video, and the point of the intro is that there is nothing to read but
+ * the title.
+ */
+export function drawIntroWriting(
+  ctx: CanvasRenderingContext2D,
+  input: { style: Style; title: string; titleColors: Record<string, string> },
+) {
+  const style = fitStyle(input.style, { title: input.title, entries: [] })
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
+  if (!input.title.trim()) return
+  ctx.save()
+  drawPanel(ctx, style.titleBox, CANVAS_H * style.title.y)
+  drawTextBlock(ctx, input.title, style.title, input.titleColors, CANVAS_H * style.title.y)
+  ctx.restore()
+}
+
+/**
+ * The part of the intro that DOES move, one frame at a time: the hook written up as it is
+ * spoken, and the mark springing in. Both are see-through, so this layer is cheap to send
+ * as a run of pictures - which is the only way a moving thing can reach ffmpeg at all.
+ *
+ * `words` is the lump of the line being said right now, empty for a silent moment. `at` is
+ * how far into the video we are, and `null` draws the mark settled, for placing it.
+ */
+export function drawIntroMoment(
+  ctx: CanvasRenderingContext2D,
+  input: {
+    style: Style
+    words: string
+    at: number | null
+    markLife: number
+  },
+) {
+  const { style, words, at, markLife } = input
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
+
+  if (style.opener?.show && markLife > 0 && (at == null || at < markLife)) {
+    drawOpener(ctx, style.opener, at == null ? SETTLED : openerBeat(style.opener, at, markLife))
+  }
+
+  const subs = style.intro?.subs
+  if (subs?.show && words.trim()) {
+    drawTextBlock(ctx, words, subs, null, CANVAS_H * subs.y)
+  }
+}
