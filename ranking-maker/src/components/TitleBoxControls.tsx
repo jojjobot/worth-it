@@ -3,16 +3,20 @@ import type { PanelStyle } from '../lib/types'
 type Props = {
   value: PanelStyle
   onChange: (patch: Partial<PanelStyle>) => void
+  /** Whether the title is fitting itself, in which case the height here is a minimum. */
+  grows?: boolean
 }
 
 /** The solid block sitting behind the title, so the words read over any clip. */
-export function TitleBoxControls({ value, onChange }: Props) {
+export function TitleBoxControls({ value, onChange, grows = false }: Props) {
   return (
     <div className="panel">
       <h2>The block behind the title</h2>
       <p className="hint">
         A solid strip across the video with your title on top of it - the look most ranking
         videos use. It follows the title, so moving the title moves the block with it.
+        {grows && ' With "shrink it to fit" on, the height below is a minimum: the block '
+          + 'grows past it by itself when a title needs more room, and never less.'}
       </p>
 
       <div className="field">

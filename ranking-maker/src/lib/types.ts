@@ -64,6 +64,20 @@ export type RailStyle = {
   show: boolean
   side: 'left' | 'right'
   order: 'countup' | 'countdown'   // 1 at the top, or the biggest number at the top
+  /**
+   * Let the list look after itself: it takes the biggest size that fits in whatever room
+   * the title, the teaser and the writing along the bottom have left, and sits itself in
+   * the middle of that room. A longer title then costs you nothing - the list re-fits as
+   * you type instead of having to be made smaller by hand. Off leaves every number below
+   * exactly as you set it.
+   */
+  autoFit: boolean
+  /** Fitting: the biggest the numbers may get. It only ever comes out at this or smaller. */
+  maxFontSize: number
+  /** The names, as a share of the number size. Fitting may go below it, never above. */
+  nameScale: number
+  /** How much of the video's width the list may take, 0 to 1, names included. */
+  widthShare: number
   fontSize: number
   color: string          // a number whose clip has not played yet
   activeColor: string    // the number playing right now
@@ -230,8 +244,22 @@ export type SoundStyle = {
   sfxVolume: number
 }
 
+/**
+ * Whether the title looks after itself. A title you make longer is made SMALLER rather
+ * than allowed to wrap onto a fourth line and run off its black band - and the band grows
+ * to hold it. It only ever shrinks: a short title comes out at exactly the size you set,
+ * so switching this on can never blow your look up bigger than you asked for.
+ */
+export type TitleFitStyle = {
+  on: boolean
+  /** How many lines the title may wrap onto before it starts getting smaller. */
+  maxLines: number
+}
+
 export type Style = {
   title: TextStyle
+  /** Whether the title sizes itself to the screen as you type. */
+  titleFit: TitleFitStyle
   titleBox: PanelStyle
   /** The curiosity line under the title - "last one is insane". */
   subtitle: CaptionStyle

@@ -157,6 +157,19 @@ const RAIL_PAD = 0.34          // breathing room inside the panel
 const RAIL_NAME_SCALE = 0.6    // names are a little smaller than the numbers
 const RAIL_PLAYED_ALPHA = 0.6  // a name that has already had its moment fades back
 
+// --- what the fitting is allowed to do to the list ----------------------------------
+// The list is the thing a ranking video is FOR, so when room runs short these are the
+// orders it gives way in: rows come closer together first, then the names get smaller,
+// and only when neither is left do the numbers themselves shrink. A tight list of big
+// numbers still reads on a phone held at arm's length; a roomy list of small ones does not.
+const RAIL_TIGHT = 1.02        // rows are never pushed closer than this
+const RAIL_FLOOR = 30          // and the numbers never go below this
+const RAIL_NAME_MIN = 0.38     // how small a name may be made to save a whole word from "..."
+/** ...and how much of its size the whole list will give up for a name that is still too
+ *  long after that. Past this, the name is cut short instead. */
+const WIDTH_GIVES = 0.7
+const RAIL_WIDTH_SHARE = 0.68  // how much of the width the list may take, if it is not told
+
 /** Shorten a name until it fits, rather than letting it run off the screen. */
 function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text
@@ -181,6 +194,10 @@ type RailMetrics = {
   maxNameWidth: number
   panelW: number
   panelH: number
+  /** The widest name as it stands, BEFORE anything is cut short to fit. */
+  nameWidth: number
+  /** How wide the list would be if no name had to be cut. What the fitting aims at. */
+  naturalW: number
 }
 
 function railMetrics(
@@ -193,23 +210,32 @@ function railMetrics(
     .sort((a, b) => (style.order === 'countup' ? a.rank - b.rank : b.rank - a.rank))
 
   const size = style.fontSize
-  const nameSize = Math.round(size * RAIL_NAME_SCALE)
+  const nameSize = Math.max(10, Math.round(size * (style.nameScale ?? RAIL_NAME_SCALE)))
   const gap = size * RAIL_GAP
   const pad = size * RAIL_PAD
   const rowHeight = size * style.spacing
-  const maxNameWidth = CANVAS_W * 0.5
 
   // Measure across EVERY row, including names not revealed yet, so the panel is the
   // same width from the first clip to the last instead of growing as names appear.
   ctx.font = fontFor(size)
   let numberWidth = 0
   for (const row of rows) numberWidth = Math.max(numberWidth, ctx.measureText(String(row.rank)).width)
+
+  // A name may run until the list as a whole has had its share of the width - measured
+  // from where the list actually starts, so the setting means what it says on screen.
+  const share = Math.min(1, Math.max(0.25, style.widthShare ?? RAIL_WIDTH_SHARE))
+  const maxNameWidth = Math.max(
+    size,
+    CANVAS_W * share - RAIL_MARGIN - pad * 2 - numberWidth - gap,
+  )
+
   ctx.font = fontFor(nameSize)
   let nameWidth = 0
   for (const row of rows) {
     const text = row.label.trim()
-    if (text) nameWidth = Math.max(nameWidth, Math.min(ctx.measureText(text).width, maxNameWidth))
+    if (text) nameWidth = Math.max(nameWidth, ctx.measureText(text).width)
   }
+  const shownName = Math.min(nameWidth, maxNameWidth)
 
   return {
     rows,
@@ -220,7 +246,9 @@ function railMetrics(
     rowHeight,
     numberWidth,
     maxNameWidth,
-    panelW: numberWidth + (nameWidth ? gap + nameWidth : 0) + pad * 2,
+    nameWidth,
+    panelW: numberWidth + (shownName ? gap + shownName : 0) + pad * 2,
+    naturalW: numberWidth + (nameWidth ? gap + nameWidth : 0) + pad * 2,
     panelH: rowHeight * rows.length + pad * 2,
   }
 }
@@ -611,8 +639,15 @@ export function drawOpener(
 /** Draw everything that sits on top of the video for one moment in time. */
 export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput) {
   const {
-    style, title, titleColors, subtitle, strapline, caption, rank, entries, playing, dim,
+    title, titleColors, subtitle, strapline, caption, rank, entries, playing, dim,
   } = input
+  // Anything that looks after itself - the title's size, the side list's size and where it
+  // sits - is worked out HERE, in the drawing, from the same settings the export is handed.
+  // That is the whole reason the preview and the MP4 cannot come out differently: there is
+  // no fitted copy of the style stored anywhere for the two to disagree about.
+  const style = fitStyle(input.style, {
+    title, subtitle, strapline, entries: entries ?? [],
+  })
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
   ctx.save()
 
@@ -697,16 +732,304 @@ export function measureTextHeight(
 export function measureRail(
   style: RailStyle,
   entries: RailEntry[],
-): { width: number; height: number } {
-  if (!entries.length) return { width: 0, height: 0 }
+): { width: number; height: number; nameWidth: number; naturalWidth: number } {
+  if (!entries.length) return { width: 0, height: 0, nameWidth: 0, naturalWidth: 0 }
   const ctx = measuringCtx()
   if (!ctx) {
     // No canvas to measure with - fall back to the row maths, which needs no measuring.
-    return { width: 0, height: style.fontSize * style.spacing * entries.length + style.fontSize * RAIL_PAD * 2 }
+    const height = style.fontSize * style.spacing * entries.length + style.fontSize * RAIL_PAD * 2
+    return { width: 0, height, nameWidth: 0, naturalWidth: 0 }
   }
-  const { panelW, panelH } = railMetrics(ctx, style, entries)
-  return { width: panelW, height: panelH }
+  const { panelW, panelH, nameWidth, naturalW } = railMetrics(ctx, style, entries)
+  return { width: panelW, height: panelH, nameWidth, naturalWidth: naturalW }
 }
 
 /** How far in from the edge the side list sits. */
 export const RAIL_EDGE = RAIL_MARGIN
+
+// --- fitting: the writing and the list look after themselves -------------------------
+// The problem this solves is the one everybody hits on their second video: you write a
+// longer title, it wraps onto another line, the black band behind it grows - and now the
+// countdown list underneath has to be dragged smaller by hand to get out of the way,
+// which is exactly the part of the video that is supposed to be big.
+//
+// So nothing here is stored. The title's size, the band's height and the whole side list
+// are worked out from the room actually left on screen, every time the overlay is drawn,
+// by the file that draws it. Change the title and the list has already re-fitted.
+
+/** Phones put their own buttons and captions over the very top and the bottom fifth. */
+export const SAFE_TOP = 0.035
+export const SAFE_BOTTOM = 0.82
+/** The gap left between one part of the overlay and the next. */
+export const GAP_BETWEEN = 0.03
+/** However long the title gets, it stops shrinking here - below this it cannot be read. */
+export const TITLE_FLOOR = 40
+/** The breathing room inside the black band, as a share of the title's size. */
+const TITLE_PAD = 0.46
+
+const round3 = (n: number) => Number(n.toFixed(3))
+
+/**
+ * The biggest this title comes out at while staying on `maxLines` lines - never bigger
+ * than the size that was set by hand, only smaller. That one-way rule is what makes the
+ * fitting safe to leave on: a short title is drawn at exactly the size you chose.
+ */
+export function fitTitleSize(
+  text: string,
+  style: Pick<TextStyle, 'fontSize' | 'allCaps'>,
+  maxLines: number,
+): { fontSize: number; lines: number } {
+  const trimmed = String(text || '').trim()
+  if (!trimmed) return { fontSize: style.fontSize, lines: 0 }
+  let fontSize = Math.max(TITLE_FLOOR, style.fontSize)
+  let lines = measureTextLines(trimmed, { fontSize, allCaps: style.allCaps })
+  while (fontSize > TITLE_FLOOR && lines > maxLines) {
+    fontSize -= 2
+    lines = measureTextLines(trimmed, { fontSize, allCaps: style.allCaps })
+  }
+  return { fontSize, lines }
+}
+
+/**
+ * The title and its black band, after fitting. The band is only ever made TALLER than it
+ * was set - a title that needs three lines gets a band that holds three lines - and the
+ * whole thing is nudged down if that would have pushed it off the top of the screen.
+ */
+export function fittedTitle(
+  style: Style,
+  title: string,
+): { title: TextStyle; titleBox: PanelStyle } {
+  if (!style.titleFit?.on || !String(title || '').trim()) {
+    return { title: style.title, titleBox: style.titleBox }
+  }
+  const maxLines = Math.max(1, Math.round(style.titleFit.maxLines || 2))
+  const { fontSize, lines } = fitTitleSize(title, style.title, maxLines)
+  const blockH = lines * fontSize * LINE_SPACING
+  const height = Math.max(style.titleBox.height, (blockH + fontSize * TITLE_PAD * 2) / CANVAS_H)
+  const half = Math.max(style.titleBox.show ? CANVAS_H * height : 0, blockH) / 2
+  const y = Math.max(style.title.y, half / CANVAS_H)
+  return {
+    title: { ...style.title, fontSize, y: round3(y) },
+    titleBox: { ...style.titleBox, height: round3(height) },
+  }
+}
+
+/**
+ * The band of screen the side list has to live in: under the title (and the teaser, if
+ * there is one), above anything written along the bottom.
+ *
+ * The writing about a clip is allowed for at TWO lines whatever it actually says, because
+ * the list must not move between one clip and the next - a countdown that shuffles up and
+ * down as the captions change length looks broken.
+ *
+ * `style` must be the FITTED style, or the room would be measured against a title that is
+ * not the one being drawn.
+ */
+export function railRoom(
+  style: Style,
+  title: string,
+  subtitle?: string,
+  strapline?: string,
+): { top: number; bottom: number } {
+  let top = CANVAS_H * SAFE_TOP
+  if (String(title || '').trim()) {
+    const textH = measureTextHeight(title, style.title)
+    const boxH = style.titleBox.show ? CANVAS_H * style.titleBox.height : 0
+    top = Math.max(top, CANVAS_H * style.title.y + Math.max(textH, boxH) / 2 + CANVAS_H * GAP_BETWEEN)
+  }
+  if (style.subtitle?.show && String(subtitle || '').trim()) {
+    const h = measureTextHeight(subtitle as string, style.subtitle)
+    top = Math.max(top, CANVAS_H * style.subtitle.y + h / 2 + CANVAS_H * GAP_BETWEEN)
+  }
+
+  let bottom = CANVAS_H * SAFE_BOTTOM
+  if (style.caption?.show !== false) {
+    const capH = 2 * style.caption.fontSize * LINE_SPACING
+    bottom = Math.min(bottom, CANVAS_H * style.caption.y - capH / 2 - CANVAS_H * GAP_BETWEEN)
+  }
+  if (style.strap?.show && String(strapline || '').trim()) {
+    const h = measureTextHeight(strapline as string, style.strap)
+    bottom = Math.min(bottom, CANVAS_H * style.strap.y - h / 2 - CANVAS_H * GAP_BETWEEN)
+  }
+
+  // Everything else has eaten the screen. Rather than hand back a negative amount of
+  // room - which would fit nothing at all - give the list the middle of what is there.
+  if (bottom - top < CANVAS_H * 0.12) {
+    const middle = (top + bottom) / 2
+    top = middle - CANVAS_H * 0.06
+    bottom = middle + CANVAS_H * 0.06
+  }
+  return { top, bottom }
+}
+
+/**
+ * The biggest side list that fits between `top` and `bottom`, and where to sit it.
+ *
+ * Height is solved rather than searched for: for a given number size, the spacing the
+ * rows would need is arithmetic. The rows are squeezed toward each other first, down to
+ * `RAIL_TIGHT`, and only then are the numbers made smaller - so a taller title costs you
+ * the gaps between your numbers long before it costs you the numbers.
+ *
+ * Width is the second question, and it is asked in the same order: a long name shrinks
+ * the NAMES first, down to `RAIL_NAME_MIN`, and only if that still will not do does the
+ * whole list come down a size - and never by more than `WIDTH_GIVES` of what the height
+ * allowed. Past that point a name is simply too long for the room, and is cut short with
+ * dots when it is drawn rather than dragging the whole countdown down with it.
+ */
+export function fitRailIntoRoom(
+  rail: RailStyle,
+  entries: RailEntry[],
+  top: number,
+  bottom: number,
+): RailStyle {
+  if (!entries.length) return rail
+  const rows = entries.length
+  const room = Math.max(1, bottom - top)
+  const wanted = Math.max(RAIL_TIGHT, rail.spacing)
+  const cap = Math.max(RAIL_FLOOR, Math.round(rail.maxFontSize || rail.fontSize))
+  const budget = CANVAS_W * Math.min(1, Math.max(0.25, rail.widthShare ?? RAIL_WIDTH_SHARE))
+  const asked = rail.nameScale ?? RAIL_NAME_SCALE
+
+  /** The rows this size would have to be spaced at to fit the room. */
+  const spacingFor = (size: number) => (room - size * RAIL_PAD * 2) / (rows * size)
+
+  let fontSize = RAIL_FLOOR
+  let spacing = RAIL_TIGHT
+  for (let size = cap; size >= RAIL_FLOOR; size -= 2) {
+    const needed = spacingFor(size)
+    if (needed >= wanted) { fontSize = size; spacing = wanted; break }
+    if (needed >= RAIL_TIGHT) { fontSize = size; spacing = round3(needed); break }
+  }
+
+  /**
+   * How small the names have to be at this size to stay inside the width, and whether
+   * that is even enough. One measurement is all it takes: a name's width moves with its
+   * size, so the amount it is over by says how much smaller to make it.
+   */
+  function namesFor(size: number, rowGap: number): { nameScale: number; fits: boolean } {
+    const probe = measureRail({ ...rail, fontSize: size, spacing: rowGap, nameScale: asked }, entries)
+    const over = RAIL_MARGIN + probe.naturalWidth - budget
+    if (over <= 0 || probe.nameWidth <= 0) return { nameScale: asked, fits: true }
+    const left = Math.max(0, probe.nameWidth - over)
+    const wants = asked * (left / probe.nameWidth)
+    return { nameScale: round3(Math.max(RAIL_NAME_MIN, wants)), fits: wants >= RAIL_NAME_MIN }
+  }
+
+  let nameScale = asked
+  const widthFloor = Math.max(RAIL_FLOOR, Math.round(fontSize * WIDTH_GIVES))
+  for (let size = fontSize; size >= widthFloor; size -= 2) {
+    const rowGap = Math.max(RAIL_TIGHT, Math.min(wanted, spacingFor(size)))
+    const names = namesFor(size, rowGap)
+    fontSize = size
+    spacing = round3(rowGap)
+    nameScale = names.nameScale
+    if (names.fits) break
+  }
+
+  // Sit it in the middle of the room it was given, and never let it hang off either end.
+  const { height } = measureRail({ ...rail, fontSize, spacing, nameScale }, entries)
+  const half = height / 2
+  const centre = Math.min(
+    Math.max((top + bottom) / 2, half + CANVAS_H * 0.02),
+    CANVAS_H - half - CANVAS_H * 0.02,
+  )
+  return { ...rail, fontSize, spacing, nameScale, y: round3(centre / CANVAS_H) }
+}
+
+/**
+ * Where the big #number sits, so the list can be kept out from under it. The widest rank
+ * in the countdown is the one measured - the badge must not shove the list about as the
+ * video moves from #5 to #10.
+ */
+function badgeBox(
+  style: Style,
+  entries: RailEntry[],
+): { left: number; right: number; top: number; bottom: number } {
+  const widest = entries.reduce((most, e) => Math.max(most, e.rank), 1)
+  const size = style.badge.fontSize
+  const ctx = measuringCtx()
+  let textW = size * 1.2
+  if (ctx) {
+    ctx.font = fontFor(size)
+    textW = ctx.measureText(`#${widest}`).width
+  }
+  const boxW = textW + size * 0.34 * 2
+  const boxH = size + size * 0.18 * 2
+  const middle = CANVAS_H * style.badge.y
+  return {
+    left: (CANVAS_W - boxW) / 2,
+    right: (CANVAS_W + boxW) / 2,
+    top: middle - boxH / 2,
+    bottom: middle + boxH / 2,
+  }
+}
+
+/** Everything the fitting needs to know that is not in the style itself. */
+export type FitInput = {
+  title: string
+  subtitle?: string
+  strapline?: string
+  entries: RailEntry[]
+}
+
+// The overlay is redrawn thirty times a second while the preview plays, and the answer
+// only changes when a setting or a word does. So the last one is kept.
+let lastFitKey = ''
+let lastFit: Style | null = null
+
+/**
+ * The style as it is actually drawn: your settings, with whatever looks after itself
+ * fitted to the room on screen. Everything that needs a fitted number - the drawing, and
+ * the settings panels that tell you what it came out at - comes through here, so there is
+ * exactly one answer.
+ */
+export function fitStyle(style: Style, input: FitInput): Style {
+  const entries = input.entries ?? []
+  const wantsFit = style.titleFit?.on || (style.rail?.autoFit && style.rail.show)
+  if (!wantsFit) return style
+
+  const key = JSON.stringify([
+    style, input.title, input.subtitle, input.strapline,
+    entries.map((e) => [e.rank, e.label]),
+  ])
+  if (key === lastFitKey && lastFit) return lastFit
+
+  const titled = fittedTitle(style, input.title)
+  let next: Style = { ...style, title: titled.title, titleBox: titled.titleBox }
+  if (style.rail?.autoFit && style.rail.show && entries.length) {
+    const room = railRoom(next, input.title, input.subtitle, input.strapline)
+
+    // The big #number is the one part of the overlay that is neither above the list nor
+    // below it - it is a block dropped into the middle of the screen. So it is dealt with
+    // twice over: the list takes the taller of the two pieces of room the badge leaves,
+    // and only when the badge is sitting dead in the middle of that room - where moving
+    // out of its way would cost more than half the screen - does the list give up WIDTH
+    // instead, which costs a long name some size and costs the numbers nothing.
+    let rail = next.rail
+    let { top, bottom } = room
+    if (next.badge.show) {
+      const badge = badgeBox(next, entries)
+      const level = badge.bottom > top && badge.top < bottom
+      if (level) {
+        const whole = bottom - top
+        const above = badge.top - CANVAS_H * GAP_BETWEEN - top
+        const below = bottom - (badge.bottom + CANVAS_H * GAP_BETWEEN)
+        const best = Math.max(above, below)
+        if (best >= whole * 0.45) {
+          if (above >= below) bottom = top + above
+          else top = bottom - below
+        } else {
+          const gap = CANVAS_W * 0.02
+          const clear = rail.side === 'left' ? badge.left - gap : CANVAS_W - badge.right - gap
+          rail = { ...rail, widthShare: Math.min(rail.widthShare, round3(clear / CANVAS_W)) }
+        }
+      }
+    }
+
+    next = { ...next, rail: fitRailIntoRoom(rail, entries, top, bottom) }
+  }
+
+  lastFitKey = key
+  lastFit = next
+  return next
+}

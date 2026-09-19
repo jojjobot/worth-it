@@ -15,7 +15,7 @@
 // The measuring is done by overlay.ts, the same file that draws the video, so a size that
 // is measured to fit is the size that gets drawn - and the preview is the proof.
 import {
-  CANVAS_H, CANVAS_W, LINE_SPACING, RAIL_EDGE, measureRail, measureTextLines,
+  CANVAS_H, LINE_SPACING, fitRailIntoRoom, fitTitleSize, measureTextLines,
   type RailEntry,
 } from './overlay'
 import type { RailStyle, Style } from './types'
@@ -35,7 +35,6 @@ const CAPTION_MIN = 34
 const CAPTION_LINES = 2
 
 const RAIL_MAX = 78
-const RAIL_MIN = 40
 const RAIL_SPACING = 1.5
 /** The list may take about two thirds of the width and no more - the clip needs the rest. */
 const RAIL_MAX_WIDTH = 0.68
@@ -68,20 +67,25 @@ export type ProvenResult = {
   notes: string[]
 }
 
-/** The biggest size this title fits on two lines at. */
+/**
+ * The biggest size this title fits on two lines at. It starts from the format's own
+ * ceiling and comes down - the same shrink-only fitting the title does for itself as you
+ * type (`fitTitleSize`), but reaching UP to the ceiling first, because this press is
+ * allowed to make a small title bigger and the live fitting is not.
+ */
 function fitTitle(text: string): { fontSize: number; lines: number } {
   const trimmed = text.trim()
   if (!trimmed) return { fontSize: 88, lines: 1 }
-  for (let size = TITLE_MAX; size > TITLE_MIN; size -= 2) {
-    const lines = measureTextLines(trimmed, { fontSize: size, allCaps: true })
-    if (lines <= TITLE_LINES) return { fontSize: size, lines }
+  const fitted = fitTitleSize(trimmed, { fontSize: TITLE_MAX, allCaps: true }, TITLE_LINES)
+  // A title this long cannot be made to fit on two lines. It gets the smallest size this
+  // format allows and however many lines that takes, and is told about it in the notes.
+  if (fitted.lines > TITLE_LINES) {
+    return {
+      fontSize: TITLE_MIN,
+      lines: measureTextLines(trimmed, { fontSize: TITLE_MIN, allCaps: true }) || 1,
+    }
   }
-  // A title this long cannot be made to fit on two lines. It gets the smallest size and
-  // however many lines that takes, and is told about it in the notes.
-  return {
-    fontSize: TITLE_MIN,
-    lines: measureTextLines(trimmed, { fontSize: TITLE_MIN, allCaps: true }) || 1,
-  }
+  return fitted
 }
 
 /**
@@ -102,37 +106,15 @@ function fitCaption(captions: string[]): { fontSize: number; lines: number } {
   return { fontSize: CAPTION_MIN, lines: lines || 1 }
 }
 
-/** The biggest side list that fits between `top` and `bottom` without eating the picture. */
+/**
+ * The biggest side list that fits between `top` and `bottom` without eating the picture.
+ * The maths is the drawing file's own (`fitRailIntoRoom`) - the very same fitting the
+ * list does for itself from now on - so this press cannot leave the video looking one way
+ * and the live fitting another. All this adds is the format's ceiling on the numbers.
+ */
 function fitRail(base: RailStyle, entries: RailEntry[], top: number, bottom: number): RailStyle {
-  const band = Math.max(1, bottom - top)
   if (!entries.length) return { ...base, fontSize: 64, y: 0.5 }
-
-  // Height is the constraint that matters - a list taller than the room it has got runs
-  // off the screen. Width can only be so far wrong, because a name too wide to fit is
-  // drawn short with dots rather than allowed to run over the picture. So a size that
-  // fits both wins, and if nothing does, the tallest that fits the height is taken
-  // rather than dropping to the smallest and leaving the numbers unreadable.
-  let fitsBoth = 0
-  let fitsHeight = 0
-  for (let size = RAIL_MAX; size >= RAIL_MIN; size -= 2) {
-    const { width, height } = measureRail({ ...base, fontSize: size }, entries)
-    if (height > band) continue
-    if (!fitsHeight) fitsHeight = size
-    if (RAIL_EDGE + width <= CANVAS_W * RAIL_MAX_WIDTH) {
-      fitsBoth = size
-      break
-    }
-  }
-  const fontSize = fitsBoth || fitsHeight || RAIL_MIN
-
-  // Centre it in the room it has got, then make sure it cannot hang off either end.
-  const { height } = measureRail({ ...base, fontSize }, entries)
-  const half = height / 2
-  const centre = Math.min(
-    Math.max((top + bottom) / 2, half + CANVAS_H * 0.02),
-    CANVAS_H - half - CANVAS_H * 0.02,
-  )
-  return { ...base, fontSize, y: Number((centre / CANVAS_H).toFixed(3)) }
+  return fitRailIntoRoom({ ...base, maxFontSize: RAIL_MAX }, entries, top, bottom)
 }
 
 /** Round off, so the sliders in the settings show a tidy number afterwards. */
@@ -174,6 +156,12 @@ export function provenLook(input: ProvenInput): ProvenResult {
     show: true,
     side: 'left',
     order: 'countup',
+    // From here on the list keeps itself fitted: write a longer title tomorrow and it
+    // re-sizes into whatever room is left instead of going under the black band.
+    autoFit: true,
+    maxFontSize: RAIL_MAX,
+    nameScale: 0.6,
+    widthShare: RAIL_MAX_WIDTH,
     fontSize: before.rail.fontSize,
     color: '#8d97a6',
     activeColor: '#ffd400',
@@ -188,6 +176,9 @@ export function provenLook(input: ProvenInput): ProvenResult {
   }
 
   const style: Style = {
+    // The title looks after itself too: a longer one shrinks rather than pushing the
+    // black band over the clip, and the band grows to hold it.
+    titleFit: { on: true, maxLines: TITLE_LINES },
     title: {
       fontSize: titleSize,
       color: '#ffffff',
@@ -313,6 +304,13 @@ export function provenLook(input: ProvenInput): ProvenResult {
   }
   if (!before.rail.show || before.rail.side !== 'left' || !before.rail.keepRevealed) {
     changed.push('Side list switched on down the left, with names staying put once revealed.')
+  }
+  if (!before.rail.autoFit || !before.titleFit?.on) {
+    changed.push(
+      'The title and the side list now look after their own size: write a longer title '
+      + 'later and the title comes down to fit while the list re-sizes underneath it, '
+      + 'instead of you having to shrink everything by hand.',
+    )
   }
   if (showSubtitle && !before.subtitle.show) {
     changed.push('Your teaser line switched on, just under the title.')

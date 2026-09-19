@@ -207,6 +207,8 @@ It is not a fixed set of numbers. The sizes are measured against **your** title 
 **your** clips - the title comes out as big as it can be without spilling onto a third
 line, the black band is made exactly tall enough to hold it, and the side list is sized and
 placed in whatever room is left underneath, so nothing ever lands on top of anything else.
+It also switches the fitting on for both, so the next time you change the wording they
+re-fit themselves instead of needing this press again.
 
 It then tells you two things: what it changed, line by line, and what is still down to you
 - a teaser line, names for the side list, some music, a video that is not too long. Nothing
@@ -220,6 +222,15 @@ colour). Every word can be a different colour — the big ranking channels usual
 one or two, like white writing with one word in red and another in yellow. **Back to plain**
 puts a word back to the ordinary colour. Then set the size, the colours, how thick the dark
 outline is, and how far down the screen it sits.
+
+**When the title is too long** is the switch that decides what happens when you write more
+than fits. On *Shrink it to fit* — how it starts — a title too long for two lines is drawn
+a little smaller, and the black band behind it grows to hold it, so the writing can never
+spill over the band and down onto your clip. It only ever goes SMALLER than the size you
+set, never bigger, so a short title looks exactly the way you left it. You can say how many
+lines it may use before it starts shrinking, and the panel tells you the size it is really
+being drawn at. *Leave it the size I set* is the old behaviour, for when you want the title
+big whatever it costs.
 
 *The line underneath* is the small teaser that sits below the title — "the last one is
 insane", "wait for number 1". It runs for the whole video and it is the thing that makes
@@ -244,7 +255,29 @@ Another panel does the same for the big **#3** rank number, including hiding it.
 sits there the whole way through, and a clip's name appears next to its number the moment
 that clip starts — so someone watching always knows where they are in the countdown. You
 choose the side, whether 1 sits at the top or the bottom, whether names already shown stay
-up or vanish, the size, position, spacing, colours, and how dark the strip behind it is.
+up or vanish, the colours, and how dark the strip behind it is.
+
+**How does it get its size?** is the answer to *my title got longer and now everything has
+to be smaller*. On *Fit it to the screen for me* — how it starts — the list takes the
+biggest size that fits in the room your title leaves, and sits itself in the middle of that
+room. Write a longer title and it has already re-fitted by the time you stop typing. When
+room runs short it gives things up in this order, and the order is the point:
+
+1. **the gaps between the rows** close up first,
+2. then **the names** beside the numbers get smaller,
+3. and only when neither of those is left do **the numbers themselves** come down.
+
+That is what keeps the countdown big and readable under a title that used to force you to
+shrink the lot. Three sliders say what it is allowed to do: *how big may the numbers get*
+(it uses that size or less, never more), *how big are the names* (it may go below this to
+save a long name from being cut short with dots, never above), and *how wide may the list
+get* (the clip needs the rest of the screen). The panel tells you what it actually came out
+at each time, so you are never tuning blind. It also steps around the big **#3** badge if
+you have that on — it takes the taller piece of screen the badge leaves rather than sitting
+underneath it.
+
+*I'll set it myself* goes back to plain size, position and spacing sliders, exactly as they
+were, and the list then stays put whatever the title does.
 
 *Grab the eye in the first second* draws a **ring round something, or an arrow pointing at
 it**, over the opening of the video — the thing that stops a thumb scrolling past. It is
@@ -516,6 +549,21 @@ your clips and captions are saved.
   canvas on screen; the export draws the same thing to an off-screen 1080×1920 canvas per
   clip and posts it as a transparent PNG, which ffmpeg composites with `overlay`. That is
   why the preview matches the export exactly, and why per-word highlight colours are easy.
+- **Nothing fitted is ever stored.** `fitStyle()` in `overlay.ts` is called at the top of
+  `drawOverlay`, so the title's size, the band's height and the whole side list are worked
+  out from the room actually on screen every time the overlay is drawn - by the file that
+  draws it. That is why the preview and the MP4 cannot disagree: there is no second,
+  fitted copy of the style for them to fall out of step over. The one-press tune-up in
+  `proven.ts` calls the same `fitTitleSize` / `fitRailIntoRoom`, so a pressed look and a
+  live fit are the same maths. Two rules hold it together: the title only ever shrinks
+  (so switching the fitting on can never blow a look up bigger than was asked for), and
+  the writing along the bottom is allowed for at TWO lines whatever any one clip says, so
+  the list cannot shuffle up and down between clips. Room is given up in a fixed order -
+  row spacing, then name size, then the numbers, and the numbers by no more than
+  `WIDTH_GIVES` - and the `#number` badge is stepped around vertically when it leaves a
+  tall enough piece of screen, squeezed past on width only when it does not.
+  `npm run verify:fit` bundles `overlay.ts` with esbuild, hands it a stand-in canvas and
+  checks all of that; run it after touching the fitting.
 - Render output: H.264 High / yuv420p, 1080×1920, 30fps, AAC 48kHz stereo, `+faststart`.
   Per clip: `trim` → `scale=…:force_original_aspect_ratio=increase` → `crop` → `overlay`,
   audio `atrim` → `loudnorm` → `apad`/`atrim` to an exact length, then one `concat`.

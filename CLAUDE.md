@@ -155,6 +155,18 @@ errors, no jargon on screen.
   Deleting a video removes only clip/music files no OTHER video uses (duplicating
   shares clip files rather than copying them). `npm run verify:projects` proves the
   lot and cleans up after itself.
+- **Nothing fitted is stored: `fitStyle()` runs inside `drawOverlay`.** The title's size,
+  the black band's height and the whole side list are worked out from the room left on
+  screen every time the overlay is drawn, by the file that draws it - so the preview and
+  the export cannot hold different numbers, and a longer title costs the user nothing.
+  The title only ever SHRINKS (switching the fitting on can never make a look bigger than
+  was asked for); the caption is allowed for at two lines whatever a clip says, or the
+  list would shuffle between clips; room is given up in a fixed order - row spacing, then
+  name size, then the numbers, and the numbers by no more than `WIDTH_GIVES`; the rank
+  badge is stepped around VERTICALLY when it leaves a tall enough piece of screen and
+  squeezed past on width only when it does not. `proven.ts` calls the same
+  `fitTitleSize` / `fitRailIntoRoom` and switches both fittings on. `npm run verify:fit`
+  bundles overlay.ts with esbuild against a stand-in canvas and proves the lot.
 - **All overlay drawing lives in `src/lib/overlay.ts` and nowhere else.** The preview
   draws it to an on-screen canvas; the export draws the identical thing to an
   off-screen 1080x1920 canvas per clip and posts it as a transparent PNG, which

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { fitStyle } from '../lib/overlay'
 import { useProject } from '../state/ProjectContext'
 import { StyleControls } from './StyleControls'
 import { TitleBoxControls } from './TitleBoxControls'
@@ -24,7 +25,7 @@ const SWATCHES = [
 export function TitleEditor() {
   const {
     title, setTitle, titleColors, setTitleColors, paintWords,
-    subtitle, setSubtitle, strapline, setStrapline, style, updateStyle,
+    subtitle, setSubtitle, strapline, setStrapline, style, updateStyle, railEntries,
   } = useProject()
   const [picked, setPicked] = useState<number[]>([])
   const [custom, setCustom] = useState('#ffd400')
@@ -32,6 +33,12 @@ export function TitleEditor() {
   if (!style) return null
 
   const words = title.split(/\s+/).filter(Boolean)
+  // The size the title is really drawn at once it has been fitted to the screen - asked of
+  // the same file that draws it, so the panel can never claim one number and the video show
+  // another.
+  const fittedTitleSize = fitStyle(style, {
+    title, subtitle, strapline, entries: railEntries,
+  }).title.fontSize
 
   function togglePick(index: number) {
     setPicked((prev) => (prev.includes(index) ? prev.filter((w) => w !== index) : [...prev, index]))
@@ -227,6 +234,75 @@ export function TitleEditor() {
       <div className="panel">
         <h2>How the title looks</h2>
         <p className="hint">These settings are remembered for your next video too.</p>
+
+        <div className="field">
+          <label>
+            When the title is too long
+            <span className="sub">
+              {' '}The one that decides whether a longer title costs you the rest of the video.
+            </span>
+          </label>
+          <div className="toggle">
+            <button
+              className="btn"
+              aria-pressed={style.titleFit.on}
+              onClick={() => updateStyle((s) => ({ ...s, titleFit: { ...s.titleFit, on: true } }))}
+            >
+              Shrink it to fit
+            </button>
+            <button
+              className="btn"
+              aria-pressed={!style.titleFit.on}
+              onClick={() => updateStyle((s) => ({ ...s, titleFit: { ...s.titleFit, on: false } }))}
+            >
+              Leave it the size I set
+            </button>
+          </div>
+          <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
+            {style.titleFit.on ? (
+              <>
+                A title that will not fit on {style.titleFit.maxLines}{' '}
+                {style.titleFit.maxLines === 1 ? 'line' : 'lines'} is drawn smaller, and the black
+                band grows to hold it - so it can never run over your clip, and the list down the
+                side re-fits underneath by itself. It is only ever made smaller than the size
+                below, never bigger.
+                {fittedTitleSize !== style.title.fontSize && (
+                  <>
+                    {' '}<strong>Yours is being drawn at {fittedTitleSize}.</strong>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                The title stays at the size below however long it gets, wrapping onto as many
+                lines as it needs - which is what pushes it over the black band and over your
+                clip.
+              </>
+            )}
+          </p>
+        </div>
+
+        {style.titleFit.on && (
+          <div className="field">
+            <label>
+              How many lines may it use?
+              <span className="sub"> Before it starts getting smaller.</span>
+            </label>
+            <div className="toggle">
+              {[1, 2, 3].map((lines) => (
+                <button
+                  key={lines}
+                  className="btn"
+                  aria-pressed={style.titleFit.maxLines === lines}
+                  onClick={() => updateStyle((s) => ({ ...s, titleFit: { ...s.titleFit, maxLines: lines } }))}
+                >
+                  {lines === 1 ? 'One line' : `${lines} lines`}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <StyleControls
           idPrefix="title"
           value={style.title}
@@ -236,6 +312,7 @@ export function TitleEditor() {
 
       <TitleBoxControls
         value={style.titleBox}
+        grows={style.titleFit.on}
         onChange={(patch) => updateStyle((s) => ({ ...s, titleBox: { ...s.titleBox, ...patch } }))}
       />
 

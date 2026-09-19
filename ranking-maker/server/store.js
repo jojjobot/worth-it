@@ -17,6 +17,14 @@ export const DEFAULT_STYLE = {
     y: 0.13,          // 0 = very top of the video, 1 = very bottom
     allCaps: true,
   },
+  // Whether the title sizes itself as you type. On: a longer title is made smaller and
+  // the black band taller, instead of the writing running over the clip and the whole
+  // video having to be re-sized by hand. It only ever shrinks - a short title comes out
+  // at exactly the size set above.
+  titleFit: {
+    on: true,
+    maxLines: 2,       // how many lines it may wrap onto before it starts shrinking
+  },
   // The black block behind the title.
   titleBox: {
     show: true,
@@ -72,6 +80,13 @@ export const DEFAULT_STYLE = {
     show: true,
     side: 'left',
     order: 'countup',       // 1 at the top, counting down the list as clips play
+    // The list looks after itself: it takes the biggest size that fits in the room the
+    // title and the writing along the bottom leave, and sits in the middle of it. Off
+    // goes back to fontSize / y / spacing below, exactly as they were left.
+    autoFit: true,
+    maxFontSize: 96,        // the biggest the numbers may get while fitting
+    nameScale: 0.6,         // names, as a share of the number size
+    widthShare: 0.68,       // how much of the width the list may take, names included
     fontSize: 64,
     color: '#8d97a6',       // a number whose clip has not played yet
     activeColor: '#ffd400', // the one playing now

@@ -7,7 +7,7 @@ import { EMPTY_OWN_VOICE } from '../lib/types'
 import type {
   CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, OpenerStyle,
   OwnVoice, PanelStyle, Project, ProjectCard, RailStyle, SoundStyle, Style, Template,
-  VoiceSource, VoiceStyle,
+  TitleFitStyle, VoiceSource, VoiceStyle,
 } from '../lib/types'
 import { useSpokenLines, type SpokenState } from './useSpokenLines'
 
@@ -19,11 +19,16 @@ const TITLE_BOX: PanelStyle = {
 }
 const RAIL: RailStyle = {
   show: true, side: 'left', order: 'countup', fontSize: 64,
+  // On by default: the list fitting itself into the room the title leaves is what stops a
+  // longer title costing you the countdown. The numbers below are what it falls back to
+  // the moment you switch it off, so nothing you set by hand is lost either way.
+  autoFit: true, maxFontSize: 96, nameScale: 0.6, widthShare: 0.68,
   color: '#8d97a6', activeColor: '#ffd400', nameColor: '#ffffff',
   outlineColor: '#000000', outlineWidth: 6,
   panelColor: '#000000', panelOpacity: 0.55,
   y: 0.5, spacing: 1.45, keepRevealed: true,
 }
+const TITLE_FIT: TitleFitStyle = { on: true, maxLines: 2 }
 const SUBTITLE: CaptionStyle = {
   fontSize: 52, color: '#ffffff', highlightColor: '#ffd400',
   outlineColor: '#000000', outlineWidth: 8, y: 0.235, allCaps: false, show: false,
@@ -52,6 +57,7 @@ const VOICE: VoiceStyle = {
 const whole = (s: Style): Style => ({
   ...s,
   caption: { ...s.caption, show: s.caption?.show ?? true },
+  titleFit: { ...TITLE_FIT, ...(s.titleFit ?? {}) },
   titleBox: { ...TITLE_BOX, ...(s.titleBox ?? {}) },
   rail: { ...RAIL, ...(s.rail ?? {}) },
   subtitle: { ...SUBTITLE, ...(s.subtitle ?? {}) },
