@@ -90,6 +90,17 @@ function readEntries(entries) {
     }))
 }
 
+/**
+ * Which moment the cold open shows, read back off the disk. A clip that is no longer in
+ * the video simply means "the opening", which is what it meant before this existed.
+ */
+function readIntroFrom(from) {
+  const clipId = String(from?.clipId ?? '')
+  const at = Number(from?.at)
+  if (!clipId || !Number.isFinite(at) || at < 0) return null
+  return { clipId, at }
+}
+
 /** Fill in anything a project saved before an option existed is missing. */
 function whole(saved, id) {
   const now = new Date().toISOString()
@@ -106,6 +117,7 @@ function whole(saved, id) {
     voiceHook: String(saved?.voiceHook ?? ''),
     voiceOutro: String(saved?.voiceOutro ?? ''),
     voiceOwn: readOwnVoice(saved?.voiceOwn),
+    introFrom: readIntroFrom(saved?.introFrom),
     music: saved?.music ?? null,
     rankMode: saved?.rankMode === 'clip' ? 'clip' : 'position',
     // The pasted ranking. A video saved before the paste box existed comes back with an
@@ -180,7 +192,7 @@ export function writeProject(id, incoming) {
 
 export function createProject({
   name, style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-  voiceOwn, clips, entries, pasteText, sortByRank,
+  voiceOwn, clips, entries, pasteText, sortByRank, introFrom,
 } = {}) {
   const now = new Date().toISOString()
   const project = whole({
@@ -197,6 +209,7 @@ export function createProject({
     voiceHook: voiceHook ?? '',
     voiceOutro: voiceOutro ?? '',
     voiceOwn: readOwnVoice(voiceOwn),
+    introFrom: readIntroFrom(introFrom),
     clips: Array.isArray(clips) ? clips : [],
     entries: entries ?? [],
     pasteText: pasteText ?? '',
@@ -233,6 +246,7 @@ export function copyProject(id) {
     voiceHook: project.voiceHook,
     voiceOutro: project.voiceOutro,
     voiceOwn: project.voiceOwn,
+    introFrom: project.introFrom,
     clips: project.clips,
     // The copy keeps the ranking. Its clips are the same files, so the cards still point
     // at something real.

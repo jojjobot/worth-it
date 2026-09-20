@@ -7,7 +7,7 @@ import { parseRankings, type PasteResult } from '../lib/rankparse'
 import { EMPTY_OWN_VOICE } from '../lib/types'
 import type {
   CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, OpenerStyle,
-  IntroStyle, OwnVoice, PanelStyle, Project, ProjectCard, RailStyle, RankEntry, SoundStyle,
+  IntroFrom, IntroStyle, OwnVoice, PanelStyle, Project, ProjectCard, RailStyle, RankEntry, SoundStyle,
   Style, Template, TitleFitStyle, VoiceStyle,
 } from '../lib/types'
 import { useSpokenLines, type SpokenState } from './useSpokenLines'
@@ -260,6 +260,14 @@ type Ctx = {
   /** The recordings brought in: the hook, one per clip, and the line at the end. */
   voiceOwn: OwnVoice
   setVoiceOwn: (own: OwnVoice | ((was: OwnVoice) => OwnVoice)) => void
+  /**
+   * Which moment of the video the cold open shows behind its scramble, or null for the
+   * opening. Kept by clip id, so re-ordering the countdown carries it along.
+   */
+  introFrom: IntroFrom | null
+  setIntroFrom: (from: IntroFrom | null) => void
+  /** That choice resolved against the clips as they are now: which one, and where in it. */
+  introShows: { index: number; clip: Clip | null; at: number }
   music: MusicTrack | null
   rankMode: 'position' | 'clip'
   style: Style | null
@@ -346,6 +354,8 @@ type Ctx = {
 
   /** Ask the preview to jump to a clip - used when you click a row while captioning. */
   jumpToClip: (index: number) => void
+  /** Ask it to go to the very top of the video - the cold open included, when there is one. */
+  jumpToStart: () => void
   jumpRequest: { index: number; token: number }
 }
 
@@ -372,6 +382,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   // the VIDEO rather than to the look: they are what it says, not how it looks, so a saved
   // look can never arrive carrying somebody else's recordings.
   const [voiceOwn, setVoiceOwn] = useState<OwnVoice>(EMPTY_OWN_VOICE)
+  const [introFrom, setIntroFrom] = useState<IntroFrom | null>(null)
   const [music, setMusic] = useState<MusicTrack | null>(null)
   const [loadingMusic, setLoadingMusic] = useState(false)
   const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
@@ -440,14 +451,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       id: projectId,
       project: {
         clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-        voiceOwn, music, rankMode, style, entries, pasteText, sortByRank,
+        voiceOwn, introFrom, music, rankMode, style, entries, pasteText, sortByRank,
       },
     }
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => { flush() }, 400)
     return () => window.clearTimeout(saveTimer.current)
   }, [ready, projectId, clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-    voiceOwn, entries, pasteText, sortByRank,
+    voiceOwn, introFrom, entries, pasteText, sortByRank,
       music, rankMode, style, flush])
 
   // The look is also kept on its own, as the one the NEXT new video starts from.
@@ -481,6 +492,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setVoiceHook(project.voiceHook ?? '')
     setVoiceOutro(project.voiceOutro ?? '')
     setVoiceOwn(project.voiceOwn ?? EMPTY_OWN_VOICE)
+    setIntroFrom(project.introFrom ?? null)
     setMusic(project.music ?? null)
     setRankMode(project.rankMode ?? 'position')
     setEntries(project.entries ?? [])
@@ -559,6 +571,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setSubtitle('')
     setStrapline('')
     setMusic(null)
+    setIntroFrom(null)
     setRankMode('position')
     setEntries([])
     setPasteText('')
@@ -778,6 +791,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   const removeClip = useCallback((id: string) => {
     setClips((prev) => prev.filter((c) => c.id !== id))
+    // The cold open cannot show a clip that is not in the video any more.
+    setIntroFrom((was) => (was?.clipId === id ? null : was))
     // Its card stays - the entry is the words, and those are still wanted. It simply goes
     // back to being empty, waiting for another clip.
     setEntries((was) => (
@@ -883,6 +898,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   const jumpToClip = useCallback((index: number) => {
     setJumpRequest((prev) => ({ index, token: prev.token + 1 }))
+  }, [])
+
+  /** -1 means the very start of the video rather than the start of a clip. */
+  const jumpToStart = useCallback(() => {
+    setJumpRequest((prev) => ({ index: -1, token: prev.token + 1 }))
   }, [])
 
   const updateStyle = useCallback((patch: (s: Style) => Style) => {
@@ -992,6 +1012,21 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   // reads this - the preview, the ducking, and what gets handed to the export.
   const spoken = useSpokenLines({ clips, timeline, style, own: voiceOwn, rankOf })
 
+  /**
+   * The chosen moment, resolved against the clips as they stand. Everything that has to
+   * SHOW it - the preview, the export, the picker itself - reads this rather than the raw
+   * choice, so a clip that has been taken out of the video quietly means "the opening"
+   * instead of a black screen or a crash.
+   */
+  const introShows = useMemo(() => {
+    const index = introFrom ? clips.findIndex((c) => c.id === introFrom.clipId) : -1
+    const clip = index >= 0 ? clips[index] : clips[0] ?? null
+    if (!clip) return { index: 0, clip: null, at: 0 }
+    const room = Math.max(0, clip.trimEnd - clip.trimStart)
+    const at = index >= 0 ? Math.max(0, Math.min(introFrom?.at ?? 0, room)) : 0
+    return { index: index >= 0 ? index : 0, clip, at }
+  }, [clips, introFrom])
+
   const saidHook = spoken.lines.find((line) => line.part === 'hook')?.seconds ?? 0
   useEffect(() => {
     setHookSeconds((was) => (Math.abs(was - saidHook) > 0.02 ? saidHook : was))
@@ -1002,7 +1037,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     projects, projectId, projectName, busyProject,
     openProject, newProject, closeProject, renameProject, copyProject, deleteProject, refreshProjects,
     clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-    voiceOwn, setVoiceOwn, music, rankMode, style,
+    voiceOwn, setVoiceOwn, introFrom, setIntroFrom, introShows, music, rankMode, style,
     entries, pasteText, sortByRank, setSortByRank, pasteRankings, setPasteText, updateEntry,
     assignClip, clearEntries, buildEntriesFromClips,
     addFiles, uploading, removeClip, takeClips, updateClip, reorder, shuffle, mixUpOrder, setRank,
@@ -1011,7 +1046,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setRankMode, updateStyle,
     addMusic, removeMusic, loadingMusic,
     templates, saveTemplate, applyTemplate, startFromTemplate, deleteTemplate,
-    rankOf, railEntries, timeline, spoken, jumpToClip, jumpRequest,
+    rankOf, railEntries, timeline, spoken, jumpToClip, jumpToStart, jumpRequest,
   }
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>

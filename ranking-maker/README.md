@@ -323,27 +323,8 @@ underneath it.
 *I'll set it myself* goes back to plain size, position and spacing sliders, exactly as they
 were, and the list then stays put whatever the title does.
 
-*The intro before the video starts* is the cold open: a few seconds up front where the
-picture is **pixelated out**, your title is the only thing anybody can read, and the voice
-says your hook over it. Then the video starts for real from its first frame - so with the
-clip behind it you see the opening **twice**, but only the first time is it scrambled and
-spoken over. That second look is the point: the first one buys the three seconds, the
-second one pays them back.
-
-You choose what is behind it - *the opening of your video* playing scrambled, *its first
-frame held still*, or *black* - and how scrambled, from a light mosaic to blocks the size of
-a fist. It runs for **as long as the hook takes to say**, worked out from the line the voice
-actually speaks, or for a set number of seconds if you would rather. The hook is also
-**written up on screen as it is said**, a word or three at a time, because most people watch
-the first seconds with the sound off; that has its own show/hide, its own size and colour,
-and its own position.
-
-Two things move into the intro while there is one. The **opening ring or arrow** is drawn
-there rather than over the video, because marking the same opening twice only points out
-that it is the same opening. And the **hook** is spoken there, which gives your first clip
-its "number five" back - the two are no longer fighting over the same second. Nothing of the
-clip is heard under the intro; the music carries on and ducks for the voice as usual.
-
+*The cold open* - the few seconds in front of the video with this title sharp over a
+scrambled picture - is set up on the **Voice** step now, because it is built round the hook.
 *Grab the eye in the first second* draws a **ring round something, or an arrow pointing at
 it**, over the opening of the video — the thing that stops a thumb scrolling past. It is
 there for about a second and then gone, so it never sits on top of your clip. Tap the little
@@ -426,6 +407,37 @@ cold open on in step 4 and the hook gets a place of its own, and clip one gets i
 Each clip's recording is remembered **by the clip**, so re-ordering the countdown — or *Mix
 up the reveal order* — carries each line along with its clip. The two sliders at the bottom
 are how loud the voice is and how far the music drops under it.
+
+### The cold open
+
+Underneath the recordings, on the same step, because it is built round the hook: a few
+seconds up front where the picture is **pixelated out**, your title is the only thing anybody
+can read, and the hook is read over it. Then the video starts for real from its first frame —
+so you see the opening **twice**, but only the first time is it scrambled and spoken over.
+That second look is the point: the first one buys the three seconds, the second pays them
+back.
+
+**You pick which bit of the video it shows.** A row of your clips appears — click one, then
+slide to the moment inside it you want. It does not have to be the opening, and it does not
+have to be clip one: pick the best two seconds you have, scramble those, and the video still
+starts from its own beginning afterwards. That is what stops the hook getting in the way of
+the video. Every change jumps the preview back to the top so you are looking at what you are
+setting, and *Show me* does it on demand. The moment is remembered **by the clip**, so
+re-ordering the countdown carries it along; take that clip out of the video and it quietly
+goes back to the opening.
+
+Behind it can also be *one frame of it, held still* (gives away the least of all) or *black*.
+How scrambled is a slider, from a light mosaic to blocks the size of a fist. It runs for **as
+long as the hook takes**, measured from the recording you brought in, or a set number of
+seconds. The hook is also **written up on screen as it is said**, a word or three at a time,
+because most people watch the first seconds with the sound off; that has its own show/hide,
+size, colour and position.
+
+Two things move into the intro while there is one. The **opening ring or arrow** is drawn
+there rather than over the video, because marking the same opening twice only points out that
+it is the same opening. And the **hook** plays there, which gives your first clip its "number
+five" back — the two are no longer fighting over the same second. Nothing of the clip is heard
+under the intro; the music carries on and ducks for the voice as usual.
 
 **7. Sound** — Drop in a music file (MP3, M4A, WAV or OGG) and it runs the whole way
 through, underneath your clips. A track shorter than the video simply starts again, and it
@@ -627,8 +639,15 @@ your clips and captions are saved.
   tall enough piece of screen, squeezed past on width only when it does not.
   `npm run verify:fit` bundles `overlay.ts` with esbuild, hands it a stand-in canvas and
   checks all of that; run it after touching the fitting.
-- **The cold open is one more segment, in front of the clips.** Its picture is the first
-  clip again (or one held frame, or a black source), scrambled by `scale=small:flags=area`
+- **The cold open is one more segment, in front of the clips.** Its picture is ANY moment of
+  the video the user picks - `Project.introFrom` is `{ clipId, at }`, kept on the project and
+  keyed by clip id for the same two reasons the brought-in recordings are (a saved look must
+  not point at somebody else's footage; re-ordering must not change which moment shows).
+  `introShows` in ProjectContext resolves it against the clips as they stand, so a clip that
+  has been removed quietly means "the opening" - and the preview, the export and the picker
+  all read that one resolved answer. The page hands the engine a `from: { file, at }`; the
+  engine only checks the name is one of its own files. Default (null) is the first clip from
+  its trim point, exactly as before. It is scrambled by `scale=small:flags=area`
   then `scale=1080x1920:flags=neighbor` - averaging on the way DOWN is what makes a block a
   block; sampling with `neighbor` both ways leaves fine detail perfectly readable, and is
   not what a canvas does either. That same sum is `mosaicSize` in `overlay.ts`, because the

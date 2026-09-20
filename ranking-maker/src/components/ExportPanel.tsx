@@ -19,7 +19,7 @@ type Stage =
 /** The last step. Make the finished MP4. */
 export function ExportPanel() {
   const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
-    rankOf, railEntries, health, spoken, voiceHook } = useProject()
+    rankOf, railEntries, health, spoken, voiceHook, introShows } = useProject()
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const poll = useRef<number | undefined>(undefined)
 
@@ -121,6 +121,12 @@ export function ExportPanel() {
     seconds: number
     background: IntroBackground
     pixels: number
+    /**
+     * WHICH moment of the video is behind it: the file, and how far into that file to
+     * start. Worked out here rather than in the engine, so the second the preview showed
+     * you is the second the MP4 opens on.
+     */
+    from: { file: string; at: number }
     writing: string
     frames: string[]
     sound: OpenerSfxName
@@ -165,10 +171,12 @@ export function ExportPanel() {
     }
 
     // The mark's sound lands with the mark, which is now at the top of the intro.
+    const shows = introShows.clip ?? clips[0]
     return {
       seconds: timeline.intro,
       background: intro.background,
       pixels: intro.pixels,
+      from: { file: shows.file, at: shows.trimStart + introShows.at },
       writing,
       frames,
       sound: showsMark ? style.opener.sound : 'none',

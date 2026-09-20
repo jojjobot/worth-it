@@ -1,3 +1,5 @@
+import { thumbUrl } from '../lib/api'
+import { clock } from '../lib/format'
 import { INTRO_LEAD, INTRO_TAIL, MAX_INTRO } from '../lib/playback'
 import type { IntroStyle } from '../lib/types'
 import { useProject } from '../state/ProjectContext'
@@ -14,7 +16,9 @@ type Props = {
  * starts properly from its first frame.
  */
 export function IntroControls({ value, onChange }: Props) {
-  const { style, timeline, spoken, voiceHook } = useProject()
+  const {
+    style, timeline, spoken, voiceHook, clips, rankOf, introShows, setIntroFrom, jumpToStart,
+  } = useProject()
 
   const hook = spoken.lines.find((line) => line.part === 'hook') ?? null
   const voiceOn = !!style?.voice.on
@@ -69,14 +73,14 @@ export function IntroControls({ value, onChange }: Props) {
                 aria-pressed={value.background === 'clip'}
                 onClick={() => onChange({ background: 'clip' })}
               >
-                The opening of your video
+                A bit of the video, playing
               </button>
               <button
                 className="btn"
                 aria-pressed={value.background === 'freeze'}
                 onClick={() => onChange({ background: 'freeze' })}
               >
-                Its first frame, held
+                One frame of it, held
               </button>
               <button
                 className="btn"
@@ -88,13 +92,78 @@ export function IntroControls({ value, onChange }: Props) {
             </div>
             <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
               {value.background === 'clip'
-                ? 'The first seconds of clip one play behind the writing, scrambled - there is '
-                  + 'movement to watch but nothing to make out. Then they play again in focus.'
+                ? 'The bit you pick below plays behind the writing, scrambled - there is '
+                  + 'movement to watch but nothing to make out. Then the video starts for real.'
                 : value.background === 'freeze'
-                  ? 'One frame, held still and scrambled. Gives away the least of all.'
+                  ? 'The one frame you pick, held still and scrambled. Gives away the least of all.'
                   : 'Nothing behind it at all - just the title and the words being said.'}
             </p>
           </div>
+
+          {value.background !== 'black' && clips.length > 0 && (
+            <div className="field">
+              <label>
+                Which bit of the video does it show?
+                <span className="sub">
+                  {' '}Any moment you like - it does not have to be the opening. Whatever you
+                  pick is scrambled, played under the hook, and then the video starts from
+                  its own beginning.
+                </span>
+              </label>
+
+              <div className="intro-pick">
+                {clips.map((clip, i) => (
+                  <button
+                    key={clip.id}
+                    className="intro-clip"
+                    aria-pressed={introShows.index === i}
+                    title={clip.name}
+                    onClick={() => { setIntroFrom({ clipId: clip.id, at: 0 }); jumpToStart() }}
+                  >
+                    <img src={thumbUrl(clip)} alt="" loading="lazy" />
+                    <span className="badge">#{rankOf(i)}</span>
+                  </button>
+                ))}
+              </div>
+
+              {introShows.clip && (
+                <>
+                  <div className="slider-row" style={{ marginTop: 10 }}>
+                    <input
+                      id="intro-at"
+                      type="range"
+                      min={0}
+                      max={Math.max(0.1, introShows.clip.trimEnd - introShows.clip.trimStart - 0.2)}
+                      step={0.1}
+                      value={introShows.at}
+                      onChange={(e) => setIntroFrom({
+                        clipId: introShows.clip!.id,
+                        at: Number(e.target.value),
+                      })}
+                      onMouseUp={jumpToStart}
+                      onTouchEnd={jumpToStart}
+                    />
+                    <span className="value">{introShows.at.toFixed(1)}s in</span>
+                  </div>
+                  <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
+                    Showing <strong>#{rankOf(introShows.index)}</strong> from{' '}
+                    {introShows.at.toFixed(1)}s, for {running > 0 ? running.toFixed(1) : '3.0'}s
+                    {' '}- then the video starts from the beginning.
+                    {introShows.at > 0
+                      && ` That clip has ${clock(introShows.clip.trimEnd - introShows.clip.trimStart - introShows.at)} left after that point; if it runs out, the picture simply holds.`}
+                    {' '}
+                    <button
+                      className="btn small ghost"
+                      style={{ marginLeft: 6 }}
+                      onClick={jumpToStart}
+                    >
+                      Show me
+                    </button>
+                  </p>
+                </>
+              )}
+            </div>
+          )}
 
           {value.background !== 'black' && (
             <div className="field">

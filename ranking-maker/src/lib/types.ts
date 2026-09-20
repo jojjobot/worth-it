@@ -212,6 +212,20 @@ export type VoiceStyle = {
 }
 
 /**
+ * WHICH couple of seconds of the video the cold open shows behind its scramble.
+ *
+ * It lives on the PROJECT rather than in the look, and is keyed by CLIP ID rather than by
+ * position - the same two rules the brought-in recordings follow, for the same two reasons.
+ * A saved look must never arrive pointing at somebody else's footage, and re-ordering the
+ * countdown must not silently change which moment the opening shows.
+ *
+ * `at` is seconds into that clip's TRIMMED section, so it means the same thing whatever the
+ * trim is moved to. Null means the opening of whatever plays first, which is what the cold
+ * open always used to do.
+ */
+export type IntroFrom = { clipId: string; at: number }
+
+/**
  * One line of speech the user made somewhere else - in ElevenLabs, most likely - downloaded,
  * and brought in here. The file has already been re-made at this app's own loudness, and its
  * length was measured on the way in, which is why nothing has to be "said" for the timings to
@@ -340,6 +354,8 @@ export type Project = {
   voiceOutro: string
   /** The recordings brought in: one for the hook, one per clip, one for the end. */
   voiceOwn: OwnVoice
+  /** Which moment of the video the cold open shows. Null = the opening, as it always was. */
+  introFrom: IntroFrom | null
   music: MusicTrack | null
   rankMode: 'position' | 'clip'
   /** The pasted ranking: every entry's words and number, and which clip it has been given. */

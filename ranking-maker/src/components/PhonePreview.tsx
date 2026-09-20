@@ -26,7 +26,7 @@ type Phase = 'intro' | 'clip' | 'gap' | 'tail'
 export function PhonePreview() {
   const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
     rankOf, railEntries, spoken, jumpRequest, unshowable, markUnshowable, convertClip,
-    converting, voiceHook } = useProject()
+    converting, voiceHook, introShows } = useProject()
   const videoRef = useRef<HTMLVideoElement>(null)
   // The picture and the patch over any burned-in subtitles move together, so the push and
   // the break's smear are put on the pair of them rather than on the video alone.
@@ -112,10 +112,20 @@ export function PhonePreview() {
     setPlaying(false)
     setIndex(0)
     setTime(0)
-    phase.current = timeline.intro > 0 ? 'intro' : 'clip'
+    const opening = timeline.intro > 0
+    phase.current = opening ? 'intro' : 'clip'
     lastDrawn.current = ''
-    if (timeline.intro <= 0) clearIntro()
-    if (video && clips[0]) video.currentTime = clips[0].trimStart + 0.001
+    if (!opening) clearIntro()
+    // The cold open shows the moment that was CHOSEN for it, which need not be the clip
+    // that plays first - so the picture behind it comes from that clip, and the video
+    // proper still starts from clip one the instant the intro is over.
+    const behind = opening ? introShows.clip : clips[0]
+    if (opening) setIndex(introShows.index)
+    if (video && behind) {
+      video.currentTime = opening
+        ? behind.trimStart + introShows.at + 0.001
+        : behind.trimStart + 0.001
+    }
     // Only when the intro appears or disappears - not every time its length is nudged.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeline.intro > 0])
@@ -267,6 +277,7 @@ export function PhonePreview() {
     setTime(timeline.starts[0] ?? 0)
     lastDrawn.current = ''
     if (video && first) {
+      video.muted = false                 // the intro had it silent; the video itself is not
       video.currentTime = first.trimStart + 0.001
       if (andPlay) video.play().catch(() => { /* the clock carries on regardless */ })
     }
@@ -287,18 +298,20 @@ export function PhonePreview() {
       // intro shows the opening going by, scrambled, exactly as it will.
       if (where.inIntro) {
         phaseStart.current = performance.now() - clamped * 1000
-        const first = clips[0]
-        if (videoRef.current && first) {
+        const behind = introShows.clip
+        const opensAt = behind ? behind.trimStart + introShows.at : 0
+        if (videoRef.current && behind) {
           videoRef.current.currentTime = intro?.background === 'clip'
-            ? Math.min(first.trimStart + clamped, first.trimEnd - 0.01)
-            : first.trimStart + 0.001
+            ? Math.min(opensAt + clamped, behind.trimEnd - 0.01)
+            : opensAt + 0.001
         }
-        if (safeIndex !== 0) setIndex(0)
+        if (safeIndex !== introShows.index) setIndex(introShows.index)
         resyncSaid(clamped)
         lastDrawn.current = ''
         return
       }
       clearIntro()
+      if (videoRef.current) videoRef.current.muted = false
 
       const local = clips[where.index].trimStart + where.into
       if (where.index === safeIndex && videoRef.current) {
@@ -311,7 +324,7 @@ export function PhonePreview() {
       if (track && music?.duration) track.currentTime = clamped % music.duration
       resyncSaid(clamped)
     },
-    [clips, timeline, safeIndex, music, resyncSaid, intro?.background, clearIntro],
+    [clips, timeline, safeIndex, music, resyncSaid, intro?.background, clearIntro, introShows],
   )
 
   // A new clip is loaded: move to the right moment inside it, and keep playing if we were.
@@ -329,11 +342,17 @@ export function PhonePreview() {
   // Clicking a clip elsewhere in the app moves the preview to it.
   useEffect(() => {
     if (!jumpRequest.token || !clips.length) return
-    const i = Math.min(jumpRequest.index, clips.length - 1)
     const video = videoRef.current
     if (video) video.pause()
     musicRef.current?.pause()
     setPlaying(false)
+    // -1 is "the very top of the video", which with a cold open means the cold open - the
+    // only way to be shown what you are setting while you are setting it.
+    if (jumpRequest.index < 0) {
+      seek(0)
+      return
+    }
+    const i = Math.min(jumpRequest.index, clips.length - 1)
     phase.current = 'clip'
     setTime(timeline.starts[i])
     if (i === safeIndex && video) video.currentTime = clips[i].trimStart + 0.001
@@ -370,6 +389,10 @@ export function PhonePreview() {
           // playing underneath, scrambled; when it runs out of clip it simply holds, and
           // nothing about the intro's length changes.
           const elapsed = (now - phaseStart.current) / 1000
+          // Nothing of the clip is HEARD under a cold open - the voice has it to itself,
+          // which is what the render does too. Without this the preview would play the
+          // chosen moment's sound over the hook and the export would not.
+          if (video) video.muted = true
           if (!playing) {
             phaseStart.current = now - elapsed * 1000
           } else if (elapsed >= timeline.intro) {

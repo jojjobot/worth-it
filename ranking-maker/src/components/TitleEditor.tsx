@@ -6,7 +6,6 @@ import { TitleBoxControls } from './TitleBoxControls'
 import { RailControls } from './RailControls'
 import { TemplatePanel } from './TemplatePanel'
 import { OpenerControls } from './OpenerControls'
-import { IntroControls } from './IntroControls'
 import { ProvenLook } from './ProvenLook'
 
 /**
@@ -353,10 +352,14 @@ export function TitleEditor() {
         onChange={(patch) => updateStyle((s) => ({ ...s, rail: { ...s.rail, ...patch } }))}
       />
 
-      <IntroControls
-        value={style.intro}
-        onChange={(patch) => updateStyle((s) => ({ ...s, intro: { ...s.intro, ...patch } }))}
-      />
+      <div className="panel">
+        <h2>The cold open</h2>
+        <p className="hint" style={{ margin: 0 }}>
+          The few seconds in front of the video - the picture scrambled, this title sharp
+          over it, and the hook read out. It is set up on the <strong>Voice</strong> step,
+          with the hook it is built round.
+        </p>
+      </div>
 
       <OpenerControls
         value={style.opener}

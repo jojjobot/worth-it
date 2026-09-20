@@ -118,8 +118,15 @@ function readIntro(intro) {
   const seconds = Math.max(0, Math.min(MAX_INTRO, Number(intro?.seconds) || 0))
   if (!intro || seconds <= 0) return { seconds: 0 }
   const block = Math.max(4, Math.min(240, Math.round(Number(intro.pixels) || 0)))
+  // Which moment is behind it. The page picks it (it has the clips and the trims); all the
+  // engine does is check the name is one of its own files and the time is a number.
+  const fromFile = String(intro.from?.file ?? '')
+  const from = fromFile
+    ? { file: path.basename(fromFile), at: Math.max(0, Number(intro.from?.at) || 0) }
+    : null
   return {
     seconds,
+    from,
     background: ['clip', 'freeze', 'black'].includes(intro.background) ? intro.background : 'clip',
     small: {
       w: Math.max(2, Math.round(WIDTH / block)),
@@ -356,7 +363,9 @@ function buildCommand(plan, outFile) {
       args.push('-f', 'lavfi', '-t', head.toFixed(3),
         '-i', `color=c=black:s=${WIDTH}x${HEIGHT}:r=${FPS}`)
     } else {
-      args.push('-i', path.join(MEDIA_DIR, path.basename(clips[0].file)))
+      // The chosen moment's clip, or the first one when nothing was chosen.
+      const behind = intro.from?.file ?? clips[0].file
+      args.push('-i', path.join(MEDIA_DIR, path.basename(behind)))
     }
     introSource = nextInput++
 
@@ -457,8 +466,13 @@ function buildCommand(plan, outFile) {
     if (intro.background === 'black') {
       picture.push(`fps=${FPS}`, `scale=${WIDTH}:${HEIGHT}`, 'setsar=1')
     } else {
-      const from = Number(first.trimStart)
-      const clipLength = Number(first.trimEnd) - from
+      // Where in that clip to start, and how much of it is left after that point - the two
+      // numbers the whole cold open is cut from.
+      const behind = intro.from
+        ? clips.find((c) => path.basename(String(c.file)) === intro.from.file) ?? first
+        : first
+      const from = intro.from ? intro.from.at : Number(behind.trimStart)
+      const clipLength = Math.max(0, Number(behind.trimEnd) - from)
       if (intro.background === 'freeze') {
         // One frame, then held. A cold open on a frozen picture gives away nothing at all
         // about the clip, which is sometimes exactly what is wanted.

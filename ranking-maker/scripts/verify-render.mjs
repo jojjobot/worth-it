@@ -849,6 +849,26 @@ report(
   `back to ${videoStart.toFixed(1)} bright, the same opening as the intro's ${introStart.toFixed(1)}`,
 )
 
+// --- does it show the moment that was CHOSEN? ---
+// The ramp gets brighter as it runs, so "which second is on screen" is readable as a
+// number. The intro is told to open two seconds in: it must come out BRIGHT, while the
+// video proper still starts from the ramp's own dark beginning.
+const chosen = await withIntro('intro-chosen', `${PREFIX}ramp.mp4`, coldLook({
+  from: { file: `${PREFIX}ramp.mp4`, at: 2 },
+}))
+const chosenIntro = await brightnessAt(chosen, 0.2)
+const chosenVideo = await brightnessAt(chosen, HEAD + 0.2)
+report(
+  'the intro shows the moment you picked, not the opening',
+  chosenIntro > chosenVideo + 20,
+  `picked 2s in and got ${chosenIntro.toFixed(1)} bright, against ${chosenVideo.toFixed(1)} at the video's own start`,
+)
+report(
+  'and the video still starts from its own beginning',
+  Math.abs(chosenVideo - introStart) < 12,
+  `${chosenVideo.toFixed(1)} bright, the same opening as ${introStart.toFixed(1)}`,
+)
+
 // --- a held frame really holds ---
 const frozen = await withIntro('intro-freeze', `${PREFIX}ramp.mp4`, coldLook({ background: 'freeze' }))
 const frozenStart = await brightnessAt(frozen, 0.2)

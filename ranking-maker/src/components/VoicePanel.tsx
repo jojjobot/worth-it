@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { useProject } from '../state/ProjectContext'
 import { HOOK_LINES, OUTRO_LINES, numberWord } from '../lib/voice'
+import { IntroControls } from './IntroControls'
 import { OwnVoicePanel } from './OwnVoicePanel'
 
 /**
@@ -213,6 +214,11 @@ export function VoicePanel() {
           </div>
 
           <OwnVoicePanel />
+
+          <IntroControls
+            value={style.intro}
+            onChange={(patch) => updateStyle((s) => ({ ...s, intro: { ...s.intro, ...patch } }))}
+          />
 
           <div className="panel">
             <h2>How it sits with the rest</h2>

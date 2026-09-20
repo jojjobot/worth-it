@@ -167,6 +167,14 @@ errors, no jargon on screen.
   then moves into the intro and clip one gets its number line back. The opening mark belongs
   to the intro whenever there is one (`markLife()`). `npm run verify:intro` for the clock and
   the subtitle timings, `verify:render` for what the picture actually comes out like.
+  **WHICH moment it shows is the user's pick**: `Project.introFrom` = `{ clipId, at }`, on the
+  PROJECT and keyed by clip id (a look must not carry somebody else's footage; re-ordering
+  must not move the choice). `introShows` in ProjectContext resolves it once - a removed clip
+  quietly means "the opening" - and the preview, the export and the picker all read that one
+  answer. The page sends `from: { file, at }`; the engine only basenames it. Its controls live
+  on the VOICE step, with the hook they are built round; the Title step only points at them.
+  `verify:render` proves it with a brightness ramp: picked 2s in reads 134 bright while the
+  video's own start reads 27.
 - **The words come from ONE PASTE, not a box per clip** (step 1 *Rankings*,
   `src/lib/rankparse.ts` + `RankPaste.tsx` / `RankCards.tsx`). A whole ranking is pasted in
   at once - `#5 - TITLE` with the fact on the line under it, entries split on blank lines -
