@@ -23,7 +23,7 @@ To play any game: open the `.html` file directly in a browser.
 | `shooter_game.html` | 2D side-scrolling Canvas shooter (800×450px). Player: cyan. 3 enemy types. Physics with gravity, 6 platforms, particle effects. Game states: start → playing → gameover. |
 | `hoops/index.html` | 3D basketball quick match (Three.js, NBA-2K-style). 3v3 full court; you control one MyPlayer. Timing-based shot meter, dunking, AI teammates/opponents, 3:00 + 24s shot clock. Block-primitive models. |
 | `fortnite-org-sim/` | **Exception to the single-file rule** — a React + Vite + TypeScript + Tailwind app (esports org management **DUOS** sim). Run with `START.bat` or `npm start`. See its own README.md / TUNING.md / MATCH-SIM.md. |
-| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, and taking a finished video APART into the clips it was made from. Opens on a MY VIDEOS list — every video saved on its own — with take-apart as a place of its own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
+| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — the whole ranking PASTED IN as one block of text, music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, and taking a finished video APART into the clips it was made from. Opens on a MY VIDEOS list — every video saved on its own — with take-apart as a place of its own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
 
@@ -167,6 +167,24 @@ errors, no jargon on screen.
   then moves into the intro and clip one gets its number line back. The opening mark belongs
   to the intro whenever there is one (`markLife()`). `npm run verify:intro` for the clock and
   the subtitle timings, `verify:render` for what the picture actually comes out like.
+- **The words come from ONE PASTE, not a box per clip** (step 1 *Rankings*,
+  `src/lib/rankparse.ts` + `RankPaste.tsx` / `RankCards.tsx`). A whole ranking is pasted in
+  at once - `#5 - TITLE` with the fact on the line under it, entries split on blank lines -
+  and the app makes a card per entry with an empty slot for its clip. **Entries own the
+  words and the numbers; clips own the picture.** A `RankEntry` (`types.ts`) carries rank,
+  `order` (where it came in the paste, so "the order I pasted them" survives inline edits),
+  title, fact and `clipId | null`, and lives on the project beside the clips. Three
+  functions in ProjectContext are the ONLY place the two meet: `writeWords` (entry ->
+  clip's `label`/`caption`/`rank`), `inCardOrder`/`placed` (cards -> play order; `placed`
+  moves only the one clip, so a deliberate `mixUpOrder` scramble survives filling in a card
+  later) and `unclash` (no two clips may wear the same number - a clip whose card is
+  deleted keeps its own number and waits in the "on no card" tray). Everything downstream
+  reads clips exactly as before, which is why this cost the export nothing.
+  Parsing is stepwise, not one regex, and a number is a header only after a hash,
+  punctuation or a space - so `2026 was a bad year` stays a fact instead of becoming entry
+  202. **A paste is all-or-nothing**: `parseRankings` returns problems carrying the 1-based
+  LINE NUMBER and the line quoted back, and nothing is applied while one stands. Re-pasting
+  keeps each clip on its NUMBER, not on its card. `npm run verify:paste`.
 - **Nothing fitted is stored: `fitStyle()` runs inside `drawOverlay`.** The title's size,
   the black band's height and the whole side list are worked out from the room left on
   screen every time the overlay is drawn, by the file that draws it - so the preview and

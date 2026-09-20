@@ -324,6 +324,29 @@ export type MusicTrack = {
  * One whole video, saved in a file of its own. A project owns its look as well as its
  * clips, so opening one you made last week brings back exactly what you left.
  */
+/**
+ * One line of the ranking, as pasted in: its number, its name and its fact, and the clip
+ * it has been given - or nothing yet, which is the whole point of it existing separately.
+ *
+ * The division of labour: AN ENTRY OWNS THE WORDS AND THE NUMBER, A CLIP OWNS THE PICTURE.
+ * An entry's title, fact and number are written onto its clip (`label`, `caption`, `rank`)
+ * the moment the two are put together, so everything downstream - the overlay, the side
+ * list, the voice, the render - keeps reading clips exactly as it always has. That is what
+ * lets the paste box exist without touching a line of the export.
+ */
+export type RankEntry = {
+  id: string
+  rank: number
+  /** Where it came in the paste. Kept so "the order I pasted them" still means something. */
+  order: number
+  /** The name of this entry - it becomes the clip's side-list name. */
+  title: string
+  /** The line underneath - it becomes the clip's caption. */
+  fact: string
+  /** The clip dropped on this card, or null while the card is still empty. */
+  clipId: string | null
+}
+
 export type Project = {
   id: string
   name: string
@@ -347,6 +370,15 @@ export type Project = {
   voiceOwn: OwnVoice
   music: MusicTrack | null
   rankMode: 'position' | 'clip'
+  /** The pasted ranking: every entry's words and number, and which clip it has been given. */
+  entries: RankEntry[]
+  /**
+   * The block of text exactly as it was pasted. Kept so the box still holds it when the
+   * video is reopened - a list is usually written somewhere else and tweaked in place.
+   */
+  pasteText: string
+  /** Cards in countdown order (the highest number first) rather than the order pasted. */
+  sortByRank: boolean
   /** Old projects painted every chosen word one colour. Read on load, then dropped. */
   highlightedWords?: number[]
 }

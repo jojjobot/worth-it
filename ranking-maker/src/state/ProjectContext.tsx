@@ -3,11 +3,12 @@ import {
 } from 'react'
 import { api } from '../lib/api'
 import { buildTimeline, introSeconds, MIN_CLIP, type Timeline } from '../lib/playback'
+import { parseRankings, type PasteResult } from '../lib/rankparse'
 import { EMPTY_OWN_VOICE } from '../lib/types'
 import type {
   CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, OpenerStyle,
-  IntroStyle, OwnVoice, PanelStyle, Project, ProjectCard, RailStyle, SoundStyle, Style,
-  Template, TitleFitStyle, VoiceSource, VoiceStyle,
+  IntroStyle, OwnVoice, PanelStyle, Project, ProjectCard, RailStyle, RankEntry, SoundStyle,
+  Style, Template, TitleFitStyle, VoiceSource, VoiceStyle,
 } from '../lib/types'
 import { useSpokenLines, type SpokenState } from './useSpokenLines'
 
@@ -125,6 +126,94 @@ function settle(before: Clip[], added: Partial<Clip>[]): Clip[] {
   return next.map((c, i) => ({ ...c, rank: c.rank ?? next.length - i }))
 }
 
+/** A fresh id for a pasted card. Only ever used inside this browser. */
+function freshId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `e${Date.now()}${Math.random().toString(16).slice(2)}`
+}
+
+// --- where the pasted ranking meets the clips ---------------------------------------
+// ENTRIES OWN THE WORDS AND THE NUMBERS; CLIPS OWN THE PICTURE. The three little functions
+// below are the ONLY place the two meet. Everything downstream - the overlay, the side
+// list, the voice, the render - goes on reading clips exactly as it always has, which is
+// why a paste box could be added without touching a line of the export.
+
+/**
+ * No two clips may wear the same number. A clip whose card has gone keeps the number it
+ * had if it is still free, and is given the lowest free one if it is not - because the
+ * badge and the side list both read this, and a video with two number ones is broken in a
+ * way nobody would think to look for.
+ */
+function unclash(clips: Clip[]): Clip[] {
+  const taken = new Set<number>()
+  return clips.map((clip) => {
+    if (clip.rank !== null && clip.rank !== undefined && !taken.has(clip.rank)) {
+      taken.add(clip.rank)
+      return clip
+    }
+    let free = 1
+    while (taken.has(free)) free += 1
+    taken.add(free)
+    return { ...clip, rank: free }
+  })
+}
+
+/** Put each entry's title, fact and number onto the clip that entry has been given. */
+function writeWords(entries: RankEntry[], clips: Clip[]): Clip[] {
+  if (!entries.length) return clips
+  const cards = new Map<string, RankEntry>()
+  for (const entry of entries) if (entry.clipId) cards.set(entry.clipId, entry)
+  const written = clips.map((clip) => {
+    const entry = cards.get(clip.id)
+    if (!entry) return clip
+    const label = entry.title.trim().slice(0, 60)
+    const caption = entry.fact.trim()
+    if (clip.label === label && clip.caption === caption && clip.rank === entry.rank) return clip
+    return { ...clip, label, caption, rank: entry.rank }
+  })
+  // Carded clips come first, so a clash is always settled in favour of the card.
+  return unclash(written)
+}
+
+/**
+ * A clip taken off a card gives the card's WORDS back - they belonged to the entry, not to
+ * the clip. Its number stays with it, so it keeps its place in the video until something
+ * else claims that number; `unclash` sorts it out if anything does.
+ */
+function forget(clips: Clip[], clipId: string | null): Clip[] {
+  if (!clipId) return clips
+  return clips.map((c) => (
+    c.id === clipId ? { ...c, caption: '', label: labelFrom(c.name) } : c
+  ))
+}
+
+/** Clips in card order, with any clip that is on no card left in its own order behind. */
+function inCardOrder(entries: RankEntry[], clips: Clip[]): Clip[] {
+  const place = new Map<string, number>()
+  entries.forEach((entry, i) => { if (entry.clipId) place.set(entry.clipId, i) })
+  const carded = clips
+    .filter((c) => place.has(c.id))
+    .sort((a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0))
+  return [...carded, ...clips.filter((c) => !place.has(c.id))]
+}
+
+/**
+ * Slot one clip into the play order, right behind whatever is on the nearest card above
+ * it. Only that one clip moves - so a countdown you have deliberately scrambled in step 3
+ * survives you filling in the card you had not got to yet.
+ */
+function placed(entries: RankEntry[], clips: Clip[], clipId: string, card: number): Clip[] {
+  const moving = clips.find((c) => c.id === clipId)
+  if (!moving) return clips
+  const rest = clips.filter((c) => c.id !== clipId)
+  let above: string | null = null
+  for (let i = card - 1; i >= 0; i--) {
+    const id = entries[i].clipId
+    if (id && id !== clipId && rest.some((c) => c.id === id)) { above = id; break }
+  }
+  const at = above ? rest.findIndex((c) => c.id === above) + 1 : 0
+  return [...rest.slice(0, at), moving, ...rest.slice(at)]
+}
+
 /**
  * Older videos painted every chosen word the one highlight colour. Now each word carries
  * its own colour, so those old choices are read across rather than thrown away.
@@ -178,7 +267,32 @@ type Ctx = {
   rankMode: 'position' | 'clip'
   style: Style | null
 
-  addFiles: (files: File[]) => Promise<void>
+  // --- the pasted ranking -----------------------------------------------------
+  /** One card per entry: its number, its words, and the clip it has been given. */
+  entries: RankEntry[]
+  /** The block of text as it was pasted, so the box still holds it tomorrow. */
+  pasteText: string
+  /** Cards in countdown order (highest number first) rather than the order pasted. */
+  sortByRank: boolean
+  setSortByRank: (on: boolean) => void
+  /**
+   * Read a pasted list and, if every line of it can be read, build the cards from it.
+   * A clip already sitting on a number STAYS on that number. Nothing is applied while
+   * there is a problem: the result carries the problems for the page to show.
+   */
+  pasteRankings: (text: string) => PasteResult
+  /** Keep the text in the box without building anything from it yet. */
+  setPasteText: (text: string) => void
+  /** Tweak one card's title or fact after the paste. It reaches the clip immediately. */
+  updateEntry: (id: string, patch: Partial<Pick<RankEntry, 'title' | 'fact'>>) => void
+  /** Put a clip on a card, or pass null to take the one that is there off it. */
+  assignClip: (entryId: string, clipId: string | null) => void
+  /** Throw the cards away and go back to writing on the clips themselves. */
+  clearEntries: () => void
+  /** Make a card for every clip already in this video, from what it already says. */
+  buildEntriesFromClips: () => void
+
+  addFiles: (files: File[], toEntry?: string) => Promise<void>
   uploading: number | null
   removeClip: (id: string) => void
   /** Take on clips the engine has already imported - the ones cut out of a finished video. */
@@ -265,6 +379,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [music, setMusic] = useState<MusicTrack | null>(null)
   const [loadingMusic, setLoadingMusic] = useState(false)
   const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
+  const [entries, setEntries] = useState<RankEntry[]>([])
+  const [pasteText, setPasteText] = useState('')
+  const [sortByRank, setSortByRankState] = useState(true)
   const [style, setStyle] = useState<Style | null>(null)
   const [templates, setTemplates] = useState<Template[]>([])
   const clipsRef = useRef<Clip[]>([])
@@ -327,14 +444,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       id: projectId,
       project: {
         clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-        voiceSource, voiceOwn, music, rankMode, style,
+        voiceSource, voiceOwn, music, rankMode, style, entries, pasteText, sortByRank,
       },
     }
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => { flush() }, 400)
     return () => window.clearTimeout(saveTimer.current)
   }, [ready, projectId, clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-    voiceSource, voiceOwn,
+    voiceSource, voiceOwn, entries, pasteText, sortByRank,
       music, rankMode, style, flush])
 
   // The look is also kept on its own, as the one the NEXT new video starts from.
@@ -371,6 +488,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setVoiceOwn(project.voiceOwn ?? EMPTY_OWN_VOICE)
     setMusic(project.music ?? null)
     setRankMode(project.rankMode ?? 'position')
+    setEntries(project.entries ?? [])
+    setPasteText(project.pasteText ?? '')
+    setSortByRankState(project.sortByRank !== false)
     setUnshowable([])
     setProjectId(project.id)
     setProjectName(project.name)
@@ -446,6 +566,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setStrapline('')
     setMusic(null)
     setRankMode('position')
+    setEntries([])
+    setPasteText('')
+    setSortByRankState(true)
     setUnshowable([])
     setProblem(null)
     await refreshProjects()
@@ -497,8 +620,107 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     }
   }, [projectId])
 
+  // --- the pasted ranking --------------------------------------------------------
+  const pasteRankings = useCallback((text: string): PasteResult => {
+    const result = parseRankings(text, { sortByRank })
+    setPasteText(text)
+    // A paste that cannot be read entirely is not applied at all. Half a countdown, with
+    // the entry it choked on quietly missing, is worse than one that refuses to load.
+    if (result.problems.length) return result
+
+    // Re-pasting keeps a clip on the NUMBER it was given, not on the card it was given:
+    // the cards are all new, the numbers are what the user thinks in.
+    const kept = new Map<number, string>()
+    for (const entry of entries) if (entry.clipId) kept.set(entry.rank, entry.clipId)
+
+    const next: RankEntry[] = result.entries.map((e) => ({
+      id: freshId(),
+      rank: e.rank,
+      order: e.order,
+      title: e.title,
+      fact: e.fact,
+      clipId: kept.get(e.rank) ?? null,
+    }))
+    setEntries(next)
+    setClips((prev) => {
+      // A clip whose number has gone comes off its card and gives back its words.
+      const orphans = [...kept.entries()]
+        .filter(([rank]) => !next.some((e) => e.rank === rank))
+        .map(([, clipId]) => clipId)
+      const freed = orphans.reduce((list, clipId) => forget(list, clipId), prev)
+      return writeWords(next, inCardOrder(next, freed))
+    })
+    // The numbers now come from the paste, so they have to be stuck to the clips.
+    if (next.length) setRankMode('clip')
+    return result
+  }, [entries, sortByRank])
+
+  const setSortByRank = useCallback((on: boolean) => {
+    setSortByRankState(on)
+    // Sorting the cards is an instruction about the video too: the clips already placed
+    // follow their cards into the new order.
+    const next = [...entries].sort((a, b) => (on ? b.rank - a.rank : a.order - b.order))
+    setEntries(next)
+    setClips((prev) => inCardOrder(next, prev))
+  }, [entries])
+
+  const updateEntry = useCallback((id: string, patch: Partial<RankEntry>) => {
+    const next = entries.map((e) => (e.id === id ? { ...e, ...patch } : e))
+    setEntries(next)
+    setClips((prev) => writeWords(next, prev))
+  }, [entries])
+
+  const assignClip = useCallback((entryId: string, clipId: string | null) => {
+    const card = entries.findIndex((e) => e.id === entryId)
+    if (card < 0) return
+    const held = entries[card].clipId
+    if (held === clipId) return
+
+    // A clip can only be on one card. Dragging one from another card swaps the two over,
+    // so nothing is ever silently left with nothing.
+    const next = entries.map((e) => {
+      if (e.id === entryId) return { ...e, clipId }
+      if (clipId && e.clipId === clipId) return { ...e, clipId: held }
+      return e
+    })
+    setEntries(next)
+    setClips((prev) => {
+      const swapped = next.some((e) => e.clipId === held)
+      const freed = held && !swapped ? forget(prev, held) : prev
+      const moved = clipId ? placed(next, freed, clipId, card) : freed
+      return writeWords(next, moved)
+    })
+    if (clipId) setRankMode('clip')
+  }, [entries])
+
+  const clearEntries = useCallback(() => {
+    setEntries([])
+    setPasteText('')
+  }, [])
+
+  const buildEntriesFromClips = useCallback(() => {
+    if (!clips.length) return
+    const made: RankEntry[] = clips.map((clip, i) => ({
+      id: freshId(),
+      rank: rankMode === 'clip' ? clip.rank ?? clips.length - i : clips.length - i,
+      order: i,
+      title: (clip.label ?? '').trim(),
+      fact: (clip.caption ?? '').trim(),
+      clipId: clip.id,
+    }))
+    const next = sortByRank ? [...made].sort((a, b) => b.rank - a.rank) : made
+    setEntries(next)
+    // The box is filled in with what the cards now say, so from here on the list can be
+    // edited as text like any other - which is the whole point of the box.
+    setPasteText(
+      next.map((e) => `#${e.rank} - ${e.title}${e.fact ? `\n${e.fact}` : ''}`).join('\n\n'),
+    )
+    setClips((prev) => writeWords(next, inCardOrder(next, prev)))
+    setRankMode('clip')
+  }, [clips, rankMode, sortByRank])
+
   // --- clips -------------------------------------------------------------------
-  const addFiles = useCallback(async (files: File[]) => {
+  const addFiles = useCallback(async (files: File[], toEntry?: string) => {
     const videos = files.filter((f) => /\.(mp4|mov|webm|m4v)$/i.test(f.name))
     const skipped = files.length - videos.length
     if (!videos.length) {
@@ -513,7 +735,34 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setUploading(0)
     try {
       const { added, rejected } = await api.addClips(videos, setUploading)
-      setClips((prev) => settle(prev, added))
+      const taken = added.slice(0, Math.max(0, MAX_CLIPS - clips.length)) as Clip[]
+
+      // With cards on the page, a dropped clip goes STRAIGHT onto one: the card it was
+      // dropped on first, then any card still waiting, from the top. Dropping five clips
+      // onto a pasted list is then the whole job done, and nobody has to match them up
+      // twice.
+      let next = entries
+      if (entries.length && taken.length) {
+        const dropped = toEntry ? entries.findIndex((e) => e.id === toEntry) : -1
+        const waiting = [
+          ...(dropped >= 0 ? [entries[dropped].id] : []),
+          ...entries.filter((e, i) => !e.clipId && i !== dropped).map((e) => e.id),
+        ]
+        const going = new Map<string, string>()
+        taken.forEach((clip, i) => { if (waiting[i]) going.set(waiting[i], clip.id) })
+        const losing = entries.filter((e) => going.has(e.id)).map((e) => e.clipId)
+        next = entries.map((e) => (going.has(e.id) ? { ...e, clipId: going.get(e.id)! } : e))
+        setEntries(next)
+        setClips((prev) => {
+          // A card that already had a clip on it gives that clip back its own name.
+          const freed = losing.reduce((list, clipId) => forget(list, clipId), prev)
+          return writeWords(next, inCardOrder(next, settle(freed, taken)))
+        })
+        setRankMode('clip')
+      } else {
+        setClips((prev) => settle(prev, taken))
+      }
+
       const overflow = added.length - Math.max(0, MAX_CLIPS - clips.length)
       const notes: string[] = []
       if (rejected.length) notes.push(rejected.map((r) => `"${r.name}": ${r.message}`).join(' '))
@@ -525,7 +774,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     } finally {
       setUploading(null)
     }
-  }, [clips.length])
+  }, [clips.length, entries])
 
   // Clips cut out of a finished video are already in the media folder, so they only have to
   // be taken into the list - the same tidying up as a dropped-in file gets.
@@ -535,6 +784,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   const removeClip = useCallback((id: string) => {
     setClips((prev) => prev.filter((c) => c.id !== id))
+    // Its card stays - the entry is the words, and those are still wanted. It simply goes
+    // back to being empty, waiting for another clip.
+    setEntries((was) => (
+      was.some((e) => e.clipId === id) ? was.map((e) => (e.clipId === id ? { ...e, clipId: null } : e)) : was
+    ))
     api.removeClip(id).catch(() => { /* the file can linger; the list is what matters */ })
   }, [])
 
@@ -758,6 +1012,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     openProject, newProject, closeProject, renameProject, copyProject, deleteProject, refreshProjects,
     clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
     voiceSource, setVoiceSource, voiceOwn, setVoiceOwn, music, rankMode, style,
+    entries, pasteText, sortByRank, setSortByRank, pasteRankings, setPasteText, updateEntry,
+    assignClip, clearEntries, buildEntriesFromClips,
     addFiles, uploading, removeClip, takeClips, updateClip, reorder, shuffle, mixUpOrder, setRank,
     unshowable, markUnshowable, convertClip, converting,
     setTitle, setTitleColors, paintWords, setSubtitle, setStrapline, setVoiceHook, setVoiceOutro,

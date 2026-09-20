@@ -3,7 +3,11 @@ import { MAX_CLIPS, useProject } from '../state/ProjectContext'
 
 /** The big area you drop video files onto. Clicking it opens the normal file picker. */
 export function DropZone() {
-  const { addFiles, uploading, clips } = useProject()
+  const { addFiles, uploading, clips, entries } = useProject()
+  // With a pasted list on the page, clips dropped here are put straight onto the cards
+  // still waiting for one, from the top. Saying so is the difference between a drop that
+  // looks like it did nothing and one that did the matching up for you.
+  const waiting = entries.filter((e) => !e.clipId).length
   const [over, setOver] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const full = clips.length >= 10
@@ -33,7 +37,10 @@ export function DropZone() {
       ) : clips.length ? (
         <>
           <h3>Add another clip</h3>
-          <p>Drag it here, or pick it from your folders. {MAX_CLIPS - clips.length} more will fit.</p>
+          <p>
+            Drag it here, or pick it from your folders. {MAX_CLIPS - clips.length} more will fit.
+            {waiting > 0 && ` Anything dropped here goes onto the ${waiting === 1 ? 'card' : 'cards'} still waiting in step 1.`}
+          </p>
           <button className="btn" onClick={() => fileInput.current?.click()}>
             Choose files
           </button>
@@ -41,7 +48,10 @@ export function DropZone() {
       ) : (
         <>
           <h3>Drag your video clips here</h3>
-          <p>MP4, MOV or WebM. Add between 3 and 10 of them.</p>
+          <p>
+            MP4, MOV or WebM. Add between 3 and 10 of them.
+            {waiting > 0 && ` They go onto the ${waiting} ${waiting === 1 ? 'card' : 'cards'} waiting in step 1, from the top.`}
+          </p>
           <button className="btn primary" onClick={() => fileInput.current?.click()}>
             Choose files instead
           </button>

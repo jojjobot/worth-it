@@ -108,9 +108,47 @@ apart** (below).
 
 ## Making a video
 
-Open a video from the list and the app walks you along seven steps, left to right.
+Open a video from the list and the app walks you along eight steps, left to right.
 
-**1. Clips** — Drag your video files onto the big dashed box, or click *Choose files*.
+**1. Rankings** - Paste the whole list in at once. This is where the words come from: the
+numbers, the titles and the facts, all of it, in one go. It looks like this:
+
+```
+#5 - SUPERVOLCANO
+Yellowstone erupts and the sun disappears for years.
+
+#4 - GAMMA RAY BURST
+One second of radiation. The ozone layer is gone.
+```
+
+A number and a title on one line, the fact underneath, a blank line between entries. It is
+not fussy about how that is written: a hash or no hash, a dash, a full stop, a bracket or
+nothing at all between the number and the title, and any of the three dashes a word
+processor might have used. Paste them in any order you like - the cards come out counted
+down, 5 first, unless you press *The order I pasted them*.
+
+Press **Make the cards** and you get one card per entry: the number, the title, the fact,
+and an empty slot. **The only thing left to do by hand is put the right clip on the right
+card** - drag a video file straight from a folder onto its card, drag one that is already
+in the video from another card, or press *Choose a file*. Drag a clip from one card to
+another and the two swap over. Clips dropped on the big box in step 2 go onto the cards
+still waiting, from the top.
+
+Any title or fact can be edited straight on its card afterwards, for a quick tweak.
+
+If a line cannot be read, nothing is changed at all and the page says **which line** and
+what is wrong with it - "Line 4 does not start with a number", and the line quoted back.
+It will not build half a list and leave your number four quietly missing.
+
+Pasting again replaces the words but **keeps every clip on the number it was given**, so
+rewriting the list after the clips are in place costs you nothing. Take a number out of the
+list altogether and its clip is not thrown away: it keeps its own number and waits at the
+bottom of the page under *on no card*, ready to be dragged onto another one.
+
+A video made before the paste box existed has its words on the clips themselves. *Make
+cards from the clips I already have* turns those into a list you can edit as text.
+
+**2. Clips** — Drag your video files onto the big dashed box, or click *Choose files*.
 MP4, MOV and WebM all work. Between 3 and 10 clips is the sweet spot; 10 is the limit.
 
 Each clip becomes a card. The two sliders cut off the boring parts: *Starts at* is where
@@ -146,7 +184,7 @@ desert — it will say so, and blurring or cutting is the better answer there.
 
 *Take a video apart*, along the top of the app, is the other way to get clips - see below.
 
-**2. Order** — Drag the rows around, or use the ↑ ↓ buttons. *Shuffle the order* mixes
+**3. Order** — Drag the rows around, or use the ↑ ↓ buttons. *Shuffle the order* mixes
 them up for you.
 
 The clip at the top plays first, and a countdown starts at the highest number and finishes
@@ -191,7 +229,7 @@ on the final frame so your #1 lands and the whole list can be read. **Loop back 
 start** puts the opening of the first clip on the end, so when a Short plays again you
 cannot see the join.
 
-**3. Title** — One line across the whole video, like `RANKING THE CRAZIEST POOL MOMENTS`.
+**4. Title** — One line across the whole video, like `RANKING THE CRAZIEST POOL MOMENTS`.
 
 *Make it look like the ones that work* sits at the very top of this step, and it is the
 short way to do the whole of this page. One press and every setting goes onto the format
@@ -199,7 +237,7 @@ the ranking videos that travel nearly all share: big block capitals on a solid b
 across the top, the countdown running down the left, nothing underneath saying the same
 thing a second time, a short freeze on each cut with a whoosh over it, a slow push into
 each clip, the music tucked under, and a loop back to the opening so a replay cannot be
-seen to start. Anything you have written about a clip in step 4 is *kept* — it is your own
+seen to start. Anything you have written about a clip in step 1 is *kept* — it is your own
 words, not a repeat of the list — sized to the longest one and given room along the bottom,
 with the side list moved up out of its way.
 
@@ -323,22 +361,24 @@ It can also **land on a sound**: a swoosh, a pop or a sparkle. Click one to hear
 the real file, made by the engine and used by the finished video, not a stand-in. Set how
 loud it is, or choose *No sound* if the video already has enough going on.
 
-**4. Describe** — Two lines of writing for each clip. The top one says **what is happening
-in that clip** — what the moment is, why it is on the list, what to look at. It shows across
-the video while that clip plays and goes again when the next one starts. It is optional for
-every clip: leave one blank and that clip simply gets no writing, and a long one wraps onto
-a second line by itself. The **name** underneath is the short one that appears next to this
-clip's number in the list down the side — keep it to a couple of words. Names start off
-guessed from what you wrote, or from the file name when you wrote nothing. Click any row to
-jump the preview to it.
+**5. Describe** - How that per-clip writing LOOKS. The words themselves come from the paste
+box in step 1 - the fact under each title - and this page shows what every clip ends up
+saying so you can check it against the preview. Click any row to jump the preview to it,
+and *Go and edit the wording* takes you back to the cards.
+
+The fact is what shows across the video while that clip plays; it goes again when the next
+one starts. It is optional for every entry: leave one blank and that clip simply gets no
+writing, and a long one wraps onto a second line by itself. The **name** beside it is the
+short one that appears next to this clip's number in the list down the side - that is the
+entry's title, so keep titles to a couple of words.
 
 If the list down the side already says everything, that writing is just saying it twice —
 so there is a **Hide it** switch for the lot. Anything you have written is kept either way,
 and if you write something while it is hidden the page says so and offers to switch it back
 on, rather than leaving you wondering where it went. The big **#3** number in the middle has
-the same switch, over in step 3.
+the same switch, over in step 4.
 
-**5. Voice** — Have the video read out loud. It starts **off**, and off leaves your video
+**6. Voice** — Have the video read out loud. It starts **off**, and off leaves your video
 exactly as it was; press *Read it out* and the rest of the step appears.
 
 Then one choice decides everything below it: **let the app say it**, or **use your own
@@ -407,7 +447,7 @@ talking, the list says so and tells you what to shorten.
 If your computer has no speech voices at all, the step says so plainly and everything else
 in the app carries on as normal.
 
-**6. Sound** — Drop in a music file (MP3, M4A, WAV or OGG) and it runs the whole way
+**7. Sound** — Drop in a music file (MP3, M4A, WAV or OGG) and it runs the whole way
 through, underneath your clips. A track shorter than the video simply starts again, and it
 fades out at the end. Two sliders set how loud the music is and how loud the clips
 themselves are, so you can have the music leading or sitting right under.
@@ -417,7 +457,7 @@ ding, a pop or a thud. It is the thing that makes a countdown feel edited rather
 joined together. Click one to hear it: that is the real sound, the same file that goes into
 your video.
 
-**7. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
+**8. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
 shows you exactly where the file is and **how big it came out in MB**, and gives you an
 **Open the folder** button, plus a player so you can watch it back before uploading. The
 size is read off the finished file itself, so it is the same number your computer shows
@@ -560,6 +600,28 @@ your clips and captions are saved.
 - `npm run verify:projects` checks all of the above: saving, opening, renaming (an autosave
   cannot undo a rename), duplicating, deleting, shared files, the migration, and that a
   made-up id cannot reach outside the folder. It cleans up after itself.
+- **The paste box: entries own the words and the numbers, clips own the picture.**
+  `src/lib/rankparse.ts` is the only thing that reads pasted text, the way `playback.ts` is
+  the only thing that decides timing - so a list cannot mean one thing on screen and another
+  once it is saved. It returns entries AND problems, and the page applies nothing while a
+  problem stands: a paste is all-or-nothing, because a countdown missing its number four is
+  worse than one that will not load. Every problem carries the 1-based line number counted
+  on the text exactly as pasted.
+  A `RankEntry` (number, title, fact, and the clip it has been given, or null) lives on the
+  project next to the clips. Three little functions in `ProjectContext.tsx` are the ONLY
+  place the two meet: `writeWords` puts an entry's title, fact and number onto its clip's
+  `label`, `caption` and `rank`; `inCardOrder`/`placed` put the clips into the play order the
+  cards imply; and `unclash` guarantees no two clips wear the same number - a clip whose card
+  is deleted keeps its own number and goes to the "on no card" tray rather than colliding
+  with somebody else's. Everything downstream - the overlay, the side list, the voice,
+  `render.js` - goes on reading clips exactly as it always has, which is why a whole new way
+  of writing a video could be added without touching a line of the export.
+  A header is read stepwise rather than by one regular expression, and a number is only a
+  header when it is followed by a hash, punctuation or a space - so `2026 was a bad year`
+  under an entry stays part of that entry's fact instead of becoming entry 202.
+  `npm run verify:paste` bundles `rankparse.ts` with esbuild and runs it against the real
+  list from the brief, fourteen ways of writing a header line, CRLF, jumbled paste order,
+  and every refusal - checking each one names the right line.
 - `src/lib/proven.ts` is the one-press look. The fixed part of it is the format; the rest is
   fitted by measuring - `measureTextLines` and `measureRail`, exported from `overlay.ts`, use
   the same font, wrapping and row maths the drawing does, so a size that measures as fitting

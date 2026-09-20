@@ -102,6 +102,31 @@ try {
   ok('the numbers stuck to clips come back', back.rankMode === 'clip')
   ok('the LOOK comes back with the video', back.style.rail.side === 'right')
 
+  // --- the pasted ranking ---------------------------------------------------------
+  // The cards are the words and the numbers; the clips are the picture. Both have to come
+  // back, or reopening a video would lose the list it was built from.
+  const entries = [
+    { id: 'card-b', rank: 2, order: 1, title: 'SECOND', fact: 'the second fact', clipId: 'verify-b' },
+    { id: 'card-a', rank: 1, order: 0, title: 'FIRST', fact: 'the first fact', clipId: null },
+  ]
+  const paste = ['#2 - SECOND', 'the second fact'].join('\n')
+  writeProject(one.id, { entries, pasteText: paste, sortByRank: false })
+  const pasted = readProject(one.id)
+  ok('the cards come back', pasted.entries.length === 2)
+  ok('with their numbers and words',
+    pasted.entries[0].rank === 2 && pasted.entries[0].title === 'SECOND')
+  ok('with the clip each one was given', pasted.entries[0].clipId === 'verify-b')
+  ok('and with a card still waiting for one', pasted.entries[1].clipId === null)
+  ok('the paste itself comes back too', pasted.pasteText.startsWith('#2 - SECOND'))
+  ok('and which way round the cards go', pasted.sortByRank === false)
+
+  const junk = writeProject(one.id, { entries: [{ title: 'no number at all' }, ...entries] })
+  ok('a card with no number is dropped rather than trusted',
+    readProject(one.id).entries.length === 2, String(readProject(one.id).entries.length))
+  ok('and the list still counts the clips', junk.clipCount === 2)
+
+  writeProject(one.id, { entries, pasteText: '#2 - SECOND', sortByRank: true })
+
   // The other video must not have moved an inch.
   const other = readProject(two.id)
   ok('the other video is untouched', other.clips.length === 0 && other.style.rail.side === 'left')
@@ -122,6 +147,8 @@ try {
   ok('a duplicate has the same clips', readProject(copy.id).clips.length === 2)
   ok('a duplicate has its own name', copy.name !== renamed.name, copy.name)
   ok('a duplicate has its own look to change', readProject(copy.id).style.rail.side === 'right')
+  ok('a duplicate keeps the ranking it was made from', readProject(copy.id).entries.length === 2)
+  ok('...pointing at the clips it shares', readProject(copy.id).entries[0].clipId === 'verify-b')
 
   // --- deleting -------------------------------------------------------------------
   const left = deleteProject(copy.id)

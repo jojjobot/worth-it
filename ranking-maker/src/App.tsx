@@ -4,6 +4,8 @@ import { Library } from './components/Library'
 import { DropZone } from './components/DropZone'
 import { TakeApart } from './components/TakeApart'
 import { ClipCard } from './components/ClipCard'
+import { RankPaste } from './components/RankPaste'
+import { RankCards } from './components/RankCards'
 import { OrderList } from './components/OrderList'
 import { TitleEditor } from './components/TitleEditor'
 import { CaptionEditor } from './components/CaptionEditor'
@@ -14,6 +16,7 @@ import { PhonePreview } from './components/PhonePreview'
 import { ErrorNote, EngineMissing } from './components/ErrorNote'
 
 const STEPS = [
+  { id: 'rankings', label: 'Rankings' },
   { id: 'clips', label: 'Clips' },
   { id: 'order', label: 'Order' },
   { id: 'title', label: 'Title' },
@@ -41,7 +44,7 @@ export function App() {
   useEffect(() => {
     if (projectId) {
       setWhere('video')
-      setStep('clips')
+      setStep('rankings')
     }
   }, [projectId])
 
@@ -132,9 +135,15 @@ export function App() {
 
           {inVideo && (
             <>
+              {step === 'rankings' && (
+                <>
+                  <RankPaste />
+                  <RankCards />
+                </>
+              )}
               {step === 'order' && <OrderList />}
               {step === 'title' && <TitleEditor />}
-              {step === 'captions' && <CaptionEditor />}
+              {step === 'captions' && <CaptionEditor onEdit={() => setStep('rankings')} />}
               {step === 'voice' && <VoicePanel />}
               {step === 'sound' && <SoundPanel />}
               {step === 'export' && <ExportPanel />}

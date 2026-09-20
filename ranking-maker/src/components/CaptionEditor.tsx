@@ -3,18 +3,22 @@ import { useProject } from '../state/ProjectContext'
 import { StyleControls } from './StyleControls'
 
 /**
- * Step 4. A line of writing for each clip saying what is happening in it, shown only while
- * that clip plays. Every one is optional - a clip left blank simply gets no writing.
+ * Step 5. How the per-clip writing LOOKS.
+ *
+ * The words themselves are no longer typed here: they come out of the paste box in step 1,
+ * a whole ranking at a time, and are tweaked on the cards there. This page shows what each
+ * clip ends up saying so it can be checked against the preview, and owns the one look they
+ * all share.
  */
-export function CaptionEditor() {
-  const { clips, updateClip, style, updateStyle, rankOf, jumpToClip } = useProject()
+export function CaptionEditor({ onEdit }: { onEdit?: () => void }) {
+  const { clips, style, updateStyle, rankOf, jumpToClip, entries } = useProject()
   if (!style) return null
 
   if (!clips.length) {
     return (
       <div className="panel">
         <h2>No clips to write about yet</h2>
-        <p className="hint">Go back to step 1 and add some clips first.</p>
+        <p className="hint">Paste your rankings in step 1 and drop a clip on each card.</p>
       </div>
     )
   }
@@ -25,19 +29,23 @@ export function CaptionEditor() {
   return (
     <>
       <div className="panel">
-        <h2>Say what is happening in each clip</h2>
+        <h2>What each clip says</h2>
         <p className="hint">
-          A line of your own for any clip that needs one - what the moment is, why it is on
-          the list, what to look at. It appears while that clip is playing and goes again
-          when the next one starts. Click a clip to see it in the preview.
+          This is the line shown while that clip is playing - the fact you pasted underneath
+          its title. It appears as the clip starts and goes again when the next one does.
+          The short <strong>name</strong> beside it is what is revealed next to that clip's
+          number in the list down the side.
         </p>
-        <p className="hint">
-          Every one is optional. Leave a clip blank and it simply gets no writing. Long lines
-          wrap onto a second line by themselves, but short reads better on a phone.
-        </p>
-        <p className="hint">
-          The <strong>name</strong> underneath is the short one shown next to this clip's
-          number in the list down the side, the moment the clip starts.
+        <p className="hint" style={{ marginBottom: 0 }}>
+          The words are written in step 1, where the whole list lives together.
+          {onEdit && (
+            <>
+              {' '}
+              <button className="btn small" style={{ marginLeft: 6 }} onClick={onEdit}>
+                Go and edit the wording
+              </button>
+            </>
+          )}
         </p>
       </div>
 
@@ -65,40 +73,26 @@ export function CaptionEditor() {
               <span className="badge">#{rankOf(i)}</span>
             </div>
             <div>
-              <label className="meta" htmlFor={`cap-${clip.id}`}>{clip.name}</label>
-              <textarea
-                id={`cap-${clip.id}`}
-                className="text-input"
-                rows={2}
-                value={clip.caption}
-                placeholder="What is happening here? Leave blank for none"
-                maxLength={200}
-                onClick={(e) => e.stopPropagation()}
-                onChange={(e) => updateClip(clip.id, { caption: e.target.value })}
-              />
-              <input
-                id={`label-${clip.id}`}
-                className="text-input"
-                style={{ marginTop: 8 }}
-                value={clip.label ?? ''}
-                placeholder="Name for the side list - keep it very short"
-                maxLength={30}
-                onClick={(e) => e.stopPropagation()}
-                onChange={(e) => updateClip(clip.id, { label: e.target.value })}
-              />
-            </div>
-            <div className="actions">
-              <button
-                className="btn small ghost"
-                onClick={(e) => { e.stopPropagation(); updateClip(clip.id, { caption: '', label: '' }) }}
-                disabled={!clip.caption && !clip.label}
-              >
-                Clear
-              </button>
+              <div className="name">{clip.label?.trim() || 'No name for the side list'}</div>
+              <div className="said">
+                {clip.caption.trim() || <span className="hint">Nothing written for this one.</span>}
+              </div>
+              <div className="meta" style={{ margin: '6px 0 0' }}>{clip.name}</div>
             </div>
           </div>
         ))}
       </div>
+
+      {entries.length === 0 && (
+        <div className="panel">
+          <h2>These clips have no cards</h2>
+          <p className="hint" style={{ margin: 0 }}>
+            This video was made before the paste box existed, so its words live on the clips
+            themselves. Step 1 can make a card for each one from what it already says, and
+            then the whole list can be edited as text.
+          </p>
+        </div>
+      )}
 
       <div className="panel">
         <h2>How that writing looks</h2>

@@ -72,6 +72,24 @@ function freeName(wanted) {
   return `${base} ${Date.now()}`
 }
 
+/**
+ * The pasted ranking, read back off the disk. Anything that is not a usable entry is
+ * dropped rather than trusted: a half-written card would put a blank number on a video.
+ */
+function readEntries(entries) {
+  if (!Array.isArray(entries)) return []
+  return entries
+    .filter((e) => e && Number.isFinite(Number(e.rank)))
+    .map((e, i) => ({
+      id: String(e.id || randomUUID()),
+      rank: Number(e.rank),
+      order: Number.isFinite(Number(e.order)) ? Number(e.order) : i,
+      title: String(e.title ?? ''),
+      fact: String(e.fact ?? ''),
+      clipId: e.clipId ? String(e.clipId) : null,
+    }))
+}
+
 /** Fill in anything a project saved before an option existed is missing. */
 function whole(saved, id) {
   const now = new Date().toISOString()
@@ -92,6 +110,11 @@ function whole(saved, id) {
     voiceOwn: readOwnVoice(saved?.voiceOwn),
     music: saved?.music ?? null,
     rankMode: saved?.rankMode === 'clip' ? 'clip' : 'position',
+    // The pasted ranking. A video saved before the paste box existed comes back with an
+    // empty list, which is exactly how it behaved then: clips carry their own words.
+    entries: readEntries(saved?.entries),
+    pasteText: String(saved?.pasteText ?? ''),
+    sortByRank: saved?.sortByRank !== false,
     style: withDefaults(saved?.style),
     // Old projects painted every chosen word one colour. The page reads this across.
     highlightedWords: Array.isArray(saved?.highlightedWords) ? saved.highlightedWords : undefined,
@@ -159,7 +182,7 @@ export function writeProject(id, incoming) {
 
 export function createProject({
   name, style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-  voiceSource, voiceOwn, clips,
+  voiceSource, voiceOwn, clips, entries, pasteText, sortByRank,
 } = {}) {
   const now = new Date().toISOString()
   const project = whole({
@@ -178,6 +201,9 @@ export function createProject({
     voiceSource: voiceSource === 'own' ? 'own' : 'made',
     voiceOwn: readOwnVoice(voiceOwn),
     clips: Array.isArray(clips) ? clips : [],
+    entries: entries ?? [],
+    pasteText: pasteText ?? '',
+    sortByRank: sortByRank !== false,
   })
   writeJson(fileFor(project.id), project)
   return project
@@ -212,6 +238,11 @@ export function copyProject(id) {
     voiceSource: project.voiceSource,
     voiceOwn: project.voiceOwn,
     clips: project.clips,
+    // The copy keeps the ranking. Its clips are the same files, so the cards still point
+    // at something real.
+    entries: project.entries,
+    pasteText: project.pasteText,
+    sortByRank: project.sortByRank,
   })
   const withMusic = { ...copy, music: project.music, rankMode: project.rankMode }
   writeJson(fileFor(copy.id), withMusic)

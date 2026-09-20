@@ -16,7 +16,8 @@
     "verify:clean": "node scripts/verify-clean.mjs",
     "verify:voice": "node scripts/verify-voice.mjs",
     "verify:fit": "node scripts/verify-fit.mjs",
-    "verify:intro": "node scripts/verify-intro.mjs"
+    "verify:intro": "node scripts/verify-intro.mjs",
+    "verify:paste": "node scripts/verify-paste.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",
