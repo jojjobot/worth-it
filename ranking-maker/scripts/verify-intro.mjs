@@ -41,15 +41,21 @@ try {
   const {
     INTRO_LEAD, INTRO_TAIL, MAX_INTRO, buildTimeline, introSeconds, locate, markLife,
   } = playback
-  const { buildVoicePlan, chunkAt, sayingChunks } = voice
+  const { buildOwnPlan, chunkAt, sayingChunks } = voice
 
   const clips = [
     { id: 'a', trimStart: 0, trimEnd: 3, caption: '', label: 'ONE' },
     { id: 'b', trimStart: 0, trimEnd: 2, caption: '', label: 'TWO' },
   ]
   const on = { on: true, background: 'clip', pixels: 46, length: 'voice', seconds: 3 }
-  const style = {
-    voice: { on: true, preset: 'jessie', speed: 1, volume: 1, duck: 0.55, sayNumbers: true, readCaptions: false },
+  const style = { voice: { on: true, volume: 1, duck: 0.55 } }
+
+  // The lines are files brought in, so their lengths are known here rather than spoken for.
+  const line = (name, seconds) => ({ sound: `own-${name}`, seconds, name })
+  const own = {
+    hook: line('11111111-1111-1111-1111-111111111111', 2),
+    outro: null,
+    clips: { a: line('22222222-2222-2222-2222-222222222222', 1) },
   }
   const rankOf = (i) => i + 1
 
@@ -105,9 +111,7 @@ try {
   {
     const head = introSeconds(on, 2)
     const timeline = buildTimeline(clips, { kind: 'none', seconds: 0 }, { mode: 'off' }, head)
-    const lines = buildVoicePlan({
-      clips, timeline, style, hook: 'Number one is not what you think.', outro: '', rankOf,
-    })
+    const { lines } = buildOwnPlan({ clips, timeline, style, own, rankOf })
     const hook = lines.find((l) => l.part === 'hook')
     check('the hook is spoken in the intro, a beat in', near(hook.at, INTRO_LEAD), `${hook.at}s`)
     check(
@@ -117,9 +121,7 @@ try {
     )
 
     const plain = buildTimeline(clips, { kind: 'none', seconds: 0 }, { mode: 'off' })
-    const before = buildVoicePlan({
-      clips, timeline: plain, style, hook: 'Number one is not what you think.', outro: '', rankOf,
-    })
+    const { lines: before } = buildOwnPlan({ clips, timeline: plain, style, own, rankOf })
     check('with no intro the hook is still at the very top', before.find((l) => l.part === 'hook').at === 0)
     check(
       'and it still owns the first clip',

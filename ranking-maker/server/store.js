@@ -141,16 +141,12 @@ export const DEFAULT_STYLE = {
     sound: 'swoosh-up',  // 'none', 'swoosh-up', 'pop-in' or 'sparkle'
     soundVolume: 0.6,
   },
-  // The spoken lines. Off until asked for - a video that starts talking on its own would
-  // be a nasty surprise, and the words have to be written before there is anything to say.
+  // The spoken lines - recordings brought in, since this app does not speak. Off until
+  // asked for: a video that starts talking on its own would be a nasty surprise.
   voice: {
     on: false,
-    preset: 'jessie',    // 'jessie', 'narrator', 'deep', 'hype' or 'british'
-    speed: 1,            // on TOP of the speed the chosen voice already has
     volume: 1,
-    duck: 0.55,          // how far the music and clips drop while a line is being spoken
-    sayNumbers: true,    // "Number five" as each clip lands
-    readCaptions: false, // read each clip's description out as well
+    duck: 0.55,          // how far the music and clips drop while a line is playing
   },
   // The little break between one clip and the next.
   gap: {

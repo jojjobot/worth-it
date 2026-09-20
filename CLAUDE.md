@@ -279,51 +279,27 @@ errors, no jargon on screen.
   (the user wants the CapCut move: full-frame, rushing outward, going soft). Zoom out is also
   deliberately NOT prescaled - magnifying the frame itself is what makes it go soft. The numbers
   are `GAP_ZOOM` / `ZOOM_OUT` in `playback.ts` AND copied into `render.js` - change both.
-- **The video can read itself out loud** (step 5, *Voice*). Nothing is shipped or fetched:
-  `server/voice.ps1` drives Windows' own speech engine, `server/voice.js` colours what comes
-  back with ffmpeg, and the wav is kept in `data/voice` under **a hash of its recipe** (words
-  + voice + speed), so changing any of them cannot leave a stale file cached and the preview
-  plays the very file the export uses — the same bargain as the cut stingers. The five
-  presets are RECREATIONS of the readers a viewer already associates with the format (Jessie
-  / narrator / deep / hype / british): the closest voice the machine really has, matched by
-  gender + locale + a name preference list, plus a baked-in rate and pitch. **The processing
-  is most of the impression** — `tiktokBand` (48k → 24k → 48k, i.e. a 12 kHz ceiling) plus
-  hard compression, without which a neural voice is too clean to read as a TikTok voice.
-  A machine with no voices at all must keep every other feature working.
-- **One voice is NOT made on this computer: Snap** (`server/eleven.js`), a character voice
-  fetched from ElevenLabs with the user's own key. It is the only outbound connection in the
-  whole app, so the rules around it are the point: nothing is sent until a key is saved (kept
-  in `data/elevenlabs.json`, git-ignored, and only its last 4 characters ever go back to the
-  page); a line is cached under the same recipe hash as every other, so it is paid for once
-  and an old video reopens free and offline; and **the page never speaks an online voice by
-  itself** — `useSpokenLines` auto-speaks only local voices, because saying a hook again on
-  every typing pause would spend the user's money while they were still deciding. It arrives
-  as mp3 and is written where Windows would have written its wav, so from the ffmpeg shaping
-  onwards an online voice and a local one are the same code path. Unlike the local presets it
-  is NOT band-limited or hard-compressed — it arrives already acted, and the TikTok treatment
-  that makes Zira pass would take it further from itself. `verify:voice` skips it LOUDLY when
-  no key is saved; with one it also checks the cache, because that is what stops it costing.
-- **Speech can also be BROUGHT IN rather than made** (the Voice step's first choice: *let the
-  app say it* / *use my own recordings*; `OwnVoicePanel.tsx`, `buildOwnPlan` in voice.ts,
-  `bringInOwnLine` in server/voice.js). A file dropped in is RE-MADE, not copied: same
-  loudnorm the spoken lines end with, into `data/voice` as `own-<uuid>.wav`, so from the
-  render's point of view an imported line and a spoken one are the same thing — same folder,
-  same serving route, same ducking. `buildOwnPlan` deliberately returns the same shape as
-  `buildVoicePlan` and goes through the same `spaceOut`/`duckWindows`, because where the
-  sound came from is the only thing that changes. A line's length is known as it lands, so
-  the timings are exact with nothing spoken. Recordings are keyed by **CLIP ID**, never by
-  position, or re-ordering the countdown would move the voices; and they live on the PROJECT,
-  never in a Style, so a saved look can never arrive carrying somebody else's recordings.
-  `deleteProject` clears them under the same "no other video uses it" rule as clips.
+- **The app does NOT speak; every line is BROUGHT IN** (step 6, *Voice*). Two ways of making
+  it speak were built and then deleted on 2026-09-20 at the user's request: five presets
+  recreated from Windows' own voices (`voice.ps1`, the 12 kHz band + compression trick) and
+  ElevenLabs Snap via the user's key (`eleven.js`, the key store, the recipe-hash cache).
+  The Windows ones still sounded like Windows; the online one meant a key, an account and a
+  bill for what the user can download themselves in better quality. **Do not rebuild
+  either.** The step is now three parts: WRITE the lines (hook, outro, and the countdown
+  lines generated from the pasted list), COPY the script out to elevenlabs.io, BRING the
+  files back. `bringInOwnLine` re-makes each import at the app's own `loudnorm` into
+  `data/voice/own-<uuid>.wav`, so the render sees one kind of line, not two, and a file's
+  length is known as it lands - every timing exact with nothing spoken and no network.
+  `npm run verify:voice` measures the levelling and the ducking in dB.
 - **`src/lib/voice.ts` decides every line and every timing; the engine only renders them** —
   the same discipline as `playback.ts`, so a line cannot land in one place in the preview and
   somewhere else in the MP4. A written hook OWNS the first clip (no competing "number five"),
   digits are spelled out (`numberWord`), lines never overlap (`BREATH`), and the outro is
   aimed to finish on the last frame (`OUTRO_ROOM`). The ducking numbers live in
-  `src/lib/voice.ts` AND `server/render.js` — change both. `npm run verify:voice` speaks real
-  lines, proves caching and per-voice/per-speed distinctness, then measures in dB that the
-  line reaches the mix, that the music ducks for it and comes back up, and that an unsayable
-  line still yields a full-length video.
+  `src/lib/voice.ts` AND `server/render.js` — change both. `npm run verify:voice` brings a
+  real file in, measures in dB that it is levelled on the way in and that its length is
+  known with nothing spoken, then that the line reaches the mix, that the music ducks for it
+  and comes back up, and that a line whose FILE HAS GONE still yields a full-length video.
 - **The cut sounds are generated by ffmpeg, not shipped** (`server/sfx.js`, cached in
   `data/sfx`), and `/api/sfx/<name>.wav` serves that same file to the page — so what you
   hear when choosing is what lands in the video. Music is a `-stream_loop -1` input; it and

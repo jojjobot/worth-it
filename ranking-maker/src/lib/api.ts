@@ -1,52 +1,8 @@
 // Every conversation with the local engine. Nothing here leaves your computer.
 import type {
   Clip, Health, MusicTrack, OpenerSfxName, Project, ProjectCard, SfxName, Style, SubCover,
-  OwnVoice, Template, VoicePreset, VoiceSource,
+  OwnVoice, Template,
 } from './types'
-
-/** One line the engine has said, and the file it put it in. */
-export type SpokenSound = {
-  key: string
-  /** The file name to play it back with, or null when that line could not be spoken. */
-  sound: string | null
-  seconds: number
-  voice?: string
-  problem?: string
-}
-
-/** What this computer can speak with. */
-export type VoiceReport = {
-  canSpeak: boolean
-  /** True once a real neural voice is installed, which is what makes these sound close. */
-  hasNeural: boolean
-  count: number
-  presets: {
-    name: VoicePreset
-    label: string
-    note: string
-    using: string | null
-    neural: boolean
-    /** Fetched from ElevenLabs rather than made here: needs a key, costs money, never spoken unasked. */
-    online: boolean
-    /** Can this voice say anything right now - a local voice exists, or a key is saved. */
-    ready: boolean
-  }[]
-  /** Whether an ElevenLabs key is saved, and its last four characters. Never the key itself. */
-  key: { saved: boolean; tail: string | null }
-  /** What to tell somebody whose computer only has the old robotic voices. Null once it does not apply. */
-  upgrade: string | null
-}
-
-/** What came back when a key was put in: whose account it is, and what is left on it. */
-export type KeyResult = {
-  saved: boolean
-  tail: string | null
-  tier: string | null
-  /** Characters left this month, or null when they do not say. */
-  left: number | null
-  /** What the voice is called on that account, or null when it is not on it at all. */
-  voice: string | null
-}
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -163,18 +119,6 @@ export const api = {
   dropApart: (file: string) =>
     fetch(`/api/apart/${encodeURIComponent(file)}`, { method: 'DELETE' }).then(json),
 
-  /** What this computer can speak with, and which real voice each preset gets here. */
-  voices: () => fetch('/api/voice').then(json<VoiceReport>),
-
-  /** Keep an ElevenLabs key on this computer. Checked with them before it is kept. */
-  saveVoiceKey: (key: string) =>
-    fetch('/api/voice/key', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }),
-    }).then(json<KeyResult>),
-
-  /** Forget the key again. */
-  forgetVoiceKey: () => fetch('/api/voice/key', { method: 'DELETE' }).then(json<{ saved: boolean }>),
-
   /**
    * Bring in speech made somewhere else - an ElevenLabs download, or any other audio file.
    * Several at once is normal: a countdown is a hook, five numbers and an ending.
@@ -188,19 +132,6 @@ export const api = {
   /** Throw a brought-in recording away again. */
   dropVoice: (sound: string) =>
     fetch(`/api/voice/own/${encodeURIComponent(sound)}`, { method: 'DELETE' }).then(json<{ ok: boolean }>),
-
-  /**
-   * Say a batch of lines, and find out how long each one runs.
-   *
-   * The lengths are why this exists. Nothing can space the lines out, duck the music under
-   * them or tell whether the closing line still fits until the words have actually been
-   * spoken - it depends on the voice, the speed and the wording. Lines said before cost
-   * nothing: the engine finds them on disk by the recipe they were made from.
-   */
-  speak: (lines: { key: string; text: string; preset: VoicePreset; speed: number }[]) =>
-    fetch('/api/voice/lines', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines }),
-    }).then(json<{ lines: SpokenSound[] }>),
 
   getStyle: () => fetch('/api/style').then(json<Style>),
   putStyle: (style: Style) =>
@@ -219,7 +150,6 @@ export const api = {
     strapline?: string
     voiceHook?: string
     voiceOutro?: string
-    voiceSource?: VoiceSource
     voiceOwn?: OwnVoice
     clips?: Clip[]
   }) =>
@@ -294,5 +224,5 @@ export type BroughtIn = {
   rejected: { name: string; message: string }[]
 }
 
-/** A line the engine has already spoken. The export uses this very file. */
+/** A line brought in and re-made at the app's own loudness. The export uses this very file. */
 export const voiceUrl = (sound: string) => `/api/voice/sound/${encodeURIComponent(sound)}`

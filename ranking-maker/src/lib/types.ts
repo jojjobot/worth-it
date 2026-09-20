@@ -194,42 +194,21 @@ export type EndingStyle = {
 }
 
 /**
- * The voices on offer. The first five are RECREATIONS of the reader a viewer already
- * associates with this kind of video - the closest voice installed on this computer, plus
- * the speed, pitch and processing that make up the rest of the impression. Nothing is sent
- * anywhere to make them: Windows says the words and ffmpeg shapes them.
- *
- * SNAP is the exception, and the only part of this app that talks to the internet: it is a
- * real character voice fetched from ElevenLabs with your own key. It is listed here beside
- * the others because from the video's point of view it is the same thing - a line, a length
- * and a moment - but it costs money per line and cannot be made without a connection.
- */
-export type VoicePreset = 'jessie' | 'narrator' | 'deep' | 'hype' | 'british' | 'snap'
-export const VOICE_PRESETS: VoicePreset[] = ['jessie', 'narrator', 'deep', 'hype', 'british', 'snap']
-/** The ones that are fetched rather than made here. */
-export const ONLINE_PRESETS: VoicePreset[] = ['snap']
-export const isOnlineVoice = (preset: VoicePreset) => ONLINE_PRESETS.includes(preset)
-
-/**
- * How the spoken lines sound, and which of them are spoken at all. WHAT is said belongs to
- * the video (Project.voiceHook / voiceOutro and each clip's own caption); how it sounds is
+ * How the brought-in lines sit in the video. WHAT is said belongs to the video (the files
+ * themselves, on the project); how loud it is and how far the music gets out of its way is
  * a look, and travels with a saved look like everything else here.
+ *
+ * There is no voice to choose: this app does not speak. Every line is made elsewhere -
+ * ElevenLabs is the one it is written for - and brought in. See server/voice.js for why.
  */
 export type VoiceStyle = {
   on: boolean
-  preset: VoicePreset
-  /** On top of the speed the preset already has. 1 leaves the preset alone. */
-  speed: number
   volume: number
   /**
-   * How far the music and the clips drop while a line is being spoken. 0 leaves them alone
+   * How far the music and the clips drop while a line is playing. 0 leaves them alone
    * and the voice fights them; 1 would silence them entirely.
    */
   duck: number
-  /** Say "Number five" as each clip lands. */
-  sayNumbers: boolean
-  /** Read each clip's own description out, so the writing on screen is spoken too. */
-  readCaptions: boolean
 }
 
 /**
@@ -245,15 +224,6 @@ export type OwnLine = {
   /** What the file was called when it was dropped in, so the slot can say which one it is. */
   name: string
 }
-
-/**
- * Where the speaking comes from.
- *
- * 'made' is the app's own voices. 'own' is recordings brought in - and those live on the
- * PROJECT rather than in the look, because they are what this video SAYS, not how it looks.
- * A saved look must never carry somebody else's recordings, nor a mode with no files behind it.
- */
-export type VoiceSource = 'made' | 'own'
 
 /** The recordings brought in for one video: one for the hook, one per clip, one for the end. */
 export type OwnVoice = {
@@ -360,13 +330,15 @@ export type Project = {
   titleColors: Record<string, string>
   subtitle: string
   strapline: string
-  /** The line spoken over the opening, the one that stops the scroll. */
+  /**
+   * The hook, IN WORDS - the line that stops the scroll. Nothing here says it: it is what
+   * you take to ElevenLabs to be said, and it is what the cold open writes on screen while
+   * the recording plays. So the words stay with the video even though the sound is a file.
+   */
   voiceHook: string
-  /** The line spoken at the very end - the ask for the follow. */
+  /** The line at the very end - the ask for the follow. Same bargain as the hook. */
   voiceOutro: string
-  /** Whether this video is spoken by the app or by recordings brought in. */
-  voiceSource: VoiceSource
-  /** The brought-in recordings, when that is where the voice comes from. */
+  /** The recordings brought in: one for the hook, one per clip, one for the end. */
   voiceOwn: OwnVoice
   music: MusicTrack | null
   rankMode: 'position' | 'clip'

@@ -248,20 +248,14 @@ export function provenLook(input: ProvenInput): ProvenResult {
       sfx: 'whoosh',
       sfxVolume: 0.55,
     },
-    // A read countdown is the format, not a flourish: the number spoken as each clip lands
-    // is what keeps somebody watching for the next one. The WORDS are never touched here -
-    // a hook you wrote is yours - so this only turns the voice on and sets how it sounds.
-    // Descriptions stay unread: the caption is already on screen, and hearing it read out
-    // word for word is the thing that makes a video sound automated.
+    // A read countdown is the format, not a flourish - but this app does not speak, so it
+    // cannot be switched on for somebody. All that can be set is how a brought-in line
+    // sits once it is there: full volume, with the music well out of its way. Whether
+    // there is a voice at all is said in the notes below.
     voice: {
       ...before.voice,
-      on: true,
-      preset: before.voice.preset,
-      speed: 1,
       volume: 1,
       duck: 0.55,
-      sayNumbers: true,
-      readCaptions: false,
     },
   }
 
@@ -332,11 +326,8 @@ export function provenLook(input: ProvenInput): ProvenResult {
   if (before.sound.sfx !== style.sound.sfx || before.sound.musicVolume !== style.sound.musicVolume) {
     changed.push('A whoosh on every cut, and the music set to sit under the clips.')
   }
-  if (!before.voice.on) {
-    changed.push(
-      'The voice switched on to read the countdown out - "number five" as each clip lands, '
-      + 'with the music ducking under it. Your own wording is untouched.',
-    )
+  if (before.voice.duck !== style.voice.duck || before.voice.volume !== style.voice.volume) {
+    changed.push('The music set to drop well out of the way of any spoken line.')
   }
   if (!changed.length) changed.push('Nothing needed changing - this one already looks the part.')
 
@@ -375,9 +366,9 @@ export function provenLook(input: ProvenInput): ProvenResult {
   }
   if (!voiceHook.trim()) {
     notes.push(
-      'The voice is now counting the list down, but there is no spoken hook over the '
-      + 'opening - the one line that decides whether anybody stays. Write it on the Voice '
-      + 'step, or pick one of the ready-made ones there.',
+      'There is no hook over the opening - the one line that decides whether anybody '
+      + 'stays. Write the words on the Voice step, have ElevenLabs say them, and bring the '
+      + 'file back in there. A read countdown is most of this format.',
     )
   }
   if (totalSeconds > 62) {

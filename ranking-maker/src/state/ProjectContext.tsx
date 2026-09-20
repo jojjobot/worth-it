@@ -8,7 +8,7 @@ import { EMPTY_OWN_VOICE } from '../lib/types'
 import type {
   CaptionStyle, Clip, EndingStyle, GapStyle, Health, MotionStyle, MusicTrack, OpenerStyle,
   IntroStyle, OwnVoice, PanelStyle, Project, ProjectCard, RailStyle, RankEntry, SoundStyle,
-  Style, Template, TitleFitStyle, VoiceSource, VoiceStyle,
+  Style, Template, TitleFitStyle, VoiceStyle,
 } from '../lib/types'
 import { useSpokenLines, type SpokenState } from './useSpokenLines'
 
@@ -57,10 +57,7 @@ const ENDING: EndingStyle = { mode: 'off', seconds: 0.6 }
 const SOUND: SoundStyle = {
   musicVolume: 0.25, clipVolume: 1, fadeOut: 1.2, sfx: 'none', sfxVolume: 0.5,
 }
-const VOICE: VoiceStyle = {
-  on: false, preset: 'jessie', speed: 1, volume: 1, duck: 0.55,
-  sayNumbers: true, readCaptions: false,
-}
+const VOICE: VoiceStyle = { on: false, volume: 1, duck: 0.55 }
 
 const whole = (s: Style): Style => ({
   ...s,
@@ -254,12 +251,12 @@ type Ctx = {
   titleColors: Record<string, string>
   subtitle: string
   strapline: string
-  /** The line the voice says over the opening, and the one it says at the end. */
+  /**
+   * The hook and the closing line IN WORDS. Nothing here says them - they are what you take
+   * to ElevenLabs, and what the cold open writes on screen while the recording plays.
+   */
   voiceHook: string
   voiceOutro: string
-  /** Whether the app speaks this video or recordings brought in do. */
-  voiceSource: VoiceSource
-  setVoiceSource: (source: VoiceSource) => void
   /** The recordings brought in: the hook, one per clip, and the line at the end. */
   voiceOwn: OwnVoice
   setVoiceOwn: (own: OwnVoice | ((was: OwnVoice) => OwnVoice)) => void
@@ -374,7 +371,6 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   // Where this video's voice comes from, and the recordings brought in for it. Both belong to
   // the VIDEO rather than to the look: they are what it says, not how it looks, so a saved
   // look can never arrive carrying somebody else's recordings.
-  const [voiceSource, setVoiceSource] = useState<VoiceSource>('made')
   const [voiceOwn, setVoiceOwn] = useState<OwnVoice>(EMPTY_OWN_VOICE)
   const [music, setMusic] = useState<MusicTrack | null>(null)
   const [loadingMusic, setLoadingMusic] = useState(false)
@@ -444,14 +440,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       id: projectId,
       project: {
         clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-        voiceSource, voiceOwn, music, rankMode, style, entries, pasteText, sortByRank,
+        voiceOwn, music, rankMode, style, entries, pasteText, sortByRank,
       },
     }
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => { flush() }, 400)
     return () => window.clearTimeout(saveTimer.current)
   }, [ready, projectId, clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-    voiceSource, voiceOwn, entries, pasteText, sortByRank,
+    voiceOwn, entries, pasteText, sortByRank,
       music, rankMode, style, flush])
 
   // The look is also kept on its own, as the one the NEXT new video starts from.
@@ -484,7 +480,6 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setStrapline(project.strapline ?? '')
     setVoiceHook(project.voiceHook ?? '')
     setVoiceOutro(project.voiceOutro ?? '')
-    setVoiceSource(project.voiceSource === 'own' ? 'own' : 'made')
     setVoiceOwn(project.voiceOwn ?? EMPTY_OWN_VOICE)
     setMusic(project.music ?? null)
     setRankMode(project.rankMode ?? 'position')
@@ -536,9 +531,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         strapline: opts?.template?.strapline ?? '',
         voiceHook: opts?.template?.voiceHook ?? '',
         voiceOutro: opts?.template?.voiceOutro ?? '',
-        // A brand new video is spoken by the app until somebody says otherwise. A saved look
-        // carries no recordings, so it can never start one halfway into somebody else's.
-        voiceSource: 'made',
+        // A saved look never carries recordings, so a new video can never start halfway
+        // into somebody else's voice.
         voiceOwn: EMPTY_OWN_VOICE,
         // Clips handed in (cut out of a finished video) get their numbers and their
         // side-list names here, exactly as dropped-in files do.
@@ -996,10 +990,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   // The written lines, actually spoken. Everything that needs to know how LONG a line runs
   // reads this - the preview, the ducking, and what gets handed to the export.
-  const spoken = useSpokenLines({
-    clips, timeline, style, hook: voiceHook, outro: voiceOutro, rankOf,
-    source: voiceSource, own: voiceOwn,
-  })
+  const spoken = useSpokenLines({ clips, timeline, style, own: voiceOwn, rankOf })
 
   const saidHook = spoken.lines.find((line) => line.part === 'hook')?.seconds ?? 0
   useEffect(() => {
@@ -1011,7 +1002,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     projects, projectId, projectName, busyProject,
     openProject, newProject, closeProject, renameProject, copyProject, deleteProject, refreshProjects,
     clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-    voiceSource, setVoiceSource, voiceOwn, setVoiceOwn, music, rankMode, style,
+    voiceOwn, setVoiceOwn, music, rankMode, style,
     entries, pasteText, sortByRank, setSortByRank, pasteRankings, setPasteText, updateEntry,
     assignClip, clearEntries, buildEntriesFromClips,
     addFiles, uploading, removeClip, takeClips, updateClip, reorder, shuffle, mixUpOrder, setRank,

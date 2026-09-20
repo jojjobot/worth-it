@@ -1,319 +1,230 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
-import { api, voiceUrl, type KeyResult, type VoiceReport } from '../lib/api'
-import { clock } from '../lib/format'
-import { OwnVoicePanel } from './OwnVoicePanel'
 import { useProject } from '../state/ProjectContext'
-import { HOOK_LINES, OUTRO_LINES, clipLine } from '../lib/voice'
-import { isOnlineVoice } from '../lib/types'
-import type { VoicePreset } from '../lib/types'
-
-/** What a voice says when you press it to hear it, before anything has been written. */
-const SAMPLE = 'Number one is not what you think it is.'
-
-const MAX_HOOK = 120
+import { HOOK_LINES, OUTRO_LINES, numberWord } from '../lib/voice'
+import { OwnVoicePanel } from './OwnVoicePanel'
 
 /**
- * Step 5. The spoken lines.
+ * Step 6. A voice reading the video out.
  *
- * A ranking video is watched with the sound on, and the voice is doing more work than any
- * other thing on the screen: the hook decides whether anybody stays past the first second,
- * and the number read out as each clip lands is what makes somebody wait for the next one.
+ * This app does NOT speak. It used to - five voices recreated out of whatever Windows had,
+ * plus one fetched from ElevenLabs with the user's own key - and both were worse than the
+ * thing they were standing in for. The Windows ones sounded like an office PC reading a
+ * list. The fetched one meant a key, an account and a bill for something you can get in
+ * better quality by going to ElevenLabs yourself and pressing download.
+ *
+ * So the step is now three honest parts, in the order the job is actually done:
+ *   1. WRITE the lines here. The app knows what the video says, so it writes the whole
+ *      script for you - the hook, "number five" and each fact, and the line at the end.
+ *   2. Take that script to ElevenLabs (or anywhere else) and have it said.
+ *   3. Bring the files back and drop them on their lines.
+ *
+ * The app's part is 1 and 3, and it does them properly: the script is exactly what the
+ * video says, and a file dropped in is re-made at the app's own loudness and measured, so
+ * the timings are right the moment it lands.
  */
+
+const MAX_LINE = 220
+
 export function VoicePanel() {
   const {
     style, updateStyle, voiceHook, setVoiceHook, voiceOutro, setVoiceOutro,
-    voiceSource, setVoiceSource, clips, spoken, health, timeline,
+    clips, rankOf, voiceOwn,
   } = useProject()
-
-  const [report, setReport] = useState<VoiceReport | null>(null)
-  /** Asking Windows what it can say takes a moment, and a blank panel explains nothing. */
-  const [asking, setAsking] = useState(true)
-  const [askFailed, setAskFailed] = useState(false)
-  const [hearing, setHearing] = useState<VoicePreset | null>(null)
-  const player = useRef<HTMLAudioElement | null>(null)
-
-  // The ElevenLabs key. Typed here, checked with them, and kept on this computer - the page
-  // only ever gets its last four characters back, so it cannot put the key on screen again.
-  const [key, setKey] = useState('')
-  const [keySaving, setKeySaving] = useState(false)
-  const [keyResult, setKeyResult] = useState<KeyResult | null>(null)
-  const [keyProblem, setKeyProblem] = useState<string | null>(null)
-
-  useEffect(() => {
-    let dropped = false
-    api.voices()
-      .then((r) => { if (!dropped) setReport(r) })
-      .catch(() => { if (!dropped) setAskFailed(true) })
-      .finally(() => { if (!dropped) setAsking(false) })
-    return () => { dropped = true; player.current?.pause() }
-  }, [])
+  const [copied, setCopied] = useState<string | null>(null)
 
   if (!style) return null
   const voice = style.voice
-
   const setVoice = (patch: Partial<typeof voice>) =>
     updateStyle((s) => ({ ...s, voice: { ...s.voice, ...patch } }))
 
-  /** Speak one line with a voice and play it - the real file, the one the export uses. */
-  async function hear(preset: VoicePreset, text: string) {
-    // A voice that has to be fetched cannot say anything without a key, and asking anyway
-    // would answer a click with an error. The key box is the useful answer instead.
-    if (isOnlineVoice(preset) && !keyIsIn) return
+  /** The whole video, written out as a script somebody can paste in one go. */
+  const script = [
+    voiceHook.trim(),
+    ...clips.map((clip, i) => {
+      const fact = (clip.caption ?? '').trim()
+      return `Number ${numberWord(rankOf(i))}.${fact ? ` ${fact}` : ''}`
+    }),
+    voiceOutro.trim(),
+  ].filter(Boolean)
 
-    player.current?.pause()
-    setHearing(preset)
+  async function copy(what: string, label: string) {
     try {
-      const said = text.trim() || SAMPLE
-      const { lines } = await api.speak([
-        { key: `try|${preset}|${voice.speed}|${said}`, text: said, preset, speed: voice.speed },
-      ])
-      const sound = lines[0]?.sound
-      if (!sound) return
-      const audio = new Audio(voiceUrl(sound))
-      audio.volume = Math.min(1, voice.volume)
-      player.current = audio
-      await audio.play().catch(() => { /* nothing to hear is not worth an error */ })
-    } finally {
-      setHearing(null)
+      await navigator.clipboard.writeText(what)
+      setCopied(label)
+      window.setTimeout(() => setCopied((was) => (was === label ? null : was)), 2000)
+    } catch {
+      setCopied('Your browser would not let the app copy. Select the text and copy it yourself.')
     }
   }
 
-  const engineMissing = !health?.ok
-  const cannotSpeak = report && !report.canSpeak
-  const keyIsIn = Boolean(keyResult?.saved ?? report?.key.saved)
-  const keyTail = keyResult?.tail ?? report?.key.tail ?? null
-  /** The chosen voice is a paid one, so the key box has to be reachable while it is chosen. */
-  const usingOnline = isOnlineVoice(voice.preset)
-
-  async function keepKey() {
-    setKeySaving(true)
-    setKeyProblem(null)
-    try {
-      const result = await api.saveVoiceKey(key)
-      setKeyResult(result)
-      setKey('')
-    } catch (err) {
-      setKeyProblem(err instanceof Error ? err.message : 'That key could not be saved.')
-    } finally {
-      setKeySaving(false)
-    }
-  }
-
-  async function dropKey() {
-    await api.forgetVoiceKey().catch(() => null)
-    setKeyResult({ saved: false, tail: null, tier: null, left: null, voice: null })
-    setKeyProblem(null)
-  }
+  const brought = (voiceOwn.hook ? 1 : 0) + (voiceOwn.outro ? 1 : 0)
+    + Object.values(voiceOwn.clips).filter(Boolean).length
 
   return (
     <>
       <div className="panel">
         <h2>A voice reading it out</h2>
         <p className="hint">
-          The thing that keeps somebody watching. A line over the opening to stop the scroll,
-          the number said out loud as each clip lands, and an ask at the end. Five of the six
-          voices are made by this computer and never leave it. Snap is the exception - it is
-          fetched from ElevenLabs with your own key, so those lines do go to them.
+          A read countdown is most of this format - the number said as each clip lands is
+          what keeps somebody watching for the next one. This app does not do the talking
+          itself: you write the lines here, have them said wherever you like, and drop the
+          files back in. Nothing is sent anywhere by the app, and there is no account or key
+          to keep.
         </p>
 
-        {engineMissing && (
-          <p className="hint">The video engine is missing, so lines cannot be spoken yet. See step 1.</p>
-        )}
-        {cannotSpeak && (
-          <p className="problem">
-            This computer has no speech voices installed, so nothing can be read out. Everything
-            else in the app works exactly as before.
-          </p>
-        )}
-
-        <div className="field" style={{ marginBottom: 0 }}>
-          <label>
-            Read this video out loud
-            <span className="sub"> Off leaves the video exactly as it is now.</span>
-          </label>
+        <div className="field">
           <div className="toggle">
-            <button
-              className="btn"
-              aria-pressed={voice.on}
-              disabled={Boolean(cannotSpeak) || engineMissing}
-              onClick={() => setVoice({ on: true })}
-            >
-              Read it out
+            <button className="btn" aria-pressed={voice.on} onClick={() => setVoice({ on: true })}>
+              Use a voice
             </button>
             <button className="btn" aria-pressed={!voice.on} onClick={() => setVoice({ on: false })}>
-              Stay quiet
+              No voice
             </button>
           </div>
+          <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
+            {voice.on
+              ? brought === 0
+                ? 'On, but nothing has been brought in yet - so the video is still silent. The lines go in further down.'
+                : `On, with ${brought} ${brought === 1 ? 'line' : 'lines'} brought in.`
+              : 'Off. Anything you write or bring in is kept, and comes back the moment you switch it on.'}
+          </p>
         </div>
       </div>
 
       {voice.on && (
         <>
           <div className="panel">
-            <h2>Where the voice comes from</h2>
+            <h2>1. Write what it says</h2>
             <p className="hint">
-              Either this app says your lines, or you bring in speech you made somewhere else -
-              in ElevenLabs, say - and it fits them into the video for you.
-            </p>
-            <div className="toggle">
-              <button
-                className="btn"
-                aria-pressed={voiceSource === 'made'}
-                onClick={() => setVoiceSource('made')}
-              >
-                Let the app say it
-              </button>
-              <button
-                className="btn"
-                aria-pressed={voiceSource === 'own'}
-                onClick={() => setVoiceSource('own')}
-              >
-                Use my own recordings
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {voice.on && voiceSource === 'own' && <OwnVoicePanel />}
-
-      {voice.on && voiceSource === 'made' && (
-        <>
-          <div className="panel">
-            <h2>Which voice</h2>
-            <p className="hint">
-              Each one is built to sound like the reader you already know from this kind of
-              video - the closest voice on this computer, sped up, pitched and processed to
-              match. Click one to hear it say your hook.
+              The hook is the line over the opening - the one that decides whether anybody
+              stays. With a cold open it is also written on screen as it is said, which is
+              why the words live here even though the sound is a file you bring in.
             </p>
 
-            {asking && <p className="hint">Asking Windows which voices it has...</p>}
-            {askFailed && (
-              <p className="problem">
-                The app could not ask Windows which voices it has. Close the window and start
-                the app again - that clears it nearly every time.
-              </p>
-            )}
-
-            <div className="sounds">
-              {(report?.presets ?? []).map((preset) => (
-                <button
-                  key={preset.name}
-                  className="sound"
-                  aria-pressed={voice.preset === preset.name}
-                  onClick={() => { setVoice({ preset: preset.name }); hear(preset.name, voiceHook) }}
-                >
-                  <span className="name">
-                    {preset.label}
-                    {hearing === preset.name && ' ...'}
-                  </span>
-                  <span className="meta">{preset.note}</span>
-                  {preset.online ? (
-                    <span className="meta" style={{ opacity: 0.65 }}>
-                      {keyIsIn ? 'ElevenLabs - your key is in' : 'ElevenLabs - put your key in below'}
-                    </span>
-                  ) : preset.using && (
-                    <span className="meta" style={{ opacity: 0.65 }}>
-                      Using {preset.using}{preset.neural ? ' - a natural voice' : ''}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {report?.upgrade && !usingOnline && (
-              <p className="hint" style={{ marginTop: 14, marginBottom: 0 }}>{report.upgrade}</p>
-            )}
-
-            {usingOnline && (
-              <div className="field" style={{ marginTop: 16, marginBottom: 0 }}>
-                <label htmlFor="voice-key">
-                  Your ElevenLabs key
-                  <span className="sub">
-                    {' '}Snap is theirs, not this computer's, so it needs your account. The key is kept
-                    on this computer only. Get it from their website: your picture, then API Keys.
-                  </span>
-                </label>
-
-                {keyIsIn ? (
-                  <>
-                    <p className="hint" style={{ margin: '4px 0 10px' }}>
-                      Saved{keyTail ? ' - the one ending ' + keyTail : ''}
-                      {keyResult?.tier ? ' on the ' + keyResult.tier + ' plan' : ''}
-                      {typeof keyResult?.left === 'number'
-                        ? ' - ' + keyResult.left.toLocaleString() + ' characters left this month'
-                        : ''}
-                      .
-                    </p>
-                    {keyResult && keyResult.voice === null && (
-                      <p className="problem">
-                        That key works, but Snap is not on the account. Add the voice to your voices
-                        on the ElevenLabs website, then press a voice here again.
-                      </p>
-                    )}
-                    <button className="btn small ghost" onClick={dropKey}>Forget this key</button>
-                  </>
-                ) : (
-                  <>
-                    <div className="row">
-                      <input
-                        id="voice-key"
-                        type="password"
-                        value={key}
-                        placeholder="sk_..."
-                        autoComplete="off"
-                        spellCheck={false}
-                        onChange={(e) => setKey(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' && key.trim()) keepKey() }}
-                      />
-                      <button className="btn" disabled={!key.trim() || keySaving} onClick={keepKey}>
-                        {keySaving ? 'Checking...' : 'Keep it'}
-                      </button>
-                    </div>
-                    <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
-                      It is checked with ElevenLabs before it is kept, so you find out now rather
-                      than halfway through a video.
-                    </p>
-                  </>
-                )}
-
-                {keyProblem && <p className="problem">{keyProblem}</p>}
-              </div>
-            )}
-
-            <div className="field" style={{ marginTop: 18 }}>
-              <label htmlFor="voice-speed">
-                How fast does it talk?
-                <span className="sub"> Most ranking videos run theirs a touch fast. Too fast and nobody keeps up.</span>
-              </label>
-              <div className="slider-row">
-                <input
-                  id="voice-speed"
-                  type="range"
-                  min={0.7}
-                  max={1.5}
-                  step={0.05}
-                  value={voice.speed}
-                  onChange={(e) => setVoice({ speed: Number(e.target.value) })}
-                />
-                <span className="value">
-                  {voice.speed === 1 ? 'as it comes' : `${voice.speed.toFixed(2)}x`}
-                </span>
+            <div className="field">
+              <label htmlFor="voice-hook">The hook</label>
+              <textarea
+                id="voice-hook"
+                className="text-input"
+                rows={2}
+                maxLength={MAX_LINE}
+                value={voiceHook}
+                placeholder="Number one is not what you think it is."
+                onChange={(e) => setVoiceHook(e.target.value)}
+              />
+              <div className="words" style={{ marginTop: 8 }}>
+                {HOOK_LINES.map((line) => (
+                  <button
+                    key={line.text}
+                    className="word"
+                    title={line.note}
+                    aria-pressed={voiceHook.trim() === line.text}
+                    onClick={() => setVoiceHook(line.text)}
+                  >
+                    {line.text}
+                  </button>
+                ))}
               </div>
             </div>
 
             <div className="field">
-              <label htmlFor="voice-vol">
-                How loud is it?
-                <span className="sub"> It should sit clearly on top of everything else.</span>
-              </label>
+              <label htmlFor="voice-outro">The line at the end</label>
+              <textarea
+                id="voice-outro"
+                className="text-input"
+                rows={2}
+                maxLength={MAX_LINE}
+                value={voiceOutro}
+                placeholder="Follow for part two."
+                onChange={(e) => setVoiceOutro(e.target.value)}
+              />
+              <div className="words" style={{ marginTop: 8 }}>
+                {OUTRO_LINES.map((line) => (
+                  <button
+                    key={line.text}
+                    className="word"
+                    title={line.note}
+                    aria-pressed={voiceOutro.trim() === line.text}
+                    onClick={() => setVoiceOutro(line.text)}
+                  >
+                    {line.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <p className="hint" style={{ marginBottom: 0 }}>
+              The lines through the countdown are written for you, from the list you pasted
+              in step 1 - the number, then that entry's fact.
+            </p>
+          </div>
+
+          <div className="panel">
+            <h2>2. Have it said, wherever you like</h2>
+            <p className="hint">
+              Open <strong>elevenlabs.io</strong>, pick the voice you want (Snap is the one
+              this format is usually read in), paste a line, press download. One file per
+              line - the hook, each number, and the ending. MP3 is fine.
+            </p>
+
+            {script.length === 0 ? (
+              <p className="hint" style={{ marginBottom: 0 }}>
+                Nothing to say yet. Write a hook above, or paste your rankings in step 1 and
+                the countdown lines appear here.
+              </p>
+            ) : (
+              <>
+                <div className="script">
+                  {script.map((line, i) => (
+                    <div className="script-line" key={i}>
+                      <span>{line}</span>
+                      <button
+                        className="btn small ghost"
+                        onClick={() => copy(line, `line-${i}`)}
+                      >
+                        {copied === `line-${i}` ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="transport" style={{ flexWrap: 'wrap' }}>
+                  <button className="btn" onClick={() => copy(script.join('\n\n'), 'all')}>
+                    {copied === 'all' ? 'Copied the lot' : 'Copy the whole script'}
+                  </button>
+                  <span className="hint" style={{ margin: 0 }}>
+                    {script.length} {script.length === 1 ? 'line' : 'lines'} to have said.
+                  </span>
+                </div>
+                {copied && copied.startsWith('Your browser') && (
+                  <p className="hint" style={{ marginBottom: 0 }}>{copied}</p>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="panel">
+            <h2>3. Bring the files back</h2>
+            <p className="hint" style={{ marginBottom: 0 }}>
+              Drop them below, onto the line each one belongs to. Every file is re-made at
+              this app's own loudness on the way in, so a line exported quietly from one
+              place and loudly from another still sit at the same level under your music.
+            </p>
+          </div>
+
+          <OwnVoicePanel />
+
+          <div className="panel">
+            <h2>How it sits with the rest</h2>
+
+            <div className="field">
+              <label htmlFor="voice-volume">How loud the voice is</label>
               <div className="slider-row">
                 <input
-                  id="voice-vol"
+                  id="voice-volume"
                   type="range"
-                  min={0}
-                  max={1.5}
+                  min={0.4}
+                  max={1.6}
                   step={0.05}
                   value={voice.volume}
                   onChange={(e) => setVoice({ volume: Number(e.target.value) })}
@@ -322,10 +233,13 @@ export function VoicePanel() {
               </div>
             </div>
 
-            <div className="field" style={{ marginBottom: 0 }}>
+            <div className="field">
               <label htmlFor="voice-duck">
-                How far does everything else drop while it talks?
-                <span className="sub"> The music and the clips get out of the way, then come back up.</span>
+                How far the music drops under it
+                <span className="sub">
+                  {' '}The music has to be on its way down before the first word, or the
+                  start of the line is the part that gets lost.
+                </span>
               </label>
               <div className="slider-row">
                 <input
@@ -342,212 +256,6 @@ export function VoicePanel() {
                 </span>
               </div>
             </div>
-          </div>
-
-          <div className="panel">
-            <h2>The hook</h2>
-            <p className="hint">
-              Spoken over the very first clip, and the single thing that decides whether
-              anybody stays. Keep it under about fifteen words so it lands before the first
-              cut - and make it a promise you actually keep by the end.
-            </p>
-
-            <div className="field">
-              <textarea
-                className="text-input"
-                value={voiceHook}
-                maxLength={MAX_HOOK}
-                rows={2}
-                placeholder="Number one is not what you think it is."
-                onChange={(e) => setVoiceHook(e.target.value)}
-              />
-              <div className="transport" style={{ marginTop: 8 }}>
-                <button
-                  className="btn small"
-                  disabled={!voiceHook.trim() || hearing !== null}
-                  onClick={() => hear(voice.preset, voiceHook)}
-                >
-                  Hear it
-                </button>
-                {voiceHook.trim() && (
-                  <button className="btn small ghost" onClick={() => setVoiceHook('')}>Clear it</button>
-                )}
-                <span className="hint" style={{ margin: 0 }}>{voiceHook.length} of {MAX_HOOK}</span>
-              </div>
-            </div>
-
-            <p className="hint" style={{ marginBottom: 6 }}>
-              Or start from one that works. Each is either a bold claim or a gap somebody
-              needs closing - the two shapes that keep winning.
-            </p>
-            <div className="sounds">
-              {HOOK_LINES.map((line) => (
-                <button
-                  key={line.text}
-                  className="sound"
-                  aria-pressed={voiceHook.trim() === line.text}
-                  onClick={() => { setVoiceHook(line.text); hear(voice.preset, line.text) }}
-                >
-                  <span className="name">{line.text}</span>
-                  <span className="meta">{line.note}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="panel">
-            <h2>Through the countdown</h2>
-
-            <div className="field">
-              <label>
-                Say the number as each clip lands
-                <span className="sub"> "Number five." This is what makes it a countdown rather than five clips.</span>
-              </label>
-              <div className="toggle">
-                <button className="btn" aria-pressed={voice.sayNumbers} onClick={() => setVoice({ sayNumbers: true })}>
-                  Say the number
-                </button>
-                <button className="btn" aria-pressed={!voice.sayNumbers} onClick={() => setVoice({ sayNumbers: false })}>
-                  Do not
-                </button>
-              </div>
-            </div>
-
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label>
-                Read out what you wrote about each clip
-                <span className="sub">
-                  {' '}Uses the Describe step. Leave it off if that writing is already on screen -
-                  hearing it read word for word is what makes a video sound automated.
-                </span>
-              </label>
-              <div className="toggle">
-                <button className="btn" aria-pressed={voice.readCaptions} onClick={() => setVoice({ readCaptions: true })}>
-                  Read it out
-                </button>
-                <button className="btn" aria-pressed={!voice.readCaptions} onClick={() => setVoice({ readCaptions: false })}>
-                  Just the number
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="panel">
-            <h2>The line at the end</h2>
-            <p className="hint">
-              Spoken over the last moments. Ask for one thing only - a follow, or a comment,
-              never both.
-            </p>
-
-            <div className="field">
-              <textarea
-                className="text-input"
-                value={voiceOutro}
-                maxLength={MAX_HOOK}
-                rows={2}
-                placeholder="Follow for part two."
-                onChange={(e) => setVoiceOutro(e.target.value)}
-              />
-              <div className="transport" style={{ marginTop: 8 }}>
-                <button
-                  className="btn small"
-                  disabled={!voiceOutro.trim() || hearing !== null}
-                  onClick={() => hear(voice.preset, voiceOutro)}
-                >
-                  Hear it
-                </button>
-                {voiceOutro.trim() && (
-                  <button className="btn small ghost" onClick={() => setVoiceOutro('')}>Clear it</button>
-                )}
-              </div>
-            </div>
-
-            <div className="sounds">
-              {OUTRO_LINES.map((line) => (
-                <button
-                  key={line.text}
-                  className="sound"
-                  aria-pressed={voiceOutro.trim() === line.text}
-                  onClick={() => { setVoiceOutro(line.text); hear(voice.preset, line.text) }}
-                >
-                  <span className="name">{line.text}</span>
-                  <span className="meta">{line.note}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="panel">
-            <h2>Everything it will say</h2>
-            <p className="hint">
-              In order, at the moment each one starts. These are the real lines, already
-              spoken - the preview plays them and your video gets these very files.
-            </p>
-
-            {/*
-              A paid voice is never spoken by itself. Windows is free, so those lines are said
-              the moment the typing stops; Snap is charged by the character, so saying a hook
-              again on every pause would spend somebody's money while they were still deciding
-              what to write. One press, when the wording is settled.
-            */}
-            {spoken.onlyWhenAsked && spoken.waiting > 0 && (
-              <div className="field">
-                <button className="btn" disabled={!keyIsIn || spoken.busy} onClick={spoken.sayThem}>
-                  {spoken.busy
-                    ? 'Snap is saying them...'
-                    : `Say ${spoken.waiting} line${spoken.waiting === 1 ? '' : 's'} with Snap`}
-                </button>
-                <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
-                  {keyIsIn
-                    ? 'Nothing is sent to ElevenLabs until you press this. A line you have already had said is kept, so it is never paid for twice - and your video cannot be made until these have been said.'
-                    : 'Put your key in above first.'}
-                </p>
-              </div>
-            )}
-
-            {spoken.problem && <p className="problem">{spoken.problem}</p>}
-
-            {spoken.lines.length === 0 ? (
-              <p className="hint" style={{ marginBottom: 0 }}>
-                {spoken.busy
-                  ? 'Saying it...'
-                  : 'Nothing to say yet. Write a hook above, or switch the numbers on.'}
-              </p>
-            ) : (
-              <ol className="saidlist">
-                {spoken.lines.map((line) => (
-                  <li key={line.key}>
-                    <span className="value">{clock(line.at)}</span>
-                    <span className="name">{line.text}</span>
-                    <span className="meta">
-                      {line.part === 'hook' ? 'the hook'
-                        : line.part === 'outro' ? 'the end'
-                        : `clip ${line.index + 1}`}
-                      {' - '}{line.seconds.toFixed(1)}s
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-
-            {/*
-              A line pushed later than the clip it belongs to is the one thing here that can
-              go quietly wrong, so it is said out loud rather than left to be noticed.
-            */}
-            {spoken.lines.some((line) => line.part === 'clip' && line.at > (timeline.starts[line.index] ?? 0) + 0.25) && (
-              <p className="hint" style={{ marginBottom: 0 }}>
-                Some lines start later than their clip does, because the one before is still
-                talking. Shorten the wording, turn the descriptions off, or give the clips
-                more time on the Order step.
-              </p>
-            )}
-
-            {voice.readCaptions && clips.some((c) => !clipLine(c.caption, 1, voice).trim()) && (
-              <p className="hint" style={{ marginBottom: 0 }}>
-                Some clips have nothing written about them yet, so they are read as just the
-                number. Fill them in on the Describe step.
-              </p>
-            )}
           </div>
         </>
       )}

@@ -24,8 +24,7 @@ import { convertToH264 } from './convert.js'
 import { findBand, coverPreview, measureCover } from './subtitles.js'
 import { lookThrough, cutUp, adopt } from './takeapart.js'
 import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
-import { checkKey, forgetKey, keyState, saveKey, voiceNamed } from './eleven.js'
-import { bringInOwnLine, ensureLine, isOwnSound, ownPath, voiceReport, MAX_LINE, MAX_OWN_SECONDS, OWN_AUDIO } from './voice.js'
+import { bringInOwnLine, isOwnSound, ownPath, MAX_OWN_SECONDS, OWN_AUDIO } from './voice.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
 const PORT = 5190
@@ -321,90 +320,9 @@ app.get('/api/sfx/:name', async (req, res, next) => {
 })
 
 // --- the spoken lines ---------------------------------------------------------
-// Windows says the words, ffmpeg shapes them, and the result is kept in data/voice. The
-// page plays that exact file in the preview, so the voice you choose by is the voice that
-// lands in the MP4 - the same bargain as the cut sounds.
-
-/** What this computer can speak with, and which real voice each preset gets here. */
-app.get('/api/voice', async (_req, res, next) => {
-  try {
-    res.json(await voiceReport())
-  } catch (err) {
-    next(err)
-  }
-})
-
-/**
- * Say a batch of lines and hand back how long each one runs.
- *
- * The lengths are the point. The page cannot space its lines out, duck the music under
- * them or know whether the outro still fits until it knows how long each one really takes,
- * and that depends on the voice, the speed and the words. Already-made lines cost nothing -
- * they are found on disk by the recipe they were made from.
- */
-app.post('/api/voice/lines', async (req, res, next) => {
-  try {
-    if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
-    const wanted = Array.isArray(req.body?.lines) ? req.body.lines.slice(0, 24) : []
-
-    const made = []
-    for (const line of wanted) {
-      try {
-        const spoken = await ensureLine({
-          text: String(line?.text ?? '').slice(0, MAX_LINE),
-          preset: line?.preset,
-          speed: Number(line?.speed) || 1,
-        })
-        made.push({
-          key: String(line?.key ?? ''),
-          sound: path.basename(spoken.file),
-          seconds: spoken.seconds,
-          voice: spoken.voice,
-        })
-      } catch (err) {
-        // One line that will not speak must not cost the page the other seven, so it comes
-        // back marked rather than throwing the whole batch away.
-        made.push({ key: String(line?.key ?? ''), sound: null, seconds: 0, problem: friendly(err).message })
-      }
-    }
-    res.json({ lines: made })
-  } catch (err) {
-    next(err)
-  }
-})
-
-/**
- * The ElevenLabs key, for the voices that are not made on this computer.
- *
- * It is checked against them before it is kept, so a key with a character missing is found
- * out here rather than halfway through making a video. It is written to data/, which never
- * leaves this machine and is not in the repository, and only its last four characters are
- * ever sent back to the page.
- */
-app.post('/api/voice/key', async (req, res, next) => {
-  try {
-    const key = String(req.body?.key ?? '').trim()
-    if (!key) return res.status(400).json(friendly('NO_KEY'))
-
-    const account = await checkKey(key)
-    saveKey(key)
-
-    // Say straight away whether the voice this app wants is actually on that account -
-    // a key that works but cannot reach Snap is the confusing case worth naming early.
-    let voice = null
-    try { voice = await voiceNamed('gWaDC0oXAheKoZfljzuI', key) } catch { voice = null }
-
-    res.json({ ...keyState(), tier: account.tier, left: account.left, voice })
-  } catch (err) {
-    next(err)
-  }
-})
-
-/** Forget it again - the same button, the other way round. */
-app.delete('/api/voice/key', (_req, res) => {
-  forgetKey()
-  res.json(keyState())
-})
+// This app no longer speaks. There is no voice to report, no line to say and no key to
+// keep: every line is a file the user made somewhere else and brought in, which is what
+// the routes below are for. See server/voice.js for why.
 
 // --- lines you recorded somewhere else ----------------------------------------------------
 // Made in ElevenLabs, or anywhere else, downloaded, and dropped in here. The file is re-made
@@ -457,14 +375,12 @@ app.delete('/api/voice/own/:file', (req, res) => {
   res.json({ ok: true })
 })
 
-/** One already-spoken line, for the preview to play. */
+/** One brought-in line, for the preview to play - the very file the video will use. */
 app.get('/api/voice/sound/:file', (req, res) => {
   const name = path.basename(String(req.params.file))
-  if (!/^line-[a-f0-9]{16}\.wav$/.test(name) && !isOwnSound(name)) {
-    return res.status(404).json(friendly('NO_TEXT'))
-  }
+  if (!isOwnSound(name)) return res.status(404).json(friendly('NO_SOUND_FILE'))
   const file = path.join(VOICE_DIR, name)
-  if (!existsSync(file)) return res.status(404).json(friendly('NO_TEXT'))
+  if (!existsSync(file)) return res.status(404).json(friendly('NO_SOUND_FILE'))
   res.sendFile(file)
 })
 

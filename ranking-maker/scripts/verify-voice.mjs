@@ -1,10 +1,13 @@
-// Proves the spoken lines are real: that this computer says them, that each voice really
-// is a different voice, that a line is never made twice, and - the one that matters - that
-// the line reaches the finished MP4 and the music gets out of its way while it talks.
+// Proves the voice is real: that a file made somewhere else can be brought in, that it is
+// levelled to sit with everything else, that its length is known without anybody speaking,
+// and - the one that matters - that it reaches the finished MP4 with the music out of its way.
 //
-// The ducking check is the point of this file. Everything else about the voice is visible
-// on screen the moment you press a button; a duck that quietly does not happen is not, and
-// it is the difference between a hook you can make out and a hook buried under a music bed.
+// The ducking check is the point of this file. Everything else about the voice is visible on
+// screen the moment you drop a file in; a duck that quietly does not happen is not, and it is
+// the difference between a hook you can make out and a hook buried under a music bed.
+//
+// This app does not speak, so there is nothing here about voices, presets or keys - only
+// about a file arriving and landing in the right place at the right level.
 //
 //   npm run verify:voice
 import { execFile } from 'node:child_process'
@@ -15,10 +18,7 @@ import path from 'node:path'
 import { findFfmpeg } from '../server/ffmpeg.js'
 import { MEDIA_DIR, MUSIC_DIR, ensureFolders } from '../server/paths.js'
 import { startRender } from '../server/render.js'
-import { readKey } from '../server/eleven.js'
-import {
-  bringInOwnLine, ensureLine, isOnline, listVoices, ownPath, voiceReport, PRESET_NAMES,
-} from '../server/voice.js'
+import { bringInOwnLine, ownPath } from '../server/voice.js'
 
 const run = promisify(execFile)
 const PREFIX = 'verify-voice-'
@@ -92,96 +92,8 @@ const render = (request) => new Promise((resolve, reject) => {
   promise.then(resolve, reject)
 })
 
-// --- can this computer speak at all? --------------------------------------------------
-console.log('Asking Windows what it can say...')
-const voices = await listVoices({ refresh: true })
-if (!voices.canSpeak) {
-  console.error('This computer has no speech voices at all, so there is nothing to verify.')
-  process.exit(1)
-}
-const heard = await voiceReport()
-console.log(
-  `  ${voices.voices.length} voices installed`
-  + `${heard.hasNeural ? ', including natural ones' : ' - all of them the older robotic kind'}`,
-)
-for (const preset of heard.presets) console.log(`    ${preset.label.padEnd(15)} ${preset.using}`)
-console.log('')
-
-// --- one line, said for real ----------------------------------------------------------
-const first = await ensureLine({ text: 'Number five will genuinely shock you.', preset: 'jessie' })
-report(
-  'a line is really spoken',
-  existsSync(first.file) && statSync(first.file).size > 5000 && first.seconds > 0.6,
-  `${first.seconds.toFixed(2)}s, ${(statSync(first.file).size / 1024).toFixed(0)} kB, via ${first.voice}`,
-)
-
-const level = await loudness(first.file)
-report('and it is not silence', level > -40, `${level.toFixed(1)} dB`)
-
-// --- made once, kept for ever ---------------------------------------------------------
-const again = await ensureLine({ text: 'Number five will genuinely shock you.', preset: 'jessie' })
-report('the same line is not made twice', again.file === first.file, 'same file came back')
-
-const faster = await ensureLine({ text: 'Number five will genuinely shock you.', preset: 'jessie', speed: 1.3 })
-report(
-  'changing the speed makes a new one',
-  faster.file !== first.file && faster.seconds < first.seconds,
-  `${first.seconds.toFixed(2)}s at normal, ${faster.seconds.toFixed(2)}s at 1.3x`,
-)
-
-// --- the presets really are different -------------------------------------------------
-// Only the ones made here. A paid voice is left out on purpose: a check that spends somebody's
-// money every time it runs is a check nobody dares run.
-const HERE = PRESET_NAMES.filter((name) => !isOnline(name))
-const said = {}
-for (const preset of HERE) {
-  said[preset] = await ensureLine({ text: 'These are the five craziest ever recorded.', preset })
-}
-const files = new Set(Object.values(said).map((s) => s.file))
-report(
-  'each voice is its own recording', files.size === HERE.length,
-  `${files.size} different files from ${HERE.length} voices`,
-)
-report(
-  'the deep one is slower than the hyper one',
-  said.deep.seconds > said.hype.seconds,
-  `deep ${said.deep.seconds.toFixed(2)}s, hype ${said.hype.seconds.toFixed(2)}s`,
-)
-
-// --- the voice that is not made here ----------------------------------------------------
-//
-// Skipped, loudly, when no key is saved: every other check must still run on a computer that
-// has never had one, and a silent skip would read as a pass.
-const ONLINE = PRESET_NAMES.filter((name) => isOnline(name))
-if (!readKey()) {
-  console.log('')
-  console.log(`skip  ${'the ElevenLabs voices'.padEnd(34)} no key saved - nothing was sent, nothing was spent`)
-} else {
-  console.log('')
-  for (const preset of ONLINE) {
-    const words = 'These are the five craziest ever recorded.'
-    const one = await ensureLine({ text: words, preset })
-    report(
-      `${preset} is really fetched and spoken`,
-      existsSync(one.file) && statSync(one.file).size > 5000 && one.seconds > 0.6,
-      `${one.seconds.toFixed(2)}s, ${(statSync(one.file).size / 1024).toFixed(0)} kB, via ${one.voice}`,
-    )
-
-    const heardIt = await loudness(one.file)
-    report(`and ${preset} is not silence`, heardIt > -40, `${heardIt.toFixed(1)} dB`)
-
-    // The one that actually matters for a paid voice: asking twice must cost once.
-    const twice = await ensureLine({ text: words, preset })
-    report(`${preset} is never paid for twice`, twice.file === one.file, 'same file came back')
-  }
-}
-
-// --- speech made somewhere else ----------------------------------------------------------
-//
-// The point of these checks is that an imported line is INDISTINGUISHABLE from a spoken one
-// from the render's point of view: same folder, same loudness, same placing, same ducking.
-// So the file is deliberately made WRONG on the way in - far too quiet - and has to come out
-// levelled like everything else.
+// --- a recording made somewhere else --------------------------------------------------
+console.log('Making a file that stands in for an ElevenLabs download...')
 console.log('')
 const outsideFile = path.join(MEDIA_DIR, `${PREFIX}outside.mp3`)
 await run(ffmpegPath, [
@@ -242,7 +154,7 @@ const style = {
 // The line starts at 1s. Everything before it is music alone, and so is everything well
 // after it - which is what makes a before-and-after comparison possible at all.
 const LINE_AT = 1
-const line = { text: 'Number one is not what you think it is.', preset: 'jessie', speed: 1, at: LINE_AT, volume: 1 }
+const line = { text: 'Number one is not what you think it is.', sound: brought.sound, at: LINE_AT, volume: 1 }
 
 const quiet = await render({
   title: `${PREFIX}quiet`, clips, overlays: clips.map(() => overlay), style,
@@ -256,8 +168,8 @@ const spoken = await render({
 })
 made.push(spoken)
 
-// How long the line runs, so the "while it talks" window is the real one rather than a guess.
-const length = (await ensureLine({ text: line.text, preset: line.preset, speed: line.speed })).seconds
+// The length was measured as the file came in - no speaking, no guessing, no waiting.
+const length = brought.seconds
 
 const quietWhile = await loudness(quiet, LINE_AT + 0.3, Math.max(0.5, length - 0.6))
 const spokenWhile = await loudness(spoken, LINE_AT + 0.3, Math.max(0.5, length - 0.6))
@@ -284,38 +196,19 @@ report(
   `${quietBefore.toFixed(1)} dB normally, ${spokenBefore.toFixed(1)} dB as the line starts`,
 )
 
-// A line asked for but impossible must cost the video nothing at all.
+// A line whose file has gone must cost the video nothing at all.
 const survives = await render({
   title: `${PREFIX}empty`, clips, overlays: clips.map(() => overlay), style,
-  opener: null, music: null, voice: { lines: [{ ...line, text: '   ' }], duck: 0.6 },
+  opener: null, music: null, voice: {
+    lines: [{ ...line, sound: 'own-00000000-0000-0000-0000-000000000000.wav' }], duck: 0.6,
+  },
 })
 made.push(survives)
 const { stdout } = await run(ffprobePath, [
   '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', survives,
 ], { windowsHide: true })
-// The same video again, but the line is the file brought in rather than anything spoken.
-const ownLine = { sound: brought.sound, at: LINE_AT, volume: 1 }
-const withOwn = await render({
-  title: `${PREFIX}own`, clips, overlays: clips.map(() => overlay), style,
-  opener: null, music: { file: `${PREFIX}music.mp3` }, voice: { lines: [ownLine], duck: 0.6 },
-})
-made.push(withOwn)
-
-const ownWhile = await loudness(withOwn, LINE_AT + 0.3, 1.6)
 report(
-  'a brought-in line reaches the video', ownWhile > quietWhile + 1.5,
-  `music alone ${quietWhile.toFixed(1)} dB, with the recording ${ownWhile.toFixed(1)} dB`,
-)
-
-// The same window the spoken line's duck is measured in, so the two answer the same question.
-const ownBefore = await loudness(withOwn, LINE_AT - 0.02, 0.1)
-report(
-  'and the music ducks for it too', ownBefore < quietBefore - 2,
-  `${quietBefore.toFixed(1)} dB normally, ${ownBefore.toFixed(1)} dB as it starts`,
-)
-
-report(
-  'an unsayable line does not lose the video',
+  'a line whose file has gone does not lose the video',
   Math.abs(Number(stdout.trim()) - 8) < 0.15,
   `came out ${Number(stdout.trim()).toFixed(2)}s, wanted 8.00s`,
 )
@@ -332,4 +225,4 @@ if (failures) {
   console.log(`${failures} of these did not work.`)
   process.exit(1)
 }
-console.log('Every line was spoken, kept, and reached the video - and the music got out of its way.')
+console.log('A line brought in was levelled, measured, and reached the video - and the music got out of its way.')

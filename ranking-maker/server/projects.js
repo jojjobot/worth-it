@@ -105,8 +105,6 @@ function whole(saved, id) {
     strapline: String(saved?.strapline ?? ''),
     voiceHook: String(saved?.voiceHook ?? ''),
     voiceOutro: String(saved?.voiceOutro ?? ''),
-    // Saved before recordings could be brought in? Then it is spoken by the app, as it was.
-    voiceSource: saved?.voiceSource === 'own' ? 'own' : 'made',
     voiceOwn: readOwnVoice(saved?.voiceOwn),
     music: saved?.music ?? null,
     rankMode: saved?.rankMode === 'clip' ? 'clip' : 'position',
@@ -182,7 +180,7 @@ export function writeProject(id, incoming) {
 
 export function createProject({
   name, style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-  voiceSource, voiceOwn, clips, entries, pasteText, sortByRank,
+  voiceOwn, clips, entries, pasteText, sortByRank,
 } = {}) {
   const now = new Date().toISOString()
   const project = whole({
@@ -198,7 +196,6 @@ export function createProject({
     strapline: strapline ?? '',
     voiceHook: voiceHook ?? '',
     voiceOutro: voiceOutro ?? '',
-    voiceSource: voiceSource === 'own' ? 'own' : 'made',
     voiceOwn: readOwnVoice(voiceOwn),
     clips: Array.isArray(clips) ? clips : [],
     entries: entries ?? [],
@@ -235,7 +232,6 @@ export function copyProject(id) {
     strapline: project.strapline,
     voiceHook: project.voiceHook,
     voiceOutro: project.voiceOutro,
-    voiceSource: project.voiceSource,
     voiceOwn: project.voiceOwn,
     clips: project.clips,
     // The copy keeps the ranking. Its clips are the same files, so the cards still point
@@ -325,7 +321,6 @@ export function bringOldProjectAcross() {
     strapline: old.strapline ?? '',
     voiceHook: old.voiceHook ?? '',
     voiceOutro: old.voiceOutro ?? '',
-    voiceSource: 'made',
     voiceOwn: readOwnVoice(null),
     clips: old.clips,
   })
