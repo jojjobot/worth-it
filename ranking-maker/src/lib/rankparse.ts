@@ -52,8 +52,17 @@ export const MAX_ENTRIES = 10
 /** The longest a title may be. Longer is cut, with a warning - the side list has to fit it. */
 export const TITLE_LIMIT = 60
 
-/** Past this the side list starts having to shrink to hold the name. */
-export const TITLE_COMFORT = 40
+/**
+ * Past this a name gets CUT SHORT in the list down the side.
+ *
+ * Measured, not guessed: a real five-entry video was rendered on the proven look and the
+ * finished frame read back. "ASTEROID IMPACT" and "GAMMA RAY BURST" (15) sat there whole;
+ * "A PANDEMIC WE CAN'T STOP" (24) came out as "A PANDEMIC WE CAN'T ST...". The list gives
+ * up its row spacing and its name size before it cuts anything, so this is where that runs
+ * out. It is the point at which to WARN, never to refuse - the fact underneath is untouched
+ * either way, and a wider list or a smaller one moves the line.
+ */
+export const TITLE_COMFORT = 22
 
 /** The longest a fact may be - the same limit the caption box has always had. */
 export const FACT_LIMIT = 200
@@ -201,7 +210,7 @@ export function parseRankings(
       title = title.slice(0, TITLE_LIMIT).trim()
     } else if (title.length > TITLE_COMFORT) {
       warnings.push({
-        message: `The title for #${header.rank} is ${title.length} letters. It will fit, but the list down the side has to shrink to hold it.`,
+        message: `The title for #${header.rank} is ${title.length} letters, and the list down the side only has room for about ${TITLE_COMFORT} - so it will be cut short THERE, with a "..." on the end. The fact underneath is not affected.`,
       })
     }
 

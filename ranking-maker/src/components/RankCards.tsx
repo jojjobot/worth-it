@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react'
 import { thumbUrl } from '../lib/api'
 import { clock } from '../lib/format'
+import { TITLE_COMFORT } from '../lib/rankparse'
 import { useProject } from '../state/ProjectContext'
 import type { RankEntry } from '../lib/types'
 
@@ -112,6 +113,12 @@ function Card({ entry }: { entry: RankEntry }) {
           aria-label={`Title for number ${entry.rank}`}
           onChange={(e) => updateEntry(entry.id, { title: e.target.value })}
         />
+        {entry.title.trim().length > TITLE_COMFORT && (
+          <span className="too-long">
+            {entry.title.trim().length} letters - the list down the side has room for about{' '}
+            {TITLE_COMFORT}, so it will be cut short there.
+          </span>
+        )}
         <textarea
           className="text-input"
           rows={2}

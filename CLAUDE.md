@@ -185,6 +185,9 @@ errors, no jargon on screen.
   202. **A paste is all-or-nothing**: `parseRankings` returns problems carrying the 1-based
   LINE NUMBER and the line quoted back, and nothing is applied while one stands. Re-pasting
   keeps each clip on its NUMBER, not on its card. `npm run verify:paste`.
+  `TITLE_COMFORT` (22) is the point past which the rail CUTS a name short - MEASURED off a
+  rendered frame on the proven look ("ASTEROID IMPACT" whole, "A PANDEMIC WE CAN'T STOP" cut
+  at 22), not guessed. It warns, on the card and on the paste; it never refuses.
 - **Nothing fitted is stored: `fitStyle()` runs inside `drawOverlay`.** The title's size,
   the black band's height and the whole side list are worked out from the room left on
   screen every time the overlay is drawn, by the file that draws it - so the preview and

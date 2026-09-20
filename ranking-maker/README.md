@@ -136,6 +136,12 @@ still waiting, from the top.
 
 Any title or fact can be edited straight on its card afterwards, for a quick tweak.
 
+**Keep the titles short** - about 22 letters. The title is what appears next to its number
+in the list down the side, and the list cuts a name short rather than letting it run off the
+screen: `A PANDEMIC WE CAN'T STOP` comes out as `A PANDEMIC WE CAN'T ST...`. The page says so
+as you type, and again when you paste. The fact underneath is not affected - it has the whole
+width of the screen.
+
 If a line cannot be read, nothing is changed at all and the page says **which line** and
 what is wrong with it - "Line 4 does not start with a number", and the line quoted back.
 It will not build half a list and leave your number four quietly missing.

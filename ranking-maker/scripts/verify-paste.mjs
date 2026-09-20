@@ -36,7 +36,7 @@ try {
     outfile: path.join(out, 'rankparse.mjs'),
     logLevel: 'silent',
   })
-  const { parseRankings, MAX_ENTRIES, TITLE_LIMIT, FACT_LIMIT } =
+  const { parseRankings, MAX_ENTRIES, TITLE_LIMIT, TITLE_COMFORT, FACT_LIMIT } =
     await import(pathToFileURL(path.join(out, 'rankparse.mjs')).href)
 
   // The list from the brief, word for word, with the em dashes it was written with.
@@ -199,9 +199,19 @@ its fact`
     check('an over-long fact is cut to the limit', f.entries[0].fact.length === FACT_LIMIT)
     check('...and warned about', f.warnings.length === 1)
 
-    const wordy = parseRankings(`#1 - ${'A'.repeat(45)}\nfact`)
-    check('a title that only just fits is a warning, not a cut',
-      wordy.entries[0].title.length === 45 && wordy.warnings.length === 1 && wordy.problems.length === 0)
+    const wordy = parseRankings(`#1 - ${'A'.repeat(TITLE_COMFORT + 4)}\nfact`)
+    check('a title the side list will cut short is a warning, not a cut here',
+      wordy.entries[0].title.length === TITLE_COMFORT + 4
+      && wordy.warnings.length === 1 && wordy.problems.length === 0)
+    check('...and it says where it gets cut',
+      /list down the side/.test(wordy.warnings[0].message), wordy.warnings[0].message)
+
+    // The one this was calibrated against: 24 letters, cut on a rendered frame at about 22.
+    const real = parseRankings("#1 - A PANDEMIC WE CAN'T STOP\na fact")
+    check('the real long title from the brief is warned about',
+      real.warnings.length === 1 && real.problems.length === 0)
+    const fine = parseRankings('#2 - ASTEROID IMPACT\na fact')
+    check('...and one that really does fit is not', fine.warnings.length === 0)
   }
 } finally {
   rmSync(out, { recursive: true, force: true })

@@ -544,3 +544,4 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
   .rank-card { grid-template-columns: 54px minmax(0, 1fr); }
   .rank-slot { grid-column: 1 / -1; }
 }
+.too-long { color: var(--warn); font-size: 12px; }
