@@ -567,3 +567,15 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
   position: absolute; left: 4px; top: 4px; background: var(--accent); color: #fff;
   font-weight: 800; font-size: 12px; padding: 1px 6px; border-radius: 6px;
 }
+
+/* ---------- the clip brought in for the opening alone ---------- */
+.opening-clip {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+}
+.opening-clip img {
+  width: 104px; aspect-ratio: 16 / 9; object-fit: cover; display: block;
+  border-radius: 8px; background: #000; flex: none;
+}
+.opening-clip strong { overflow-wrap: anywhere; }
+.row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

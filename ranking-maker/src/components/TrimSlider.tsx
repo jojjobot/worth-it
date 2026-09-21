@@ -4,19 +4,29 @@ import type { Clip } from '../lib/types'
 
 const MIN_KEPT = 0.5 // never let a clip shrink below half a second
 
-/** Two sliders: where this clip should start, and where it should stop. */
-export function TrimSlider({ clip }: { clip: Clip }) {
+/**
+ * Two sliders: where this clip should start, and where it should stop.
+ *
+ * `onChange` is for a clip that is NOT one of the countdown's - the one brought in for the
+ * cold open lives outside the clip list, so it is changed through its own hand rather than
+ * by id. Left out, it trims a clip of the video as it always did.
+ */
+export function TrimSlider({ clip, onChange }: {
+  clip: Clip
+  onChange?: (patch: Partial<Clip>) => void
+}) {
   const { updateClip } = useProject()
   const step = 0.05
+  const change = onChange ?? ((patch: Partial<Clip>) => updateClip(clip.id, patch))
 
   function setStart(value: number) {
     const start = Math.min(value, clip.trimEnd - MIN_KEPT)
-    updateClip(clip.id, { trimStart: Math.max(0, start) })
+    change({ trimStart: Math.max(0, start) })
   }
 
   function setEnd(value: number) {
     const end = Math.max(value, clip.trimStart + MIN_KEPT)
-    updateClip(clip.id, { trimEnd: Math.min(clip.duration, end) })
+    change({ trimEnd: Math.min(clip.duration, end) })
   }
 
   const kept = clip.trimEnd - clip.trimStart

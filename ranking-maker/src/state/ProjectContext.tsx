@@ -31,7 +31,7 @@ const RAIL: RailStyle = {
 }
 const TITLE_FIT: TitleFitStyle = { on: true, maxLines: 2 }
 const INTRO: IntroStyle = {
-  on: false, background: 'clip', pixels: 46, length: 'voice', seconds: 3,
+  on: false, background: 'clip', scramble: true, pixels: 46, length: 'voice', seconds: 3,
   subs: {
     show: true, words: 3, fontSize: 64, color: '#ffffff', highlightColor: '#ffd400',
     outlineColor: '#000000', outlineWidth: 10, y: 0.62, allCaps: true,
@@ -266,8 +266,24 @@ type Ctx = {
    */
   introFrom: IntroFrom | null
   setIntroFrom: (from: IntroFrom | null) => void
-  /** That choice resolved against the clips as they are now: which one, and where in it. */
-  introShows: { index: number; clip: Clip | null; at: number }
+  /**
+   * The extra clip that plays under the hook and is never seen again, or null when the cold
+   * open shows a moment of the countdown instead. It is NOT one of `clips`: it has no
+   * number, no card and no row on the side list, and it does not use up one of the ten.
+   */
+  introClip: Clip | null
+  /** Bring one in. The first video among the files wins; anything else is ignored. */
+  addOpeningClip: (files: File[]) => Promise<void>
+  /** Trim it, or change anything else about it. */
+  updateOpeningClip: (patch: Partial<Clip>) => void
+  /** Take it out again - the cold open goes back to showing a bit of the video. */
+  removeOpeningClip: () => void
+  /**
+   * What the cold open really shows, resolved: the opening clip if there is one, otherwise
+   * the chosen moment of the countdown. `own` is true when it is the opening clip, and
+   * `index` then means nothing - that clip is in no countdown.
+   */
+  introShows: { index: number; clip: Clip | null; at: number; own: boolean }
   music: MusicTrack | null
   rankMode: 'position' | 'clip'
   style: Style | null
@@ -383,6 +399,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   // look can never arrive carrying somebody else's recordings.
   const [voiceOwn, setVoiceOwn] = useState<OwnVoice>(EMPTY_OWN_VOICE)
   const [introFrom, setIntroFrom] = useState<IntroFrom | null>(null)
+  // The opening clip lives beside the countdown rather than in it, which is the whole point
+  // of it: nothing that counts clips, numbers them or writes words onto them ever sees it.
+  const [introClip, setIntroClip] = useState<Clip | null>(null)
   const [music, setMusic] = useState<MusicTrack | null>(null)
   const [loadingMusic, setLoadingMusic] = useState(false)
   const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
@@ -451,14 +470,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       id: projectId,
       project: {
         clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-        voiceOwn, introFrom, music, rankMode, style, entries, pasteText, sortByRank,
+        voiceOwn, introFrom, introClip, music, rankMode, style, entries, pasteText, sortByRank,
       },
     }
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => { flush() }, 400)
     return () => window.clearTimeout(saveTimer.current)
   }, [ready, projectId, clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-    voiceOwn, introFrom, entries, pasteText, sortByRank,
+    voiceOwn, introFrom, introClip, entries, pasteText, sortByRank,
       music, rankMode, style, flush])
 
   // The look is also kept on its own, as the one the NEXT new video starts from.
@@ -493,6 +512,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setVoiceOutro(project.voiceOutro ?? '')
     setVoiceOwn(project.voiceOwn ?? EMPTY_OWN_VOICE)
     setIntroFrom(project.introFrom ?? null)
+    setIntroClip(project.introClip ?? null)
     setMusic(project.music ?? null)
     setRankMode(project.rankMode ?? 'position')
     setEntries(project.entries ?? [])
@@ -618,6 +638,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         setTitleColors({})
         setSubtitle('')
         setStrapline('')
+        setIntroFrom(null)
+        setIntroClip(null)
         setMusic(null)
         setRankMode('position')
         setUnshowable([])
@@ -782,6 +804,55 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setUploading(null)
     }
   }, [clips.length, entries])
+
+  // --- the opening clip ----------------------------------------------------------
+  // A piece of footage that plays under the hook and is never seen again. It is brought in
+  // through the very same door as any other clip - the engine copies it into the media
+  // folder, measures it and makes its thumbnail - and then kept OUTSIDE the countdown, so
+  // nothing that numbers clips, writes words onto them or counts them to ten ever sees it.
+  const addOpeningClip = useCallback(async (files: File[]) => {
+    const videos = files.filter((f) => /\.(mp4|mov|webm|m4v)$/i.test(f.name))
+    if (!videos.length) {
+      setProblem('That is not a video. Drop an MP4, MOV or WebM file in.')
+      return
+    }
+    setProblem(null)
+    setUploading(0)
+    try {
+      // Only one piece of footage can be behind the opening, so only the first is taken.
+      const { added, rejected } = await api.addClips(videos.slice(0, 1), setUploading)
+      const taken = added[0] as Clip | undefined
+      if (!taken) {
+        setProblem(rejected[0]
+          ? `"${rejected[0].name}": ${rejected[0].message}`
+          : 'That clip could not be added.')
+        return
+      }
+      // Whatever was there before goes, file and all - one opening, one clip.
+      setIntroClip((was) => {
+        if (was) api.removeClip(was.id).catch(() => { /* the file can linger */ })
+        return { ...taken, caption: '', label: '', rank: null }
+      })
+      if (videos.length > 1) {
+        setProblem('The opening shows one clip, so only the first of those was taken.')
+      }
+    } catch (err) {
+      setProblem((err as Error).message)
+    } finally {
+      setUploading(null)
+    }
+  }, [])
+
+  const updateOpeningClip = useCallback((patch: Partial<Clip>) => {
+    setIntroClip((was) => (was ? { ...was, ...patch } : was))
+  }, [])
+
+  const removeOpeningClip = useCallback(() => {
+    setIntroClip((was) => {
+      if (was) api.removeClip(was.id).catch(() => { /* the file can linger */ })
+      return null
+    })
+  }, [])
 
   // Clips cut out of a finished video are already in the media folder, so they only have to
   // be taken into the list - the same tidying up as a dropped-in file gets.
@@ -1019,13 +1090,16 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
    * instead of a black screen or a crash.
    */
   const introShows = useMemo(() => {
+    // A clip brought in for the opening wins outright: it was imported for this one job,
+    // and its own trim IS the choice of moment, so there is nothing further to resolve.
+    if (introClip) return { index: 0, clip: introClip, at: 0, own: true }
     const index = introFrom ? clips.findIndex((c) => c.id === introFrom.clipId) : -1
     const clip = index >= 0 ? clips[index] : clips[0] ?? null
-    if (!clip) return { index: 0, clip: null, at: 0 }
+    if (!clip) return { index: 0, clip: null, at: 0, own: false }
     const room = Math.max(0, clip.trimEnd - clip.trimStart)
     const at = index >= 0 ? Math.max(0, Math.min(introFrom?.at ?? 0, room)) : 0
-    return { index: index >= 0 ? index : 0, clip, at }
-  }, [clips, introFrom])
+    return { index: index >= 0 ? index : 0, clip, at, own: false }
+  }, [clips, introFrom, introClip])
 
   const saidHook = spoken.lines.find((line) => line.part === 'hook')?.seconds ?? 0
   useEffect(() => {
@@ -1038,6 +1112,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     openProject, newProject, closeProject, renameProject, copyProject, deleteProject, refreshProjects,
     clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
     voiceOwn, setVoiceOwn, introFrom, setIntroFrom, introShows, music, rankMode, style,
+    introClip, addOpeningClip, updateOpeningClip, removeOpeningClip,
     entries, pasteText, sortByRank, setSortByRank, pasteRankings, setPasteText, updateEntry,
     assignClip, clearEntries, buildEntriesFromClips,
     addFiles, uploading, removeClip, takeClips, updateClip, reorder, shuffle, mixUpOrder, setRank,

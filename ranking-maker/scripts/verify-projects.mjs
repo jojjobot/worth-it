@@ -127,6 +127,45 @@ try {
 
   writeProject(one.id, { entries, pasteText: '#2 - SECOND', sortByRank: true })
 
+  // --- the clip brought in for the opening ----------------------------------------
+  // It lives OUTSIDE the clip list, so it must come back without ever being counted as one
+  // of them - a top five with an opening clip is five clips and an opening, not six.
+  writeProject(one.id, {
+    clips,
+    introClip: {
+      id: 'verify-open', file: 'verify-open.mp4', name: 'the opener.mp4', duration: 8,
+      width: 1080, height: 1920, hasAudio: true, trimStart: 1, trimEnd: 4,
+    },
+  })
+  const opened = readProject(one.id)
+  ok('the opening clip comes back', opened.introClip?.file === 'verify-open.mp4')
+  ok('with its trim', opened.introClip?.trimStart === 1 && opened.introClip?.trimEnd === 4)
+  ok('and it is in no countdown', opened.clips.length === 2)
+  ok('the list still counts two clips', writeProject(one.id, { clips }).clipCount === 2)
+  ok('it carries no number and no words',
+    opened.introClip?.rank === null && opened.introClip?.label === '')
+
+
+  writeProject(one.id, { introClip: { name: 'no file at all' } })
+  ok('an opening clip with no file is dropped rather than trusted',
+    readProject(one.id).introClip === null)
+
+  writeProject(one.id, {
+    introClip: {
+      id: 'verify-open', file: '../../somewhere/else.mp4', name: 'sneaky.mp4', duration: 8,
+      trimStart: 0, trimEnd: 2,
+    },
+  })
+  ok('and one pointing outside the media folder is brought back inside',
+    readProject(one.id).introClip?.file === 'else.mp4')
+
+  writeProject(one.id, {
+    introClip: {
+      id: 'verify-open', file: 'verify-open.mp4', name: 'the opener.mp4', duration: 8,
+      width: 1080, height: 1920, hasAudio: true, trimStart: 1, trimEnd: 4,
+    },
+  })
+
   // The other video must not have moved an inch.
   const other = readProject(two.id)
   ok('the other video is untouched', other.clips.length === 0 && other.style.rail.side === 'left')
@@ -148,6 +187,8 @@ try {
   ok('a duplicate has its own name', copy.name !== renamed.name, copy.name)
   ok('a duplicate has its own look to change', readProject(copy.id).style.rail.side === 'right')
   ok('a duplicate keeps the ranking it was made from', readProject(copy.id).entries.length === 2)
+  ok('a duplicate keeps the opening clip too',
+    readProject(copy.id).introClip?.file === 'verify-open.mp4')
   ok('...pointing at the clips it shares', readProject(copy.id).entries[0].clipId === 'verify-b')
 
   // --- deleting -------------------------------------------------------------------

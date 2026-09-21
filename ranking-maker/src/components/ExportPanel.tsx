@@ -120,13 +120,18 @@ export function ExportPanel() {
   type IntroRequest = {
     seconds: number
     background: IntroBackground
+    /** Off plays the picture as it is - what a clip brought in for the opening wants. */
+    scramble: boolean
     pixels: number
     /**
-     * WHICH moment of the video is behind it: the file, and how far into that file to
-     * start. Worked out here rather than in the engine, so the second the preview showed
-     * you is the second the MP4 opens on.
+     * WHICH moment of the video is behind it: the file, how far into that file to start,
+     * and how far it may run. Worked out here rather than in the engine, so the second the
+     * preview showed you is the second the MP4 opens on.
+     *
+     * The END is sent because the file need not be one of the clips: an opening clip of its
+     * own is in no countdown, so the engine has nothing to look its trim up in.
      */
-    from: { file: string; at: number }
+    from: { file: string; at: number; end: number }
     writing: string
     frames: string[]
     sound: OpenerSfxName
@@ -175,8 +180,13 @@ export function ExportPanel() {
     return {
       seconds: timeline.intro,
       background: intro.background,
+      scramble: intro.scramble,
       pixels: intro.pixels,
-      from: { file: shows.file, at: shows.trimStart + introShows.at },
+      from: {
+        file: shows.file,
+        at: shows.trimStart + introShows.at,
+        end: shows.trimEnd,
+      },
       writing,
       frames,
       sound: showsMark ? style.opener.sound : 'none',

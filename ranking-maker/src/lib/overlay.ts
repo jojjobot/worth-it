@@ -1064,6 +1064,41 @@ export function mosaicSize(pixels: number): { w: number; h: number } {
 let mosaic: HTMLCanvasElement | null = null
 
 /**
+ * Where a picture lands when it is filled to the frame and cropped - what `scale=...
+ * :force_original_aspect_ratio=increase` then `crop` does to every clip in the render.
+ * Both ways of drawing the intro's picture frame it through here, so a scrambled opening
+ * and a clear one are cropped identically.
+ */
+function coverBox(sourceWidth: number, sourceHeight: number) {
+  const scale = Math.max(CANVAS_W / sourceWidth, CANVAS_H / sourceHeight)
+  const w = sourceWidth * scale
+  const h = sourceHeight * scale
+  return { x: (CANVAS_W - w) / 2, y: (CANVAS_H - h) / 2, w, h }
+}
+
+/**
+ * Draw a picture into the frame as it is - filled and cropped, nothing done to it.
+ *
+ * This is the cold open with the scramble off, which is what an OPENING CLIP of its own
+ * wants: it is seen here and nowhere else, so there is nothing to hide, and hiding it
+ * would only waste the footage.
+ */
+export function drawCover(
+  ctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+) {
+  if (!sourceWidth || !sourceHeight) return
+  const box = coverBox(sourceWidth, sourceHeight)
+  ctx.save()
+  ctx.imageSmoothingEnabled = true
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
+  ctx.drawImage(source, box.x, box.y, box.w, box.h)
+  ctx.restore()
+}
+
+/**
  * Draw a picture into the frame, scrambled: squashed down to a handful of blocks and blown
  * straight back up with the smoothing off. The source is fitted the way every clip is -
  * filled to the frame and cropped - so what is scrambled is what would have been on screen.
@@ -1084,9 +1119,7 @@ export function drawPixelated(
   if (!small) return
 
   // Fill and crop, exactly as the render frames a clip.
-  const scale = Math.max(CANVAS_W / sourceWidth, CANVAS_H / sourceHeight)
-  const drawW = sourceWidth * scale
-  const drawH = sourceHeight * scale
+  const box = coverBox(sourceWidth, sourceHeight)
   // Smoothing ON for the way down, so each block is the AVERAGE of what was in it. Turning
   // it off here would sample one pixel per block instead, and fine detail - a crowd, a
   // caption - would survive the scramble perfectly readable. ffmpeg is told `area` for the
@@ -1095,10 +1128,10 @@ export function drawPixelated(
   small.clearRect(0, 0, w, h)
   small.drawImage(
     source,
-    ((CANVAS_W - drawW) / 2) * (w / CANVAS_W),
-    ((CANVAS_H - drawH) / 2) * (h / CANVAS_H),
-    drawW * (w / CANVAS_W),
-    drawH * (h / CANVAS_H),
+    box.x * (w / CANVAS_W),
+    box.y * (h / CANVAS_H),
+    box.w * (w / CANVAS_W),
+    box.h * (h / CANVAS_H),
   )
 
   ctx.save()

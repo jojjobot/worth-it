@@ -31,6 +31,7 @@ export const DEFAULT_STYLE = {
   intro: {
     on: false,
     background: 'clip',   // 'clip' plays the opening, 'freeze' holds frame one, 'black' shows nothing
+    scramble: true,       // off plays the picture as it is - what a clip of its OWN wants
     pixels: 46,           // how big one block of the mosaic is on the 1080-wide frame
     length: 'voice',      // 'voice' runs as long as the hook takes; 'set' uses the seconds below
     seconds: 3,

@@ -119,15 +119,24 @@ function readIntro(intro) {
   if (!intro || seconds <= 0) return { seconds: 0 }
   const block = Math.max(4, Math.min(240, Math.round(Number(intro.pixels) || 0)))
   // Which moment is behind it. The page picks it (it has the clips and the trims); all the
-  // engine does is check the name is one of its own files and the time is a number.
+  // engine does is check the name is one of its own files and the times are numbers.
+  //
+  // `end` is how far into that file the picture may run, and it is sent BECAUSE the file
+  // need not be one of the clips at all: an OPENING CLIP of its own is in no countdown, so
+  // there is no clip here to look its trim up in.
   const fromFile = String(intro.from?.file ?? '')
+  const at = Math.max(0, Number(intro.from?.at) || 0)
+  const asked = Number(intro.from?.end)
   const from = fromFile
-    ? { file: path.basename(fromFile), at: Math.max(0, Number(intro.from?.at) || 0) }
+    ? { file: path.basename(fromFile), at, end: Number.isFinite(asked) && asked > at ? asked : null }
     : null
   return {
     seconds,
     from,
     background: ['clip', 'freeze', 'black'].includes(intro.background) ? intro.background : 'clip',
+    // Scrambling is the normal thing and stays the default, so an older page asking for an
+    // intro without saying gets exactly what it used to.
+    scramble: intro.scramble !== false,
     small: {
       w: Math.max(2, Math.round(WIDTH / block)),
       h: Math.max(2, Math.round(HEIGHT / block)),
@@ -466,13 +475,18 @@ function buildCommand(plan, outFile) {
     if (intro.background === 'black') {
       picture.push(`fps=${FPS}`, `scale=${WIDTH}:${HEIGHT}`, 'setsar=1')
     } else {
-      // Where in that clip to start, and how much of it is left after that point - the two
+      // Where in that file to start, and how much of it is left after that point - the two
       // numbers the whole cold open is cut from.
+      //
+      // The page sends the end when it knows it, which it always does for a clip brought in
+      // for the opening alone - that one is in no countdown, so there is nothing here to
+      // look it up in. Falling back to the matching clip keeps an older page working.
       const behind = intro.from
         ? clips.find((c) => path.basename(String(c.file)) === intro.from.file) ?? first
         : first
       const from = intro.from ? intro.from.at : Number(behind.trimStart)
-      const clipLength = Math.max(0, Number(behind.trimEnd) - from)
+      const until = intro.from?.end ?? Number(behind.trimEnd)
+      const clipLength = Math.max(0, until - from)
       if (intro.background === 'freeze') {
         // One frame, then held. A cold open on a frozen picture gives away nothing at all
         // about the clip, which is sometimes exactly what is wanted.
@@ -511,9 +525,18 @@ function buildCommand(plan, outFile) {
     // neighbor as well samples one pixel per block instead of averaging what is in it, which
     // leaves fine detail - a crowd, a caption, a checkerboard - as legible as it started, and
     // is not what a browser canvas does either. Averaging is what makes a block a block.
+    //
+    // Unless the scramble is off, that is - which is what a clip brought in for the opening
+    // alone wants. That footage is seen here and nowhere else, so there is nothing to give
+    // away by showing it, and scrambling it would only waste it. src/lib/overlay.ts has the
+    // same pair of ways to draw it, for the preview.
+    if (intro.scramble) {
+      picture.push(
+        `scale=${intro.small.w}:${intro.small.h}:flags=area`,
+        `scale=${WIDTH}:${HEIGHT}:flags=neighbor`,
+      )
+    }
     picture.push(
-      `scale=${intro.small.w}:${intro.small.h}:flags=area`,
-      `scale=${WIDTH}:${HEIGHT}:flags=neighbor`,
       'setsar=1',
       `trim=0:${head.toFixed(3)}`,
       'setpts=PTS-STARTPTS',
@@ -820,6 +843,10 @@ export function startRender(request, onProgress) {
 
   const gap = readGap(style?.gap)
   const intro = readIntro(request.intro)
+  // The cold open can be told to show a file that is not one of the clips at all - a clip
+  // brought in for the opening alone. If that file has gone, the opening quietly falls back
+  // to the first clip instead of losing the user a whole render over three seconds.
+  if (intro.from && !existsSync(path.join(MEDIA_DIR, intro.from.file))) intro.from = null
   const ending = readEnding(style?.ending)
   const sound = readSound(style?.sound)
   const voice = readVoice(request.voice)

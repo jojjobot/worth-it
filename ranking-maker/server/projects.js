@@ -101,6 +101,43 @@ function readIntroFrom(from) {
   return { clipId, at }
 }
 
+/**
+ * The clip brought in for the cold open - the one that plays under the hook and is never
+ * seen again - read back off the disk.
+ *
+ * It names a FILE, so every field is checked rather than trusted, exactly as the brought-in
+ * recordings are. Anything that is not a usable clip comes back as "no opening clip", which
+ * is how every video behaved before this existed. It never carries words or a number: it is
+ * in no countdown, and a number on it would turn up on the side list.
+ */
+function readIntroClip(clip) {
+  if (!clip || typeof clip !== 'object') return null
+  const file = path.basename(String(clip.file ?? ''))
+  const duration = Number(clip.duration)
+  if (!file || file === '.' || !(duration > 0)) return null
+
+  const asked = Number(clip.trimStart)
+  const from = Number.isFinite(asked) ? Math.min(Math.max(0, asked), duration) : 0
+  const wanted = Number(clip.trimEnd)
+  const to = Number.isFinite(wanted) ? Math.min(Math.max(from, wanted), duration) : duration
+  return {
+    id: String(clip.id ?? '').replace(/[^a-zA-Z0-9-]/g, '') || path.basename(file, path.extname(file)),
+    file,
+    name: String(clip.name ?? file),
+    duration,
+    width: Number(clip.width) || 0,
+    height: Number(clip.height) || 0,
+    hasAudio: Boolean(clip.hasAudio),
+    videoCodec: clip.videoCodec ? String(clip.videoCodec) : undefined,
+    trimStart: from,
+    // A clip trimmed down to nothing would leave the cold open with no picture at all.
+    trimEnd: to - from >= 0.1 ? to : Math.min(duration, from + 0.1),
+    caption: '',
+    label: '',
+    rank: null,
+  }
+}
+
 /** Fill in anything a project saved before an option existed is missing. */
 function whole(saved, id) {
   const now = new Date().toISOString()
@@ -118,6 +155,9 @@ function whole(saved, id) {
     voiceOutro: String(saved?.voiceOutro ?? ''),
     voiceOwn: readOwnVoice(saved?.voiceOwn),
     introFrom: readIntroFrom(saved?.introFrom),
+    // The extra clip the cold open plays, if one was brought in. It sits outside `clips`,
+    // so nothing that counts or numbers clips has ever had to learn about it.
+    introClip: readIntroClip(saved?.introClip),
     music: saved?.music ?? null,
     rankMode: saved?.rankMode === 'clip' ? 'clip' : 'position',
     // The pasted ranking. A video saved before the paste box existed comes back with an
@@ -192,7 +232,7 @@ export function writeProject(id, incoming) {
 
 export function createProject({
   name, style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-  voiceOwn, clips, entries, pasteText, sortByRank, introFrom,
+  voiceOwn, clips, entries, pasteText, sortByRank, introFrom, introClip,
 } = {}) {
   const now = new Date().toISOString()
   const project = whole({
@@ -210,6 +250,7 @@ export function createProject({
     voiceOutro: voiceOutro ?? '',
     voiceOwn: readOwnVoice(voiceOwn),
     introFrom: readIntroFrom(introFrom),
+    introClip: readIntroClip(introClip),
     clips: Array.isArray(clips) ? clips : [],
     entries: entries ?? [],
     pasteText: pasteText ?? '',
@@ -247,6 +288,8 @@ export function copyProject(id) {
     voiceOutro: project.voiceOutro,
     voiceOwn: project.voiceOwn,
     introFrom: project.introFrom,
+    // The copy shares the opening clip's file too, on the same terms as the countdown's.
+    introClip: project.introClip,
     clips: project.clips,
     // The copy keeps the ranking. Its clips are the same files, so the cards still point
     // at something real.
@@ -271,14 +314,14 @@ export function deleteProject(id) {
   for (const other of listProjects()) {
     if (other.id === going.id) continue
     const project = readProject(other.id)
-    for (const clip of project.clips ?? []) {
+    for (const clip of [...(project.clips ?? []), project.introClip]) {
       if (clip?.file) stillWanted.add(String(clip.file))
     }
     if (project.music?.file) stillWanted.add(String(project.music.file))
     for (const line of ownLinesOf(project)) stillWanted.add(line.sound)
   }
 
-  for (const clip of going.clips ?? []) {
+  for (const clip of [...(going.clips ?? []), going.introClip]) {
     if (!clip?.file || stillWanted.has(String(clip.file))) continue
     remove(path.join(MEDIA_DIR, path.basename(String(clip.file))))
     if (clip.id) remove(path.join(THUMB_DIR, `${path.basename(String(clip.id))}.jpg`))

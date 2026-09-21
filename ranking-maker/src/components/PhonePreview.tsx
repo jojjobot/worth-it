@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clipUrl, musicUrl, sfxUrl, voiceUrl } from '../lib/api'
 import { clock } from '../lib/format'
 import {
-  CANVAS_H, CANVAS_W, drawIntroMoment, drawIntroWriting, drawOpener, drawOverlay,
+  CANVAS_H, CANVAS_W, drawCover, drawIntroMoment, drawIntroWriting, drawOpener, drawOverlay,
   drawPixelated, openerBeat, SETTLED,
 } from '../lib/overlay'
 import {
@@ -41,6 +41,11 @@ export function PhonePreview() {
    *  the picture is redrawn here rather than filtered - the same squash-and-blow-up the
    *  render does with ffmpeg. */
   const introRef = useRef<HTMLCanvasElement>(null)
+  /** The OPENING CLIP's own player, when one has been brought in. It gets an element of
+   *  its own because that footage is in no countdown: the clip player is busy holding the
+   *  video's first clip ready, and the export gives the cold open its own input for the
+   *  very same reason. */
+  const introVideoRef = useRef<HTMLVideoElement>(null)
   /** Whether the intro was on screen last frame, so its layers are cleared exactly once. */
   const introShown = useRef(false)
   /** Whether the mark was on screen last frame, so it is cleared once rather than every frame. */
@@ -92,6 +97,26 @@ export function PhonePreview() {
   /** How long the opening mark lives - the intro's business when there is one. */
   const markSeconds = markLife(style?.opener, timeline.intro, timeline.lengths[0] ?? 0)
 
+  /**
+   * The clip brought in for the opening alone, or null when the cold open is showing a
+   * moment of the countdown instead. Everything below asks this one question: whose player
+   * is behind the intro, the opening clip's or the video's own?
+   */
+  const openingClip = introShows.own ? introShows.clip : null
+  /** Whether the cold open is what is on screen right now, for the layers that show it. */
+  const inIntroNow = timeline.intro > 0 && time < timeline.intro
+
+  /** Put the opening clip's player at a moment inside its own trim. */
+  const seekOpening = useCallback((into: number) => {
+    const back = introVideoRef.current
+    if (!back || !openingClip) return
+    const at = intro?.background === 'clip' ? Math.max(0, into) : 0
+    back.currentTime = Math.min(
+      openingClip.trimStart + at + 0.001,
+      Math.max(openingClip.trimEnd - 0.01, 0),
+    )
+  }, [openingClip, intro?.background])
+
   useEffect(() => {
     const stage = stageRef.current
     if (!stage || typeof ResizeObserver === 'undefined') return
@@ -119,13 +144,18 @@ export function PhonePreview() {
     // The cold open shows the moment that was CHOSEN for it, which need not be the clip
     // that plays first - so the picture behind it comes from that clip, and the video
     // proper still starts from clip one the instant the intro is over.
-    const behind = opening ? introShows.clip : clips[0]
-    if (opening) setIndex(introShows.index)
+    //
+    // A clip brought in FOR the opening has its own player, so the clip player is simply
+    // left holding clip one, ready for the moment the intro ends.
+    const behind = opening && !openingClip ? introShows.clip : clips[0]
+    if (opening) setIndex(openingClip ? 0 : introShows.index)
     if (video && behind) {
-      video.currentTime = opening
+      video.currentTime = opening && !openingClip
         ? behind.trimStart + introShows.at + 0.001
         : behind.trimStart + 0.001
     }
+    introVideoRef.current?.pause()
+    seekOpening(0)
     // Only when the intro appears or disappears - not every time its length is nudged.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeline.intro > 0])
@@ -191,14 +221,17 @@ export function PhonePreview() {
   const paintIntroPicture = useCallback(() => {
     const ctx = introRef.current?.getContext('2d')
     if (!ctx) return
-    const video = videoRef.current
+    // Whose picture is behind the opening: the clip brought in for it, or the video's own.
+    const video = openingClip ? introVideoRef.current : videoRef.current
     if (!intro || intro.background === 'black' || !video?.videoWidth) {
       ctx.fillStyle = '#000000'
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
       return
     }
-    drawPixelated(ctx, video, video.videoWidth, video.videoHeight, intro.pixels)
-  }, [intro])
+    // Scrambled, or straight - the engine has the same two ways of drawing it.
+    if (intro.scramble) drawPixelated(ctx, video, video.videoWidth, video.videoHeight, intro.pixels)
+    else drawCover(ctx, video, video.videoWidth, video.videoHeight)
+  }, [intro, openingClip])
 
   const redrawIntroWriting = useCallback(() => {
     const ctx = canvasRef.current?.getContext('2d')
@@ -271,6 +304,7 @@ export function PhonePreview() {
     const video = videoRef.current
     const first = clips[0]
     clearIntro()
+    introVideoRef.current?.pause()
     phase.current = 'clip'
     pendingSeek.current = null
     setIndex(0)
@@ -298,18 +332,25 @@ export function PhonePreview() {
       // intro shows the opening going by, scrambled, exactly as it will.
       if (where.inIntro) {
         phaseStart.current = performance.now() - clamped * 1000
-        const behind = introShows.clip
-        const opensAt = behind ? behind.trimStart + introShows.at : 0
-        if (videoRef.current && behind) {
-          videoRef.current.currentTime = intro?.background === 'clip'
-            ? Math.min(opensAt + clamped, behind.trimEnd - 0.01)
-            : opensAt + 0.001
+        if (openingClip) {
+          // The opening clip runs on its own player, from its own trim.
+          seekOpening(clamped)
+          if (safeIndex !== 0) setIndex(0)
+        } else {
+          const behind = introShows.clip
+          const opensAt = behind ? behind.trimStart + introShows.at : 0
+          if (videoRef.current && behind) {
+            videoRef.current.currentTime = intro?.background === 'clip'
+              ? Math.min(opensAt + clamped, behind.trimEnd - 0.01)
+              : opensAt + 0.001
+          }
+          if (safeIndex !== introShows.index) setIndex(introShows.index)
         }
-        if (safeIndex !== introShows.index) setIndex(introShows.index)
         resyncSaid(clamped)
         lastDrawn.current = ''
         return
       }
+      introVideoRef.current?.pause()
       clearIntro()
       if (videoRef.current) videoRef.current.muted = false
 
@@ -324,7 +365,8 @@ export function PhonePreview() {
       if (track && music?.duration) track.currentTime = clamped % music.duration
       resyncSaid(clamped)
     },
-    [clips, timeline, safeIndex, music, resyncSaid, intro?.background, clearIntro, introShows],
+    [clips, timeline, safeIndex, music, resyncSaid, intro?.background, clearIntro, introShows,
+      openingClip, seekOpening],
   )
 
   // A new clip is loaded: move to the right moment inside it, and keep playing if we were.
@@ -393,15 +435,22 @@ export function PhonePreview() {
           // which is what the render does too. Without this the preview would play the
           // chosen moment's sound over the hook and the export would not.
           if (video) video.muted = true
+          // A clip brought in for the opening runs on its own player. The video's own then
+          // has nothing to do but wait, wound back to clip one.
+          const back = openingClip ? introVideoRef.current : video
+          if (openingClip && video && !video.paused) video.pause()
           if (!playing) {
             phaseStart.current = now - elapsed * 1000
           } else if (elapsed >= timeline.intro) {
             startTheVideo(true)
           } else {
             setTime(elapsed)
-            if (video && intro?.background === 'clip' && clip
-                && video.currentTime >= clip.trimEnd - 0.02) {
-              video.pause()
+            // Out of footage before the hook is finished? Hold on the last frame. How long
+            // the intro runs has never depended on how much clip there was behind it.
+            const until = openingClip ? openingClip.trimEnd : clip?.trimEnd
+            if (back && intro?.background === 'clip' && until != null
+                && back.currentTime >= until - 0.02) {
+              back.pause()
             }
           }
         } else if (phase.current === 'clip' && video) {
@@ -583,13 +632,14 @@ export function PhonePreview() {
   }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, drawMark, style,
     style?.motion, style?.opener, style?.voice, gap, ending, intro, spoken, muted, sound,
     startTheVideo, paintIntroPicture, redrawIntroWriting, clearIntro, hookLine, hookChunks,
-    markSeconds])
+    markSeconds, openingClip])
 
   function togglePlay() {
     const video = videoRef.current
     if (!video || !clips.length) return
     if (playing) {
       video.pause()
+      introVideoRef.current?.pause()
       musicRef.current?.pause()
       // A line left talking over a paused picture is the one thing here that sounds broken.
       sayingRef.current?.pause()
@@ -610,10 +660,14 @@ export function PhonePreview() {
       // the clip that is behind it; a held frame or a black screen just sits there.
       if (phase.current === 'intro') {
         phaseStart.current = performance.now() - from * 1000
+        // Whichever player is behind the opening - the clip brought in for it, or the
+        // video's own showing a moment of itself.
+        const back = openingClip ? introVideoRef.current : video
+        if (openingClip) video.pause()
         if (intro?.background === 'clip') {
-          video.play().catch(() => { /* the intro runs on the clock either way */ })
+          back?.play().catch(() => { /* the intro runs on the clock either way */ })
         } else {
-          video.pause()
+          back?.pause()
         }
         setPlaying(true)
         return
@@ -664,6 +718,21 @@ export function PhonePreview() {
           <div className="empty">
             Your video appears here once you add clips.
           </div>
+        )}
+        {/* The clip brought in for the opening, on a player of its own - the cold open's
+            own input, exactly as the export gives it one. It is only ever SEEN through the
+            canvas below, which is where the scramble (or the lack of one) happens, but it
+            is laid out at full size all the same so the browser keeps decoding it. */}
+        {openingClip && (
+          <video
+            ref={introVideoRef}
+            src={clipUrl(openingClip)}
+            muted
+            playsInline
+            preload="auto"
+            onLoadedMetadata={() => seekOpening(Math.min(time, timeline.intro))}
+            style={{ opacity: inIntroNow ? 1 : 0, pointerEvents: 'none' }}
+          />
         )}
         {/* Under the writing, over the picture - the order the export composites them in.
             The scrambled picture goes under both, because in the cold open it IS the

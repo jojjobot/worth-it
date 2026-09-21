@@ -834,6 +834,45 @@ report(
   `checks run ${introContrast.toFixed(0)} dark-to-light scrambled, ${realContrast.toFixed(0)} after it`,
 )
 
+// --- is it left alone when the scramble is off? ---
+// A clip brought in for the opening is seen here and nowhere else, so there is nothing to
+// give away: it should come out as sharp as the video that follows it.
+const clear = await withIntro('intro-clear', `${PREFIX}check.mp4`, coldLook({ scramble: false }))
+const clearContrast = await contrastAt(clear, 1)
+const clearAfter = await contrastAt(clear, HEAD + 1)
+report(
+  'with the scramble off the picture is left alone', clearContrast > clearAfter * 0.8,
+  `checks run ${clearContrast.toFixed(0)} dark-to-light in the opening, ${clearAfter.toFixed(0)} after it`,
+)
+
+// --- a clip of its OWN behind the opening ---
+// The countdown's clips are red; the opening is told to show a file that is in NO countdown
+// at all, three seconds into it, where the ramp is nearly white. It has to come out bright
+// with red behind it afterwards - otherwise the engine has quietly fallen back to clip one,
+// which is exactly what it used to have to do.
+const ownClips = introClips(`${PREFIX}a.mp4`)
+const ownOpening = await render({
+  title: `${PREFIX}intro-own`,
+  clips: ownClips,
+  overlays: ownClips.map(() => overlay),
+  style: base,
+  intro: coldLook({ from: { file: `${PREFIX}ramp.mp4`, at: 3, end: 4 } }),
+})
+made.push(ownOpening)
+const ownIntro = await brightnessAt(ownOpening, 0.3)
+const ownVideo = await brightnessAt(ownOpening, HEAD + 0.3)
+report(
+  'the opening can show a clip that is in no countdown',
+  ownIntro > ownVideo + 40,
+  `${ownIntro.toFixed(1)} bright in the opening, ${ownVideo.toFixed(1)} once the countdown starts`,
+)
+const ownLength = (await lengthOf(ownOpening)).seconds
+const ownWanted = expected(ownClips, base, { seconds: HEAD })
+report(
+  'and a whole video still comes out of it', Math.abs(ownLength - ownWanted) < 0.12,
+  `wanted ${ownWanted.toFixed(2)}s, got ${ownLength.toFixed(2)}s`,
+)
+
 // --- is the opening shown twice? ---
 const twice = await withIntro('intro-twice', `${PREFIX}ramp.mp4`, coldLook())
 const introStart = await brightnessAt(twice, 0.2)

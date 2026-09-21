@@ -171,7 +171,17 @@ errors, no jargon on screen.
   PROJECT and keyed by clip id (a look must not carry somebody else's footage; re-ordering
   must not move the choice). `introShows` in ProjectContext resolves it once - a removed clip
   quietly means "the opening" - and the preview, the export and the picker all read that one
-  answer. The page sends `from: { file, at }`; the engine only basenames it. Its controls live
+  answer. The page sends `from: { file, at, end }`; the engine only basenames it.
+  **Or the opening gets a CLIP OF ITS OWN** - `Project.introClip`, a whole `Clip` that lives
+  OUTSIDE `clips`: no number, no card, no rail row, no spoken line, and not counted towards
+  MAX_CLIPS. A top five with one is five clips plus an opening, never six, and that rule is
+  the whole design. It beats `introFrom` outright (`introShows.own`), its own trim IS the
+  choice of moment, and it is why the engine is sent `end` - that file is in no countdown,
+  so there is nothing there to look a trim up in. A `from` naming a file that has gone falls
+  back to clip one rather than failing the render. The preview gives it a `<video>` of its
+  own, for the same reason the export gives it its own input. `style.intro.scramble` can
+  switch the mosaic OFF (footage seen only here has nothing to give away); on is the default,
+  so an older page and an older save behave exactly as before. Its controls live
   on the VOICE step, with the hook they are built round; the Title step only points at them.
   `verify:render` proves it with a brightness ramp: picked 2s in reads 134 bright while the
   video's own start reads 27.

@@ -426,6 +426,20 @@ setting, and *Show me* does it on demand. The moment is remembered **by the clip
 re-ordering the countdown carries it along; take that clip out of the video and it quietly
 goes back to the opening.
 
+**Or bring in a clip of its own.** Drop a video onto *Where does that picture come from?* and
+THAT is what plays under the hook — a piece of footage seen there and nowhere else. It gets
+its own trim, so "let it run for about three seconds" is two sliders. It is **not** part of
+the countdown: no number, no row on the side list, no spoken line, and it does not use up one
+of your ten clips — a top five with one of these is still five clips, plus an opening. The
+page tells you how its length compares with how long the opening actually runs (the picture
+simply holds if it runs short), and *Run the opening for exactly this long* makes the two
+match in one press. *Take it out* puts the moment-of-the-video picker back.
+
+Because footage brought in for the opening is never seen again, there is nothing to give
+away by hiding it — so **the scramble can be switched off** and it plays as it is. (Leave a
+clip of its own scrambled and the page says so, with a one-click fix.) A moment of the
+countdown wants the scramble; a clip of its own usually does not.
+
 Behind it can also be *one frame of it, held still* (gives away the least of all) or *black*.
 How scrambled is a slider, from a light mosaic to blocks the size of a fist. It runs for **as
 long as the hook takes**, measured from the recording you brought in, or a set number of
@@ -645,9 +659,20 @@ your clips and captions are saved.
   not point at somebody else's footage; re-ordering must not change which moment shows).
   `introShows` in ProjectContext resolves it against the clips as they stand, so a clip that
   has been removed quietly means "the opening" - and the preview, the export and the picker
-  all read that one resolved answer. The page hands the engine a `from: { file, at }`; the
-  engine only checks the name is one of its own files. Default (null) is the first clip from
-  its trim point, exactly as before. It is scrambled by `scale=small:flags=area`
+  all read that one resolved answer. The page hands the engine a `from: { file, at, end }`;
+  the engine only checks the name is one of its own files. Default (null) is the first clip
+  from its trim point, exactly as before.
+  **`Project.introClip` beats it outright**: a whole `Clip` brought in for the opening alone,
+  living OUTSIDE `clips` - no number, no card, no rail row, no spoken line, not counted
+  towards `MAX_CLIPS`. That is the one rule that keeps it an opening rather than a sixth
+  entry, and it is why `introShows` answers `own: true` for it: its own trim IS the choice of
+  moment, so there is nothing left to resolve. `end` is sent BECAUSE of it - that file is in
+  no countdown, so the engine has no clip to look a trim up in - and a `from` naming a file
+  that has gone falls back to clip one rather than losing a whole render. The preview gives
+  it a `<video>` of its own for the same reason the export gives it its own input: the clip
+  player is busy holding clip one ready. `style.intro.scramble` can switch the mosaic OFF,
+  which is what footage seen only here wants; on is the default and what an older page gets.
+  When it is on it is `scale=small:flags=area`
   then `scale=1080x1920:flags=neighbor` - averaging on the way DOWN is what makes a block a
   block; sampling with `neighbor` both ways leaves fine detail perfectly readable, and is
   not what a canvas does either. That same sum is `mosaicSize` in `overlay.ts`, because the
@@ -660,8 +685,9 @@ your clips and captions are saved.
   into the intro, which is what gives clip one its own line back. `npm run verify:intro`
   proves the clock and the subtitle timings without ffmpeg; `verify:render` renders the
   thing and measures that the intro really is pixelated (a checkerboard goes from 255
-  dark-to-light to 4), that the clip plays behind it, and that the video then starts again
-  from its first frame.
+  dark-to-light to 4), that with the scramble off it is left alone (254 against 254), that a
+  clip in NO countdown can be the picture (197 bright against the countdown's 81), that the
+  clip plays behind it, and that the video then starts again from its first frame.
 - Render output: H.264 High / yuv420p, 1080×1920, 30fps, AAC 48kHz stereo, `+faststart`.
   Per clip: `trim` → `scale=…:force_original_aspect_ratio=increase` → `crop` → `overlay`,
   audio `atrim` → `loudnorm` → `apad`/`atrim` to an exact length, then one `concat`.

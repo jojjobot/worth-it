@@ -115,6 +115,15 @@ export type IntroSubsStyle = CaptionStyle & {
 export type IntroStyle = {
   on: boolean
   background: IntroBackground
+  /**
+   * Whether the picture behind the intro is scrambled at all.
+   *
+   * It is, normally: the cold open teases a moment the video is about to show properly, and
+   * scrambling it is what stops the tease giving itself away. But an OPENING CLIP of its own
+   * is seen here and nowhere else, so there is nothing to give away - it is simply footage
+   * playing under the hook, and it should be watchable.
+   */
+  scramble: boolean
   /** How big one block of the mosaic is, in pixels of the 1080-wide frame. Bigger = less to see. */
   pixels: number
   /** 'voice' runs it for exactly as long as the hook takes to say; 'set' uses `seconds`. */
@@ -356,6 +365,16 @@ export type Project = {
   voiceOwn: OwnVoice
   /** Which moment of the video the cold open shows. Null = the opening, as it always was. */
   introFrom: IntroFrom | null
+  /**
+   * A clip of its OWN for the cold open - the extra piece of footage that plays under the
+   * hook and is never seen again. Null means the opening shows a moment of the countdown
+   * instead, which is what it always did.
+   *
+   * It is a whole Clip, so it trims like any other, but it lives OUTSIDE `clips`: it has no
+   * number, no card, no side-list row, no spoken line, and it does not count towards the ten
+   * a video may hold. A top five with one of these is five clips and an opening, never six.
+   */
+  introClip: Clip | null
   music: MusicTrack | null
   rankMode: 'position' | 'clip'
   /** The pasted ranking: every entry's words and number, and which clip it has been given. */
