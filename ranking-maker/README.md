@@ -463,7 +463,25 @@ ding, a pop or a thud. It is the thing that makes a countdown feel edited rather
 joined together. Click one to hear it: that is the real sound, the same file that goes into
 your video.
 
-**8. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
+**8. Memes** — The stingers every ranking video is built out of: a **vine boom** on a
+reveal, **dun dun dunnnn** just before a number lands, a **metal pipe** clang on the clip
+where it went wrong, a **bruh**, and the **sad violin**. Pick one, then pick the clip it
+goes on; a slider moves it to the exact moment inside that clip, and another sets how loud
+it is. They are listed in the order they go off, so the rhythm of the video is readable at
+a glance, and *Show me* takes the preview straight to one.
+
+They sit **on top** of everything else — the music and your clips carry on underneath, which
+is what makes a stinger read as an edit rather than as part of the footage. A sound is stuck
+to its **clip**, so re-ordering the countdown (or *Mix up the reveal order*) carries it along.
+Twelve in one video is the limit; past that it stops being editing and starts being a
+soundboard.
+
+The sounds come from **myinstants.com**, where they are free to play. The app fetches each
+one **once**, on a press of *Get the sounds*, and keeps it on your computer — so this is the
+only part of the whole app that touches the internet, and only until you have them. What you
+hear when you press one is the very file that goes into the MP4.
+
+**9. Save video** — Press **Make my video** and watch the bar fill up. When it finishes it
 shows you exactly where the file is and **how big it came out in MB**, and gives you an
 **Open the folder** button, plus a player so you can watch it back before uploading. The
 size is read off the finished file itself, so it is the same number your computer shows
@@ -688,6 +706,26 @@ your clips and captions are saved.
   dark-to-light to 4), that with the scramble off it is left alone (254 against 254), that a
   clip in NO countdown can be the picture (197 bright against the countdown's 81), that the
   clip plays behind it, and that the video then starts again from its first frame.
+- **The meme stingers are the one thing in this app that comes off the internet**, and the
+  only thing it cannot make itself: a vine boom is a recording, not a waveform you can
+  describe to ffmpeg the way `sfx.js` describes a whoosh. `server/memes.js` holds a list of
+  five - name, what it is FOR, the file, and the page it came from - fetches each one ONCE
+  on a press, checks it with ffprobe before keeping it, and stores it in `data/memes`, which
+  is git-ignored: somebody else's audio must never reach a public repo. Nothing is fetched
+  on page load, and a render never waits on the network - `readyMemes()` simply drops a hit
+  whose sound is not on the disk, the same bargain the spoken lines get.
+  **It has to be curl.** Cloudflare fingerprints the TLS handshake, not just the headers:
+  Node's own `fetch` and ffmpeg's http reader both get a flat 403 from these URLs with
+  byte-identical browser headers, and curl with the same headers gets the file. Swap it
+  back to `fetch` and every download stops working.
+  WHERE each one lands is `placeMemes()` in `src/lib/memes.ts` - read by the preview and
+  handed to the export, the same discipline as `playback.ts` and `voice.ts`. A hit is kept
+  by CLIP ID, so re-ordering the countdown carries it along; one whose clip has gone is
+  dropped rather than slid onto its neighbour. In the mix they are laid over everything with
+  `adelay` + `volume` and they neither duck nor are ducked - a stinger is meant to land on
+  top, which is what makes it read as an edit. `npm run verify:memes` proves the placing
+  (and that junk saved under a sound's name is never counted as ready); `verify:render`
+  measures that a boom put 2.5s in really is -91 dB just before it and -7.8 dB on it.
 - Render output: H.264 High / yuv420p, 1080×1920, 30fps, AAC 48kHz stereo, `+faststart`.
   Per clip: `trim` → `scale=…:force_original_aspect_ratio=increase` → `crop` → `overlay`,
   audio `atrim` → `loudnorm` → `apad`/`atrim` to an exact length, then one `concat`.

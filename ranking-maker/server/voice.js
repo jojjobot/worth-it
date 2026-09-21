@@ -23,6 +23,7 @@ import path from 'node:path'
 
 import { findFfmpeg } from './ffmpeg.js'
 import { VOICE_DIR, ensureFolders } from './paths.js'
+import { probeSeconds } from './probe.js'
 
 /**
  * The longest single recording that can be brought in. A line of a ranking video is a
@@ -44,21 +45,6 @@ export const ownPath = (sound) => path.join(VOICE_DIR, path.basename(String(soun
  * against this, so a project file edited by hand cannot point the engine anywhere else.
  */
 export const isOwnSound = (sound) => /^own-[a-f0-9-]{36}\.wav$/.test(String(sound || ''))
-
-/** How long a file really runs. Every timing in the video is built on this. */
-function probeSeconds(file) {
-  const { ffprobePath } = findFfmpeg()
-  if (!ffprobePath) return Promise.resolve(0)
-  return new Promise((resolve) => {
-    const child = spawn(ffprobePath, [
-      '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file,
-    ], { windowsHide: true })
-    let out = ''
-    child.stdout.on('data', (d) => { out += d })
-    child.on('error', () => resolve(0))
-    child.on('close', () => resolve(Number(String(out).trim()) || 0))
-  })
-}
 
 /**
  * Take a recording somebody made elsewhere and make it one of this app's own lines.

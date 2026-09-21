@@ -62,6 +62,23 @@ export async function inspect(file, { audioOnly = false } = {}) {
   }
 }
 
+/**
+ * How long a sound file really runs.
+ *
+ * Every timing built on a sound - where a spoken line sits, how long a meme stinger holds
+ * the ear - is measured rather than guessed, which is why this answers 0 instead of
+ * throwing: a file that cannot be read is simply not used.
+ */
+export function probeSeconds(file) {
+  const { ffprobePath } = findFfmpeg()
+  if (!ffprobePath) return Promise.resolve(0)
+  return run(ffprobePath, [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file,
+  ], { windowsHide: true })
+    .then(({ stdout }) => Number(String(stdout).trim()) || 0)
+    .catch(() => 0)
+}
+
 /** One JPEG taken a little way into the clip, used for the card in the list. */
 export async function makeThumbnail(file, id, duration) {
   const { ffmpegPath } = findFfmpeg()

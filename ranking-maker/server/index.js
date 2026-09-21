@@ -24,6 +24,7 @@ import { convertToH264 } from './convert.js'
 import { findBand, coverPreview, measureCover } from './subtitles.js'
 import { lookThrough, cutUp, adopt } from './takeapart.js'
 import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
+import { ensureMeme, isMemeName, listMemes, memePath, MEMES } from './memes.js'
 import { bringInOwnLine, isOwnSound, ownPath, MAX_OWN_SECONDS, OWN_AUDIO } from './voice.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
@@ -314,6 +315,49 @@ app.get('/api/sfx/:name', async (req, res, next) => {
     if (!findFfmpeg().ok) return res.status(503).json(friendly('NO_FFMPEG'))
     const file = await ensureSfx(name)
     res.sendFile(file)
+  } catch (err) {
+    next(err)
+  }
+})
+
+// --- the meme sounds ----------------------------------------------------------
+// The one part of this app that needs the internet, and only ever when asked. Each sound
+// is fetched once from myinstants.com and kept in data/memes; from then on everything here
+// works offline for ever, and the page plays the very file the render will use.
+app.get('/api/memes', async (_req, res, next) => {
+  try {
+    res.json(await listMemes())
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Fetch whichever ones are missing. One press, never a debounce and never on page load:
+// nothing in this app reaches the internet without somebody asking it to.
+app.post('/api/memes', async (_req, res, next) => {
+  try {
+    let refused = null
+    for (const meme of MEMES) {
+      // One that will not come is not allowed to lose the four that did.
+      try { await ensureMeme(meme.name) } catch (err) { refused = refused ?? err }
+    }
+    const sounds = await listMemes()
+    if (refused && !sounds.some((sound) => sound.ready)) {
+      return res.status(503).json(friendly(refused))
+    }
+    res.json(sounds)
+  } catch (err) {
+    next(err)
+  }
+})
+
+app.get('/api/memes/:name', async (req, res, next) => {
+  try {
+    // Asked for as "vine-boom.mp3", so the browser gets a sensible file type back.
+    const name = String(req.params.name).replace(/\.mp3$/i, '')
+    if (!isMemeName(name)) return res.status(404).json(friendly('UNKNOWN_MEME'))
+    await ensureMeme(name)
+    res.sendFile(memePath(name))
   } catch (err) {
     next(err)
   }

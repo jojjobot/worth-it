@@ -1,3 +1,5 @@
+import type { MemeHit } from './memes'
+
 export type Clip = {
   id: string
   file: string          // the copy living in the media folder
@@ -363,6 +365,12 @@ export type Project = {
   voiceOutro: string
   /** The recordings brought in: one for the hook, one per clip, one for the end. */
   voiceOwn: OwnVoice
+  /**
+   * The meme stingers dropped onto this video - a boom on a reveal, a clang on the one that
+   * hurt. Each one names a sound the engine keeps and a CLIP, so re-ordering carries them
+   * along. `src/lib/memes.ts` decides where each one lands.
+   */
+  memes: MemeHit[]
   /** Which moment of the video the cold open shows. Null = the opening, as it always was. */
   introFrom: IntroFrom | null
   /**

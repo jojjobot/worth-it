@@ -263,9 +263,12 @@ async function contrastAt(file, at, crop) {
 }
 
 /** How loud the whole file is, in dB. Silence comes back around -91. */
-async function loudness(file) {
+async function loudness(file, from, seconds) {
   const { stderr } = await run(ffmpegPath, [
-    '-hide_banner', '-i', file, '-af', 'volumedetect', '-f', 'null', '-',
+    '-hide_banner',
+    // A stretch of the file rather than all of it, which is what says WHEN something landed.
+    ...(from == null ? [] : ['-ss', String(from), '-t', String(seconds)]),
+    '-i', file, '-af', 'volumedetect', '-f', 'null', '-',
   ], { windowsHide: true }).catch((e) => e)
   const match = /mean_volume:\s*(-?[\d.]+) dB/.exec(String(stderr || ''))
   return match ? Number(match[1]) : NaN
@@ -774,6 +777,68 @@ report(
   'the mark lands on a sound', withSound > withoutSound + 10,
   `silent clips ${withoutSound.toFixed(1)} dB, with a swoosh ${withSound.toFixed(1)} dB`,
 )
+
+// --- the meme stingers: does one land on the beat it was put on? ---
+// Silent clips, one boom placed 2.5s in. The half-second it was put on has to be loud and
+// the half-second before it silent - which is the only way to tell "the sound is in the
+// file" from "the sound is in the file at the right moment".
+console.log('')
+console.log('Now looking at the meme stingers...')
+const { MEMES, ensureMeme, memePath } = await import('../server/memes.js')
+const boom = MEMES[0].name
+let haveBoom = true
+try { await ensureMeme(boom) } catch { haveBoom = false }
+
+if (!haveBoom) {
+  console.log(`ok    meme stingers                skipped - ${boom} is not on this computer and could not be fetched`)
+} else {
+  const memeClips = [
+    { file: `${PREFIX}b.mp4`, trimStart: 0, trimEnd: 2, hasAudio: false },
+    { file: `${PREFIX}b.mp4`, trimStart: 0, trimEnd: 2, hasAudio: false },
+  ]
+  const banged = await render({
+    title: `${PREFIX}meme`,
+    clips: memeClips,
+    overlays: memeClips.map(() => overlay),
+    style: base,
+    memes: [{ sound: boom, at: 2.5, volume: 1 }],
+  })
+  made.push(banged)
+  const quietBefore = await loudness(banged, 1.6, 0.6)
+  const atTheBeat = await loudness(banged, 2.5, 0.6)
+  report(
+    'a stinger lands on its own beat', atTheBeat > quietBefore + 20,
+    `${quietBefore.toFixed(1)} dB just before it, ${atTheBeat.toFixed(1)} dB on it`,
+  )
+
+  const quiet = await render({
+    title: `${PREFIX}meme-quiet`,
+    clips: memeClips,
+    overlays: memeClips.map(() => overlay),
+    style: base,
+    memes: [{ sound: boom, at: 2.5, volume: 0.05 }],
+  })
+  made.push(quiet)
+  const turnedDown = await loudness(quiet, 2.5, 0.6)
+  report(
+    'and how loud it is is obeyed', atTheBeat > turnedDown + 10,
+    `${atTheBeat.toFixed(1)} dB at full, ${turnedDown.toFixed(1)} dB turned down`,
+  )
+
+  const gone = await render({
+    title: `${PREFIX}meme-gone`,
+    clips: memeClips,
+    overlays: memeClips.map(() => overlay),
+    style: base,
+    memes: [{ sound: 'not-a-sound-this-app-has', at: 1, volume: 1 }],
+  })
+  made.push(gone)
+  const goneLength = (await lengthOf(gone)).seconds
+  report(
+    'a sound it does not know loses nothing', Math.abs(goneLength - 4.0) < 0.12,
+    `wanted 4.00s, got ${goneLength.toFixed(2)}s`,
+  )
+}
 
 // --- the cold open: is it really scrambled, and is the opening really shown twice? ---
 // Coming out the right length says the segment is there. It does not say the picture was

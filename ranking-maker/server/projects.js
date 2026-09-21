@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 
 import { DATA_DIR, MEDIA_DIR, THUMB_DIR, MUSIC_DIR, VOICE_DIR } from './paths.js'
 import { readJson, writeJson, loadStyle, withDefaults, DEFAULT_STYLE } from './store.js'
+import { isMemeName } from './memes.js'
 
 const PROJECTS_DIR = path.join(DATA_DIR, 'projects')
 const LEGACY_FILE = path.join(DATA_DIR, 'project.json')
@@ -102,6 +103,28 @@ function readIntroFrom(from) {
 }
 
 /**
+ * The meme stingers dropped on a video, read back off the disk.
+ *
+ * A hit names a SOUND and a CLIP, so both are checked: the sound against the list this app
+ * actually keeps (a name it does not know is dropped, not passed on to ffmpeg), and the
+ * clip only for being a plausible id - a hit whose clip has since gone is left alone here
+ * and quietly ignored by `placeMemes` on the page, which is where that decision belongs.
+ */
+function readMemes(memes) {
+  if (!Array.isArray(memes)) return []
+  return memes
+    .filter((hit) => hit && isMemeName(hit.sound) && hit.clipId)
+    .slice(0, 12)
+    .map((hit) => ({
+      id: String(hit.id || randomUUID()),
+      sound: String(hit.sound),
+      clipId: String(hit.clipId),
+      at: Math.max(0, Number(hit.at) || 0),
+      volume: Math.max(0, Math.min(2, Number(hit.volume ?? 1) || 0)),
+    }))
+}
+
+/**
  * The clip brought in for the cold open - the one that plays under the hook and is never
  * seen again - read back off the disk.
  *
@@ -158,6 +181,7 @@ function whole(saved, id) {
     // The extra clip the cold open plays, if one was brought in. It sits outside `clips`,
     // so nothing that counts or numbers clips has ever had to learn about it.
     introClip: readIntroClip(saved?.introClip),
+    memes: readMemes(saved?.memes),
     music: saved?.music ?? null,
     rankMode: saved?.rankMode === 'clip' ? 'clip' : 'position',
     // The pasted ranking. A video saved before the paste box existed comes back with an
@@ -232,7 +256,7 @@ export function writeProject(id, incoming) {
 
 export function createProject({
   name, style, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-  voiceOwn, clips, entries, pasteText, sortByRank, introFrom, introClip,
+  voiceOwn, clips, entries, pasteText, sortByRank, introFrom, introClip, memes,
 } = {}) {
   const now = new Date().toISOString()
   const project = whole({
@@ -251,6 +275,7 @@ export function createProject({
     voiceOwn: readOwnVoice(voiceOwn),
     introFrom: readIntroFrom(introFrom),
     introClip: readIntroClip(introClip),
+    memes: readMemes(memes),
     clips: Array.isArray(clips) ? clips : [],
     entries: entries ?? [],
     pasteText: pasteText ?? '',
@@ -290,6 +315,8 @@ export function copyProject(id) {
     introFrom: project.introFrom,
     // The copy shares the opening clip's file too, on the same terms as the countdown's.
     introClip: project.introClip,
+    // The stingers come too - they point at the same clips, which the copy also shares.
+    memes: project.memes,
     clips: project.clips,
     // The copy keeps the ranking. Its clips are the same files, so the cards still point
     // at something real.

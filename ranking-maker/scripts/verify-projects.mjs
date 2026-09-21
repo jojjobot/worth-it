@@ -166,6 +166,27 @@ try {
     },
   })
 
+  // --- the meme stingers ------------------------------------------------------------
+  // They name a SOUND and a CLIP. The sound is checked against the list this app really
+  // keeps, because it reaches ffmpeg; the clip is not, because a hit whose clip has gone is
+  // the page's business and is quietly left out of the video.
+  writeProject(one.id, {
+    clips,
+    memes: [
+      { id: 'hit-1', sound: 'vine-boom', clipId: 'verify-b', at: 0.4, volume: 1 },
+      { id: 'hit-2', sound: 'not-a-sound-at-all', clipId: 'verify-a', at: 1, volume: 1 },
+      { id: 'hit-3', sound: 'bruh', clipId: 'verify-a', at: 2, volume: 9 },
+    ],
+  })
+  const banged = readProject(one.id)
+  ok('the stingers come back', banged.memes.length === 2, `${banged.memes.length} of 3`)
+  ok('a sound this app does not have is dropped rather than trusted',
+    !banged.memes.some((hit) => hit.sound === 'not-a-sound-at-all'))
+  ok('each one keeps its clip and its moment',
+    banged.memes[0].clipId === 'verify-b' && banged.memes[0].at === 0.4)
+  ok('and none of them can be louder than twice', banged.memes[1].volume === 2)
+  ok('they are not counted as clips', readProject(one.id).clips.length === 2)
+
   // The other video must not have moved an inch.
   const other = readProject(two.id)
   ok('the other video is untouched', other.clips.length === 0 && other.style.rail.side === 'left')
@@ -189,6 +210,7 @@ try {
   ok('a duplicate keeps the ranking it was made from', readProject(copy.id).entries.length === 2)
   ok('a duplicate keeps the opening clip too',
     readProject(copy.id).introClip?.file === 'verify-open.mp4')
+  ok('a duplicate keeps the stingers too', readProject(copy.id).memes.length === 2)
   ok('...pointing at the clips it shares', readProject(copy.id).entries[0].clipId === 'verify-b')
 
   // --- deleting -------------------------------------------------------------------

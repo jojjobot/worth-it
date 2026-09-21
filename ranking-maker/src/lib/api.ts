@@ -3,6 +3,7 @@ import type {
   Clip, Health, MusicTrack, OpenerSfxName, Project, ProjectCard, SfxName, Style, SubCover,
   OwnVoice, Template,
 } from './types'
+import type { MemeSound } from './memes'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -45,6 +46,14 @@ export const api = {
     }).then(json<{ id: string; file: string; duration: number; width: number; height: number; hasAudio: boolean; videoCodec: string }>),
 
   removeClip: (id: string) => fetch(`/api/clips/${id}`, { method: 'DELETE' }).then(json),
+
+  // --- the meme sounds -------------------------------------------------------
+  // They are FILES, fetched once from myinstants.com and kept. The page only ever asks by
+  // name; the engine decides what that name means, which is why nothing here takes a URL.
+  memes: () => fetch('/api/memes').then(json<MemeSound[]>),
+
+  /** Fetch whichever of them are not on this computer yet. The one thing here that needs the internet. */
+  getMemes: () => fetch('/api/memes', { method: 'POST' }).then(json<MemeSound[]>),
 
   /** Look through a clip for burned-in subtitles. `band` comes back null when none stand out. */
   findSubtitles: (id: string, file: string, from: number, to: number) =>
@@ -218,6 +227,8 @@ export const thumbUrl = (clip: { id: string }) => `/api/media/thumbs/${encodeURI
 export const musicUrl = (track: { file: string }) => `/api/media/music/${encodeURIComponent(track.file)}`
 /** The engine makes this sound file, and the export uses the very same one. */
 export const sfxUrl = (name: SfxName | OpenerSfxName) => `/api/sfx/${encodeURIComponent(name)}.wav`
+/** The very file that goes into the video, so choosing one is hearing the real thing. */
+export const memeUrl = (name: string) => `/api/memes/${encodeURIComponent(name)}.mp3`
 /** A recording brought in, once the engine has re-made it at the app's own loudness. */
 export type BroughtIn = {
   added: { sound: string; seconds: number; name: string }[]

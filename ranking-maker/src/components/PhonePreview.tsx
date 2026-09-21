@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { clipUrl, musicUrl, sfxUrl, voiceUrl } from '../lib/api'
+import { clipUrl, memeUrl, musicUrl, sfxUrl, voiceUrl } from '../lib/api'
 import { clock } from '../lib/format'
 import {
   CANVAS_H, CANVAS_W, drawCover, drawIntroMoment, drawIntroWriting, drawOpener, drawOverlay,
@@ -26,7 +26,7 @@ type Phase = 'intro' | 'clip' | 'gap' | 'tail'
 export function PhonePreview() {
   const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
     rankOf, railEntries, spoken, jumpRequest, unshowable, markUnshowable, convertClip,
-    converting, voiceHook, introShows } = useProject()
+    converting, voiceHook, introShows, memePlacements } = useProject()
   const videoRef = useRef<HTMLVideoElement>(null)
   // The picture and the patch over any burned-in subtitles move together, so the push and
   // the break's smear are put on the pair of them rather than on the video alone.
@@ -69,6 +69,8 @@ export function PhonePreview() {
   const sayingRef = useRef<HTMLAudioElement | null>(null)
   /** Which lines have already been started this time through, by key. */
   const saidRef = useRef(new Set<string>())
+  /** The same, for the meme stingers - one hit, one go, however the clock is dragged about. */
+  const firedRef = useRef(new Set<string>())
   const lastDrawn = useRef('')
   const dimNow = useRef(0)
   const openerNow = useRef(false)
@@ -284,7 +286,10 @@ export function PhonePreview() {
     sayingRef.current?.pause()
     sayingRef.current = null
     saidRef.current = new Set(spoken.lines.filter((line) => line.at < at).map((line) => line.key))
-  }, [spoken.lines])
+    // The stingers follow the very same rule, so scrubbing back over a boom hears it again
+    // and scrubbing forward past one does not set it off behind you.
+    firedRef.current = new Set(memePlacements.filter((hit) => hit.at < at).map((hit) => hit.key))
+  }, [spoken.lines, memePlacements])
 
   /** Move to a clip and start it from its trim point. */
   const goTo = useCallback((next: number, withSound: boolean) => {
@@ -525,6 +530,23 @@ export function PhonePreview() {
         }
       }
 
+      // --- the meme stingers ----------------------------------------------------------
+      // Off the clock as well, and for the same reason: a boom belongs to a MOMENT. Each one
+      // is its own Audio so two can overlap, which is exactly what the mix does in the MP4 -
+      // they are laid over everything else rather than ducking it.
+      if (playing && !muted) {
+        for (const hit of memePlacements) {
+          if (firedRef.current.has(hit.key)) continue
+          if (time + 0.05 < hit.at) continue
+          firedRef.current.add(hit.key)
+          // Well past its beat means the scrubber was dragged, not that the video reached it.
+          if (time > hit.at + 0.4) continue
+          const stinger = new Audio(memeUrl(hit.sound))
+          stinger.volume = Math.min(1, hit.volume)
+          stinger.play().catch(() => { /* a sound not on the computer yet is not worth stopping for */ })
+        }
+      }
+
       // The music and the clips get out of the way while a line is being spoken, by the
       // same sums the render uses - so the preview ducks in the same places, by the same
       // amount, for the same length.
@@ -632,7 +654,7 @@ export function PhonePreview() {
   }, [clip, safeIndex, clips, timeline, playing, time, goTo, redraw, drawMark, style,
     style?.motion, style?.opener, style?.voice, gap, ending, intro, spoken, muted, sound,
     startTheVideo, paintIntroPicture, redrawIntroWriting, clearIntro, hookLine, hookChunks,
-    markSeconds, openingClip])
+    markSeconds, openingClip, memePlacements])
 
   function togglePlay() {
     const video = videoRef.current

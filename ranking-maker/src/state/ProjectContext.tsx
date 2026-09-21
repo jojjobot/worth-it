@@ -3,6 +3,7 @@ import {
 } from 'react'
 import { api } from '../lib/api'
 import { buildTimeline, introSeconds, MIN_CLIP, type Timeline } from '../lib/playback'
+import { MAX_MEMES, placeMemes, type MemeHit, type MemePlacement, type MemeSound } from '../lib/memes'
 import { parseRankings, type PasteResult } from '../lib/rankparse'
 import { EMPTY_OWN_VOICE } from '../lib/types'
 import type {
@@ -271,6 +272,22 @@ type Ctx = {
    * open shows a moment of the countdown instead. It is NOT one of `clips`: it has no
    * number, no card and no row on the side list, and it does not use up one of the ten.
    */
+  // --- the meme sounds --------------------------------------------------------
+  /** The five on offer, as the engine describes them. Empty until they have been asked for. */
+  memeSounds: MemeSound[]
+  /** Fetch the ones that are not on this computer yet. The one thing here that needs the net. */
+  getMemeSounds: () => Promise<void>
+  /** True while that is happening, so the step can say so. */
+  gettingMemes: boolean
+  /** Every stinger dropped on this video, by clip id. */
+  memes: MemeHit[]
+  /** Drop one on a clip. `at` is seconds into that clip. */
+  addMeme: (sound: string, clipId: string, at?: number) => void
+  updateMeme: (id: string, patch: Partial<MemeHit>) => void
+  removeMeme: (id: string) => void
+  /** Where each one really lands in the finished video. The preview and the export read this. */
+  memePlacements: MemePlacement[]
+
   introClip: Clip | null
   /** Bring one in. The first video among the files wins; anything else is ignored. */
   addOpeningClip: (files: File[]) => Promise<void>
@@ -402,6 +419,12 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   // The opening clip lives beside the countdown rather than in it, which is the whole point
   // of it: nothing that counts clips, numbers them or writes words onto them ever sees it.
   const [introClip, setIntroClip] = useState<Clip | null>(null)
+  // The stingers belong to the VIDEO, not to the look: they are what happens in it, and a
+  // saved look must never arrive carrying somebody else's booms. The catalogue beside them
+  // is the engine's, and is shared by every video.
+  const [memes, setMemes] = useState<MemeHit[]>([])
+  const [memeSounds, setMemeSounds] = useState<MemeSound[]>([])
+  const [gettingMemes, setGettingMemes] = useState(false)
   const [music, setMusic] = useState<MusicTrack | null>(null)
   const [loadingMusic, setLoadingMusic] = useState(false)
   const [rankMode, setRankMode] = useState<'position' | 'clip'>('position')
@@ -470,14 +493,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       id: projectId,
       project: {
         clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-        voiceOwn, introFrom, introClip, music, rankMode, style, entries, pasteText, sortByRank,
+        voiceOwn, introFrom, introClip, memes, music, rankMode, style, entries, pasteText, sortByRank,
       },
     }
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => { flush() }, 400)
     return () => window.clearTimeout(saveTimer.current)
   }, [ready, projectId, clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
-    voiceOwn, introFrom, introClip, entries, pasteText, sortByRank,
+    voiceOwn, introFrom, introClip, memes, entries, pasteText, sortByRank,
       music, rankMode, style, flush])
 
   // The look is also kept on its own, as the one the NEXT new video starts from.
@@ -513,6 +536,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setVoiceOwn(project.voiceOwn ?? EMPTY_OWN_VOICE)
     setIntroFrom(project.introFrom ?? null)
     setIntroClip(project.introClip ?? null)
+    setMemes(project.memes ?? [])
     setMusic(project.music ?? null)
     setRankMode(project.rankMode ?? 'position')
     setEntries(project.entries ?? [])
@@ -640,6 +664,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         setStrapline('')
         setIntroFrom(null)
         setIntroClip(null)
+        setMemes([])
         setMusic(null)
         setRankMode('position')
         setUnshowable([])
@@ -804,6 +829,45 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setUploading(null)
     }
   }, [clips.length, entries])
+
+  // --- the meme sounds -------------------------------------------------------------
+  // The catalogue is the engine's and is the same for every video; what is DROPPED on a
+  // video belongs to that video. Nothing is fetched on page load: the one part of this app
+  // that touches the internet waits to be asked.
+  const getMemeSounds = useCallback(async () => {
+    setGettingMemes(true)
+    setProblem(null)
+    try {
+      setMemeSounds(await api.getMemes())
+    } catch (err) {
+      setProblem((err as Error).message)
+    } finally {
+      setGettingMemes(false)
+    }
+  }, [])
+
+  // Which ones are already here, though, is worth knowing without asking anybody - it is
+  // read off the disk and it is what lets the step say "four of five are on your computer".
+  useEffect(() => {
+    if (!ready || !projectId) return
+    api.memes().then(setMemeSounds).catch(() => { /* the step offers to fetch them */ })
+  }, [ready, projectId])
+
+  const addMeme = useCallback((sound: string, clipId: string, at = 0) => {
+    setMemes((was) => (
+      was.length >= MAX_MEMES
+        ? was
+        : [...was, { id: freshId(), sound, clipId, at: Math.max(0, at), volume: 1 }]
+    ))
+  }, [])
+
+  const updateMeme = useCallback((id: string, patch: Partial<MemeHit>) => {
+    setMemes((was) => was.map((hit) => (hit.id === id ? { ...hit, ...patch } : hit)))
+  }, [])
+
+  const removeMeme = useCallback((id: string) => {
+    setMemes((was) => was.filter((hit) => hit.id !== id))
+  }, [])
 
   // --- the opening clip ----------------------------------------------------------
   // A piece of footage that plays under the hook and is never seen again. It is brought in
@@ -1101,6 +1165,16 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     return { index: index >= 0 ? index : 0, clip, at, own: false }
   }, [clips, introFrom, introClip])
 
+  /**
+   * Where every meme stinger really lands. Worked out once, here, and read by the preview
+   * AND handed to the export - so a boom cannot go off on one beat on screen and a
+   * different one in the MP4. A hit whose clip has been taken out quietly disappears.
+   */
+  const memePlacements = useMemo(
+    () => placeMemes(memes, clips, timeline),
+    [memes, clips, timeline],
+  )
+
   const saidHook = spoken.lines.find((line) => line.part === 'hook')?.seconds ?? 0
   useEffect(() => {
     setHookSeconds((was) => (Math.abs(was - saidHook) > 0.02 ? saidHook : was))
@@ -1113,6 +1187,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     clips, title, titleColors, subtitle, strapline, voiceHook, voiceOutro,
     voiceOwn, setVoiceOwn, introFrom, setIntroFrom, introShows, music, rankMode, style,
     introClip, addOpeningClip, updateOpeningClip, removeOpeningClip,
+    memeSounds, getMemeSounds, gettingMemes, memes, addMeme, updateMeme, removeMeme,
+    memePlacements,
     entries, pasteText, sortByRank, setSortByRank, pasteRankings, setPasteText, updateEntry,
     assignClip, clearEntries, buildEntriesFromClips,
     addFiles, uploading, removeClip, takeClips, updateClip, reorder, shuffle, mixUpOrder, setRank,

@@ -19,7 +19,7 @@ type Stage =
 /** The last step. Make the finished MP4. */
 export function ExportPanel() {
   const { clips, timeline, style, title, titleColors, subtitle, strapline, music,
-    rankOf, railEntries, health, spoken, voiceHook, introShows } = useProject()
+    rankOf, railEntries, health, spoken, voiceHook, introShows, memePlacements } = useProject()
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const poll = useRef<number | undefined>(undefined)
 
@@ -229,6 +229,13 @@ export function ExportPanel() {
             }))
             : [],
         },
+        // The meme stingers, already placed. The engine is handed the finished moments, the
+        // same as the spoken lines are - it looks up the files and lays them over the mix.
+        memes: memePlacements.map((hit) => ({
+          sound: hit.sound,
+          at: hit.at,
+          volume: hit.volume,
+        })),
         // The engine reads the breaks, the push, the ending and the sound levels from here.
         style: {
           motion: style?.motion,

@@ -17,6 +17,7 @@
     "verify:voice": "node scripts/verify-voice.mjs",
     "verify:fit": "node scripts/verify-fit.mjs",
     "verify:intro": "node scripts/verify-intro.mjs",
+    "verify:memes": "node scripts/verify-memes.mjs",
     "verify:paste": "node scripts/verify-paste.mjs"
   },
   "dependencies": {

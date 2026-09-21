@@ -579,3 +579,17 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 }
 .opening-clip strong { overflow-wrap: anywhere; }
 .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* ---------- the meme stingers ---------- */
+.meme-hits { display: grid; gap: 12px; }
+.meme-hit {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+}
+.meme-hit-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.meme-hit-top strong { font-size: 16px; }
+.meme-hit-top .badge {
+  background: var(--accent); color: #fff; font-weight: 800; font-size: 12px;
+  padding: 1px 7px; border-radius: 6px;
+}
+.meme-hit-top .spacer { flex: 1; }
+.meme-hit .slider-row label { color: var(--muted); font-size: 14px; }

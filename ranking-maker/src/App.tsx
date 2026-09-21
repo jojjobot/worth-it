@@ -11,6 +11,7 @@ import { TitleEditor } from './components/TitleEditor'
 import { CaptionEditor } from './components/CaptionEditor'
 import { VoicePanel } from './components/VoicePanel'
 import { SoundPanel } from './components/SoundPanel'
+import { MemePanel } from './components/MemePanel'
 import { ExportPanel } from './components/ExportPanel'
 import { PhonePreview } from './components/PhonePreview'
 import { ErrorNote, EngineMissing } from './components/ErrorNote'
@@ -23,6 +24,9 @@ const STEPS = [
   { id: 'captions', label: 'Describe' },
   { id: 'voice', label: 'Voice' },
   { id: 'sound', label: 'Sound' },
+  // Memes come after Sound and BEFORE saving, for the obvious reason: a step that lives
+  // past the Save video button is a step nobody ever gets to.
+  { id: 'memes', label: 'Memes' },
   { id: 'export', label: 'Save video' },
 ] as const
 
@@ -146,6 +150,7 @@ export function App() {
               {step === 'captions' && <CaptionEditor onEdit={() => setStep('rankings')} />}
               {step === 'voice' && <VoicePanel />}
               {step === 'sound' && <SoundPanel />}
+              {step === 'memes' && <MemePanel />}
               {step === 'export' && <ExportPanel />}
 
               {step === 'clips' && (

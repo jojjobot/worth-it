@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto'
 import { findFfmpeg } from './ffmpeg.js'
 import { MEDIA_DIR, MUSIC_DIR, OUTPUT_DIR, TMP_DIR, ensureFolders } from './paths.js'
 import { ensureSfx, isCutSfxName, isOpenerSfxName } from './sfx.js'
+import { readyMemes } from './memes.js'
 import { ensureLines } from './voice.js'
 import { coverGraph } from './subtitles.js'
 
@@ -333,7 +334,7 @@ function buildCommand(plan, outFile) {
   const {
     clips, overlayFiles, openerFile, openerPattern, openerSeconds, openerSound, openerSfxFile,
     intro, introWritingFile, introPattern, introSfxFile,
-    gap, ending, sound, musicFile, sfxFile, voice, spokenLines,
+    gap, ending, sound, musicFile, sfxFile, voice, spokenLines, memeHits,
   } = plan
   const args = ['-hide_banner', '-loglevel', 'error', '-y']
 
@@ -435,6 +436,14 @@ function buildCommand(plan, outFile) {
   spokenLines.forEach((line) => {
     args.push('-i', line.file)
     voiceInputs.push(nextInput++)
+  })
+
+  // One input per meme stinger. They are files on the disk, fetched once and kept, so this
+  // costs nothing at render time and nothing reaches the internet.
+  const memeInputs = []
+  memeHits.forEach((hit) => {
+    args.push('-i', hit.file)
+    memeInputs.push(nextInput++)
   })
 
   // The mark's own sound. One input, right at the top of the video.
@@ -779,6 +788,20 @@ function buildCommand(plan, outFile) {
     mixInputs.push(`[say${n}]`)
   })
 
+  // The stingers, each held back to the beat the page put it on. They are NOT ducked and
+  // they do not duck anything: a meme sound is meant to land ON TOP of the music and the
+  // clip, which is the whole reason it reads as an edit rather than as part of the footage.
+  memeInputs.forEach((input, n) => {
+    const hit = memeHits[n]
+    const delay = Math.round(hit.at * 1000)
+    steps.push(
+      `[${input}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,` +
+      `volume=${hit.volume.toFixed(3)}` +
+      `${delay > 0 ? `,adelay=${delay}:all=1` : ''}[meme${n}]`,
+    )
+    mixInputs.push(`[meme${n}]`)
+  })
+
   // The mark lands at the very start of the intro, which is the very start of the video.
   if (introSfxInput != null) {
     steps.push(
@@ -933,6 +956,9 @@ export function startRender(request, onProgress) {
     // the preview - so this normally costs nothing. A line that will not speak is dropped
     // rather than thrown: a whole video is not worth losing over one line of wording.
     const spokenLines = voice.lines.length ? await ensureLines(voice.lines) : []
+    // The meme stingers. Same bargain as the lines: one whose sound is not on the computer
+    // is dropped rather than thrown, because a whole video is not worth losing over a boom.
+    const memeHits = await readyMemes(request.memes)
     if (cancelled) throw new Error('CANCELLED')
 
     const { args, totalSeconds } = buildCommand(
@@ -941,7 +967,7 @@ export function startRender(request, onProgress) {
         openerSound, openerSfxFile,
         intro, introWritingFile, introPattern, introSfxFile,
         gap, ending, sound, musicFile, sfxFile, motion: style?.motion,
-        voice, spokenLines,
+        voice, spokenLines, memeHits,
       },
       outFile,
     )
