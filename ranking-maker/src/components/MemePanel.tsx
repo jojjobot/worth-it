@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { memeUrl, thumbUrl } from '../lib/api'
-import { MAX_MEMES, MAX_MEME_VOLUME } from '../lib/memes'
+import { MAX_MEMES, MAX_MEME_VOLUME, groupMemeSounds } from '../lib/memes'
 import { useProject } from '../state/ProjectContext'
 
 /**
@@ -10,15 +10,44 @@ import { useProject } from '../state/ProjectContext'
  * Sound is set once for the whole video - how loud the music is, what every cut sounds
  * like. This is per MOMENT: you pick the beat, the way you would in a real editor.
  */
+/**
+ * What was picked and what was searched for, kept OUTSIDE the component.
+ *
+ * Leaving the step unmounts the panel, and losing a search you typed by hand because you
+ * went to look at the preview is the kind of small rudeness that makes an app tiring. It
+ * lives here rather than on the project because it is not part of the video: it is where
+ * you had got to, and it should not follow the file to another computer.
+ */
+let lastPicked: string | null = null
+let lastLook = ''
+
 export function MemePanel() {
   const {
     memeSounds, getMemeSounds, gettingMemes, memes, addMeme, updateMeme, removeMeme,
     memePlacements, clips, rankOf, timeline, jumpToClip, setProblem,
   } = useProject()
 
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, choose] = useState<string | null>(lastPicked)
+  const [look, search] = useState(lastLook)
+  const setPicked = (name: string | null) => { lastPicked = name; choose(name) }
+  const setLook = (text: string) => { lastLook = text; search(text) }
   const missing = memeSounds.filter((sound) => !sound.ready).length
   const full = memes.length >= MAX_MEMES
+
+  /**
+   * What the list shows: everything, under its headings, unless somebody is searching.
+   *
+   * Searching looks at the NAME and at what the sound is for, because half the time you
+   * know the moment ("wrong", "reveal") and not what the sound is called. A search flattens
+   * the headings rather than leaving six of them mostly empty.
+   */
+  const groups = useMemo(() => {
+    const want = look.trim().toLowerCase()
+    const found = !want ? memeSounds : memeSounds.filter((sound) => (
+      `${sound.label} ${sound.what} ${sound.useLabel}`.toLowerCase().includes(want)
+    ))
+    return groupMemeSounds(found)
+  }, [memeSounds, look])
   const labelFor = (name: string) =>
     memeSounds.find((sound) => sound.name === name)?.label ?? name
 
@@ -44,10 +73,18 @@ export function MemePanel() {
       <div className="panel">
         <h2>Meme sounds</h2>
         <p className="hint">
-          The stingers every ranking video is built out of. Pick one, then pick the moment
-          it goes off - on the reveal, just before a number lands, on the clip that hurt.
-          They sit on top of everything else, so the music and your clips carry on
-          underneath.
+          The stingers every ranking video is built out of{memeSounds.length
+            ? ` - ${memeSounds.length} of them`
+            : ''}. Pick one, then pick the moment it goes off - on the reveal, just before a
+          number lands, on the clip that hurt. They sit on top of everything else, so the
+          music and your clips carry on underneath.
+        </p>
+
+        <p className="hint">
+          They are grouped by the moment they are FOR, and each one says how long it runs.
+          That matters: a sound is never cut short, so a ten-second riser dropped on a
+          four-second clip plays straight over the next one - sometimes what you want, never
+          a nice surprise.
         </p>
 
         <p className="hint">
@@ -64,26 +101,56 @@ export function MemePanel() {
           </div>
         )}
 
-        <div className="sounds">
-          {memeSounds.map((sound) => (
-            <button
-              key={sound.name}
-              className="sound"
-              aria-pressed={picked === sound.name}
-              onClick={() => { setPicked(sound.name); hear(sound.name) }}
-            >
-              <span className="name">{sound.label}</span>
-              <span className="meta">{sound.what}</span>
-              <span className="meta">
-                {sound.ready ? `${sound.seconds.toFixed(1)} sec` : 'not on this computer yet'}
+        {memeSounds.length > 8 && (
+          <div className="field">
+            <label htmlFor="meme-look">
+              Find a sound
+              <span className="sub">
+                {' '}By name, or by the moment it is for - try "wrong", "reveal", "ending".
               </span>
-            </button>
-          ))}
-        </div>
+            </label>
+            <input
+              id="meme-look"
+              className="text-input"
+              type="search"
+              value={look}
+              placeholder={`Search all ${memeSounds.length} sounds`}
+              onChange={(e) => setLook(e.target.value)}
+            />
+          </div>
+        )}
+
+        {groups.map((group) => (
+          <div className="sound-group" key={group.use}>
+            <h3>{group.label}</h3>
+            <div className="sounds">
+              {group.sounds.map((sound) => (
+                <button
+                  key={sound.name}
+                  className="sound"
+                  aria-pressed={picked === sound.name}
+                  onClick={() => { setPicked(sound.name); hear(sound.name) }}
+                >
+                  <span className="name">{sound.label}</span>
+                  <span className="meta">{sound.what}</span>
+                  <span className="meta">
+                    {sound.ready ? `${sound.seconds.toFixed(1)} sec` : 'not on this computer yet'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
 
         {!memeSounds.length && (
           <p className="hint" style={{ marginBottom: 0 }}>
             Looking for the sounds...
+          </p>
+        )}
+
+        {!!memeSounds.length && !groups.length && (
+          <p className="hint" style={{ marginBottom: 0 }}>
+            Nothing here is called that. Clear the search to see all {memeSounds.length} again.
           </p>
         )}
 

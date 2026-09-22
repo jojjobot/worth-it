@@ -31,6 +31,10 @@ export type MemeHit = {
 export type MemeSound = {
   name: string
   label: string
+  /** Which moment of a countdown it is for: the key the sounds are grouped under. */
+  use: string
+  /** That group's heading, in words - decided by the engine, like everything else here. */
+  useLabel: string
   /** What it is FOR, in words somebody who has never made one of these would understand. */
   what: string
   /** The page it came from, so there is always a way back to the source. */
@@ -93,6 +97,31 @@ export function placeMemes(
     })
   }
   return placed.sort((a, b) => a.at - b.at)
+}
+
+/** A heading on the sound list, with the sounds that belong under it. */
+export type MemeGroup = { use: string; label: string; sounds: MemeSound[] }
+
+/**
+ * The sounds, gathered under their headings.
+ *
+ * Forty buttons in one grid is a wall nobody reads; six short lists, each one a moment you
+ * are already thinking about, is a menu. The order is the ENGINE's - first appearance, not
+ * alphabetical - because that order runs the way making a video runs: build up, reveal,
+ * react, and then how it went.
+ */
+export function groupMemeSounds(sounds: MemeSound[]): MemeGroup[] {
+  const groups: MemeGroup[] = []
+  for (const sound of sounds) {
+    const use = sound.use || 'other'
+    let group = groups.find((g) => g.use === use)
+    if (!group) {
+      group = { use, label: sound.useLabel || 'Other sounds', sounds: [] }
+      groups.push(group)
+    }
+    group.sounds.push(sound)
+  }
+  return groups
 }
 
 /** Every hit sitting on one clip, in the order they go off. For the list on the page. */

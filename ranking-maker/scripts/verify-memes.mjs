@@ -12,7 +12,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
-import { MEMES, isMemeName, memePath, listMemes, readyMemes, MEMES_DIR } from '../server/memes.js'
+import {
+  MEMES, MEME_GROUPS, isMemeName, memePath, listMemes, readyMemes, MEMES_DIR,
+} from '../server/memes.js'
 import { probeSeconds } from '../server/probe.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -36,7 +38,7 @@ try {
     outExtension: { '.js': '.mjs' },
     logLevel: 'silent',
   })
-  const { placeMemes, memesOn, MAX_MEMES, MAX_MEME_VOLUME } =
+  const { placeMemes, memesOn, groupMemeSounds, MAX_MEMES, MAX_MEME_VOLUME } =
     await import(pathToFileURL(path.join(out, 'memes.mjs')).href)
   const { buildTimeline } = await import(pathToFileURL(path.join(out, 'playback.mjs')).href)
 
@@ -124,10 +126,16 @@ try {
 
   console.log('\nthe sounds themselves')
   {
-    check('there are five of them', MEMES.length === 5, MEMES.map((m) => m.label).join(', '))
+    check('there is a proper soundboard of them', MEMES.length >= 40, `${MEMES.length} sounds`)
+    check('no two of them answer to the same name',
+      new Set(MEMES.map((m) => m.name)).size === MEMES.length)
+    check('no two of them are the same file from myinstants',
+      new Set(MEMES.map((m) => m.url)).size === MEMES.length)
     check('each one says what it is FOR', MEMES.every((m) => m.what.length > 12))
     check('each one says where it came from',
       MEMES.every((m) => m.from.startsWith('https://www.myinstants.com/')))
+    check('...and the file it fetches comes from there too',
+      MEMES.every((m) => m.url.startsWith('https://www.myinstants.com/media/sounds/')))
     check('a name it knows is a name it knows', isMemeName(MEMES[0].name))
     check('and one it does not is refused', !isMemeName('not-a-sound'))
 
@@ -138,12 +146,38 @@ try {
       MEMES.every((m) => path.dirname(memePath(m.name)) === MEMES_DIR))
 
     const listed = await listMemes()
-    check('the list can be read without going near the internet', listed.length === 5)
+    check('the list can be read without going near the internet',
+      listed.length === MEMES.length)
     check('...and says which ones are already here',
       listed.every((sound) => sound.ready === existsSync(memePath(sound.name))),
-      `${listed.filter((s) => s.ready).length} of 5 on this computer`)
+      `${listed.filter((s) => s.ready).length} of ${MEMES.length} on this computer`)
     check('a sound that is here knows how long it runs',
       listed.every((sound) => !sound.ready || sound.seconds > 0))
+
+    // Forty buttons in one grid is a wall nobody reads, so every sound belongs to one of
+    // the moments of a countdown and the page shows them under those headings. A sound
+    // whose group the engine does not know would land under a blank heading.
+    console.log('\nthe headings they are shown under')
+    check('every sound belongs to one of the groups',
+      MEMES.every((m) => MEME_GROUPS.some((g) => g.use === m.use)),
+      MEMES.filter((m) => !MEME_GROUPS.some((g) => g.use === m.use)).map((m) => m.name).join(', ')
+        || 'all of them')
+    check('no group is left with nothing in it',
+      MEME_GROUPS.every((g) => MEMES.some((m) => m.use === g.use)),
+      MEME_GROUPS.map((g) => `${g.label}: ${MEMES.filter((m) => m.use === g.use).length}`).join(', '))
+    check('each one carries its heading, so the page joins nothing up',
+      listed.every((sound) => sound.useLabel
+        === MEME_GROUPS.find((g) => g.use === sound.use)?.label))
+
+    const grouped = groupMemeSounds(listed)
+    check('gathering them up loses none of them',
+      grouped.reduce((n, g) => n + g.sounds.length, 0) === listed.length)
+    check('...and keeps the engine\'s order, not the alphabet',
+      grouped.map((g) => g.use).join(',')
+        === MEME_GROUPS.filter((g) => MEMES.some((m) => m.use === g.use)).map((g) => g.use).join(','),
+      grouped.map((g) => g.label).join(' / '))
+    check('a search that matches nothing groups into nothing',
+      groupMemeSounds([]).length === 0)
 
     // A render must never fail over a stinger, and must never be handed a name it cannot
     // place - so both are dropped here rather than passed on to ffmpeg.

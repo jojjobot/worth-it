@@ -319,10 +319,22 @@ errors, no jargon on screen.
   known with nothing spoken, then that the line reaches the mix, that the music ducks for it
   and comes back up, and that a line whose FILE HAS GONE still yields a full-length video.
 - **The meme stingers are the ONE thing that comes off the internet** (`server/memes.js`,
-  step 8 *Memes*, `MemePanel.tsx`): five sounds from myinstants.com - vine boom, dun dun
-  dunnnn, metal pipe, bruh, sad violin - fetched ONCE on a press, checked with ffprobe
+  step 8 *Memes*, `MemePanel.tsx`): **40 sounds** from myinstants.com - vine boom, dun dun
+  dunnnn, metal pipe, emotional damage, sheeesh, wrong buzzer, to be continued... - fetched
+  ONCE on a press (five at a time: 40 one after another is most of a minute, five at a time
+  is ~3s, and forty at once is how a site decides it is being scraped), checked with ffprobe
   before being kept, and cached in `data/memes` (git-ignored, because somebody else's audio
-  must never reach the public repo). **It has to be curl**: Cloudflare fingerprints the TLS
+  must never reach the public repo). **Every entry was fetched, measured and its source page
+  checked before it was written down** - a `from` page that does not itself play that `url`
+  is a wrong entry, and `scripts/` has no net access so that check is a manual one.
+  Each carries a `use` naming one of the six `MEME_GROUPS` (build / hit / react / bad / good
+  / end) and the group's LABEL travels with the sound out of `listMemes`, so the page joins
+  nothing up; `groupMemeSounds` in `src/lib/memes.ts` gathers them in the engine's order, not
+  the alphabet. Forty buttons in one grid is a wall - hence the headings and the search box,
+  which reads `what` as well as `label` so "wrong" finds the buzzer AND the clang. Lengths
+  are measured once and remembered against size+mtime (forty ffprobes per page load
+  otherwise), and are SHOWN, because a stinger is never trimmed: the 10s riser on a 4s clip
+  plays over the next one. **It has to be curl**: Cloudflare fingerprints the TLS
   handshake, so node's `fetch` and ffmpeg's http reader both get 403 with byte-identical
   browser headers. Nothing is fetched on page load and a render never waits on the network
   (`readyMemes` drops a hit whose file is missing). WHERE each one lands is `placeMemes()`

@@ -233,6 +233,14 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 .sound .name { font-weight: 600; }
 .sound .meta { color: var(--muted); font-size: 13px; }
 
+/* A long list of sounds, broken up by what each part of it is for. Forty buttons in one
+   grid is a wall; six named handfuls is a menu. */
+.sound-group + .sound-group { margin-top: 18px; }
+.sound-group > h3 {
+  margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted);
+}
+
 /* ---------- everything the voice will say, in order ---------- */
 .saidlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saidlist li {

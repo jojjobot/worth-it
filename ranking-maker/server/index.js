@@ -334,13 +334,24 @@ app.get('/api/memes', async (_req, res, next) => {
 
 // Fetch whichever ones are missing. One press, never a debounce and never on page load:
 // nothing in this app reaches the internet without somebody asking it to.
+//
+// Forty of them one after another is most of a minute of somebody watching a button say
+// "Fetching them...", and nearly all of that time is spent waiting on the other end rather
+// than doing anything. So a few are in the air at once - a FEW, because forty at once is
+// how a site decides it is being scraped and starts refusing. Whichever ones come, come.
+const AT_ONCE = 5
+
 app.post('/api/memes', async (_req, res, next) => {
   try {
     let refused = null
-    for (const meme of MEMES) {
-      // One that will not come is not allowed to lose the four that did.
-      try { await ensureMeme(meme.name) } catch (err) { refused = refused ?? err }
+    const queue = [...MEMES]
+    const fetcher = async () => {
+      for (let meme = queue.shift(); meme; meme = queue.shift()) {
+        // One that will not come is not allowed to lose the thirty-nine that did.
+        try { await ensureMeme(meme.name) } catch (err) { refused = refused ?? err }
+      }
     }
+    await Promise.all(Array.from({ length: AT_ONCE }, fetcher))
     const sounds = await listMemes()
     if (refused && !sounds.some((sound) => sound.ready)) {
       return res.status(503).json(friendly(refused))

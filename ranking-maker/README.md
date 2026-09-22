@@ -463,12 +463,21 @@ ding, a pop or a thud. It is the thing that makes a countdown feel edited rather
 joined together. Click one to hear it: that is the real sound, the same file that goes into
 your video.
 
-**8. Memes** — The stingers every ranking video is built out of: a **vine boom** on a
-reveal, **dun dun dunnnn** just before a number lands, a **metal pipe** clang on the clip
-where it went wrong, a **bruh**, and the **sad violin**. Pick one, then pick the clip it
-goes on; a slider moves it to the exact moment inside that clip, and another sets how loud
-it is. They are listed in the order they go off, so the rhythm of the video is readable at
-a glance, and *Show me* takes the preview straight to one.
+**8. Memes** — The stingers every ranking video is built out of, **forty of them**: a
+**vine boom** on a reveal, **dun dun dunnnn** just before a number lands, a **metal pipe**
+clang on the clip where it went wrong, **emotional damage**, **sheeesh**, a **wrong
+buzzer**, the **sad violin**, **to be continued** on the last clip. Pick one, then pick the
+clip it goes on; a slider moves it to the exact moment inside that clip, and another sets
+how loud it is. They are listed in the order they go off, so the rhythm of the video is
+readable at a glance, and *Show me* takes the preview straight to one.
+
+Forty buttons would be a wall, so they are **grouped by the moment they are for** —
+building up to a number, on the reveal, somebody reacting, when it goes badly, when it goes
+well, for the ending — and there is a search box that looks at what each sound is FOR as
+well as what it is called, so typing "wrong" finds the buzzer and the clang. Every one
+shows **how long it runs**, which matters more than it looks: a stinger is never cut short,
+so the ten-second suspense riser dropped on a four-second clip plays straight over the next
+one. Sometimes that is exactly what you want; it should never be a surprise.
 
 They sit **on top** of everything else — the music and your clips carry on underneath, which
 is what makes a stinger read as an edit rather than as part of the footage. A sound is stuck
@@ -709,11 +718,15 @@ your clips and captions are saved.
 - **The meme stingers are the one thing in this app that comes off the internet**, and the
   only thing it cannot make itself: a vine boom is a recording, not a waveform you can
   describe to ffmpeg the way `sfx.js` describes a whoosh. `server/memes.js` holds a list of
-  five - name, what it is FOR, the file, and the page it came from - fetches each one ONCE
-  on a press, checks it with ffprobe before keeping it, and stores it in `data/memes`, which
-  is git-ignored: somebody else's audio must never reach a public repo. Nothing is fetched
-  on page load, and a render never waits on the network - `readyMemes()` simply drops a hit
-  whose sound is not on the disk, the same bargain the spoken lines get.
+  forty - name, which moment of a countdown it is FOR, the file, and the page it came from -
+  fetches each one ONCE on a press (five at a time, which turns most of a minute of waiting
+  into about three seconds), checks it with ffprobe before keeping it, and stores it in
+  `data/memes`, which is git-ignored: somebody else's audio must never reach a public repo.
+  Nothing is fetched on page load, and a render never waits on the network - `readyMemes()`
+  simply drops a hit whose sound is not on the disk, the same bargain the spoken lines get.
+  Each entry carries a `use` putting it under one of six headings on the page, and how long
+  it runs is measured once and remembered against the file's size and date - forty ffprobes
+  every time the step was opened was forty processes for an answer that cannot change.
   **It has to be curl.** Cloudflare fingerprints the TLS handshake, not just the headers:
   Node's own `fetch` and ffmpeg's http reader both get a flat 403 from these URLs with
   byte-identical browser headers, and curl with the same headers gets the file. Swap it
