@@ -80,6 +80,7 @@
   .fine { color: var(--muted); font-size: 13px; margin-top: 12px; margin-bottom: 0; }
   .actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; flex-shrink: 0; }
   .actions > * { justify-content: center; }
+  button.fix { border-color: var(--warn); color: var(--warn); }
   .hide { display: none; }
 </style>
 </head>
@@ -220,24 +221,28 @@ function player(file) {
 // Which saved video a file belongs to: the TikTok number in [brackets] if it has
 // one, otherwise the name without its extension and any " (2)".
 const clipKey = (name) => {
-  const id = /\[(\d+)\]/.exec(name)
+  const id = /\[([\w-]+)\]/.exec(name)
   return id ? id[1] : name.replace(/\.[^.]+$/, '').replace(/ \(\d+\)$/, '')
 }
 
 // What the sound button on a video says: already saved, being made, or not yet.
 function soundButton(f, sounds, making) {
-  if (f.kind !== 'mp4') return ''
+  if (f.kind !== 'mp4' || !f.sound) return ''
   if (making.has(f.name)) return '<button class="small" disabled>Getting the sound...</button>'
   if (sounds.has(clipKey(f.name))) return '<button class="small" disabled>Sound saved ✓</button>'
   return `<button class="small" onclick="getSound(${esc(JSON.stringify(f.name))})">Get the sound (MP3)</button>`
 }
 
 // Fetch the video AND its sound from TikTok again - only for files whose name carries the TikTok number.
+// A silent video gets the fix instead: fetched again as a video, replacing this copy.
 function againButton(f, fetching) {
-  const id = /\[(\d+)\]/.exec(f.name)
+  const id = /\[([\w-]+)\]/.exec(f.name)
   if (!id) return ''
   if (fetching.has(id[1])) return '<button class="small" disabled>Downloading again...</button>'
-  return `<button class="small" onclick="getAgain(${esc(JSON.stringify(f.name))})">Download again (video + sound)</button>`
+  const name = esc(JSON.stringify(f.name))
+  return f.kind === 'mp4' && !f.sound
+    ? `<button class="small fix" onclick="getAgain(${name}, true)">Fix it: download again with sound</button>`
+    : `<button class="small" onclick="getAgain(${name})">Download again (video + sound)</button>`
 }
 
 let drawnFiles = ''
@@ -254,7 +259,7 @@ async function refresh() {
       .map((j) => j.url))
     const fetching = new Set(jobsData.jobs
       .filter((j) => j.status !== 'done' && j.status !== 'failed')
-      .map((j) => (/\/video\/(\d+)/.exec(j.url) || [])[1])
+      .map((j) => (/\/video\/(\d+)|[?&]v=([\w-]+)/.exec(j.url) || []).slice(1).find(Boolean))
       .filter(Boolean))
 
     // Only redraw when something changed - redrawing every tick restarts any video you are watching.
@@ -266,6 +271,7 @@ async function refresh() {
         <div class="name">
           <div><span class="tag ${f.kind}">${f.kind.toUpperCase()}</span>${esc(f.name)}</div>
           <div class="meta">${size(f.size)}</div>
+          ${f.sound ? '' : '<div class="state failed">This video has no sound - the picture was saved without it.</div>'}
           ${player(f)}
         </div>
         <div class="actions">
@@ -316,8 +322,8 @@ async function update() {
 async function getSound(name) {
   try { await api('/api/sound', { name }); refresh() } catch (err) { alert(err.message) }
 }
-async function getAgain(name) {
-  try { await api('/api/again', { name }); refresh() } catch (err) { alert(err.message) }
+async function getAgain(name, fix) {
+  try { await api('/api/again', { name, fix: Boolean(fix) }); refresh() } catch (err) { alert(err.message) }
 }
 async function reveal(name) { try { await api('/api/reveal', { name: name || null }) } catch {} }
 async function remove(name) { try { await api('/api/delete', { name }); refresh() } catch {} }

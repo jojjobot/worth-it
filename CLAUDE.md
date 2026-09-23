@@ -465,6 +465,11 @@ errors, one double-click to start.
   given `path.dirname(ffmpeg)`; for a bare `ffmpeg` that is `.`, and every MP3/Both job
   failed with "ffprobe and ffmpeg not found" — which `explain()` showed as "not there
   any more" because the text contains "not found".
+  That same bug left YouTube downloads as PICTURE ONLY (`.f137.mp4`: the video-only half,
+  never merged). The list now flags an MP4 with no audio stream (ffprobe, cached per
+  size+mtime), and `/api/again` with `fix: true` fetches it again and deletes the silent
+  copy ONLY once the new one has sound. `linkFor()` rebuilds TikTok (all digits) and
+  YouTube (11-char) links from the `[id]`.
 - **The saved-files list redraws ONLY when the files change.** It used to rebuild every
   800 ms poll, which reset any video the user had just pressed play on.
 - `downloads/` and `.working/` are git-ignored — the repo is public and a user's

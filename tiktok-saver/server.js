@@ -81,6 +81,27 @@ function downloaderVersion() {
   }
 }
 
+// Does a video file carry a sound track? Asked of ffprobe once per file version,
+// not on every poll - the page asks for this list several times a second.
+const soundCache = new Map()   // name -> { key, sound }
+function hasSound(file, info) {
+  const key = `${info.size}:${info.mtimeMs}`
+  const known = soundCache.get(file)
+  if (known && known.key === key) return known.sound
+  const { ffmpeg } = findTools()
+  let sound = true   // cannot check -> do not cry wolf
+  if (ffmpeg) {
+    const probe = path.join(path.dirname(ffmpeg), process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe')
+    if (existsSync(probe)) {
+      const r = spawnSync(probe, ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', path.join(OUT_DIR, file)],
+        { encoding: 'utf8', windowsHide: true })
+      if (r.status === 0) sound = r.stdout.trim() !== ''
+    }
+  }
+  soundCache.set(file, { key, sound })
+  return sound
+}
+
 function listFiles() {
   return readdirSync(OUT_DIR)
     .filter((f) => KEEP.includes(path.extname(f).toLowerCase()))
@@ -91,6 +112,7 @@ function listFiles() {
         size: info.size,
         at: info.mtimeMs,
         kind: path.extname(f).toLowerCase() === '.mp3' ? 'mp3' : 'mp4',
+        sound: path.extname(f).toLowerCase() === '.mp3' ? true : hasSound(f, info),
       }
     })
     .sort((a, b) => b.at - a.at)
@@ -122,6 +144,18 @@ function freeName(name) {
     n += 1
   }
   return candidate
+}
+
+/**
+ * Where a saved file came from, rebuilt from the id in [brackets] in its name:
+ * all digits is a TikTok, eleven letters/digits/-/_ is a YouTube video.
+ */
+function linkFor(name) {
+  const id = /\[([\w-]+)\]/.exec(name)
+  if (!id) return null
+  if (/^\d+$/.test(id[1])) return `https://www.tiktok.com/@/video/${id[1]}`
+  if (/^[\w-]{11}$/.test(id[1])) return `https://www.youtube.com/watch?v=${id[1]}`
+  return null
 }
 
 /** Anything that is not a normal web address is not worth handing to the downloader. */
@@ -241,6 +275,10 @@ function start(job) {
       job.percent = 100
       job.file = finalName
       job.title = finalName.replace(/\.[^.]+$/, '')
+      // Fetched to fix a silent video: only once the new copy HAS sound does the old one go.
+      if (job.replaces && hasSound(finalName, statSync(to))) {
+        try { unlinkSync(path.join(OUT_DIR, job.replaces)) } catch { /* open elsewhere; harmless */ }
+      }
     } else {
       job.status = 'failed'
       job.percent = 0
@@ -385,16 +423,21 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { job })
     }
 
-    // Fetch a saved file's video AND sound from TikTok again. The link is rebuilt from the
-    // number in [brackets] in its name - TikTok only needs that, not the person's handle.
+    // Fetch a saved file again, its link rebuilt from the id in [brackets] in its name
+    // (see linkFor). TikTok only needs the number, not the person's handle.
     if (route === '/api/again' && req.method === 'POST') {
       if (!findTools().ok) return json(res, 503, { message: 'The downloader is not installed yet.' })
       const body = await readBody(req)
-      const id = /\[(\d+)\]/.exec(path.basename(String(body.name || '')))
-      if (!id) return json(res, 400, { message: 'That file does not say which TikTok it came from, so it cannot be fetched again.' })
-      const url = `https://www.tiktok.com/@/video/${id[1]}`
-      const made = ['mp4', 'mp3'].map((kind) => {
-        const job = { id: randomUUID(), url, kind, status: 'starting', percent: 0, title: null, file: null, message: null }
+      const name = path.basename(String(body.name || ''))
+      const url = linkFor(name)
+      if (!url) return json(res, 400, { message: 'That file does not say where it came from, so it cannot be fetched again.' })
+      // A video with no sound is fetched again as a VIDEO, and replaces the silent copy.
+      const fix = body.fix === true && existsSync(path.join(OUT_DIR, name))
+      const made = (fix ? ['mp4'] : ['mp4', 'mp3']).map((kind) => {
+        const job = {
+          id: randomUUID(), url, kind, status: 'starting', percent: 0, title: null, file: null, message: null,
+          replaces: fix && kind === 'mp4' ? name : null,
+        }
         jobs.set(job.id, job)
         start(job)
         return job

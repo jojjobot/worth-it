@@ -55,6 +55,8 @@ either is missing.
    - **Download again (video + sound)** — fetches the video AND the MP3 from TikTok
      again, without you finding the link: the TikTok number in the file's name is enough.
      The new video lands beside the old one as "(2)".
+   - A video saved **without sound** says so in red, and its button becomes **Fix it:
+     download again with sound** — the new copy replaces the silent one once it has sound.
    - **Save to my computer** — puts a copy in your normal Downloads folder, the same as
      saving anything else from a website.
    - **Show me** — opens the folder with the file highlighted.
