@@ -249,6 +249,56 @@ function start(job) {
   })
 }
 
+/**
+ * The sound of a video you ALREADY saved. It is inside the MP4, so it is pulled
+ * out right here with ffmpeg - no link, no internet, nothing to find again.
+ */
+function soundFrom(job, videoName) {
+  const { ffmpeg } = findTools()
+  const jobDir = path.join(WORK_DIR, job.id)
+  mkdirSync(jobDir, { recursive: true })
+  const base = path.basename(videoName, path.extname(videoName))
+  const made = path.join(jobDir, base + '.mp3')
+
+  const child = spawn(ffmpeg, [
+    '-hide_banner', '-nostdin', '-y',
+    '-i', path.join(OUT_DIR, videoName),
+    '-vn', '-map', '0:a:0', '-c:a', 'libmp3lame', '-q:a', '0',
+    made,
+  ], { windowsHide: true })
+  const errors = []
+  child.stderr.on('data', (chunk) => {
+    errors.push(String(chunk))
+    if (errors.length > 20) errors.shift()
+  })
+  child.on('error', () => {
+    job.status = 'failed'
+    job.message = 'The sound converter could not be started. Close the black window and start it again.'
+  })
+  child.on('close', (code) => {
+    if (job.status === 'failed') return
+    if (code === 0 && existsSync(made)) {
+      const finalName = freeName(tidyName(base + '.mp3'))
+      try {
+        renameSync(made, path.join(OUT_DIR, finalName))
+      } catch {
+        copyFileSync(made, path.join(OUT_DIR, finalName))
+      }
+      job.status = 'done'
+      job.percent = 100
+      job.file = finalName
+      job.title = base
+    } else {
+      job.status = 'failed'
+      job.percent = 0
+      job.message = /matches no streams|does not contain any stream/i.test(errors.join(''))
+        ? 'That video has no sound in it, so there is nothing to save.'
+        : 'The sound could not be taken out of that video.'
+    }
+    try { rmSync(jobDir, { recursive: true, force: true }) } catch { /* tidy-up only */ }
+  })
+}
+
 function json(res, code, body) {
   const text = JSON.stringify(body)
   res.writeHead(code, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) })
@@ -316,6 +366,22 @@ const server = http.createServer(async (req, res) => {
         }
       }
       return json(res, 200, { jobs: made })
+    }
+
+    if (route === '/api/sound' && req.method === 'POST') {
+      if (!findTools().ffmpeg) return json(res, 503, { message: 'The sound converter is not installed yet.' })
+      const body = await readBody(req)
+      const name = path.basename(String(body.name || ''))
+      if (!name || !existsSync(path.join(OUT_DIR, name))) {
+        return json(res, 404, { message: 'That video is not here any more.' })
+      }
+      const job = {
+        id: randomUUID(), url: name, kind: 'mp3', status: 'converting', percent: 50,
+        title: name.replace(/\.[^.]+$/, ''), file: null, message: null,
+      }
+      jobs.set(job.id, job)
+      soundFrom(job, name)
+      return json(res, 200, { job })
     }
 
     if (route === '/api/update' && req.method === 'POST') {

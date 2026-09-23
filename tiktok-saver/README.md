@@ -49,6 +49,9 @@ either is missing.
 2. Paste the link. Several links, one per line, is fine — up to 20 at a time.
 3. Press **Save it**, and watch the progress.
 4. Finished files appear at the bottom. You can play them right there, and each one has:
+   - **Get the sound (MP3)** (videos only) — saved only the video and wanted the sound too?
+     This takes it straight out of the video you already have, in a second, with no link and
+     no internet. It says **Sound saved ✓** once that video's MP3 is in the list.
    - **Save to my computer** — puts a copy in your normal Downloads folder, the same as
      saving anything else from a website.
    - **Show me** — opens the folder with the file highlighted.

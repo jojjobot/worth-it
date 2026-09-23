@@ -78,6 +78,8 @@
   audio { width: 100%; margin-top: 10px; }
   video { width: 190px; max-width: 100%; margin-top: 10px; border-radius: 10px; background: #000; display: block; }
   .fine { color: var(--muted); font-size: 13px; margin-top: 12px; margin-bottom: 0; }
+  .actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; flex-shrink: 0; }
+  .actions > * { justify-content: center; }
   .hide { display: none; }
 </style>
 </head>
@@ -215,22 +217,53 @@ function player(file) {
     : `<video controls preload="metadata" src="${src}"></video>`
 }
 
+// Which saved video a file belongs to: the TikTok number in [brackets] if it has
+// one, otherwise the name without its extension and any " (2)".
+const clipKey = (name) => {
+  const id = /\[(\d+)\]/.exec(name)
+  return id ? id[1] : name.replace(/\.[^.]+$/, '').replace(/ \(\d+\)$/, '')
+}
+
+// What the sound button on a video says: already saved, being made, or not yet.
+function soundButton(f, sounds, making) {
+  if (f.kind !== 'mp4') return ''
+  if (making.has(f.name)) return '<button class="small" disabled>Getting the sound...</button>'
+  if (sounds.has(clipKey(f.name))) return '<button class="small" disabled>Sound saved ✓</button>'
+  return `<button class="small" onclick="getSound(${esc(JSON.stringify(f.name))})">Get the sound (MP3)</button>`
+}
+
+let drawnFiles = ''
+
 async function refresh() {
   try {
     const [jobsData, filesData] = await Promise.all([api('/api/jobs'), api('/api/files')])
     drawJobs(jobsData.jobs)
     $('folder').textContent = filesData.folder
-    $('files').innerHTML = filesData.files.length ? filesData.files.map((f) => `
+
+    const sounds = new Set(filesData.files.filter((f) => f.kind === 'mp3').map((f) => clipKey(f.name)))
+    const making = new Set(jobsData.jobs
+      .filter((j) => j.kind === 'mp3' && j.status === 'converting' && /\.(mp4|mkv|webm)$/i.test(j.url))
+      .map((j) => j.url))
+
+    // Only redraw when something changed - redrawing every tick restarts any video you are watching.
+    const shape = JSON.stringify([filesData.files.map((f) => [f.name, f.size]), [...making]])
+    if (shape !== drawnFiles) {
+      drawnFiles = shape
+      $('files').innerHTML = filesData.files.length ? filesData.files.map((f) => `
       <div class="row">
         <div class="name">
           <div><span class="tag ${f.kind}">${f.kind.toUpperCase()}</span>${esc(f.name)}</div>
           <div class="meta">${size(f.size)}</div>
           ${player(f)}
         </div>
-        <a class="btn-link" href="/api/file/${encodeURIComponent(f.name)}?save=1" download>Save to my computer</a>
-        <button class="small" onclick="reveal(${JSON.stringify(f.name)})">Show me</button>
-        <button class="small" onclick="remove(${JSON.stringify(f.name)})">Delete</button>
+        <div class="actions">
+          ${soundButton(f, sounds, making)}
+          <a class="btn-link" href="/api/file/${encodeURIComponent(f.name)}?save=1" download>Save to my computer</a>
+          <button class="small" onclick="reveal(${esc(JSON.stringify(f.name))})">Show me</button>
+          <button class="small" onclick="remove(${esc(JSON.stringify(f.name))})">Delete</button>
+        </div>
       </div>`).join('') : '<p class="state">Nothing saved yet.</p>'
+    }
 
     const busy = jobsData.jobs.some((j) => j.status !== 'done' && j.status !== 'failed')
     $('go').disabled = busy
@@ -267,6 +300,9 @@ async function update() {
   }, 800)
 }
 
+async function getSound(name) {
+  try { await api('/api/sound', { name }); refresh() } catch (err) { alert(err.message) }
+}
 async function reveal(name) { try { await api('/api/reveal', { name: name || null }) } catch {} }
 async function remove(name) { try { await api('/api/delete', { name }); refresh() } catch {} }
 async function clearDone() { try { await api('/api/clear-jobs', {}); refresh() } catch {} }
