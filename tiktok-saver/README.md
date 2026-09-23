@@ -52,6 +52,9 @@ either is missing.
    - **Get the sound (MP3)** (videos only) — saved only the video and wanted the sound too?
      This takes it straight out of the video you already have, in a second, with no link and
      no internet. It says **Sound saved ✓** once that video's MP3 is in the list.
+   - **Download again (video + sound)** — fetches the video AND the MP3 from TikTok
+     again, without you finding the link: the TikTok number in the file's name is enough.
+     The new video lands beside the old one as "(2)".
    - **Save to my computer** — puts a copy in your normal Downloads folder, the same as
      saving anything else from a website.
    - **Show me** — opens the folder with the file highlighted.

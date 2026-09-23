@@ -458,6 +458,13 @@ errors, one double-click to start.
   MP4 in `downloads/` — no link, no yt-dlp, no network. It is an ordinary `mp3` job, so it
   shows in the same list. A video counts as having its sound when an MP3 shares its
   `[tiktok id]`.
+- **Downloading a saved file again** (`POST /api/again`) rebuilds its link as
+  `https://www.tiktok.com/@/video/<id>` from the `[id]` in the name — yt-dlp needs only
+  the number, not the handle (tested) — and starts an mp4 AND an mp3 job.
+- **`find()` in tools.js returns a FULL path even for a program on the PATH.** yt-dlp is
+  given `path.dirname(ffmpeg)`; for a bare `ffmpeg` that is `.`, and every MP3/Both job
+  failed with "ffprobe and ffmpeg not found" — which `explain()` showed as "not there
+  any more" because the text contains "not found".
 - **The saved-files list redraws ONLY when the files change.** It used to rebuild every
   800 ms poll, which reset any video the user had just pressed play on.
 - `downloads/` and `.working/` are git-ignored — the repo is public and a user's

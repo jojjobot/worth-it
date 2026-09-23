@@ -232,6 +232,14 @@ function soundButton(f, sounds, making) {
   return `<button class="small" onclick="getSound(${esc(JSON.stringify(f.name))})">Get the sound (MP3)</button>`
 }
 
+// Fetch the video AND its sound from TikTok again - only for files whose name carries the TikTok number.
+function againButton(f, fetching) {
+  const id = /\[(\d+)\]/.exec(f.name)
+  if (!id) return ''
+  if (fetching.has(id[1])) return '<button class="small" disabled>Downloading again...</button>'
+  return `<button class="small" onclick="getAgain(${esc(JSON.stringify(f.name))})">Download again (video + sound)</button>`
+}
+
 let drawnFiles = ''
 
 async function refresh() {
@@ -244,9 +252,13 @@ async function refresh() {
     const making = new Set(jobsData.jobs
       .filter((j) => j.kind === 'mp3' && j.status === 'converting' && /\.(mp4|mkv|webm)$/i.test(j.url))
       .map((j) => j.url))
+    const fetching = new Set(jobsData.jobs
+      .filter((j) => j.status !== 'done' && j.status !== 'failed')
+      .map((j) => (/\/video\/(\d+)/.exec(j.url) || [])[1])
+      .filter(Boolean))
 
     // Only redraw when something changed - redrawing every tick restarts any video you are watching.
-    const shape = JSON.stringify([filesData.files.map((f) => [f.name, f.size]), [...making]])
+    const shape = JSON.stringify([filesData.files.map((f) => [f.name, f.size]), [...making], [...fetching]])
     if (shape !== drawnFiles) {
       drawnFiles = shape
       $('files').innerHTML = filesData.files.length ? filesData.files.map((f) => `
@@ -258,6 +270,7 @@ async function refresh() {
         </div>
         <div class="actions">
           ${soundButton(f, sounds, making)}
+          ${againButton(f, fetching)}
           <a class="btn-link" href="/api/file/${encodeURIComponent(f.name)}?save=1" download>Save to my computer</a>
           <button class="small" onclick="reveal(${esc(JSON.stringify(f.name))})">Show me</button>
           <button class="small" onclick="remove(${esc(JSON.stringify(f.name))})">Delete</button>
@@ -302,6 +315,9 @@ async function update() {
 
 async function getSound(name) {
   try { await api('/api/sound', { name }); refresh() } catch (err) { alert(err.message) }
+}
+async function getAgain(name) {
+  try { await api('/api/again', { name }); refresh() } catch (err) { alert(err.message) }
 }
 async function reveal(name) { try { await api('/api/reveal', { name: name || null }) } catch {} }
 async function remove(name) { try { await api('/api/delete', { name }); refresh() } catch {} }

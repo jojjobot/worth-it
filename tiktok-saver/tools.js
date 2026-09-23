@@ -40,9 +40,23 @@ function works(command, name) {
   return false
 }
 
+/** The full path the shell would run for a bare program name, or null. */
+function onPath(name) {
+  try {
+    const r = spawnSync(isWin ? 'where' : 'which', [name], { encoding: 'utf8', windowsHide: true })
+    const first = r.status === 0 ? r.stdout.split(/\r?\n/).map((l) => l.trim()).find(Boolean) : null
+    return first && existsSync(first) ? first : null
+  } catch {
+    return null
+  }
+}
+
 /** Where a program lives, or null. */
 export function find(name) {
-  if (works(name, name)) return name
+  // Found on the PATH by bare name: hand back the FULL path. yt-dlp is given
+  // ffmpeg's folder, and the folder of a bare "ffmpeg" is "." - which made every
+  // MP3 fail with "ffprobe and ffmpeg not found".
+  if (works(name, name)) return onPath(name) || name
   const extra = isWin
     ? wingetPlaces(name)
     : ['/opt/homebrew/bin/' + name, '/usr/local/bin/' + name, '/usr/bin/' + name]

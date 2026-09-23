@@ -139,14 +139,15 @@ function explain(text) {
   if (lower.includes('private') || lower.includes('login') || lower.includes('sign in')) {
     return 'That video is private, or it wants you to be logged in, so it cannot be fetched.'
   }
+  // Before "not found": a missing converter says "ffmpeg not found", which is not a missing video.
+  if (lower.includes('ffmpeg') || lower.includes('ffprobe')) {
+    return 'The file could not be converted. ffmpeg may need reinstalling.'
+  }
   if (lower.includes('unavailable') || lower.includes('404') || lower.includes('not found')) {
     return 'That video is not there any more, or it has been taken down.'
   }
   if (lower.includes('getaddrinfo') || lower.includes('timed out') || lower.includes('network')) {
     return 'Could not reach the internet. Check your connection and try again.'
-  }
-  if (lower.includes('ffmpeg')) {
-    return 'The file could not be converted. ffmpeg may need reinstalling.'
   }
   if (lower.includes('unexpected response') || lower.includes('report this issue')
       || lower.includes('unable to extract') || lower.includes('failed to parse')) {
@@ -382,6 +383,23 @@ const server = http.createServer(async (req, res) => {
       jobs.set(job.id, job)
       soundFrom(job, name)
       return json(res, 200, { job })
+    }
+
+    // Fetch a saved file's video AND sound from TikTok again. The link is rebuilt from the
+    // number in [brackets] in its name - TikTok only needs that, not the person's handle.
+    if (route === '/api/again' && req.method === 'POST') {
+      if (!findTools().ok) return json(res, 503, { message: 'The downloader is not installed yet.' })
+      const body = await readBody(req)
+      const id = /\[(\d+)\]/.exec(path.basename(String(body.name || '')))
+      if (!id) return json(res, 400, { message: 'That file does not say which TikTok it came from, so it cannot be fetched again.' })
+      const url = `https://www.tiktok.com/@/video/${id[1]}`
+      const made = ['mp4', 'mp3'].map((kind) => {
+        const job = { id: randomUUID(), url, kind, status: 'starting', percent: 0, title: null, file: null, message: null }
+        jobs.set(job.id, job)
+        start(job)
+        return job
+      })
+      return json(res, 200, { jobs: made })
     }
 
     if (route === '/api/update' && req.method === 'POST') {
