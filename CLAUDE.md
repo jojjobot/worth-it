@@ -319,7 +319,7 @@ errors, no jargon on screen.
   known with nothing spoken, then that the line reaches the mix, that the music ducks for it
   and comes back up, and that a line whose FILE HAS GONE still yields a full-length video.
 - **The meme stingers are one of TWO things that come off the internet** (Find TikToks is the other) (`server/memes.js`,
-  step 8 *Memes*, `MemePanel.tsx`): **40 sounds** from myinstants.com - vine boom, dun dun
+  step 8 *Memes*, `MemePanel.tsx`): **60 sounds** (40 on 2026-09-22, 20 more on 2026-09-25) from myinstants.com - vine boom, dun dun
   dunnnn, metal pipe, emotional damage, sheeesh, wrong buzzer, to be continued... - fetched
   ONCE on a press (five at a time: 40 one after another is most of a minute, five at a time
   is ~3s, and forty at once is how a site decides it is being scraped), checked with ffprobe

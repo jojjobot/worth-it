@@ -463,7 +463,7 @@ ding, a pop or a thud. It is the thing that makes a countdown feel edited rather
 joined together. Click one to hear it: that is the real sound, the same file that goes into
 your video.
 
-**8. Memes** — The stingers every ranking video is built out of, **forty of them**: a
+**8. Memes** — The stingers every ranking video is built out of, **sixty of them**: a
 **vine boom** on a reveal, **dun dun dunnnn** just before a number lands, a **metal pipe**
 clang on the clip where it went wrong, **emotional damage**, **sheeesh**, a **wrong
 buzzer**, the **sad violin**, **to be continued** on the last clip. Pick one, then pick the
@@ -471,7 +471,7 @@ clip it goes on; a slider moves it to the exact moment inside that clip, and ano
 how loud it is. They are listed in the order they go off, so the rhythm of the video is
 readable at a glance, and *Show me* takes the preview straight to one.
 
-Forty buttons would be a wall, so they are **grouped by the moment they are for** —
+Sixty buttons would be a wall, so they are **grouped by the moment they are for** —
 building up to a number, on the reveal, somebody reacting, when it goes badly, when it goes
 well, for the ending — and there is a search box that looks at what each sound is FOR as
 well as what it is called, so typing "wrong" finds the buzzer and the clang. Every one
