@@ -3,6 +3,7 @@ import { useProject } from './state/ProjectContext'
 import { Library } from './components/Library'
 import { DropZone } from './components/DropZone'
 import { TakeApart } from './components/TakeApart'
+import { FindTikToks } from './components/FindTikToks'
 import { ClipCard } from './components/ClipCard'
 import { RankPaste } from './components/RankPaste'
 import { RankCards } from './components/RankCards'
@@ -33,11 +34,12 @@ const STEPS = [
 type StepId = (typeof STEPS)[number]['id']
 
 /**
- * The three places in the app. "My videos" is the list you start on, "video" is the one
- * you have open, and "apart" is taking a finished video back into clips - a job of its
- * own, which is why it is a place rather than a button hidden on the clip list.
+ * The places in the app. "My videos" is the list you start on, "video" is the one you
+ * have open, "apart" is taking a finished video back into clips - a job of its own, which
+ * is why it is a place rather than a button hidden on the clip list - and "find" is
+ * searching TikTok for footage, which you do before a video exists as often as during one.
  */
-type Where = 'videos' | 'video' | 'apart'
+type Where = 'videos' | 'video' | 'apart' | 'find'
 
 export function App() {
   const { ready, health, clips, projectId, projectName, busyProject, closeProject } = useProject()
@@ -80,6 +82,13 @@ export function App() {
             onClick={() => setWhere('apart')}
           >
             Take a video apart
+          </button>
+          <button
+            className="place"
+            aria-current={where === 'find'}
+            onClick={() => setWhere('find')}
+          >
+            Find TikToks
           </button>
         </nav>
 
@@ -134,6 +143,13 @@ export function App() {
             <TakeApart
               onClose={() => setWhere(projectId ? 'video' : 'videos')}
               onStartedVideo={() => setWhere('video')}
+            />
+          )}
+
+          {where === 'find' && (
+            <FindTikToks
+              inVideo={Boolean(projectId)}
+              onClose={() => setWhere(projectId ? 'video' : 'videos')}
             />
           )}
 

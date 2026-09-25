@@ -542,6 +542,39 @@ can see exactly what is being kept.
 
 ---
 
+## Find TikToks
+
+*Find TikToks*, along the top of the app, looks for footage before you have any. Type what
+you are after - `funny football moments`, `crazy street interviews`, `satisfying cleaning
+videos` - press **Search**, and you get the five TikToks that match it best, each with its
+picture, caption, creator, views, likes, comments, shares, length and when it went up, plus
+**Open on TikTok** and **Copy link** (paste that link into TikTok Saver to keep the video).
+
+**The five are chosen, not just sorted by views.** A video has to actually be about what you
+typed - its caption has to mention it, or TikTok's own search has to have put it near the top
+with a caption that does not say it is about something else. Of those, the ones more people
+watched come first, and newer ones win a tie. So a 90-million-view cat video never shows up
+for "funny football", however popular it is. Each card says which of your words it mentions
+and where TikTok itself ranked it. If fewer than five really match, you get fewer, and the
+page says so rather than padding the list out.
+
+**Setting it up, once.** TikTok does not let other apps search it, so the searching is done
+by a service called ScrapeCreators. Make a free account at
+[scrapecreators.com](https://scrapecreators.com) - 100 free searches, no card - copy the API
+key from your dashboard, paste it into the box on the Find TikToks screen and press *Keep it*.
+It stays on this computer, in `data/scrapecreators.json`. (If you would rather set it up the
+technical way, an environment variable called `SCRAPECREATORS_API_KEY` is used instead of the
+box when it is set.)
+
+**What it costs.** Each search is one ScrapeCreators credit - occasionally two, when the first
+page of results is thin and a second is fetched. Nothing is ever searched while you type; only
+the Search button spends anything. Searching the same words again within six hours is free:
+the answer is kept, and the page says so. After you have used the free 100, ScrapeCreators is
+pay as you go, and the credits never run out on a date. The page shows how many you have left
+after each search.
+
+---
+
 ## Things worth knowing
 
 **The preview is honest.** The writing you see in the phone frame on the right is drawn by
@@ -715,7 +748,7 @@ your clips and captions are saved.
   dark-to-light to 4), that with the scramble off it is left alone (254 against 254), that a
   clip in NO countdown can be the picture (197 bright against the countdown's 81), that the
   clip plays behind it, and that the video then starts again from its first frame.
-- **The meme stingers are the one thing in this app that comes off the internet**, and the
+- **The meme stingers are one of the two things in this app that come off the internet**, and the
   only thing it cannot make itself: a vine boom is a recording, not a waveform you can
   describe to ffmpeg the way `sfx.js` describes a whoosh. `server/memes.js` holds a list of
   forty - name, which moment of a countdown it is FOR, the file, and the page it came from -
@@ -739,6 +772,24 @@ your clips and captions are saved.
   top, which is what makes it read as an edit. `npm run verify:memes` proves the placing
   (and that junk saved under a sound's name is never counted as ready); `verify:render`
   measures that a boom put 2.5s in really is -91 dB just before it and -7.8 dB on it.
+- **Find TikToks is `server/tiktok.js`**, and it is the other thing that reaches the internet
+  - the only one that can cost money. TikTok has no search a program may use, and every free
+  route was tried on 2026-09-25 and is shut (tiktok.com 403s anything but its own signed web
+  app, yt-dlp has no TikTok search and marks `tiktok:tag` broken, tikwm sits behind a
+  Cloudflare challenge, DuckDuckGo says "anomaly", Bing returns one result). So it uses
+  ScrapeCreators' `GET /v1/tiktok/search/keyword` with `x-api-key`, `sort_by=relevance`
+  and `date_posted` - one credit a call, plain Node `fetch` (no Cloudflare there, unlike
+  myinstants). The key is `SCRAPECREATORS_API_KEY`, else `data/scrapecreators.json` pasted in
+  from the page; only the last four characters ever go back. `normalise()` reads both answer
+  shapes (`{ aweme_info }` and the flat "trim" one in their docs), turns `video.duration`
+  MILLISECONDS into seconds, and skips `.heic` covers a browser cannot show. `rankVideos()`
+  chooses: relevance 0.55 (caption match 0.6 + TikTok's own place on a 1/(1+i/5) curve 0.4),
+  views on a log scale 0.30, recency 0.10 (one-year half-life), likes-per-view 0.05; a
+  video must match a third of the search, or sit in TikTok's top five with a caption that
+  matches something or says nothing; at most two per creator. Answers are kept six hours
+  under their own words (thumbnails are signed links that expire). `npm run verify:tiktok`
+  proves the reading, the choosing and every failure against a stand-in server - no credit
+  is spent, and `SCRAPECREATORS_URL` exists only so the page can be driven against one too.
 - Render output: H.264 High / yuv420p, 1080×1920, 30fps, AAC 48kHz stereo, `+faststart`.
   Per clip: `trim` → `scale=…:force_original_aspect_ratio=increase` → `crop` → `overlay`,
   audio `atrim` → `loudnorm` → `apad`/`atrim` to an exact length, then one `concat`.

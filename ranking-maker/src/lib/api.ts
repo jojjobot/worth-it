@@ -4,6 +4,7 @@ import type {
   OwnVoice, Template,
 } from './types'
 import type { MemeSound } from './memes'
+import type { SearchKey, TikTokSearch } from './tiktok'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -54,6 +55,26 @@ export const api = {
 
   /** Fetch whichever of them are not on this computer yet. The one thing here that needs the internet. */
   getMemes: () => fetch('/api/memes', { method: 'POST' }).then(json<MemeSound[]>),
+
+  // --- finding TikToks -------------------------------------------------------
+  // The engine holds the key and does the asking; the page is only ever told whether a key
+  // is there (and its last four characters), never the key itself.
+  searchKey: () => fetch('/api/tiktok/key').then(json<SearchKey & { when: Record<string, string>; wanted: number }>),
+
+  saveSearchKey: (key: string) =>
+    fetch('/api/tiktok/key', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }),
+    }).then(json<SearchKey>),
+
+  forgetSearchKey: () => fetch('/api/tiktok/key', { method: 'DELETE' }).then(json<SearchKey>),
+
+  /** One search. Costs one ScrapeCreators credit (two for a thin answer), none if kept. */
+  searchTikTok: (query: string, when: string, fresh = false) =>
+    fetch('/api/tiktok/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, when, fresh }),
+    }).then(json<TikTokSearch>),
 
   /** Look through a clip for burned-in subtitles. `band` comes back null when none stand out. */
   findSubtitles: (id: string, file: string, from: number, to: number) =>

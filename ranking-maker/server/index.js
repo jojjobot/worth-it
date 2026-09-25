@@ -26,6 +26,7 @@ import { lookThrough, cutUp, adopt } from './takeapart.js'
 import { ensureSfx, isSfxName, SFX_NAMES } from './sfx.js'
 import { ensureMeme, isMemeName, listMemes, memePath, MEMES } from './memes.js'
 import { bringInOwnLine, isOwnSound, ownPath, MAX_OWN_SECONDS, OWN_AUDIO } from './voice.js'
+import { keyStatus, saveKey, forgetKey, searchTikTok, WHEN, WANTED } from './tiktok.js'
 import { createJob, getJob, updateJob, setCancel, forgetOldJobs } from './jobs.js'
 
 const PORT = 5190
@@ -371,6 +372,38 @@ app.get('/api/memes/:name', async (req, res, next) => {
     res.sendFile(memePath(name))
   } catch (err) {
     next(err)
+  }
+})
+
+// --- finding TikToks to use --------------------------------------------------------
+// The second thing here that needs the internet, and the only one that can cost money:
+// every search is one ScrapeCreators credit. So it happens on a press and nothing else,
+// and an answer is kept for a few hours so the same search twice costs nothing.
+// See server/tiktok.js for why this is ScrapeCreators and not TikTok itself.
+app.get('/api/tiktok/key', (_req, res) => res.json({ ...keyStatus(), when: WHEN, wanted: WANTED }))
+
+app.put('/api/tiktok/key', (req, res) => {
+  try {
+    res.json(saveKey(req.body?.key))
+  } catch (err) {
+    res.status(400).json(friendly(err))
+  }
+})
+
+app.delete('/api/tiktok/key', (_req, res) => res.json(forgetKey()))
+
+app.post('/api/tiktok/search', async (req, res) => {
+  try {
+    res.json(await searchTikTok({
+      query: req.body?.query,
+      when: req.body?.when,
+      fresh: req.body?.fresh === true,
+    }))
+  } catch (err) {
+    if (!err?.code) console.error('[engine] tiktok search', err)
+    else if (err.detail) console.log('[engine] tiktok search:', err.code, err.detail)
+    const status = err?.code === 'NO_SEARCH_KEY' || err?.code?.startsWith?.('SEARCH_TOO') ? 400 : 502
+    res.status(status).json(friendly(err))
   }
 })
 

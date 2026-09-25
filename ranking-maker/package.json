@@ -18,7 +18,8 @@
     "verify:fit": "node scripts/verify-fit.mjs",
     "verify:intro": "node scripts/verify-intro.mjs",
     "verify:memes": "node scripts/verify-memes.mjs",
-    "verify:paste": "node scripts/verify-paste.mjs"
+    "verify:paste": "node scripts/verify-paste.mjs",
+    "verify:tiktok": "node scripts/verify-tiktok.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",

@@ -23,7 +23,7 @@ To play any game: open the `.html` file directly in a browser.
 | `shooter_game.html` | 2D side-scrolling Canvas shooter (800×450px). Player: cyan. 3 enemy types. Physics with gravity, 6 platforms, particle effects. Game states: start → playing → gameover. |
 | `hoops/index.html` | 3D basketball quick match (Three.js, NBA-2K-style). 3v3 full court; you control one MyPlayer. Timing-based shot meter, dunking, AI teammates/opponents, 3:00 + 24s shot clock. Block-primitive models. |
 | `fortnite-org-sim/` | **Exception to the single-file rule** — a React + Vite + TypeScript + Tailwind app (esports org management **DUOS** sim). Run with `START.bat` or `npm start`. See its own README.md / TUNING.md / MATCH-SIM.md. |
-| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — the whole ranking PASTED IN as one block of text, music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, and taking a finished video APART into the clips it was made from. Opens on a MY VIDEOS list — every video saved on its own — with take-apart as a place of its own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
+| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — the whole ranking PASTED IN as one block of text, music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, taking a finished video APART into the clips it was made from, and FINDING TikToks to use (keyword search, best five). Opens on a MY VIDEOS list — every video saved on its own — with take-apart and Find TikToks as places of their own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
 
@@ -318,7 +318,7 @@ errors, no jargon on screen.
   real file in, measures in dB that it is levelled on the way in and that its length is
   known with nothing spoken, then that the line reaches the mix, that the music ducks for it
   and comes back up, and that a line whose FILE HAS GONE still yields a full-length video.
-- **The meme stingers are the ONE thing that comes off the internet** (`server/memes.js`,
+- **The meme stingers are one of TWO things that come off the internet** (Find TikToks is the other) (`server/memes.js`,
   step 8 *Memes*, `MemePanel.tsx`): **40 sounds** from myinstants.com - vine boom, dun dun
   dunnnn, metal pipe, emotional damage, sheeesh, wrong buzzer, to be continued... - fetched
   ONCE on a press (five at a time: 40 one after another is most of a minute, five at a time
@@ -345,6 +345,25 @@ errors, no jargon on screen.
   read as an edit. `npm run verify:memes`, plus a `verify:render` check that a boom put
   2.5s in measures -91 dB before it and -7.8 dB on it. The step sits after *Sound* and
   BEFORE *Save video* (which is now 9) - a step past the save button is one nobody reaches.
+- **Find TikToks** (`server/tiktok.js`, `FindTikToks.tsx`, a top-level place like take-apart)
+  type what you want, get the five best TikToks. **It is the only thing here that can cost
+  money**: TikTok has no search a program may use and every FREE route was tried on
+  2026-09-25 and is shut (tiktok.com 403s all but its own signed web app; yt-dlp has no
+  TikTok search and `tiktok:tag` is marked broken; tikwm is behind a Cloudflare challenge;
+  DuckDuckGo "anomaly", Bing one result) - **do not reverse-engineer TikTok's signing**. So it
+  is ScrapeCreators `GET /v1/tiktok/search/keyword` (`x-api-key`, one credit a call, 100 free,
+  no card), via plain Node `fetch`. Key = env `SCRAPECREATORS_API_KEY`, else
+  `data/scrapecreators.json` pasted in from the page; only `last4` ever reaches the page.
+  Searches happen on a PRESS only; answers are kept 6h under their own words (not longer -
+  thumbnails are signed links that expire). The engine CHOOSES, the page only shows:
+  `rankVideos()` mixes relevance 0.55 / log-views 0.30 / recency 0.10 / likes-per-view 0.05,
+  gates out videos whose caption is about something else (a 90M cat video never shows for
+  "funny football"), caps two per creator, and returns FEWER than five rather than padding.
+  `video.duration` arrives in MILLISECONDS; `origin_cover` is often HEIC. The docs' example is
+  the flat "trim" shape while items are really `{ aweme_info }` - `normalise()` reads both.
+  `npm run verify:tiktok` runs against a stand-in server (no credit spent); the page can be
+  pointed at one too with `SCRAPECREATORS_URL`. **Never tested against the live API** - there
+  was no key on 2026-09-25.
 - **The cut sounds are generated by ffmpeg, not shipped** (`server/sfx.js`, cached in
   `data/sfx`), and `/api/sfx/<name>.wav` serves that same file to the page — so what you
   hear when choosing is what lands in the video. Music is a `-stream_loop -1` input; it and

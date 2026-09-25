@@ -36,6 +36,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topbar {
   display: flex; align-items: center; gap: 16px;
   padding: 14px 22px; border-bottom: 1px solid var(--line); background: var(--panel);
+  flex-wrap: wrap; /* three places and the engine badge are wider than a phone */
 }
 .topbar h1 { margin: 0; font-size: 19px; letter-spacing: 0.3px; }
 .topbar .spacer { flex: 1; }
@@ -416,7 +417,7 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 .working h3 { margin: 0 0 10px; font-size: 17px; }
 
 /* ---------- the three places, and the video you have open ---------- */
-.places { display: flex; gap: 8px; }
+.places { display: flex; gap: 8px; flex-wrap: wrap; }
 .place {
   min-height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--line); background: var(--panel-2); color: var(--muted);
@@ -601,3 +602,56 @@ input[type="color"] { width: 60px; height: 44px; padding: 2px; border: 1px solid
 }
 .meme-hit-top .spacer { flex: 1; }
 .meme-hit .slider-row label { color: var(--muted); font-size: 14px; }
+
+/* ---------- finding TikToks ---------- */
+.finder { max-width: 1240px; }
+.finder-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.finder-form .field { margin-bottom: 0; }
+.finder-form > .text-input { flex: 1; min-width: 240px; }
+.finder-query { flex: 1; min-width: 240px; }
+.finder-when { width: 200px; }
+.finder-examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.finder-steps { margin: 0 0 14px; padding-left: 22px; color: var(--muted); }
+.finder-steps a { color: var(--accent); }
+.finder-bad { color: var(--warn); }
+.finder-keyline { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 0; }
+.finder-head { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 14px; }
+.finder-head > div { flex: 1; min-width: 260px; }
+.finder-few { color: #ffd489; }
+
+.finds { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.find {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px;
+}
+.find-thumb {
+  position: relative; display: block; aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden;
+  background: #000; color: var(--muted);
+}
+.find-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.find-nopic { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; }
+.find-thumb .badge {
+  position: absolute; left: 8px; top: 8px; background: var(--accent); color: #fff;
+  font-weight: 800; font-size: 15px; padding: 3px 10px; border-radius: 8px;
+}
+.find-thumb .len { position: absolute; right: 8px; bottom: 8px; background: #000a; padding: 2px 8px; border-radius: 6px; font-size: 13px; color: var(--text); }
+.find-desc {
+  margin: 0; font-size: 14px; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.find-who { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.find-who span { color: var(--muted); font-weight: 400; }
+.find-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; }
+.find-stats div { background: var(--panel); border-radius: 8px; padding: 4px 2px; text-align: center; }
+.find-stats dt { color: var(--muted); font-size: 11px; }
+.find-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; }
+.find-when, .find-why { color: var(--muted); font-size: 13px; }
+.find-actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+.find-actions .btn { text-decoration: none; color: inherit; }
+.find-actions .btn.primary { color: #fff; }
+
+/* The five empty cards while a search is out. */
+.find.ghost .find-thumb, .find-line { animation: finding 1.2s ease-in-out infinite alternate; background: var(--panel); }
+.find-line { height: 12px; border-radius: 6px; }
+.find-line.short { width: 60%; }
+@keyframes finding { from { opacity: 0.45; } to { opacity: 1; } }
