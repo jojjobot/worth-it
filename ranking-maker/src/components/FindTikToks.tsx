@@ -137,7 +137,8 @@ export function FindTikToks({ onClose, inVideo }: { onClose: () => void; inVideo
 
       {problem && (
         <div className="panel warn" role="status">
-          <h2>That search did not work</h2>
+          {/* No key status yet means the screen could not even ask the engine - no search ran. */}
+          <h2>{key ? 'That search did not work' : 'Find TikToks could not start'}</h2>
           <p className="hint" style={{ margin: 0 }}>{problem}</p>
         </div>
       )}

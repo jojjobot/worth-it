@@ -14,8 +14,19 @@ async function json<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>
 }
 
+/**
+ * fetch, but a lost engine comes back as a sentence. When the engine is not running - the
+ * black window was closed, or this tab outlived the app - the browser rejects with its own
+ * "Failed to fetch", which means nothing to anyone. Every call below goes through here.
+ */
+function reach(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return fetch(input, init).catch(() => {
+    throw new Error('The app is not running any more, so this page cannot reach it. Close this tab and double-click Start Ranking Maker to open it again.')
+  })
+}
+
 export const api = {
-  health: () => fetch('/api/health').then(json<Health>),
+  health: () => reach('/api/health').then(json<Health>),
 
   addClips: (files: File[], onProgress?: (pct: number) => void) =>
     new Promise<{ added: Omit<Clip, 'caption' | 'rank'>[]; rejected: { name: string; message: string }[] }>(
@@ -42,35 +53,35 @@ export const api = {
     ),
 
   convertClip: (id: string, file: string) =>
-    fetch(`/api/clips/${id}/convert`, {
+    reach(`/api/clips/${id}/convert`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }),
     }).then(json<{ id: string; file: string; duration: number; width: number; height: number; hasAudio: boolean; videoCodec: string }>),
 
-  removeClip: (id: string) => fetch(`/api/clips/${id}`, { method: 'DELETE' }).then(json),
+  removeClip: (id: string) => reach(`/api/clips/${id}`, { method: 'DELETE' }).then(json),
 
   // --- the meme sounds -------------------------------------------------------
   // They are FILES, fetched once from myinstants.com and kept. The page only ever asks by
   // name; the engine decides what that name means, which is why nothing here takes a URL.
-  memes: () => fetch('/api/memes').then(json<MemeSound[]>),
+  memes: () => reach('/api/memes').then(json<MemeSound[]>),
 
   /** Fetch whichever of them are not on this computer yet. The one thing here that needs the internet. */
-  getMemes: () => fetch('/api/memes', { method: 'POST' }).then(json<MemeSound[]>),
+  getMemes: () => reach('/api/memes', { method: 'POST' }).then(json<MemeSound[]>),
 
   // --- finding TikToks -------------------------------------------------------
   // The engine holds the key and does the asking; the page is only ever told whether a key
   // is there (and its last four characters), never the key itself.
-  searchKey: () => fetch('/api/tiktok/key').then(json<SearchKey & { when: Record<string, string>; wanted: number }>),
+  searchKey: () => reach('/api/tiktok/key').then(json<SearchKey & { when: Record<string, string>; wanted: number }>),
 
   saveSearchKey: (key: string) =>
-    fetch('/api/tiktok/key', {
+    reach('/api/tiktok/key', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }),
     }).then(json<SearchKey>),
 
-  forgetSearchKey: () => fetch('/api/tiktok/key', { method: 'DELETE' }).then(json<SearchKey>),
+  forgetSearchKey: () => reach('/api/tiktok/key', { method: 'DELETE' }).then(json<SearchKey>),
 
   /** One search. Costs one ScrapeCreators credit (two for a thin answer), none if kept. */
   searchTikTok: (query: string, when: string, fresh = false) =>
-    fetch('/api/tiktok/search', {
+    reach('/api/tiktok/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, when, fresh }),
@@ -78,7 +89,7 @@ export const api = {
 
   /** Look through a clip for burned-in subtitles. `band` comes back null when none stand out. */
   findSubtitles: (id: string, file: string, from: number, to: number) =>
-    fetch(`/api/clips/${id}/subtitles`, {
+    reach(`/api/clips/${id}/subtitles`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ file, from, to }),
@@ -96,7 +107,7 @@ export const api = {
     from: number
     to: number
   }) =>
-    fetch(`/api/clips/${id}/cover-preview`, {
+    reach(`/api/clips/${id}/cover-preview`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -127,7 +138,7 @@ export const api = {
 
   /** How a long job is getting on. Used by looking through and by cutting up. */
   job: <T>(id: string) =>
-    fetch(`/api/job/${id}`).then(json<{
+    reach(`/api/job/${id}`).then(json<{
       id: string
       status: 'working' | 'done' | 'failed' | 'cancelled'
       percent: number
@@ -136,18 +147,18 @@ export const api = {
     }>),
 
   cutApart: (body: unknown) =>
-    fetch('/api/apart/cut', {
+    reach('/api/apart/cut', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     }).then(json<{ job: string }>),
 
   /** Put the clips that came out of a video into the one being made. */
   addApart: (clips: { file: string; name: string }[], room: number) =>
-    fetch('/api/apart/add', {
+    reach('/api/apart/add', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clips, room }),
     }).then(json<Clip[]>),
 
   dropApart: (file: string) =>
-    fetch(`/api/apart/${encodeURIComponent(file)}`, { method: 'DELETE' }).then(json),
+    reach(`/api/apart/${encodeURIComponent(file)}`, { method: 'DELETE' }).then(json),
 
   /**
    * Bring in speech made somewhere else - an ElevenLabs download, or any other audio file.
@@ -156,20 +167,20 @@ export const api = {
   bringInVoice: (files: File[]) => {
     const body = new FormData()
     for (const file of files) body.append('files', file)
-    return fetch('/api/voice/own', { method: 'POST', body }).then(json<BroughtIn>)
+    return reach('/api/voice/own', { method: 'POST', body }).then(json<BroughtIn>)
   },
 
   /** Throw a brought-in recording away again. */
   dropVoice: (sound: string) =>
-    fetch(`/api/voice/own/${encodeURIComponent(sound)}`, { method: 'DELETE' }).then(json<{ ok: boolean }>),
+    reach(`/api/voice/own/${encodeURIComponent(sound)}`, { method: 'DELETE' }).then(json<{ ok: boolean }>),
 
-  getStyle: () => fetch('/api/style').then(json<Style>),
+  getStyle: () => reach('/api/style').then(json<Style>),
   putStyle: (style: Style) =>
-    fetch('/api/style', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(style) }),
-  styleDefaults: () => fetch('/api/style/defaults').then(json<Style>),
+    reach('/api/style', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(style) }),
+  styleDefaults: () => reach('/api/style/defaults').then(json<Style>),
 
   // --- your videos, one saved file each --------------------------------------
-  listProjects: () => fetch('/api/projects').then(json<ProjectCard[]>),
+  listProjects: () => reach('/api/projects').then(json<ProjectCard[]>),
 
   newProject: (body: {
     name?: string
@@ -183,48 +194,48 @@ export const api = {
     voiceOwn?: OwnVoice
     clips?: Clip[]
   }) =>
-    fetch('/api/projects', {
+    reach('/api/projects', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     }).then(json<Project>),
 
-  getProject: (id: string) => fetch(`/api/projects/${encodeURIComponent(id)}`).then(json<Project>),
+  getProject: (id: string) => reach(`/api/projects/${encodeURIComponent(id)}`).then(json<Project>),
 
   putProject: (id: string, project: Partial<Project>) =>
-    fetch(`/api/projects/${encodeURIComponent(id)}`, {
+    reach(`/api/projects/${encodeURIComponent(id)}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(project),
     }).then(json<ProjectCard>),
 
   renameProject: (id: string, name: string) =>
-    fetch(`/api/projects/${encodeURIComponent(id)}`, {
+    reach(`/api/projects/${encodeURIComponent(id)}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
     }).then(json<ProjectCard>),
 
   copyProject: (id: string) =>
-    fetch(`/api/projects/${encodeURIComponent(id)}/copy`, { method: 'POST' }).then(json<ProjectCard>),
+    reach(`/api/projects/${encodeURIComponent(id)}/copy`, { method: 'POST' }).then(json<ProjectCard>),
 
   deleteProject: (id: string) =>
-    fetch(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(json<ProjectCard[]>),
+    reach(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(json<ProjectCard[]>),
 
   addMusic: (file: File) => {
     const form = new FormData()
     form.append('file', file)
-    return fetch('/api/music', { method: 'POST', body: form }).then(json<MusicTrack>)
+    return reach('/api/music', { method: 'POST', body: form }).then(json<MusicTrack>)
   },
-  removeMusic: (file: string) => fetch(`/api/music/${encodeURIComponent(file)}`, { method: 'DELETE' }).then(json),
+  removeMusic: (file: string) => reach(`/api/music/${encodeURIComponent(file)}`, { method: 'DELETE' }).then(json),
 
-  getTemplates: () => fetch('/api/templates').then(json<Template[]>),
+  getTemplates: () => reach('/api/templates').then(json<Template[]>),
   saveTemplate: (entry: Omit<Template, 'id' | 'savedAt'> & { id?: string }) =>
-    fetch('/api/templates', {
+    reach('/api/templates', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry),
     }).then(json<Template>),
   deleteTemplate: (id: string) =>
-    fetch(`/api/templates/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(json<Template[]>),
+    reach(`/api/templates/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(json<Template[]>),
 
   startRender: (payload: unknown) =>
-    fetch('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+    reach('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(json<{ id: string }>),
   renderStatus: (id: string) =>
-    fetch(`/api/render/${id}`).then(json<{
+    reach(`/api/render/${id}`).then(json<{
       id: string
       status: 'working' | 'done' | 'failed' | 'cancelled'
       percent: number
@@ -233,10 +244,10 @@ export const api = {
       bytes: number | null
       message: string | null
     }>),
-  cancelRender: (id: string) => fetch(`/api/render/${id}`, { method: 'DELETE' }),
+  cancelRender: (id: string) => reach(`/api/render/${id}`, { method: 'DELETE' }),
 
   reveal: (file: string) =>
-    fetch('/api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }) }),
+    reach('/api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }) }),
 }
 
 export const clipUrl = (clip: { file: string }) => `/api/media/${encodeURIComponent(clip.file)}`
