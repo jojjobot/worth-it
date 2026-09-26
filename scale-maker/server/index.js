@@ -1,0 +1,199 @@
+// The engine: says whether ffmpeg is here, remembers your settings, serves the
+// silhouettes, holds your sound files and makes the video.
+import express from 'express'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { findFfmpeg, installHelp } from './ffmpeg.js'
+import { spawn } from 'node:child_process'
+import { listObjects, listSilhouettes, OBJECTS, SILHOUETTES, TEXTURES } from './silhouettes.js'
+import { listTextures } from './textures.js'
+import { loadTimings } from './timings.js'
+import { AUDIO, bringIn, forget } from './audio.js'
+import { jobState, OUTPUT, startRender } from './render.js'
+import { explain, Problem } from './errors.js'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const DATA = path.join(ROOT, 'data')
+const SETTINGS = path.join(DATA, 'settings.json')
+const PORT = 5193
+
+/**
+ * Everything the page remembers between sessions. A settings file saved before a newer
+ * option existed still comes back with that option's default rather than `undefined`.
+ */
+const DEFAULTS = {
+  paste: '',
+  background: '#0b0d12',
+  objectColor: '#3ec5ff',
+  fontSize: 46,
+  duration: 25,
+  musicDb: -18,
+  /** Credit for the planet textures - shown as a reminder for the video DESCRIPTION, never burned in. */
+  attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
+  /** { file, name, seconds } once brought in. Set only by the upload route, never by PUT. */
+  voice: null,
+  music: null,
+}
+
+/** What the page may set, and the range each number is held to. Colours must be #rrggbb. */
+const RULES = {
+  paste: (v) => typeof v === 'string' && v.length < 20000,
+  background: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v),
+  objectColor: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v),
+  fontSize: (v) => Number.isFinite(v) && v >= 20 && v <= 110,
+  duration: (v) => Number.isFinite(v) && v >= 5 && v <= 180,
+  musicDb: (v) => Number.isFinite(v) && v >= -40 && v <= 0,
+  attribution: (v) => typeof v === 'string' && v.length <= 500,
+}
+
+function loadSettings() {
+  try {
+    return { ...DEFAULTS, ...JSON.parse(readFileSync(SETTINGS, 'utf8')) }
+  } catch {
+    return { ...DEFAULTS }
+  }
+}
+
+/** Written to a side file first and then swapped in, so a crash mid-write cannot blank it. */
+function saveSettings(next) {
+  mkdirSync(DATA, { recursive: true })
+  const tmp = SETTINGS + '.tmp'
+  writeFileSync(tmp, JSON.stringify(next, null, 2))
+  renameSync(tmp, SETTINGS)
+}
+
+const app = express()
+app.use(express.json({ limit: '1mb' }))
+
+app.get('/api/health', (_req, res) => {
+  const ff = findFfmpeg({ refresh: true })
+  res.json({ ok: true, ffmpeg: ff.ok, help: ff.ok ? null : installHelp() })
+})
+
+app.get('/api/settings', (_req, res) => res.json(loadSettings()))
+
+app.put('/api/settings', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {}
+  const next = { ...loadSettings() }
+  // Only keys the app knows about are kept - nothing else gets written to disk.
+  for (const [key, ok] of Object.entries(RULES)) {
+    if (key in body && ok(body[key])) next[key] = body[key]
+  }
+  try {
+    saveSettings(next)
+    res.json(next)
+  } catch {
+    res.status(500).json({ error: 'Your settings could not be saved. Check the scale-maker folder is not read-only.' })
+  }
+})
+
+app.get('/api/silhouettes', (_req, res) => res.json(listSilhouettes()))
+
+// The pictures themselves. Open to any origin: the renderer draws them as a CSS mask, and
+// a mask image from another address is only allowed when the file says so.
+app.use('/api/silhouettes/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
+  express.static(SILHOUETTES, { fallthrough: false }))
+
+app.get('/api/objects', (_req, res) => res.json(listObjects()))
+
+app.get('/api/textures', (_req, res) => res.json(listTextures()))
+app.get('/api/timings', (_req, res) => res.json(loadTimings()))
+
+// Textures are loaded by three.js as WebGL images, which must be CORS-clean.
+app.use('/api/textures/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
+  express.static(TEXTURES, { fallthrough: false }))
+app.use('/api/objects/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
+  express.static(OBJECTS, { fallthrough: false }))
+
+// ---------- sound ----------
+app.post('/api/sound/:kind', express.raw({ type: '*/*', limit: '300mb' }), (req, res) => {
+  const kind = req.params.kind
+  try {
+    const settings = loadSettings()
+    const name = decodeURIComponent(String(req.get('X-File-Name') || ''))
+    settings[kind] = bringIn(kind, name, req.body, settings[kind])
+    saveSettings(settings)
+    res.json(settings)
+  } catch (e) {
+    res.status(400).json({ error: explain(e, 'BAD_SOUND') })
+  }
+})
+
+app.delete('/api/sound/:kind', (req, res) => {
+  const kind = req.params.kind
+  if (kind !== 'voice' && kind !== 'music') return res.status(404).json({ error: 'Unknown sound.' })
+  const settings = loadSettings()
+  forget(settings[kind])
+  settings[kind] = null
+  saveSettings(settings)
+  res.json(settings)
+})
+
+app.use('/api/sound/file', express.static(AUDIO, { fallthrough: false }))
+
+// ---------- making the video ----------
+app.post('/api/render', (req, res) => {
+  try {
+    const settings = loadSettings()
+    const { scene, durationInFrames } = req.body ?? {}
+    // The silhouettes are fetched by the drawing browser, so they need the engine's full address.
+    const addressed = (found, route) => {
+      const out = {}
+      for (const [slug, p] of Object.entries(found)) {
+        out[slug] = { url: `http://127.0.0.1:${PORT}/api/${route}/file/${encodeURIComponent(p.file)}`, aspect: p.aspect }
+      }
+      return out
+    }
+    const shapes = addressed(listSilhouettes().found, 'silhouettes')
+    const photos = addressed(listObjects().found, 'objects')
+    const textures = {}
+    for (const [file, t] of Object.entries(listTextures().files)) {
+      textures[file.toLowerCase()] = { url: `http://127.0.0.1:${PORT}/api/textures/file/${encodeURIComponent(file)}`, average: t.average }
+    }
+    const frames = Math.round(Number(durationInFrames))
+    if (!Number.isFinite(frames) || frames < 30 || frames > 30 * 200) throw new Problem('NOT_READY')
+    const id = startRender({
+      scene: { ...scene, shapes, photos, textures, threeD: true, audio: undefined },
+      durationInFrames: frames,
+      sound: { voice: settings.voice, music: settings.music },
+      musicDb: settings.musicDb,
+    })
+    res.json({ id })
+  } catch (e) {
+    res.status(400).json({ error: explain(e) })
+  }
+})
+
+app.get('/api/render/:id', (req, res) => {
+  const state = jobState(req.params.id)
+  if (!state) return res.status(404).json({ error: 'That video job has finished or was never started.' })
+  res.json(state)
+})
+
+app.use('/api/output', express.static(OUTPUT, { fallthrough: false }))
+
+// Opens the output folder with the finished video picked out.
+app.post('/api/show', (req, res) => {
+  const name = path.basename(String(req.body?.file || ''))
+  const full = path.join(OUTPUT, name)
+  if (!name || !existsSync(full)) return res.status(404).json({ error: explain(new Problem('NO_SUCH_FILE')) })
+  if (process.platform === 'win32') spawn('explorer.exe', [`/select,${full}`], { detached: true, stdio: 'ignore' }).unref()
+  else if (process.platform === 'darwin') spawn('open', ['-R', full], { detached: true, stdio: 'ignore' }).unref()
+  else spawn('xdg-open', [OUTPUT], { detached: true, stdio: 'ignore' }).unref()
+  res.json({ ok: true })
+})
+
+// The launcher asks the engine to stop itself when clearing up after a badly closed window.
+app.post('/api/stop', (_req, res) => {
+  res.json({ ok: true })
+  setTimeout(() => process.exit(0), 100)
+})
+
+// Anything unexpected becomes a sentence, never a stack trace.
+app.use((_err, _req, res, _next) => {
+  res.status(500).json({ error: 'Something went wrong in the engine. Close the black window and start the app again.' })
+})
+
+if (!existsSync(DATA)) mkdirSync(DATA, { recursive: true })
+app.listen(PORT, '127.0.0.1', () => console.log(`Engine ready on port ${PORT}.`))

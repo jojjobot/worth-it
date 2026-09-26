@@ -1,0 +1,35 @@
+{
+  "name": "scale-maker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Make vertical scale-comparison videos for YouTube Shorts. Everything stays on your computer.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "server": "node server/index.js",
+    "ui": "vite",
+    "check": "tsc --noEmit",
+    "verify:parse": "node scripts/verify-parse.mjs",
+    "verify:camera": "node scripts/verify-camera.mjs"
+  },
+  "dependencies": {
+    "@react-three/fiber": "8.18.0",
+    "@remotion/bundler": "4.0.529",
+    "@remotion/player": "4.0.529",
+    "@remotion/renderer": "4.0.529",
+    "@remotion/three": "4.0.529",
+    "express": "^4.21.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "4.0.529",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/three": "^0.186.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11"
+  }
+}

@@ -1,0 +1,168 @@
+/**
+ * The textured 3D spheres. ONE WebGL canvas over the whole frame, not one per planet, with
+ * an orthographic camera measured in screen pixels - so a sphere lands exactly where
+ * layout.ts put the flat circle, and the camera pull-back, labels and ground are untouched.
+ * The background is transparent: the scene's own background shows through.
+ *
+ * Everything that moves is worked out from the frame number, so the preview and the export
+ * turn each planet identically.
+ */
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { ThreeCanvas } from '@remotion/three'
+import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion'
+import * as THREE from 'three'
+import { useThree } from '@react-three/fiber'
+import { HEIGHT, RING, WIDTH } from '../lib/layout'
+
+/** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
+const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
+/** One full turn every this many seconds - slow, not spinning. */
+const TURN_SECONDS = 30
+
+export type Ball3D = {
+  key: string
+  /** Centre and radius in screen pixels. */
+  cx: number
+  cy: number
+  r: number
+  texture: string
+  /** The ring strip, or null for no rings. */
+  ring: string | null
+}
+
+/**
+ * A flat ring of radius 1 at the outer edge. RingGeometry's own texture mapping lays a
+ * picture ACROSS the disc; the ring picture is a strip running from the inner edge (left)
+ * to the outer edge (right), so every point is re-mapped by how far out it is.
+ */
+function useRingGeometry() {
+  return useMemo(() => {
+    const g = new THREE.RingGeometry(RING.inner / RING.outer, 1, 256, 1)
+    const pos = g.attributes.position
+    const uv = g.attributes.uv
+    const v = new THREE.Vector3()
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i)
+      uv.setXY(i, (v.length() - RING.inner / RING.outer) / (1 - RING.inner / RING.outer), 0.5)
+    }
+    return g
+  }, [])
+}
+
+/** Loaded textures (null = would not load), kept for the life of the page or render tab. */
+const loaded = new Map<string, THREE.Texture | null>()
+
+/**
+ * Every texture loaded ONCE, and the frame held until they are ON the canvas. Two traps,
+ * both of which cost the export Mercury's opening frames:
+ *  - the hold must be taken while the component is first made, not in an effect - an
+ *    effect runs after the first frame was already captured;
+ *  - while exporting, ThreeCanvas redraws ONLY when the frame number changes, so textures
+ *    arriving mid-frame never reach the picture. <DrawNow> redraws the canvas itself and
+ *    only then lets go of the hold.
+ */
+function useTextures(urls: string[]) {
+  const key = urls.join('\n')
+  const waiting = () => urls.some((u) => !loaded.has(u))
+  const [hold, setHold] = useState<number | null>(() => (waiting() ? delayRender('Loading planet textures') : null))
+  const [, redraw] = useState(0)
+
+  useEffect(() => {
+    const todo = urls.filter((u) => !loaded.has(u))
+    if (!todo.length) return
+    if (hold === null) setHold(delayRender('Loading planet textures')) // new textures after an edit
+    const loader = new THREE.TextureLoader()
+    loader.setCrossOrigin('anonymous')
+    for (const url of todo) {
+      loader.load(
+        url,
+        (t) => {
+          t.colorSpace = THREE.SRGBColorSpace
+          t.anisotropy = 8
+          loaded.set(url, t)
+          redraw((n) => n + 1)
+        },
+        undefined,
+        // A texture that will not load must not hang the render; that planet is skipped.
+        () => { loaded.set(url, null); redraw((n) => n + 1) },
+      )
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  const version = urls.filter((u) => loaded.has(u)).length
+  /** Called by <DrawNow> once the canvas has been redrawn with what is loaded. */
+  const drawn = () => {
+    if (hold !== null && !waiting()) {
+      continueRender(hold)
+      setHold(null)
+    }
+  }
+  return { maps: loaded, version, drawn }
+}
+
+/** Inside the canvas: redraw it whenever textures arrive, then report back. */
+function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => void }) {
+  const { advance } = useThree()
+  useLayoutEffect(() => {
+    advance(performance.now())
+    onDrawn()
+    // Only when something new has arrived - not an extra redraw on every frame.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version])
+  return null
+}
+
+export function Planets3D({ balls, textures }: { balls: Ball3D[]; textures: string[] }) {
+  const frame = useCurrentFrame()
+  const { fps } = useVideoConfig()
+  const { maps, version, drawn } = useTextures(textures)
+  const ringGeometry = useRingGeometry()
+  // Deep enough for the biggest sphere on screen, so none is clipped front or back.
+  const depth = Math.max(1000, ...balls.map((b) => b.r * RING.outer)) * 2 + 10
+
+  return (
+    <ThreeCanvas
+      width={WIDTH}
+      height={HEIGHT}
+      orthographic
+      flat
+      camera={{ position: [0, 0, depth], near: 0.1, far: depth * 2, zoom: 1 }}
+      style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}
+    >
+      {/* Sun from the upper left and a little in front: the day/night line (terminator) then
+          crosses the lower right of every planet, which is what makes it read as a ball and
+          not a sticker. The low ambient keeps the night side from going pure black. */}
+      <ambientLight intensity={LIGHT.ambient} />
+      <directionalLight position={LIGHT.sun} intensity={LIGHT.strength} />
+      {balls.map((b) => {
+        const map = maps.get(b.texture)
+        if (!map) return null
+        const ringMap = b.ring ? maps.get(b.ring) : undefined
+        return (
+          <group key={b.key} position={[b.cx - WIDTH / 2, HEIGHT / 2 - b.cy, 0]}>
+            <mesh rotation={[0, (frame / fps) * ((2 * Math.PI) / TURN_SECONDS), 0]}>
+              <sphereGeometry args={[b.r, 64, 64]} />
+              <meshStandardMaterial map={map} roughness={1} metalness={0} />
+            </mesh>
+            {ringMap && (
+              // Lying flat (edge-on) is -90 degrees about x; tipped 27 degrees back towards
+              // the viewer, so the rings show as an open ellipse, the far half behind the planet.
+              <mesh
+                geometry={ringGeometry}
+                scale={[b.r * RING.outer, b.r * RING.outer, 1]}
+                rotation={[-Math.PI / 2 + (RING.tiltDegrees * Math.PI) / 180, 0, 0]}
+              >
+                {/* The sun grazes the ring plane, which left the rings dull grey; a little of the
+                    ring's own colour as glow brings them up to the planet's brightness. */}
+                <meshStandardMaterial map={ringMap} emissiveMap={ringMap} emissive="#ffffff" emissiveIntensity={0.45}
+                  transparent side={THREE.DoubleSide} depthWrite={false} roughness={1} metalness={0} />
+              </mesh>
+            )}
+          </group>
+        )
+      })}
+      <DrawNow version={version} onDrawn={drawn} />
+    </ThreeCanvas>
+  )
+}

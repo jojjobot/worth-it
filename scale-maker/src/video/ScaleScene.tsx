@@ -1,0 +1,190 @@
+/**
+ * The one scene. The page's preview plays it in Remotion's Player; the engine renders the
+ * very same component frame by frame into the MP4. Everything about WHERE comes from
+ * layout.ts - this file only draws.
+ */
+import { useEffect, useMemo, useState } from 'react'
+import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame, useVideoConfig } from 'remotion'
+import type { Thing } from '../lib/parse'
+import { formatMetres } from '../lib/parse'
+import {
+  cameraAt, cameraEnds, firstSeen, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, progressAt, WIDTH, type Placed, type Shapes, type Textures,
+} from '../lib/layout'
+import { sphereBackground } from '../lib/sphere'
+import { Planets3D, type Ball3D } from './Planets3D'
+
+export type Look = { background: string; objectColor: string; fontSize: number }
+
+export type SceneProps = {
+  things: Thing[]
+  /** assets/silhouettes: cut-outs filled with the colour. */
+  shapes: Shapes
+  /** assets/objects: pictures for the `image` shape, drawn as they are. */
+  photos: Shapes
+  /** assets/textures, for sphere3d. */
+  textures: Textures
+  /**
+   * Draw sphere3d as real textured 3D spheres. Always on in the export; in the preview only
+   * when "3D preview" is ticked - otherwise a flat circle in the texture's average colour,
+   * so scrubbing stays quick.
+   */
+  threeD: boolean
+  look: Look
+  /** true = hold the final wide shot the whole time (the still picture). */
+  still: boolean
+  /**
+   * PREVIEW ONLY: the sound to hear while scrubbing. The export never passes this - there
+   * the picture is drawn silent and ffmpeg levels and mixes the sound properly.
+   */
+  audio?: { voice: string | null; music: string | null; musicVolume: number }
+}
+
+const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
+
+/**
+ * Silhouettes are drawn as a MASK filled with the object colour, so any picture - black,
+ * white or coloured - comes out in the colour you chose. A mask image is not something
+ * Remotion knows to wait for, so the render is held until every picture has loaded.
+ */
+function useSilhouettesLoaded(shapes: Shapes) {
+  const urls = useMemo(() => [...new Set(Object.values(shapes).map((s) => s.url))], [shapes])
+  const [handle] = useState(() => (urls.length ? delayRender('Loading silhouettes') : null))
+  useEffect(() => {
+    if (handle === null) return
+    let left = urls.length
+    const done = () => { if (--left === 0) continueRender(handle) }
+    for (const url of urls) {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = done
+      img.onerror = done // a broken picture must not hang the render; it simply draws nothing
+      img.src = url
+    }
+  }, [handle, urls])
+}
+
+/** The style for one object's box. Where it goes comes from layout.ts; this is only how it looks. */
+function drawn(item: Placed, fallback: string, width: number, height: number): React.CSSProperties {
+  const colour = item.thing.colour ?? fallback
+  switch (item.draw.kind) {
+    case 'sphere':
+      return { borderRadius: '50%', background: sphereBackground(colour) }
+    case 'globe': // the flat stand-in: shaded in the texture's own average colour
+      return { borderRadius: '50%', background: sphereBackground(item.thing.colour ?? item.draw.average ?? fallback) }
+    case 'photo':
+      return {} // the <Img> inside fills it; the box already has the picture's own shape
+    case 'silhouette': {
+      const url = `url("${item.draw.url}")`
+      return {
+        background: colour,
+        WebkitMaskImage: url, maskImage: url,
+        WebkitMaskSize: '100% 100%', maskSize: '100% 100%',
+        WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+      }
+    }
+    default:
+      return { background: colour, borderRadius: Math.min(width, height) * 0.04 }
+  }
+}
+
+/** The textured spheres on screen at this frame, in pixels. */
+function ballsAt(items: Placed[], cam: ReturnType<typeof cameraAt>): Ball3D[] {
+  const out: Ball3D[] = []
+  for (const item of items) {
+    if (item.draw.kind !== 'globe') continue
+    const box = onScreen(item, cam)
+    const pad = item.pad * cam.s
+    if (box.left - pad > WIDTH || box.left + box.width + pad < 0) continue
+    const r = Math.max(box.width / 2, 0.75)
+    out.push({ key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: GROUND_Y - r, r, texture: item.draw.url, ring: item.draw.ring })
+  }
+  return out
+}
+
+export function ScaleScene(scene: SceneProps) {
+  const { things, shapes, photos, look, still, audio } = scene
+  const textures = scene.textures ?? {}
+  const threeD = Boolean(scene.threeD)
+  const frame = useCurrentFrame()
+  const { durationInFrames } = useVideoConfig()
+  useSilhouettesLoaded(shapes)
+
+  const row = useMemo(() => placeRow(things, shapes, photos, textures), [things, shapes, photos, textures])
+  // Every texture in the row, loaded up front so no later frame has to wait for one.
+  const textureUrls = useMemo(
+    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring] : [])] : [])))],
+    [row],
+  )
+  const ends = useMemo(() => (row.items.length ? cameraEnds(row, look.fontSize) : null), [row, look.fontSize])
+  // When each object first comes into view. Worked out once, not on every frame.
+  const seen = useMemo(
+    () => (ends && !still ? firstSeen(row, ends, durationInFrames) : row.items.map(() => 0)),
+    [row, ends, still, durationInFrames],
+  )
+
+  if (!ends) {
+    return (
+      <AbsoluteFill style={{ background: look.background, color: '#fff', fontFamily: FONT, justifyContent: 'center', alignItems: 'center', fontSize: 48 }}>
+        Paste at least two objects
+      </AbsoluteFill>
+    )
+  }
+
+  const p = still ? 1 : progressAt(frame, durationInFrames)
+  const cam = cameraAt(ends, p)
+
+  return (
+    <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
+      {audio?.voice && !still && <Audio src={audio.voice} />}
+      {audio?.music && !still && <Audio src={audio.music} loop volume={audio.musicVolume} />}
+      {/* the ground */}
+      <div style={{ position: 'absolute', left: 0, top: GROUND_Y, width: WIDTH, height: HEIGHT - GROUND_Y, background: 'rgba(255,255,255,0.05)' }} />
+      <div style={{ position: 'absolute', left: 0, top: GROUND_Y - 2, width: WIDTH, height: 4, background: 'rgba(255,255,255,0.55)' }} />
+
+      {row.items.map((item) => {
+        const box = onScreen(item, cam)
+        // Off to the side: nothing to draw.
+        if (box.left > WIDTH || box.left + box.width < 0) return null
+        if (item.draw.kind === 'globe' && threeD) return null // the 3D layer draws it
+        const width = Math.max(box.width, 1.5)
+        const height = Math.max(box.height, 1.5)
+        return (
+          <div
+            key={item.thing.line + ':' + item.thing.name}
+            style={{ position: 'absolute', left: box.left, top: GROUND_Y - height, width, height, ...drawn(item, look.objectColor, width, height) }}
+          >
+            {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
+          </div>
+        )
+      })}
+
+      {threeD && textureUrls.length > 0 && <Planets3D balls={ballsAt(row.items, cam)} textures={textureUrls} />}
+
+      {labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize).map((label) =>
+        label.opacity <= 0.01 ? null : (
+          <div
+            key={'label:' + label.item.thing.line}
+            style={{
+              position: 'absolute',
+              left: label.cx,
+              top: label.top,
+              transform: 'translateX(-50%)',
+              opacity: label.opacity,
+              textAlign: 'center',
+              color: '#fff',
+              whiteSpace: 'nowrap',
+              lineHeight: 1.1,
+              padding: `${look.fontSize * 0.14}px ${look.fontSize * 0.4}px`,
+              borderRadius: look.fontSize * 0.3,
+              // A soft backing so a name stays readable where it crosses a taller object.
+              background: 'rgba(0,0,0,0.38)',
+            }}
+          >
+            <div style={{ fontSize: look.fontSize, fontWeight: 800 }}>{label.item.thing.name}</div>
+            <div style={{ fontSize: look.fontSize * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(label.item.thing.metres)}</div>
+          </div>
+        ),
+      )}
+    </AbsoluteFill>
+  )
+}

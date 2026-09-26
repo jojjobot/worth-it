@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MIN_THINGS, parseThings } from './lib/parse'
+import { framesFor, missingPhotos, missingTextures, type Shapes, type Textures } from './lib/layout'
+import {
+  checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
+  type EngineState, type Settings, type Silhouettes, type TextureList,
+} from './lib/api'
+import type { SceneProps } from './video/ScaleScene'
+import PasteBox from './ui/PasteBox'
+import ThingList from './ui/ThingList'
+import Preview from './ui/Preview'
+import LookControls from './ui/LookControls'
+import SoundPanel from './ui/SoundPanel'
+import SavePanel from './ui/SavePanel'
+
+export default function App() {
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const [loaded, setLoaded] = useState(false)
+  const [engine, setEngine] = useState<EngineState>({ kind: 'checking' })
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [pictures, setPictures] = useState<Silhouettes>({ found: {}, unreadable: [] })
+  const [objects, setObjects] = useState<Silhouettes>({ found: {}, unreadable: [] })
+  const [textureList, setTextureList] = useState<TextureList>({ files: {} })
+  const [threeD, setThreeD] = useState(false)
+  const [mode, setMode] = useState<'video' | 'still'>('video')
+
+  const lookForPictures = useCallback(() => {
+    loadSilhouettes().then(setPictures, () => { /* the engine banner says why */ })
+    loadObjects().then(setObjects, () => { /* the engine banner says why */ })
+    loadTextures().then(setTextureList, () => { /* the engine banner says why */ })
+  }, [])
+
+  // Bring back everything from last time.
+  useEffect(() => {
+    checkEngine().then(setEngine)
+    lookForPictures()
+    loadSettings()
+      .then((s) => setSettings({ ...DEFAULT_SETTINGS, ...s }))
+      .catch(() => { /* the engine banner already says it is not running */ })
+      .finally(() => setLoaded(true))
+  }, [lookForPictures])
+
+  // Keep it saved as you go - a moment after you stop, not on every key.
+  const timer = useRef<number>()
+  useEffect(() => {
+    if (!loaded) return
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      saveSettings(settings).then(() => setSaveError(null), (e: Error) => setSaveError(e.message))
+    }, 600)
+    return () => window.clearTimeout(timer.current)
+  }, [settings, loaded])
+
+  const change = useCallback((patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })), [])
+
+  const result = useMemo(() => parseThings(settings.paste), [settings.paste])
+  const ready = result.problems.length === 0 && result.things.length >= MIN_THINGS
+
+  const shapes = useMemo<Shapes>(() => {
+    const out: Shapes = {}
+    for (const [slug, p] of Object.entries(pictures.found)) out[slug] = { url: silhouetteUrl(p.file), aspect: p.aspect }
+    return out
+  }, [pictures])
+
+  const textures = useMemo<Textures>(() => {
+    const out: Textures = {}
+    for (const [file, t] of Object.entries(textureList.files)) out[file.toLowerCase()] = { url: textureUrl(file), average: t.average }
+    return out
+  }, [textureList])
+
+  const photos = useMemo<Shapes>(() => {
+    const out: Shapes = {}
+    for (const [slug, p] of Object.entries(objects.found)) out[slug] = { url: objectUrl(p.file), aspect: p.aspect }
+    return out
+  }, [objects])
+
+  const scene = useMemo<SceneProps | null>(
+    () =>
+      ready
+        ? {
+            things: result.things,
+            shapes,
+            photos,
+            textures,
+            threeD,
+            look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize },
+            still: false,
+            audio: {
+              voice: settings.voice ? soundUrl(settings.voice) : null,
+              music: settings.music ? soundUrl(settings.music) : null,
+              // The export levels both files first; the preview can only approximate that.
+              musicVolume: settings.voice ? Math.pow(10, settings.musicDb / 20) : 1,
+            },
+          }
+        : null,
+    [ready, result.things, shapes, photos, textures, threeD, settings.background, settings.objectColor, settings.fontSize, settings.voice, settings.music, settings.musicDb],
+  )
+
+  // With narration, the video is exactly as long as it; otherwise the length you set.
+  const durationInFrames = framesFor(settings.voice ? settings.voice.seconds : settings.duration)
+
+  // A sound upload answers with the whole settings file, but only the sounds are taken from
+  // it - anything typed in the last moment and not yet saved must not be overwritten.
+  const takeSounds = useCallback((s: Settings) => change({ voice: s.voice, music: s.music }), [change])
+
+  const usedPictures = result.things.filter((t) => t.shape !== 'circle' && !(t.shape === 'image' && photos[t.slug]) && shapes[t.slug]).length
+  const usedPhotos = result.things.filter((t) => t.shape === 'image' && photos[t.slug]).length
+  const unfound = missingPhotos(result.things, photos).length + missingTextures(result.things, textures).length
+  const unreadable = [...pictures.unreadable, ...objects.unreadable]
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>Scale Maker</h1>
+        <div className="spacer" />
+        {engine.kind === 'ok' && <span className="badge good">Ready</span>}
+        {engine.kind === 'no-ffmpeg' && <span className="badge warn">ffmpeg missing - needed for the sound</span>}
+        {engine.kind === 'down' && <span className="badge warn">The app is not running</span>}
+      </header>
+
+      {engine.kind === 'down' && (
+        <div className="banner">
+          The app's engine is not running, so nothing you change will be remembered. Close this tab,
+          then double-click <b>Start Scale Maker</b> in the games folder.
+        </div>
+      )}
+      {saveError && <div className="banner">{saveError}</div>}
+
+      <main className="columns">
+        <div className="stack">
+          <section className="panel">
+            <h2>1. Paste your objects</h2>
+            <PasteBox value={settings.paste} onChange={(paste) => change({ paste })} problemLines={result.problems.map((p) => p.line)} />
+          </section>
+
+          <section className="panel">
+            <h2>What the app read</h2>
+            <ThingList result={result} empty={!settings.paste.trim()} pictures={shapes} photos={photos} textures={textures} colour={settings.objectColor} />
+          </section>
+
+          <section className="panel">
+            <h2>2. The look</h2>
+            <LookControls settings={settings} onChange={change} />
+            <div className="pictures">
+              <p className="muted small">
+                A line can say <b>circle</b> (drawn as a sphere), <b>sphere3d</b> (a textured planet from
+                {' '}<code>assets/textures</code>), <b>image</b> (a picture from
+                {' '}<code>assets/objects</code>, in its own colours) or nothing (a rectangle - or a silhouette
+                from <code>assets/silhouettes</code>, filled with the colour).
+                {usedPhotos > 0 && ` ${usedPhotos} ${usedPhotos === 1 ? 'object uses a picture' : 'objects use a picture'}.`}
+                {usedPictures > 0 && ` ${usedPictures} ${usedPictures === 1 ? 'uses a silhouette' : 'use a silhouette'}.`}
+              </p>
+              {unfound > 0 && (
+                <p className="warn-text small">
+                  {unfound === 1 ? '1 picture was' : `${unfound} pictures were`} not found - see "Pictures not found" above.
+                </p>
+              )}
+              {unreadable.length > 0 && (
+                <p className="warn-text small">
+                  These pictures could not be read, so they are not used: {unreadable.join(', ')}. Save them again as PNG or SVG.
+                </p>
+              )}
+              <button className="btn ghost" onClick={lookForPictures}>Look for new pictures</button>
+            </div>
+          </section>
+
+          <section className="panel">
+            <h2>3. Length and sound</h2>
+            <SoundPanel settings={settings} onChange={change} onSettings={takeSounds} />
+          </section>
+
+          <section className="panel">
+            <h2>4. Save the video</h2>
+            <SavePanel scene={scene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} />
+            {result.things.some((t) => t.shape === 'sphere3d') && (
+              <div className="credit">
+                <label className="field">
+                  <span>For your video description - the textures' licence asks for credit</span>
+                  <input type="text" value={settings.attribution} onChange={(e) => change({ attribution: e.target.value })} />
+                </label>
+                <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(settings.attribution)}>Copy</button>
+                <p className="muted small">This is not put into the video. Paste it under the video when you upload.</p>
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="stick">
+          <section className="panel">
+            <h2>Preview</h2>
+            <Preview scene={scene} durationInFrames={durationInFrames} mode={mode} onMode={setMode} />
+            {result.things.some((t) => t.shape === 'sphere3d') && (
+              <label className="check">
+                <input type="checkbox" checked={threeD} onChange={(e) => setThreeD(e.target.checked)} />
+                <span>
+                  <b>3D preview</b> - show the planets as real 3D spheres here too. Slower to scrub; the saved
+                  video always has them in 3D.
+                </span>
+              </label>
+            )}
+          </section>
+        </div>
+      </main>
+    </div>
+  )
+}

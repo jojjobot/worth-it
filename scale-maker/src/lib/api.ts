@@ -1,0 +1,113 @@
+// Every call the page makes to the engine, with every failure turned into a sentence.
+
+export type Settings = {
+  paste: string
+  background: string
+  objectColor: string
+  fontSize: number
+  duration: number
+  musicDb: number
+  /** The credit line for the video description. Never drawn into the video. */
+  attribution: string
+  voice: Sound | null
+  music: Sound | null
+}
+
+export type Sound = { file: string; name: string; seconds: number }
+
+export const DEFAULT_SETTINGS: Settings = {
+  paste: '',
+  background: '#0b0d12',
+  objectColor: '#3ec5ff',
+  fontSize: 46,
+  duration: 25,
+  musicDb: -18,
+  attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
+  voice: null,
+  music: null,
+}
+
+export type Silhouettes = { found: Record<string, { file: string; aspect: number }>; unreadable: string[] }
+
+export type EngineState = { kind: 'checking' } | { kind: 'ok' } | { kind: 'no-ffmpeg'; help: string } | { kind: 'down' }
+
+export const NOT_RUNNING = 'The app is not running. Double-click Start Scale Maker in the games folder, then try again.'
+
+export async function ask<T>(url: string, init?: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(url, init)
+  } catch {
+    throw new Error(NOT_RUNNING)
+  }
+  // Vite answers 5xx with an empty body when the engine behind it is gone.
+  let body: any = null
+  try { body = await res.json() } catch { /* not JSON */ }
+  if (!res.ok || body === null) throw new Error(body?.error ?? NOT_RUNNING)
+  return body as T
+}
+
+export async function checkEngine(): Promise<EngineState> {
+  try {
+    const h = await ask<{ ffmpeg: boolean; help: string | null }>('/api/health')
+    return h.ffmpeg ? { kind: 'ok' } : { kind: 'no-ffmpeg', help: h.help ?? '' }
+  } catch {
+    return { kind: 'down' }
+  }
+}
+
+export const loadSettings = () => ask<Settings>('/api/settings')
+
+export const saveSettings = (s: Partial<Settings>) =>
+  ask<Settings>('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(s),
+  })
+
+export const loadSilhouettes = () => ask<Silhouettes>('/api/silhouettes')
+
+export const silhouetteUrl = (file: string, base = '') => `${base}/api/silhouettes/file/${encodeURIComponent(file)}`
+
+/** assets/objects: the pictures the `image` shape draws as they are. Same answer shape. */
+export const loadObjects = () => ask<Silhouettes>('/api/objects')
+
+export const objectUrl = (file: string) => `/api/objects/file/${encodeURIComponent(file)}`
+
+/** assets/textures: every file by its exact name, with its average colour. */
+export type TextureList = { files: Record<string, { average: string | null }> }
+export type Timing = { prep: number; perFrame: number; samples: number }
+export type Timings = { flat: Timing; threeD: Timing }
+export const loadTimings = () => ask<Timings>('/api/timings')
+
+export const loadTextures = () => ask<TextureList>('/api/textures')
+export const textureUrl = (file: string) => `/api/textures/file/${encodeURIComponent(file)}`
+
+/** Sends a sound file to the engine as it is - no form, no re-encoding in the browser. */
+export const bringInSound = (kind: 'voice' | 'music', file: File) =>
+  ask<Settings>(`/api/sound/${kind}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
+    body: file,
+  })
+
+export const removeSound = (kind: 'voice' | 'music') => ask<Settings>(`/api/sound/${kind}`, { method: 'DELETE' })
+
+export const soundUrl = (s: Sound) => `/api/sound/file/${encodeURIComponent(s.file)}`
+
+export type RenderState = {
+  phase: string
+  progress: number
+  file: string | null
+  folder: string
+  error: string | null
+  done: boolean
+}
+
+export const startRender = (body: unknown) =>
+  ask<{ id: string }>('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+export const renderState = (id: string) => ask<RenderState>(`/api/render/${id}`)
+
+export const showInFolder = (file: string) =>
+  ask<{ ok: true }>('/api/show', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }) })

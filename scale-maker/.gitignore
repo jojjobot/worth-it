@@ -1,0 +1,12 @@
+node_modules/
+dist/
+
+# Your own stuff never goes to git:
+data/
+output/
+media/
+assets/silhouettes/*
+!assets/silhouettes/README.txt
+assets/objects/*
+!assets/objects/README.txt
+assets/textures/*
