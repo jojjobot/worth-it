@@ -9,12 +9,17 @@
     "server": "node server/index.js",
     "ui": "vite",
     "check": "tsc --noEmit",
-    "verify:parse": "node scripts/verify-parse.mjs"
+    "verify:parse": "node scripts/verify-parse.mjs",
+    "verify:camera": "node scripts/verify-camera.mjs"
   },
   "dependencies": {
+    "@remotion/bundler": "4.0.529",
+    "@remotion/player": "4.0.529",
+    "@remotion/renderer": "4.0.529",
     "express": "^4.21.2",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "remotion": "4.0.529"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",

@@ -1,36 +1,74 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { parseThings } from './lib/parse'
-import { loadSettings, saveSettings, checkEngine, type EngineState } from './lib/api'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MIN_THINGS, parseThings } from './lib/parse'
+import { framesFor, type Shapes } from './lib/layout'
+import {
+  checkEngine, DEFAULT_SETTINGS, loadSettings, loadSilhouettes, saveSettings, silhouetteUrl,
+  type EngineState, type Settings, type Silhouettes,
+} from './lib/api'
+import type { SceneProps } from './video/ScaleScene'
 import PasteBox from './ui/PasteBox'
 import ThingList from './ui/ThingList'
+import Preview from './ui/Preview'
+import LookControls from './ui/LookControls'
 
 export default function App() {
-  const [paste, setPaste] = useState('')
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [loaded, setLoaded] = useState(false)
   const [engine, setEngine] = useState<EngineState>({ kind: 'checking' })
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [pictures, setPictures] = useState<Silhouettes>({ found: {}, unreadable: [] })
+  const [mode, setMode] = useState<'video' | 'still'>('video')
 
-  // Bring back what was in the box last time.
-  useEffect(() => {
-    checkEngine().then(setEngine)
-    loadSettings()
-      .then((s) => setPaste(s.paste))
-      .catch(() => { /* the engine banner already says it is not running */ })
-      .finally(() => setLoaded(true))
+  const lookForPictures = useCallback(() => {
+    loadSilhouettes().then(setPictures, () => { /* the engine banner says why */ })
   }, [])
 
-  // Keep the box saved as you type - a moment after you stop, not on every key.
+  // Bring back everything from last time.
+  useEffect(() => {
+    checkEngine().then(setEngine)
+    lookForPictures()
+    loadSettings()
+      .then((s) => setSettings({ ...DEFAULT_SETTINGS, ...s }))
+      .catch(() => { /* the engine banner already says it is not running */ })
+      .finally(() => setLoaded(true))
+  }, [lookForPictures])
+
+  // Keep it saved as you go - a moment after you stop, not on every key.
   const timer = useRef<number>()
   useEffect(() => {
     if (!loaded) return
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
-      saveSettings({ paste }).then(() => setSaveError(null), (e: Error) => setSaveError(e.message))
+      saveSettings(settings).then(() => setSaveError(null), (e: Error) => setSaveError(e.message))
     }, 600)
     return () => window.clearTimeout(timer.current)
-  }, [paste, loaded])
+  }, [settings, loaded])
 
-  const result = useMemo(() => parseThings(paste), [paste])
+  const change = useCallback((patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })), [])
+
+  const result = useMemo(() => parseThings(settings.paste), [settings.paste])
+  const ready = result.problems.length === 0 && result.things.length >= MIN_THINGS
+
+  const shapes = useMemo<Shapes>(() => {
+    const out: Shapes = {}
+    for (const [slug, p] of Object.entries(pictures.found)) out[slug] = { url: silhouetteUrl(p.file), aspect: p.aspect }
+    return out
+  }, [pictures])
+
+  const scene = useMemo<SceneProps | null>(
+    () =>
+      ready
+        ? {
+            things: result.things,
+            shapes,
+            look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize },
+            still: false,
+          }
+        : null,
+    [ready, result.things, shapes, settings.background, settings.objectColor, settings.fontSize],
+  )
+
+  const usedPictures = result.things.filter((t) => shapes[t.slug]).length
 
   return (
     <div className="app">
@@ -38,27 +76,56 @@ export default function App() {
         <h1>Scale Maker</h1>
         <div className="spacer" />
         {engine.kind === 'ok' && <span className="badge good">Ready</span>}
-        {engine.kind === 'no-ffmpeg' && <span className="badge warn">ffmpeg missing - needed later for sound</span>}
+        {engine.kind === 'no-ffmpeg' && <span className="badge warn">ffmpeg missing - needed for the sound</span>}
         {engine.kind === 'down' && <span className="badge warn">The app is not running</span>}
       </header>
 
       {engine.kind === 'down' && (
         <div className="banner">
-          The app's engine is not running, so nothing you type will be remembered. Close this tab,
+          The app's engine is not running, so nothing you change will be remembered. Close this tab,
           then double-click <b>Start Scale Maker</b> in the games folder.
         </div>
       )}
       {saveError && <div className="banner">{saveError}</div>}
 
       <main className="columns">
-        <section className="panel">
-          <h2>1. Paste your objects</h2>
-          <PasteBox value={paste} onChange={setPaste} problemLines={result.problems.map((p) => p.line)} />
-        </section>
-        <section className="panel">
-          <h2>What the app read</h2>
-          <ThingList result={result} empty={!paste.trim()} />
-        </section>
+        <div className="stack">
+          <section className="panel">
+            <h2>1. Paste your objects</h2>
+            <PasteBox value={settings.paste} onChange={(paste) => change({ paste })} problemLines={result.problems.map((p) => p.line)} />
+          </section>
+
+          <section className="panel">
+            <h2>What the app read</h2>
+            <ThingList result={result} empty={!settings.paste.trim()} pictures={shapes} />
+          </section>
+
+          <section className="panel">
+            <h2>2. The look</h2>
+            <LookControls settings={settings} onChange={change} />
+            <div className="pictures">
+              <p className="muted small">
+                {usedPictures > 0
+                  ? `${usedPictures} of your objects use a picture from the silhouettes folder. The rest are rectangles.`
+                  : 'Every object is a rectangle. Put PNG or SVG pictures in scale-maker/assets/silhouettes to use shapes instead.'}
+                {' '}Pictures are filled with the object colour.
+              </p>
+              {pictures.unreadable.length > 0 && (
+                <p className="warn-text small">
+                  These pictures could not be read, so they are not used: {pictures.unreadable.join(', ')}. Save them again as PNG or SVG.
+                </p>
+              )}
+              <button className="btn ghost" onClick={lookForPictures}>Look for new pictures</button>
+            </div>
+          </section>
+        </div>
+
+        <div className="stick">
+          <section className="panel">
+            <h2>Preview</h2>
+            <Preview scene={scene} durationInFrames={framesFor(settings.duration)} mode={mode} onMode={setMode} />
+          </section>
+        </div>
       </main>
     </div>
   )

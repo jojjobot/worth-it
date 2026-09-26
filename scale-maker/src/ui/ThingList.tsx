@@ -1,4 +1,5 @@
 import { formatMetres, MAX_THINGS, MIN_THINGS, type ParseResult } from '../lib/parse'
+import type { Shapes } from '../lib/layout'
 
 /** "460" / "1.5" / "12,000" - how many times bigger, rounded to something sayable. */
 function times(n: number): string {
@@ -7,7 +8,7 @@ function times(n: number): string {
   return n.toFixed(1).replace(/\.0$/, '')
 }
 
-export default function ThingList({ result, empty }: { result: ParseResult; empty: boolean }) {
+export default function ThingList({ result, empty, pictures }: { result: ParseResult; empty: boolean; pictures: Shapes }) {
   const { things, problems, notes } = result
 
   if (empty) {
@@ -65,7 +66,9 @@ export default function ThingList({ result, empty }: { result: ParseResult; empt
                   </div>
                   <div className="bar"><div style={{ width: `max(3px, ${share * 100}%)` }} /></div>
                   <div className="muted small">
-                    Line {t.line} · picture it looks for: <code>{t.slug}.svg</code> or <code>{t.slug}.png</code>
+                    Line {t.line} · {pictures[t.slug]
+                      ? <span className="good-text">uses the picture {decodeURIComponent(pictures[t.slug].url.split('/').pop() ?? '')}</span>
+                      : <>rectangle - a picture would be <code>{t.slug}.svg</code> or <code>{t.slug}.png</code></>}
                   </div>
                 </div>
               </li>

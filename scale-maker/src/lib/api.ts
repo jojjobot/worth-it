@@ -1,12 +1,30 @@
 // Every call the page makes to the engine, with every failure turned into a sentence.
 
-export type Settings = { paste: string }
+export type Settings = {
+  paste: string
+  background: string
+  objectColor: string
+  fontSize: number
+  duration: number
+  musicDb: number
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  paste: '',
+  background: '#0b0d12',
+  objectColor: '#3ec5ff',
+  fontSize: 46,
+  duration: 25,
+  musicDb: -18,
+}
+
+export type Silhouettes = { found: Record<string, { file: string; aspect: number }>; unreadable: string[] }
 
 export type EngineState = { kind: 'checking' } | { kind: 'ok' } | { kind: 'no-ffmpeg'; help: string } | { kind: 'down' }
 
-const NOT_RUNNING = 'The app is not running. Double-click Start Scale Maker in the games folder, then try again.'
+export const NOT_RUNNING = 'The app is not running. Double-click Start Scale Maker in the games folder, then try again.'
 
-async function ask<T>(url: string, init?: RequestInit): Promise<T> {
+export async function ask<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
     res = await fetch(url, init)
@@ -37,3 +55,7 @@ export const saveSettings = (s: Partial<Settings>) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(s),
   })
+
+export const loadSilhouettes = () => ask<Silhouettes>('/api/silhouettes')
+
+export const silhouetteUrl = (file: string, base = '') => `${base}/api/silhouettes/file/${encodeURIComponent(file)}`

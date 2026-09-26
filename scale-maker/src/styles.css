@@ -123,3 +123,38 @@ h3 { margin: 0 0 6px; font-size: 16px; }
 .thing-size { font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
 .bar { height: 8px; margin: 8px 0 6px; background: #0e1118; border-radius: 4px; overflow: hidden; }
 .bar div { height: 100%; background: var(--accent); border-radius: 4px; }
+
+/* ---------- stage 2: preview + controls ---------- */
+.columns { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); }
+.stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.stick { position: sticky; top: 16px; min-width: 0; }
+@media (max-width: 900px) { .stick { position: static; } }
+.center { text-align: center; }
+.warn-text { color: var(--warn); }
+
+.preview { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.phone {
+  width: min(100%, 380px); aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden;
+  border: 1px solid var(--line); background: #000;
+}
+.phone-empty { height: 100%; display: grid; place-items: center; padding: 30px; text-align: center; color: var(--muted); }
+
+.seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; width: 100%; }
+.seg button {
+  flex: 1; min-height: var(--tap); border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 0 12px;
+}
+.seg button.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; }
+.controls .btn { grid-column: 1 / -1; justify-self: start; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field.wide { grid-column: 1 / -1; }
+.field > span { color: var(--muted); }
+.field > span b { color: var(--text); }
+.field input[type="color"] {
+  width: 100%; height: var(--tap); padding: 4px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--panel-2); cursor: pointer;
+}
+.field input[type="range"] { width: 100%; height: 34px; accent-color: var(--accent); cursor: pointer; }
+.pictures { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pictures p { margin: 0 0 10px; }
