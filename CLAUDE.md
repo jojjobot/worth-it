@@ -462,6 +462,20 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   skipped quietly. The 2-12 limit counts broken lines too, so fixing one cannot tip the
   list over. Plain TS with no enums so node runs it directly: `npm run verify:parse`.
 - The number is the object's BIGGEST dimension (a whale's length), agreed with the user.
+- **A line can end in a shape and a colour**: `Name | size | shape | colour` (either order,
+  both optional; shape rect/circle/image, colour hex or any CSS colour name). They are peeled
+  off the RIGHT before the old name/size reading runs, so every older rule still holds; with
+  commas a trailing field only counts if it IS a shape or colour, and a bare 6-hex needs a
+  letter or `123456` would be a colour. Labels say km from 10 km up.
+- **Three ways to draw** (`Draw` in layout.ts): `circle` = a SPHERE (CSS gradients in
+  `src/lib/sphere.ts`, shared by the scene and the list's icon; lit upper-left, dark rim
+  lower-right only, no outline), diameter = the size. `image` = a picture from
+  `assets/objects` drawn in its OWN colours with Remotion `<Img>` (which the export waits
+  for), PNG tried before SVG, sized by its LONGEST side like everything else (user agreed;
+  their brief said height). A missing picture falls back to what `rect` does and the list
+  names the files it looked for. `rect` is unchanged - including the automatic silhouette
+  from `assets/silhouettes`, which is a one-colour MASK, a different thing from `image`.
+  "Load planets example" fills in the eight planets in km.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`
   only draws** - and the SAME scene runs in the page's Remotion `<Player>` and in the
   export, so preview == export. The camera zooms in LOG space (each doubling gets its

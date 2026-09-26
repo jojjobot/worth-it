@@ -5,7 +5,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const SILHOUETTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'silhouettes')
+const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets')
+/** One-colour cut-outs, filled with the object colour. Used automatically by a rect. */
+export const SILHOUETTES = path.join(ASSETS, 'silhouettes')
+/** Real pictures, drawn as they are. Used by the `image` shape. */
+export const OBJECTS = path.join(ASSETS, 'objects')
 
 function pngAspect(buf) {
   // Width and height sit at bytes 16-23 of every PNG, straight after the signature.
@@ -29,24 +33,27 @@ function svgAspect(text) {
 /**
  * { "blue-whale": { file: "blue-whale.svg", aspect: 3.4 } } - plus the files that were
  * there but could not be read, so the page can say so instead of quietly drawing a box.
+ * `prefer` is which one wins when an object has both a .png and a .svg.
  */
-export function listSilhouettes() {
+export const listSilhouettes = () => listPictures(SILHOUETTES, '.svg') // stays sharp at any size
+export const listObjects = () => listPictures(OBJECTS, '.png') // the brief: blue-whale.png, THEN .svg
+
+function listPictures(folder, prefer) {
   const found = {}
   const unreadable = []
   let names = []
-  try { names = readdirSync(SILHOUETTES) } catch { /* no folder yet: no pictures */ }
+  try { names = readdirSync(folder) } catch { /* no folder yet: no pictures */ }
   for (const file of names) {
     const ext = path.extname(file).toLowerCase()
     if (ext !== '.png' && ext !== '.svg') continue
     const slug = path.basename(file, path.extname(file)).toLowerCase()
     let aspect = null
     try {
-      const buf = readFileSync(path.join(SILHOUETTES, file))
+      const buf = readFileSync(path.join(folder, file))
       aspect = ext === '.png' ? pngAspect(buf) : svgAspect(buf.toString('utf8'))
     } catch { /* unreadable */ }
     if (!aspect) { unreadable.push(file); continue }
-    // Both a .png and a .svg for one object: the SVG wins (it stays sharp at any size).
-    if (found[slug] && ext === '.png') continue
+    if (found[slug] && ext !== prefer) continue
     found[slug] = { file, aspect }
   }
   return { found, unreadable }

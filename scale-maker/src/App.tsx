@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MIN_THINGS, parseThings } from './lib/parse'
-import { framesFor, type Shapes } from './lib/layout'
+import { framesFor, missingPhotos, type Shapes } from './lib/layout'
 import {
-  checkEngine, DEFAULT_SETTINGS, loadSettings, loadSilhouettes, saveSettings, silhouetteUrl, soundUrl,
+  checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
   type EngineState, type Settings, type Silhouettes,
 } from './lib/api'
 import type { SceneProps } from './video/ScaleScene'
@@ -19,10 +19,12 @@ export default function App() {
   const [engine, setEngine] = useState<EngineState>({ kind: 'checking' })
   const [saveError, setSaveError] = useState<string | null>(null)
   const [pictures, setPictures] = useState<Silhouettes>({ found: {}, unreadable: [] })
+  const [objects, setObjects] = useState<Silhouettes>({ found: {}, unreadable: [] })
   const [mode, setMode] = useState<'video' | 'still'>('video')
 
   const lookForPictures = useCallback(() => {
     loadSilhouettes().then(setPictures, () => { /* the engine banner says why */ })
+    loadObjects().then(setObjects, () => { /* the engine banner says why */ })
   }, [])
 
   // Bring back everything from last time.
@@ -57,12 +59,19 @@ export default function App() {
     return out
   }, [pictures])
 
+  const photos = useMemo<Shapes>(() => {
+    const out: Shapes = {}
+    for (const [slug, p] of Object.entries(objects.found)) out[slug] = { url: objectUrl(p.file), aspect: p.aspect }
+    return out
+  }, [objects])
+
   const scene = useMemo<SceneProps | null>(
     () =>
       ready
         ? {
             things: result.things,
             shapes,
+            photos,
             look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize },
             still: false,
             audio: {
@@ -73,7 +82,7 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, shapes, settings.background, settings.objectColor, settings.fontSize, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, shapes, photos, settings.background, settings.objectColor, settings.fontSize, settings.voice, settings.music, settings.musicDb],
   )
 
   // With narration, the video is exactly as long as it; otherwise the length you set.
@@ -83,7 +92,10 @@ export default function App() {
   // it - anything typed in the last moment and not yet saved must not be overwritten.
   const takeSounds = useCallback((s: Settings) => change({ voice: s.voice, music: s.music }), [change])
 
-  const usedPictures = result.things.filter((t) => shapes[t.slug]).length
+  const usedPictures = result.things.filter((t) => t.shape !== 'circle' && !(t.shape === 'image' && photos[t.slug]) && shapes[t.slug]).length
+  const usedPhotos = result.things.filter((t) => t.shape === 'image' && photos[t.slug]).length
+  const unfound = missingPhotos(result.things, photos).length
+  const unreadable = [...pictures.unreadable, ...objects.unreadable]
 
   return (
     <div className="app">
@@ -112,7 +124,7 @@ export default function App() {
 
           <section className="panel">
             <h2>What the app read</h2>
-            <ThingList result={result} empty={!settings.paste.trim()} pictures={shapes} />
+            <ThingList result={result} empty={!settings.paste.trim()} pictures={shapes} photos={photos} colour={settings.objectColor} />
           </section>
 
           <section className="panel">
@@ -120,14 +132,20 @@ export default function App() {
             <LookControls settings={settings} onChange={change} />
             <div className="pictures">
               <p className="muted small">
-                {usedPictures > 0
-                  ? `${usedPictures} of your objects use a picture from the silhouettes folder. The rest are rectangles.`
-                  : 'Every object is a rectangle. Put PNG or SVG pictures in scale-maker/assets/silhouettes to use shapes instead.'}
-                {' '}Pictures are filled with the object colour.
+                A line can say <b>circle</b> (drawn as a sphere), <b>image</b> (a picture from
+                {' '}<code>assets/objects</code>, in its own colours) or nothing (a rectangle - or a silhouette
+                from <code>assets/silhouettes</code>, filled with the colour).
+                {usedPhotos > 0 && ` ${usedPhotos} ${usedPhotos === 1 ? 'object uses a picture' : 'objects use a picture'}.`}
+                {usedPictures > 0 && ` ${usedPictures} ${usedPictures === 1 ? 'uses a silhouette' : 'use a silhouette'}.`}
               </p>
-              {pictures.unreadable.length > 0 && (
+              {unfound > 0 && (
                 <p className="warn-text small">
-                  These pictures could not be read, so they are not used: {pictures.unreadable.join(', ')}. Save them again as PNG or SVG.
+                  {unfound === 1 ? '1 picture was' : `${unfound} pictures were`} not found - see "Pictures not found" above.
+                </p>
+              )}
+              {unreadable.length > 0 && (
+                <p className="warn-text small">
+                  These pictures could not be read, so they are not used: {unreadable.join(', ')}. Save them again as PNG or SVG.
                 </p>
               )}
               <button className="btn ghost" onClick={lookForPictures}>Look for new pictures</button>

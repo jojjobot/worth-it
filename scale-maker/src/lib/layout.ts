@@ -38,13 +38,38 @@ const EASE_POWER = 2.2
 export type Shape = { url: string; aspect: number }
 export type Shapes = Record<string, Shape>
 
+/**
+ * What an object is drawn as. `box` is also the fallback for an `image` whose picture is
+ * not in assets/objects - the page says which file it looked for.
+ */
+export type Draw =
+  | { kind: 'box' }
+  | { kind: 'silhouette'; url: string }
+  | { kind: 'sphere' }
+  | { kind: 'photo'; url: string }
+
 export type Placed = {
   thing: Thing
   /** World position of the left edge, and size, in metres. */
   x: number
   w: number
   h: number
-  picture: Shape | null
+  draw: Draw
+}
+
+function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes): { draw: Draw; aspect: number } {
+  if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
+  const photo = thing.shape === 'image' ? photos[thing.slug] : undefined
+  if (photo) return { draw: { kind: 'photo', url: photo.url }, aspect: photo.aspect }
+  // rect - and an image with no picture, which falls back to exactly what a rect does.
+  const sil = silhouettes[thing.slug]
+  if (sil) return { draw: { kind: 'silhouette', url: sil.url }, aspect: sil.aspect }
+  return { draw: { kind: 'box' }, aspect: RECT_ASPECT }
+}
+
+/** Lines that asked for a picture that is not in assets/objects. */
+export function missingPhotos(things: Thing[], photos: Shapes): Thing[] {
+  return things.filter((t) => t.shape === 'image' && !photos[t.slug])
 }
 
 export type Row = { items: Placed[]; width: number; tallest: number }
@@ -52,14 +77,14 @@ export type Row = { items: Placed[]; width: number; tallest: number }
 /**
  * The number typed in is the object's BIGGEST measurement. A picture wider than it is tall
  * (a whale, a bus) takes it as its length and lies flat; everything else stands up to it.
+ * A sphere is as wide as it is tall, so its diameter is the number.
  */
-export function placeRow(things: Thing[], shapes: Shapes): Row {
+export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}): Row {
   const sized = things.map((thing) => {
-    const picture = shapes[thing.slug] ?? null
-    const aspect = picture?.aspect ?? RECT_ASPECT
+    const { draw, aspect } = drawFor(thing, shapes, photos)
     const w = aspect > 1 ? thing.metres : thing.metres * aspect
     const h = aspect > 1 ? thing.metres / aspect : thing.metres
-    return { thing, w, h, picture }
+    return { thing, w, h, draw }
   })
   const items: Placed[] = []
   let x = 0
@@ -133,7 +158,8 @@ export type LabelBox = { item: Placed; cx: number; top: number; width: number; h
 /** Roughly how wide a label is. Bold sans-serif runs a little over half its size per letter. */
 function labelSize(item: Placed, fontSize: number) {
   const name = item.thing.name.length * fontSize * 0.6
-  const size = 8 * fontSize * 0.72 * 0.6 // "8,849 m" - the size line under the name
+  // "8,849 m" or "139,820 km" - the size line under the name
+  const size = (item.thing.metres >= 1e4 ? 10 : 8) * fontSize * 0.72 * 0.6
   return { width: Math.max(name, size) + fontSize * 0.9, height: fontSize * 2.05 }
 }
 

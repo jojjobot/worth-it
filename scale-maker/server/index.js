@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findFfmpeg, installHelp } from './ffmpeg.js'
 import { spawn } from 'node:child_process'
-import { listSilhouettes, SILHOUETTES } from './silhouettes.js'
+import { listObjects, listSilhouettes, OBJECTS, SILHOUETTES } from './silhouettes.js'
 import { AUDIO, bringIn, forget } from './audio.js'
 import { jobState, OUTPUT, startRender } from './render.js'
 import { explain, Problem } from './errors.js'
@@ -90,6 +90,10 @@ app.get('/api/silhouettes', (_req, res) => res.json(listSilhouettes()))
 app.use('/api/silhouettes/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
   express.static(SILHOUETTES, { fallthrough: false }))
 
+app.get('/api/objects', (_req, res) => res.json(listObjects()))
+app.use('/api/objects/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
+  express.static(OBJECTS, { fallthrough: false }))
+
 // ---------- sound ----------
 app.post('/api/sound/:kind', express.raw({ type: '*/*', limit: '300mb' }), (req, res) => {
   const kind = req.params.kind
@@ -122,15 +126,19 @@ app.post('/api/render', (req, res) => {
     const settings = loadSettings()
     const { scene, durationInFrames } = req.body ?? {}
     // The silhouettes are fetched by the drawing browser, so they need the engine's full address.
-    const found = listSilhouettes().found
-    const shapes = {}
-    for (const [slug, p] of Object.entries(found)) {
-      shapes[slug] = { url: `http://127.0.0.1:${PORT}/api/silhouettes/file/${encodeURIComponent(p.file)}`, aspect: p.aspect }
+    const addressed = (found, route) => {
+      const out = {}
+      for (const [slug, p] of Object.entries(found)) {
+        out[slug] = { url: `http://127.0.0.1:${PORT}/api/${route}/file/${encodeURIComponent(p.file)}`, aspect: p.aspect }
+      }
+      return out
     }
+    const shapes = addressed(listSilhouettes().found, 'silhouettes')
+    const photos = addressed(listObjects().found, 'objects')
     const frames = Math.round(Number(durationInFrames))
     if (!Number.isFinite(frames) || frames < 30 || frames > 30 * 200) throw new Problem('NOT_READY')
     const id = startRender({
-      scene: { ...scene, shapes, audio: undefined },
+      scene: { ...scene, shapes, photos, audio: undefined },
       durationInFrames: frames,
       sound: { voice: settings.voice, music: settings.music },
       musicDb: settings.musicDb,

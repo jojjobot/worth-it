@@ -1,5 +1,25 @@
 import { formatMetres, MAX_THINGS, MIN_THINGS, type ParseResult } from '../lib/parse'
 import type { Shapes } from '../lib/layout'
+import { sphereBackground } from '../lib/sphere'
+import type { Thing } from '../lib/parse'
+
+/** A small picture of what will be drawn: the colour, in the shape. */
+function ShapeIcon({ thing, colour }: { thing: Thing; colour: string }) {
+  const c = thing.colour ?? colour
+  if (thing.shape === 'circle') return <span className="icon icon-circle" style={{ background: sphereBackground(c) }} title="Circle (drawn as a sphere)" />
+  if (thing.shape === 'image') {
+    return (
+      <span className="icon icon-image" title="Picture from assets/objects">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden>
+          <rect x="1.5" y="3.5" width="17" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <circle cx="7" cy="8" r="1.8" fill="currentColor" />
+          <path d="M3 15l5-5 3.5 3.5L14 11l3 4z" fill="currentColor" />
+        </svg>
+      </span>
+    )
+  }
+  return <span className="icon icon-rect" style={{ background: c }} title="Rectangle" />
+}
 
 /** "460" / "1.5" / "12,000" - how many times bigger, rounded to something sayable. */
 function times(n: number): string {
@@ -8,7 +28,19 @@ function times(n: number): string {
   return n.toFixed(1).replace(/\.0$/, '')
 }
 
-export default function ThingList({ result, empty, pictures }: { result: ParseResult; empty: boolean; pictures: Shapes }) {
+type Props = {
+  result: ParseResult
+  empty: boolean
+  /** assets/silhouettes (filled with the colour) and assets/objects (drawn as they are). */
+  pictures: Shapes
+  photos: Shapes
+  /** The object colour from the settings, for lines that do not give one. */
+  colour: string
+}
+
+const fileOf = (url: string) => decodeURIComponent(url.split('/').pop() ?? '')
+
+export default function ThingList({ result, empty, pictures, photos, colour }: Props) {
   const { things, problems, notes } = result
 
   if (empty) {
@@ -20,6 +52,7 @@ export default function ThingList({ result, empty, pictures }: { result: ParseRe
   const biggest = things.length ? things[things.length - 1].metres : 0
   const smallest = things.length ? things[0].metres : 0
   const ready = problems.length === 0 && things.length >= MIN_THINGS
+  const missing = things.filter((t) => t.shape === 'image' && !photos[t.slug])
 
   return (
     <div className="things">
@@ -59,6 +92,8 @@ export default function ThingList({ result, empty, pictures }: { result: ParseRe
             return (
               <li key={t.line + ':' + t.name} className="thing">
                 <span className="thing-num">{i + 1}</span>
+                <span className="swatch" style={{ background: t.colour ?? colour }} title={t.colour ?? `${colour} (the object colour)`} />
+                <ShapeIcon thing={t} colour={colour} />
                 <div className="thing-body">
                   <div className="thing-top">
                     <span className="thing-name">{t.name}</span>
@@ -66,15 +101,36 @@ export default function ThingList({ result, empty, pictures }: { result: ParseRe
                   </div>
                   <div className="bar"><div style={{ width: `max(3px, ${share * 100}%)` }} /></div>
                   <div className="muted small">
-                    Line {t.line} · {pictures[t.slug]
-                      ? <span className="good-text">uses the picture {decodeURIComponent(pictures[t.slug].url.split('/').pop() ?? '')}</span>
-                      : <>rectangle - a picture would be <code>{t.slug}.svg</code> or <code>{t.slug}.png</code></>}
+                    Line {t.line} · {t.shape === 'circle'
+                      ? <>sphere</>
+                      : t.shape === 'image' && photos[t.slug]
+                        ? <span className="good-text">picture {fileOf(photos[t.slug].url)}</span>
+                        : t.shape === 'image'
+                          ? <span className="warn-text">no picture found, so a rectangle for now</span>
+                          : pictures[t.slug]
+                            ? <span className="good-text">uses the silhouette {fileOf(pictures[t.slug].url)}</span>
+                            : <>rectangle</>}
                   </div>
                 </div>
               </li>
             )
           })}
         </ol>
+      )}
+
+      {missing.length > 0 && (
+        <div className="notes">
+          <h3 className="warn-text">Pictures not found</h3>
+          <p className="muted small">
+            These are drawn as rectangles until the picture is in <code>scale-maker/assets/objects</code>. Then press
+            {' '}<b>Look for new pictures</b>.
+          </p>
+          {missing.map((t) => (
+            <div key={t.line} className="note">
+              <span className="line-tag soft">Line {t.line}</span> {t.name}: looked for <code>{t.slug}.png</code> and <code>{t.slug}.svg</code>, found neither.
+            </div>
+          ))}
+        </div>
       )}
 
       {notes.length > 0 && (

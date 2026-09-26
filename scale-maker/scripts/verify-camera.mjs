@@ -17,6 +17,7 @@ const lists = {
   'the brief': 'Human | 1.8\nBus | 12\nBlue whale | 30\nStatue of Liberty | 93\nEiffel Tower | 330\nBurj Khalifa | 828',
   'all about the same size': 'A | 300\nB | 380\nC | 450\nD | 520\nE | 640\nF | 800',
   'just two': 'Ant | 0.005\nEverest | 8849',
+  'the eight planets, as circles': 'Mercury | 4,879 km | circle\nVenus | 12,104 km | circle\nEarth | 12,742 km | circle\nMars | 6,779 km | circle\nJupiter | 139,820 km | circle\nSaturn | 116,460 km | circle\nUranus | 50,724 km | circle\nNeptune | 49,244 km | circle',
   'twelve, 1 mm to 10 km': Array.from({ length: 12 }, (_, i) => `T${i} | ${String(+(0.001 * Math.pow(10, (i * 7) / 11)).toPrecision(3))}`).join('\n'),
 }
 
@@ -25,6 +26,10 @@ for (const [title, paste] of Object.entries(lists)) {
   const { things, problems } = parseThings(paste)
   check('reads cleanly', problems.length === 0, problems)
   const row = placeRow(things, {})
+  if (things.some((t) => t.shape === 'circle')) {
+    check('circles: a sphere, as wide as it is tall, diameter = the size', row.items.every((p) =>
+      p.draw.kind === 'sphere' && p.w === p.thing.metres && p.h === p.thing.metres), row.items.map((p) => [p.draw.kind, p.w, p.h]))
+  }
   const ends = cameraEnds(row, FONT)
   const total = framesFor(25)
   const room = roomAbove(FONT)

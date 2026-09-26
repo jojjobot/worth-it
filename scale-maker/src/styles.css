@@ -180,3 +180,10 @@ h3 { margin: 0 0 6px; font-size: 16px; }
 .path { overflow-wrap: anywhere; }
 .linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
 .result { width: min(100%, 300px); aspect-ratio: 9 / 16; border-radius: 12px; background: #000; }
+
+/* ---------- what will be drawn: swatch + shape ---------- */
+.swatch { flex: none; width: 18px; height: 18px; border-radius: 5px; border: 1px solid #ffffff33; margin-top: 3px; }
+.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-top: 2px; }
+.icon-rect { width: 9px; height: 20px; border-radius: 2px; margin: 2px 5px 0; }
+.icon-circle { border-radius: 50%; }
+.icon-image { color: var(--muted); }

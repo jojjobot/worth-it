@@ -24,9 +24,16 @@ export type Thing = {
   line: number
   /** Where it came in the paste, before sorting. Breaks ties between equal sizes. */
   order: number
-  /** "Blue whale" -> "blue-whale": the silhouette file it will look for. */
+  /** "Blue whale" -> "blue-whale": the picture file it will look for. */
   slug: string
+  /** How it is drawn. Not given means rect. */
+  shape: ShapeKind
+  /** '#rrggbb', or null for "the object colour in the settings". */
+  colour: string | null
 }
+
+export type ShapeKind = 'rect' | 'circle' | 'image'
+export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image']
 
 export type Problem = {
   /** 1-based line number; 0 means the paste as a whole. */
@@ -104,7 +111,8 @@ export function readSize(raw: string): SizeRead {
 
   const notes: string[] = []
   if (number.note) notes.push(number.note)
-  if (factor !== 1) notes.push(`${numText} ${UNIT_SHORT[factor]} read as ${formatMetres(metres)}`)
+  // "12,742 km read as 12,742 km" says nothing, so a km size that stays in km is not noted.
+  if (factor !== 1 && !(factor === 1000 && metres >= 10000)) notes.push(`${numText} ${UNIT_SHORT[factor]} read as ${formatMetres(metres)}`)
   return { ok: true, metres, note: notes.length ? notes.join('; ') : undefined }
 }
 
@@ -149,8 +157,96 @@ export function slugOf(name: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-/** 1.8 -> "1.8 m", 8849 -> "8,849 m", 0.004 -> "0.004 m". */
+// ---------------------------------------------------------------------------------------
+// Shape and colour: the two optional fields after the size
+// ---------------------------------------------------------------------------------------
+
+const SHAPE_WORDS: Record<string, ShapeKind> = {
+  rect: 'rect', rectangle: 'rect', box: 'rect',
+  circle: 'circle', sphere: 'circle', ball: 'circle',
+  image: 'image', picture: 'image', photo: 'image',
+}
+
+export function readShape(raw: string): ShapeKind | null {
+  return SHAPE_WORDS[raw.trim().toLowerCase()] ?? null
+}
+
+// The standard web colour names, so "blue" or "light blue" works as well as "#4a90d9".
+const NAMED = Object.fromEntries(
+  ('aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquamarine 7fffd4 azure f0ffff beige f5f5dc bisque ffe4c4 ' +
+  'black 000000 blanchedalmond ffebcd blue 0000ff blueviolet 8a2be2 brown a52a2a burlywood deb887 cadetblue 5f9ea0 ' +
+  'chartreuse 7fff00 chocolate d2691e coral ff7f50 cornflowerblue 6495ed cornsilk fff8dc crimson dc143c cyan 00ffff ' +
+  'darkblue 00008b darkcyan 008b8b darkgoldenrod b8860b darkgray a9a9a9 darkgreen 006400 darkgrey a9a9a9 darkkhaki bdb76b ' +
+  'darkmagenta 8b008b darkolivegreen 556b2f darkorange ff8c00 darkorchid 9932cc darkred 8b0000 darksalmon e9967a ' +
+  'darkseagreen 8fbc8f darkslateblue 483d8b darkslategray 2f4f4f darkslategrey 2f4f4f darkturquoise 00ced1 darkviolet 9400d3 ' +
+  'deeppink ff1493 deepskyblue 00bfff dimgray 696969 dimgrey 696969 dodgerblue 1e90ff firebrick b22222 floralwhite fffaf0 ' +
+  'forestgreen 228b22 fuchsia ff00ff gainsboro dcdcdc ghostwhite f8f8ff gold ffd700 goldenrod daa520 gray 808080 grey 808080 ' +
+  'green 008000 greenyellow adff2f honeydew f0fff0 hotpink ff69b4 indianred cd5c5c indigo 4b0082 ivory fffff0 khaki f0e68c ' +
+  'lavender e6e6fa lavenderblush fff0f5 lawngreen 7cfc00 lemonchiffon fffacd lightblue add8e6 lightcoral f08080 lightcyan e0ffff ' +
+  'lightgoldenrodyellow fafad2 lightgray d3d3d3 lightgreen 90ee90 lightgrey d3d3d3 lightpink ffb6c1 lightsalmon ffa07a ' +
+  'lightseagreen 20b2aa lightskyblue 87cefa lightslategray 778899 lightslategrey 778899 lightsteelblue b0c4de lightyellow ffffe0 ' +
+  'lime 00ff00 limegreen 32cd32 linen faf0e6 magenta ff00ff maroon 800000 mediumaquamarine 66cdaa mediumblue 0000cd ' +
+  'mediumorchid ba55d3 mediumpurple 9370db mediumseagreen 3cb371 mediumslateblue 7b68ee mediumspringgreen 00fa9a ' +
+  'mediumturquoise 48d1cc mediumvioletred c71585 midnightblue 191970 mintcream f5fffa mistyrose ffe4e1 moccasin ffe4b5 ' +
+  'navajowhite ffdead navy 000080 oldlace fdf5e6 olive 808000 olivedrab 6b8e23 orange ffa500 orangered ff4500 orchid da70d6 ' +
+  'palegoldenrod eee8aa palegreen 98fb98 paleturquoise afeeee palevioletred db7093 papayawhip ffefd5 peachpuff ffdab9 ' +
+  'peru cd853f pink ffc0cb plum dda0dd powderblue b0e0e6 purple 800080 rebeccapurple 663399 red ff0000 rosybrown bc8f8f ' +
+  'royalblue 4169e1 saddlebrown 8b4513 salmon fa8072 sandybrown f4a460 seagreen 2e8b57 seashell fff5ee sienna a0522d ' +
+  'silver c0c0c0 skyblue 87ceeb slateblue 6a5acd slategray 708090 slategrey 708090 snow fffafa springgreen 00ff7f ' +
+  'steelblue 4682b4 tan d2b48c teal 008080 thistle d8bfd8 tomato ff6347 turquoise 40e0d0 violet ee82ee wheat f5deb3 ' +
+  'white ffffff whitesmoke f5f5f5 yellow ffff00 yellowgreen 9acd32')
+    .split(' ')
+    .reduce<[string, string][]>((out, w, i, all) => (i % 2 ? out : [...out, [w, '#' + all[i + 1]]]), []),
+)
+
+/** "#4a90d9", "4A90D9", "#49d", "blue", "Light Blue" -> "#rrggbb"; anything else -> null. */
+export function readColour(raw: string): string | null {
+  const s = raw.trim().toLowerCase()
+  // Without a # it needs a letter in it, or a size like 123456 would read as a colour.
+  const six = /^#([0-9a-f]{6})$/.exec(s) ?? (/[a-f]/.test(s) ? /^([0-9a-f]{6})$/.exec(s) : null)
+  if (six) return '#' + six[1]
+  const three = /^#([0-9a-f]{3})$/.exec(s)
+  if (three) return '#' + three[1].split('').map((c) => c + c).join('')
+  return NAMED[s.replace(/[\s_-]+/g, '')] ?? null
+}
+
+type Extras = { ok: true; shape: ShapeKind; colour: string | null } | { ok: false; message: string }
+
+/** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
+function readExtras(parts: string[]): Extras {
+  let shape: ShapeKind | null = null
+  let colour: string | null = null
+  for (const raw of parts) {
+    const part = raw.trim()
+    if (!part) continue // "Bus | 12 |" - an empty field is just nothing
+    const s = readShape(part)
+    const c = s ? null : readColour(part)
+    if (s) {
+      if (shape) return { ok: false, message: `This line has two shapes ("${shape}" and "${part}"). Give it one: rect, circle or image.` }
+      shape = s
+    } else if (c) {
+      if (colour) return { ok: false, message: `This line has two colours. Give it one, like blue or #4a90d9.` }
+      colour = c
+    } else if (part.startsWith('#')) {
+      return { ok: false, message: `"${part}" is not a colour I can read. Write it like #4a90d9, or a colour name like blue.` }
+    } else {
+      return {
+        ok: false,
+        message: `I don't know "${part}". After the size you can put a shape (rect, circle or image) and a colour (like blue or #4a90d9).`,
+      }
+    }
+  }
+  return { ok: true, shape: shape ?? 'rect', colour }
+}
+
+/** 1.8 -> "1.8 m", 8849 -> "8,849 m", 0.004 -> "0.004 m", 12742000 -> "12,742 km". */
 export function formatMetres(m: number): string {
+  // A planet in metres is a wall of digits; from 10 km up it is said in km.
+  if (m >= 10000) {
+    const km = m / 1000
+    const d = km >= 100 ? 0 : 1
+    return `${Number(km.toFixed(d)).toLocaleString('en-US', { maximumFractionDigits: d })} km`
+  }
   const digits = m >= 100 ? 0 : m >= 10 ? 1 : m >= 1 ? 2 : 4
   const rounded = Number(m.toFixed(digits))
   return `${rounded.toLocaleString('en-US', { maximumFractionDigits: digits })} m`
@@ -165,21 +261,72 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
   return { ok: true, name }
 }
 
-function readLine(line: string): LineRead {
-  const text = line.trim() // an indent, even a tab, is not a separator
-  const pipes = text.split('|').length - 1
-  if (pipes > 1) return { ok: false, message: 'This line has more than one |. Use one, between the name and the size: Bus | 12' }
+type Read = { ok: true; name: string; metres: number; note?: string; shape: ShapeKind; colour: string | null } | { ok: false; message: string }
 
-  const halves = (at: number, width: number): LineRead => {
-    const name = readName(text.slice(0, at))
-    if (!name.ok) return name
-    const size = readSize(text.slice(at + width))
-    if (!size.ok) return size
-    return { ok: true, name: name.name, metres: size.metres, note: size.note }
+/**
+ * "Name | size | shape | colour". The shape and colour are peeled off the RIGHT first, then
+ * the name and size are read exactly as they always were - so every older rule (commas in
+ * names, "8,849", "1,8") still holds with the new fields on the end.
+ */
+function readLine(line: string): Read {
+  const text = line.trim() // an indent, even a tab, is not a separator
+  for (const sep of ['|', '\t']) {
+    if (!text.includes(sep)) continue
+    const parts = text.split(sep)
+    if (parts.length > 4) {
+      return { ok: false, message: `This line has too many ${sep === '|' ? '|' : 'tabs'}. Write it like: Earth | 12742 km | circle | blue` }
+    }
+    const extras = readExtras(parts.slice(2))
+    if (!extras.ok) return extras
+    const r = readNameAndSize(parts[0], parts[1])
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour } : r
   }
 
-  if (pipes === 1) return halves(text.indexOf('|'), 1)
-  if (text.includes('\t')) return halves(text.indexOf('\t'), 1) // pasted out of a spreadsheet
+  if (text.includes(',')) return commaLine(text)
+  const r = readPlainLine(text)
+  return r.ok ? { ...r, shape: 'rect', colour: null } : r
+}
+
+function readNameAndSize(nameText: string, sizeText: string): LineRead {
+  const name = readName(nameText)
+  if (!name.ok) return name
+  const size = readSize(sizeText)
+  if (!size.ok) return size
+  return { ok: true, name: name.name, metres: size.metres, note: size.note }
+}
+
+/** "Earth, 12742 km, circle, blue": a trailing field is taken as a shape or colour only if it IS one. */
+function commaLine(text: string): Read {
+  const extras: string[] = []
+  let rest = text
+  while (extras.length < 2) {
+    const cut = rest.lastIndexOf(',')
+    if (cut === -1) break
+    const last = rest.slice(cut + 1)
+    if (!readShape(last) && !readColour(last)) break
+    // Only if something with a size is still left in front of it ("Bus, red" is not a size).
+    if (!rest.slice(0, cut).includes(',')) break
+    extras.unshift(last)
+    rest = rest.slice(0, cut)
+  }
+  const r = readPlainLine(rest)
+  if (r.ok) {
+    const e = readExtras(extras)
+    return e.ok ? { ...r, shape: e.shape, colour: e.colour } : e
+  }
+  // "Earth, 12742 km, sphre": the front reads fine, the word on the end is what is wrong.
+  const cut = rest.lastIndexOf(',')
+  const last = rest.slice(cut + 1).trim()
+  if (cut !== -1 && /^[#a-z]/i.test(last) && readPlainLine(rest.slice(0, cut)).ok) {
+    const e = readExtras([last, ...extras])
+    if (!e.ok) return e
+  }
+  return r
+}
+
+/** A line with no shape or colour on it: the reading that was here before those existed. */
+function readPlainLine(text: string): LineRead {
+  const halves = (at: number, width: number): LineRead => readNameAndSize(text.slice(0, at), text.slice(at + width))
 
   if (text.includes(',')) {
     // A name can hold a comma and so can a size ("8,849"), so try every comma from the
@@ -217,7 +364,7 @@ export function parseThings(paste: string): ParseResult {
       return
     }
     if (r.note) notes.push({ line, text: text.trim(), message: r.note })
-    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name) })
+    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour: r.colour })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

@@ -7,6 +7,16 @@ Statue of Liberty | 93
 Eiffel Tower | 330
 Burj Khalifa | 828`
 
+// Mean diameters (NASA planetary fact sheet), in km so the labels read in km too.
+const PLANETS = `Mercury | 4,879 km | circle | #9c9a97
+Venus | 12,104 km | circle | #e3bb76
+Earth | 12,742 km | circle | #3d7fd9
+Mars | 6,779 km | circle | #c1502e
+Jupiter | 139,820 km | circle | #d8a47f
+Saturn | 116,460 km | circle | #e3c98f
+Uranus | 50,724 km | circle | #9fd8e0
+Neptune | 49,244 km | circle | #3f5fd6`
+
 type Props = {
   value: string
   onChange: (text: string) => void
@@ -27,7 +37,9 @@ export default function PasteBox({ value, onChange, problemLines }: Props) {
     <div className="paste">
       <p className="help">
         One object per line: its name, a <b>|</b> (or a comma), then how big it really is in metres.
-        The order does not matter - the app puts them smallest first.
+        The order does not matter - the app puts them smallest first. After the size you can add a
+        shape (<b>rect</b>, <b>circle</b> or <b>image</b>) and a colour (<b>blue</b> or <b>#4a90d9</b>):
+        {' '}<code>Earth | 12742 km | circle | #4a90d9</code>
       </p>
       <div className="paste-box">
         <div className="gutter" ref={gutter} aria-hidden>
@@ -48,6 +60,9 @@ export default function PasteBox({ value, onChange, problemLines }: Props) {
       <div className="row">
         <button className="btn" onClick={() => onChange(EXAMPLE)} disabled={value === EXAMPLE}>
           Fill in an example
+        </button>
+        <button className="btn" onClick={() => onChange(PLANETS)} disabled={value === PLANETS}>
+          Load planets example
         </button>
         <button className="btn ghost" onClick={() => onChange('')} disabled={!value}>
           Clear the box

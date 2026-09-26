@@ -4,18 +4,22 @@
  * layout.ts - this file only draws.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { AbsoluteFill, Audio, continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion'
+import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
 import { formatMetres } from '../lib/parse'
 import {
-  cameraAt, cameraEnds, firstSeen, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, progressAt, WIDTH, type Shapes,
+  cameraAt, cameraEnds, firstSeen, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, progressAt, WIDTH, type Placed, type Shapes,
 } from '../lib/layout'
+import { sphereBackground } from '../lib/sphere'
 
 export type Look = { background: string; objectColor: string; fontSize: number }
 
 export type SceneProps = {
   things: Thing[]
+  /** assets/silhouettes: cut-outs filled with the colour. */
   shapes: Shapes
+  /** assets/objects: pictures for the `image` shape, drawn as they are. */
+  photos: Shapes
   look: Look
   /** true = hold the final wide shot the whole time (the still picture). */
   still: boolean
@@ -50,12 +54,34 @@ function useSilhouettesLoaded(shapes: Shapes) {
   }, [handle, urls])
 }
 
-export function ScaleScene({ things, shapes, look, still, audio }: SceneProps) {
+/** The style for one object's box. Where it goes comes from layout.ts; this is only how it looks. */
+function drawn(item: Placed, fallback: string, width: number, height: number): React.CSSProperties {
+  const colour = item.thing.colour ?? fallback
+  switch (item.draw.kind) {
+    case 'sphere':
+      return { borderRadius: '50%', background: sphereBackground(colour) }
+    case 'photo':
+      return {} // the <Img> inside fills it; the box already has the picture's own shape
+    case 'silhouette': {
+      const url = `url("${item.draw.url}")`
+      return {
+        background: colour,
+        WebkitMaskImage: url, maskImage: url,
+        WebkitMaskSize: '100% 100%', maskSize: '100% 100%',
+        WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+      }
+    }
+    default:
+      return { background: colour, borderRadius: Math.min(width, height) * 0.04 }
+  }
+}
+
+export function ScaleScene({ things, shapes, photos, look, still, audio }: SceneProps) {
   const frame = useCurrentFrame()
   const { durationInFrames } = useVideoConfig()
   useSilhouettesLoaded(shapes)
 
-  const row = useMemo(() => placeRow(things, shapes), [things, shapes])
+  const row = useMemo(() => placeRow(things, shapes, photos), [things, shapes, photos])
   const ends = useMemo(() => (row.items.length ? cameraEnds(row, look.fontSize) : null), [row, look.fontSize])
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
@@ -88,22 +114,13 @@ export function ScaleScene({ things, shapes, look, still, audio }: SceneProps) {
         if (box.left > WIDTH || box.left + box.width < 0) return null
         const width = Math.max(box.width, 1.5)
         const height = Math.max(box.height, 1.5)
-        const shape = item.picture
-          ? {
-              background: look.objectColor,
-              WebkitMaskImage: `url("${item.picture.url}")`,
-              maskImage: `url("${item.picture.url}")`,
-              WebkitMaskSize: '100% 100%',
-              maskSize: '100% 100%',
-              WebkitMaskRepeat: 'no-repeat',
-              maskRepeat: 'no-repeat',
-            }
-          : { background: look.objectColor, borderRadius: Math.min(width, height) * 0.04 }
         return (
           <div
             key={item.thing.line + ':' + item.thing.name}
-            style={{ position: 'absolute', left: box.left, top: GROUND_Y - height, width, height, ...shape }}
-          />
+            style={{ position: 'absolute', left: box.left, top: GROUND_Y - height, width, height, ...drawn(item, look.objectColor, width, height) }}
+          >
+            {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
+          </div>
         )
       })}
 

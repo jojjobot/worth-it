@@ -66,6 +66,11 @@ export const loadSilhouettes = () => ask<Silhouettes>('/api/silhouettes')
 
 export const silhouetteUrl = (file: string, base = '') => `${base}/api/silhouettes/file/${encodeURIComponent(file)}`
 
+/** assets/objects: the pictures the `image` shape draws as they are. Same answer shape. */
+export const loadObjects = () => ask<Silhouettes>('/api/objects')
+
+export const objectUrl = (file: string) => `/api/objects/file/${encodeURIComponent(file)}`
+
 /** Sends a sound file to the engine as it is - no form, no re-encoding in the browser. */
 export const bringInSound = (kind: 'voice' | 'music', file: File) =>
   ask<Settings>(`/api/sound/${kind}`, {
