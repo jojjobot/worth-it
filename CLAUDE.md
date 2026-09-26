@@ -504,6 +504,13 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   seconds per frame, flat and 3D kept apart, blended half-and-half with each real render.
   Measured 2026-09-26: 3D ~10 s prep + ~0.09 s/frame (a 25 s planets video ~55 s all told);
   the FIRST 3D render after an install spent ~57 s packaging (cold cache).
+- **Glow** (`settings.glow`, 0-100, 0 = off and the default; Look step slider): halo round
+  every object and a text-shadow on labels and caption, drawn in ScaleScene.tsx so preview ==
+  export. Object glow is a `drop-shadow` filter on a WRAPPER div (on the object itself a
+  silhouette's mask would cut it away); a 3D planet gets a `box-shadow` disc UNDER the
+  transparent WebGL canvas. Colour = the object's own (a texture's average) mixed 35% towards
+  white, or Earth's navy barely glows. Radius 6-80 px scaled by size, skipped on objects over
+  3 screens tall (off screen anyway, and a filter that size is slow).
 - `settings.stars` puts `assets/textures/2k_stars.jpg` (or `stars.jpg`) behind everything,
   one still `<Img>` covering the frame - it does NOT move with the camera (stars would not).
   Off by default so non-space videos keep their plain colour.

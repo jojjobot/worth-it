@@ -14,7 +14,11 @@ import {
 import { sphereBackground } from '../lib/sphere'
 import { Planets3D, type Ball3D } from './Planets3D'
 
-export type Look = { background: string; objectColor: string; fontSize: number; stars?: boolean }
+export type Look = {
+  background: string; objectColor: string; fontSize: number; stars?: boolean
+  /** 0 = none, 100 = brightest: a soft glow round every object and every piece of writing. */
+  glow?: number
+}
 
 export type SceneProps = {
   things: Thing[]
@@ -90,6 +94,34 @@ function drawn(item: Placed, fallback: string, width: number, height: number): R
   }
 }
 
+/** `colour` at `share` (0-1) of full strength. Works for #hex AND colour names from the paste. */
+const fade = (colour: string, share: number) => `color-mix(in srgb, ${colour} ${Math.round(Math.min(1, share) * 100)}%, transparent)`
+
+/**
+ * The glow round an object, as a shadow list (the same list serves `drop-shadow` and
+ * `box-shadow`). It grows with the object but stays within 6-80 px, so a speck still gets a
+ * halo you can find and a planet filling the frame does not fog the whole picture.
+ */
+function glowShadows(colour: string, size: number, g: number): string[] {
+  const r = Math.min(80, Math.max(6, size * 0.12)) * (0.6 + 0.8 * g)
+  return [`0 0 ${r * 0.3}px ${fade(colour, g)}`, `0 0 ${r}px ${fade(colour, 0.85 * g)}`, `0 0 ${r * 2}px ${fade(colour, 0.5 * g)}`]
+}
+
+/** The glow on writing: a bright core in the writing's own colour, a wider one in `outer`. */
+function textGlow(core: string, outer: string, fontSize: number, g: number): string | undefined {
+  if (g <= 0) return undefined
+  return `0 0 ${fontSize * 0.15}px ${fade(core, g)}, 0 0 ${fontSize * 0.5}px ${fade(outer, 0.9 * g)}, 0 0 ${fontSize}px ${fade(outer, 0.5 * g)}`
+}
+
+/**
+ * The colour an object glows in: its own (for a textured planet the texture's average),
+ * lifted towards white - Earth's average is a dark navy that would barely glow at all.
+ */
+function glowColour(item: Placed, fallback: string): string {
+  const own = item.draw.kind === 'globe' ? item.thing.colour ?? item.draw.average ?? fallback : item.thing.colour ?? fallback
+  return `color-mix(in srgb, ${own} 65%, white)`
+}
+
 /** The textured spheres on screen at this frame, in pixels. */
 function ballsAt(items: Placed[], cam: Camera): Ball3D[] {
   const out: Ball3D[] = []
@@ -143,6 +175,7 @@ export function ScaleScene(scene: SceneProps) {
   const cam = still ? tour.wide : tourCamera(row, tour, frame / FPS)
   const caption = still ? null : captionAt(tour, frame / FPS)
   const k = look.fontSize / 46 // the caption scales with the label size setting
+  const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
 
   return (
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
@@ -161,15 +194,25 @@ export function ScaleScene(scene: SceneProps) {
         const box = onScreen(item, cam)
         // Off to the side: nothing to draw.
         if (box.left > WIDTH || box.left + box.width < 0) return null
-        if (item.draw.kind === 'globe' && threeD) return null // the 3D layer draws it
         const width = Math.max(box.width, 1.5)
         const height = Math.max(box.height, 1.5)
+        const size = Math.max(width, height)
+        // Not on something many screens big passing through: its glow is off screen anyway,
+        // and a filter that size would slow every frame.
+        const glow = g > 0 && size < 3 * HEIGHT ? glowShadows(glowColour(item, look.objectColor), size, g) : null
+        const key = item.thing.line + ':' + item.thing.name
+        if (item.draw.kind === 'globe' && threeD) {
+          // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
+          return glow && (
+            <div key={key} style={{ position: 'absolute', left: box.left, top: GROUND_Y - box.width, width: box.width, height: box.width, borderRadius: '50%', boxShadow: glow.join(', ') }} />
+          )
+        }
+        // The glow goes on a WRAPPER: on the object itself a silhouette's mask would cut it away.
         return (
-          <div
-            key={item.thing.line + ':' + item.thing.name}
-            style={{ position: 'absolute', left: box.left, top: GROUND_Y - height, width, height, ...drawn(item, look.objectColor, width, height) }}
-          >
-            {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
+          <div key={key} style={{ position: 'absolute', left: box.left, top: GROUND_Y - height, width, height, filter: glow ? glow.map((s) => `drop-shadow(${s})`).join(' ') : undefined }}>
+            <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height) }}>
+              {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
+            </div>
           </div>
         )
       })}
@@ -185,12 +228,14 @@ export function ScaleScene(scene: SceneProps) {
             color: '#fff', opacity: caption.opacity, lineHeight: 1.1,
           }}
         >
-          <div style={{ fontSize: 104 * k, fontWeight: 900, letterSpacing: -1 }}>{row.items[caption.index].thing.name}</div>
-          <div style={{ fontSize: 64 * k, fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166' }}>
+          <div style={{ fontSize: 104 * k, fontWeight: 900, letterSpacing: -1, textShadow: textGlow('#fff', glowColour(row.items[caption.index], look.objectColor), 104 * k, g) }}>
+            {row.items[caption.index].thing.name}
+          </div>
+          <div style={{ fontSize: 64 * k, fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166', textShadow: textGlow('#ffd166', '#ffd166', 64 * k, g) }}>
             {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres)}
           </div>
           {caption.index > 0 && (
-            <div style={{ fontSize: 42 * k, fontWeight: 600, marginTop: 12 * k, opacity: 0.85 }}>
+            <div style={{ fontSize: 42 * k, fontWeight: 600, marginTop: 12 * k, opacity: 0.85, textShadow: textGlow('#fff', '#fff', 42 * k, 0.6 * g) }}>
               {compareLine(row.items[caption.index].thing, row.items[caption.index - 1].thing)}
             </div>
           )}
@@ -217,7 +262,7 @@ export function ScaleScene(scene: SceneProps) {
               background: 'rgba(0,0,0,0.38)',
             }}
           >
-            <div style={{ fontSize: look.fontSize, fontWeight: 800 }}>{label.item.thing.name}</div>
+            <div style={{ fontSize: look.fontSize, fontWeight: 800, textShadow: textGlow('#fff', glowColour(label.item, look.objectColor), look.fontSize, g) }}>{label.item.thing.name}</div>
             <div style={{ fontSize: look.fontSize * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(label.item.thing.metres)}</div>
           </div>
         ),

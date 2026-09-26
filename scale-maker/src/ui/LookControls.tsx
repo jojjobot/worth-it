@@ -7,7 +7,8 @@ export default function LookControls({ settings, onChange, starsFound }: Props) 
   const changed =
     settings.background !== DEFAULT_SETTINGS.background ||
     settings.objectColor !== DEFAULT_SETTINGS.objectColor ||
-    settings.fontSize !== DEFAULT_SETTINGS.fontSize
+    settings.fontSize !== DEFAULT_SETTINGS.fontSize ||
+    settings.glow !== DEFAULT_SETTINGS.glow
   return (
     <div className="controls">
       <label className="field">
@@ -25,6 +26,13 @@ export default function LookControls({ settings, onChange, starsFound }: Props) 
           onChange={(e) => onChange({ fontSize: Number(e.target.value) })}
         />
       </label>
+      <label className="field wide">
+        <span>Glow <b>{settings.glow ? settings.glow + '%' : 'off'}</b> - a soft light round the objects and the writing, to catch the eye</span>
+        <input
+          type="range" min={0} max={100} step={5} value={settings.glow}
+          onChange={(e) => onChange({ glow: Number(e.target.value) })}
+        />
+      </label>
       <label className="check wide">
         <input type="checkbox" checked={settings.stars && starsFound} disabled={!starsFound} onChange={(e) => onChange({ stars: e.target.checked })} />
         <span>
@@ -35,7 +43,7 @@ export default function LookControls({ settings, onChange, starsFound }: Props) 
       <button
         className="btn ghost"
         disabled={!changed}
-        onClick={() => onChange({ background: DEFAULT_SETTINGS.background, objectColor: DEFAULT_SETTINGS.objectColor, fontSize: DEFAULT_SETTINGS.fontSize })}
+        onClick={() => onChange({ background: DEFAULT_SETTINGS.background, objectColor: DEFAULT_SETTINGS.objectColor, fontSize: DEFAULT_SETTINGS.fontSize, glow: DEFAULT_SETTINGS.glow })}
       >
         Back to the starting look
       </button>

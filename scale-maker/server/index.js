@@ -34,6 +34,8 @@ const DEFAULTS = {
   attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
   /** A starfield (assets/textures/2k_stars.jpg) behind everything instead of the plain colour. */
   stars: false,
+  /** 0 = off, 100 = brightest: a glow round the objects and the writing, to catch the eye. */
+  glow: 0,
   /** The camera: seconds on each object, travel speed, and the last wide shot. */
   holdSeconds: 2,
   travelSpeed: 1,
@@ -61,6 +63,7 @@ const RULES = {
   musicDb: (v) => Number.isFinite(v) && v >= -40 && v <= 0,
   attribution: (v) => typeof v === 'string' && v.length <= 500,
   stars: (v) => typeof v === 'boolean',
+  glow: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
   travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
   finalShot: (v) => typeof v === 'boolean',
