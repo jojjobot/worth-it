@@ -522,8 +522,9 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   spare width on arrival 3/4 goes LEFT, where the visited ones are; two SIMILAR sizes
   cannot both fit, so the old one slides out at the left late in the travel (measured:
   never before 2/3 of it). Gaps are 0.35 x the SMALLER neighbour. Optional last shot
-  (`finalShot`): 2.2 s pull-back + 0.8 s still to the whole ROW, skipped (and said so)
-  when the smallest's biggest side would be under 3 px. The length is COMPUTED - no slider;
+  (`finalShot`): 2.2 s pull-back + 0.8 s still to the whole ROW, ALWAYS kept when ticked -
+  even when the smallest shrinks under 3 px (`finalTiny`, a note on the page, never a skip:
+  the user wants the viewer to SEE how big the difference is). The length is COMPUTED - no slider;
   a longer narration stretches every hold equally (`planTour(..., stretchTo)`), never the
   travels. The big caption lives in the ground band under the line: name, size counting up
   in the FINAL unit (`formatLike`), and `compareLine` ("5% bigger than Venus" under 1.5x,

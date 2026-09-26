@@ -183,7 +183,7 @@ export default function App() {
             <TourControls
               settings={settings} onChange={change}
               tourSeconds={tourPlan?.total ?? null} videoSeconds={videoSeconds}
-              finalSkipped={tourPlan?.finalSkipped === 'too-small'}
+              finalTiny={!!tourPlan?.finalTiny}
             />
           </section>
 

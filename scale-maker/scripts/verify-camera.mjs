@@ -80,14 +80,14 @@ for (const [title, paste] of Object.entries(lists)) {
   // The caption belongs to the object being held.
   check('the caption names the object held, at every hold', holds.every((h) => captionAt(tour, (h.start + h.end) / 2)?.index === h.index))
 
-  // The last shot: everything in frame, or left out because the smallest would vanish.
-  if (tour.legs.at(-1).kind === 'final') {
-    const boxes = row.items.map((it) => onScreen(it, cams[total - 1]))
-    check('the last shot has EVERY object in frame', boxes.every((b) => b.left >= -0.5 && b.left + b.width <= WIDTH + 0.5))
-    check('and the smallest is still at least 3 px on its biggest side', Math.max(row.items[0].w, row.items[0].h) * cams[total - 1].s >= 3)
-  } else {
-    console.log(`       last wide shot left out (${tour.finalSkipped}) - ends on ${row.items.at(-1).thing.name}`)
-  }
+  // The last shot: always there when asked for, with everything in frame - even when the
+  // smallest has shrunk to nothing (that is the comparison).
+  check('the video ends on the wide shot', tour.legs.at(-1).kind === 'final')
+  const boxes = row.items.map((it) => onScreen(it, cams[total - 1]))
+  check('the last shot has EVERY object in frame', boxes.every((b) => b.left >= -0.5 && b.left + b.width <= WIDTH + 0.5))
+  const smallPx = Math.max(row.items[0].w, row.items[0].h) * cams[total - 1].s
+  check('finalTiny says whether the smallest is under 3 px there', tour.finalTiny === smallPx < 3)
+  if (tour.finalTiny) console.log(`       ${row.items[0].thing.name} is ${smallPx.toFixed(2)} px in the last shot - kept anyway`)
 
   // Labels: never two readable ones on top of each other, at ANY frame.
   const seen = firstSeen(row, (f) => cams[Math.min(f, total - 1)], total)

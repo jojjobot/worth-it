@@ -219,8 +219,8 @@ export type Tour = {
   wide: Camera
   /** Seconds. */
   total: number
-  /** Why the last wide shot was left out, when it was asked for. */
-  finalSkipped: null | 'too-small'
+  /** The last wide shot is in, but the smallest is under FINAL.minPx there - too small to see. */
+  finalTiny: boolean
 }
 
 /**
@@ -253,7 +253,7 @@ export function travelSeconds(a: Placed, b: Placed, speed: number): number {
 }
 
 /**
- * Would the smallest still be visible in the wide shot? Its BIGGEST side is what counts:
+ * Would the smallest still be visible in the wide shot? (Only said, never a reason to drop it.) Its BIGGEST side is what counts:
  * a person 3 px tall is still a person, even though they are under a pixel wide.
  */
 function finalFits(row: Row, wide: Camera): boolean {
@@ -271,8 +271,9 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const wide = wideCamera(row, fontSize)
   const travels = row.items.slice(1).map((b, i) => travelSeconds(row.items[i], b, opts.speed))
   const wantFinal = opts.finalShot && n > 1
-  const fits = n > 0 && finalFits(row, wide)
-  const withFinal = wantFinal && fits
+  // Kept even when the smallest shrinks to nothing: that IS the point - the viewer sees how
+  // big the difference is. The page only says so.
+  const withFinal = wantFinal
   const natural = n * opts.hold + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
   const hold = opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n)
 
@@ -283,7 +284,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += travels[i]) })
   })
   if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
-  return { legs, cams, wide, total: t, finalSkipped: wantFinal && !fits ? 'too-small' : null }
+  return { legs, cams, wide, total: t, finalTiny: withFinal && !finalFits(row, wide) }
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */

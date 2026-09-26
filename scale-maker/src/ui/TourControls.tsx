@@ -9,7 +9,7 @@ type Props = {
   tourSeconds: number | null
   videoSeconds: number | null
   /** The last shot was asked for but would lose the smallest object. */
-  finalSkipped: boolean
+  finalTiny: boolean
 }
 
 const secs = (s: number) => (s < 60 ? `${s.toFixed(1).replace(/\.0$/, '')} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`)
@@ -19,7 +19,7 @@ const secs = (s: number) => (s < 60 ? `${s.toFixed(1).replace(/\.0$/, '')} secon
  * then every setting underneath, and a way to save what you have as a style of your own.
  * The length comes from these and is shown as they change.
  */
-export default function TourControls({ settings, onChange, tourSeconds, videoSeconds, finalSkipped }: Props) {
+export default function TourControls({ settings, onChange, tourSeconds, videoSeconds, finalTiny }: Props) {
   const [name, setName] = useState('')
   const now = lookOf(settings, '')
   const mine = settings.cameraLooks
@@ -97,7 +97,7 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
         <input type="checkbox" checked={settings.finalShot} onChange={(e) => onChange({ finalShot: e.target.checked })} />
         <span>
           <b>End on everything together</b> - a 3-second pull-back to the whole line-up after the biggest.
-          {finalSkipped && <span className="warn-text"> Left out for this list: the smallest would be too small to see, so the video ends on the biggest.</span>}
+          {finalTiny && <span className="muted"> For this list the smallest shrinks to nothing in that last shot - which shows just how much bigger the biggest is.</span>}
         </span>
       </label>
 
