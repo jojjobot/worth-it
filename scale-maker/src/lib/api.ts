@@ -21,6 +21,9 @@ export type Settings = {
   keepInView: number
   /** The user's own saved camera styles. */
   cameraLooks: CameraLook[]
+  /** Beat times in seconds - they belong to the music file named in beatsFor. */
+  beats: number[]
+  beatsFor: string | null
   voice: Sound | null
   music: Sound | null
 }
@@ -42,6 +45,8 @@ export const DEFAULT_SETTINGS: Settings = {
   arriveFill: 0.8,
   keepInView: 0,
   cameraLooks: [],
+  beats: [],
+  beatsFor: null,
   voice: null,
   music: null,
 }
@@ -111,6 +116,9 @@ export const bringInSound = (kind: 'voice' | 'music', file: File) =>
   })
 
 export const removeSound = (kind: 'voice' | 'music') => ask<Settings>(`/api/sound/${kind}`, { method: 'DELETE' })
+
+export type Waveform = { file: string; seconds: number; peaks: number[] }
+export const loadWaveform = () => ask<Waveform>('/api/waveform')
 
 export const soundUrl = (s: Sound) => `/api/sound/file/${encodeURIComponent(s.file)}`
 

@@ -561,6 +561,15 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   music band -35 dB, last 0.2 s -41 dB; a 12 s video renders in ~19 s after the one-time
   Chrome Headless Shell download. Output is `yuvj420p` (Remotion's) - the colours were
   measured exact (#3ec5ff in, 62/197/255 out), so the range flag is consistent.
+- **Beats** (`src/lib/beats.ts` + `BeatPanel.tsx`, under Sound once music is in; stages 1-2
+  of the beat-sync brief, 2026-09-26): `settings.beats` (seconds) belong to the music FILE
+  named in `beatsFor` - another track starts with none. `web-audio-beat-detector` runs in
+  the PAGE (it needs Web Audio, not Node) and gives ONE tempo + first-beat offset, turned
+  into a steady grid by `gridFrom` - it cannot find "the drop", and is often x2/÷2 or on the
+  off-beat, hence those buttons. Tap-along (Space, Esc cancels) replaces the list. The
+  waveform is `server/waveform.js` (ffmpeg, mono 4 kHz, peaks per slice, cached). Proven
+  headless on a synthetic 120 BPM kick (first beat 0.25 s): detected 120 BPM, 0.26 s,
+  every gap 0.500. `npm run verify:beats`. NOT yet wired to the camera (stages 3-6 to come).
 - The preview's `<Audio>` (scene prop `audio`) is PREVIEW ONLY and approximates the
   levelling with a plain volume; the page strips it before posting a render.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MIN_THINGS, parseThings } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, starsIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import TourControls from './ui/TourControls'
+import BeatPanel from './ui/BeatPanel'
 import {
   checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
   type EngineState, type Settings, type Silhouettes, type TextureList,
@@ -189,6 +190,12 @@ export default function App() {
           <section className="panel">
             <h2>4. Sound</h2>
             <SoundPanel settings={settings} onChange={change} onSettings={takeSounds} />
+            {settings.music && (
+              <div className="subsection">
+                <h3>The beats of your music</h3>
+                <BeatPanel settings={settings} onChange={change} />
+              </div>
+            )}
           </section>
 
           <section className="panel">

@@ -9,7 +9,8 @@ import { spawn } from 'node:child_process'
 import { listObjects, listSilhouettes, OBJECTS, SILHOUETTES, TEXTURES } from './silhouettes.js'
 import { listTextures } from './textures.js'
 import { loadTimings } from './timings.js'
-import { AUDIO, bringIn, forget } from './audio.js'
+import { waveform } from './waveform.js'
+import { AUDIO, bringIn, forget, pathOf } from './audio.js'
 import { jobState, OUTPUT, startRender } from './render.js'
 import { explain, Problem } from './errors.js'
 
@@ -42,6 +43,9 @@ const DEFAULTS = {
   keepInView: 0,
   /** Camera styles the user saved: [{ name, hold, speed, finalShot, fill, keep }]. */
   cameraLooks: [],
+  /** Beat times in seconds, for the music file named in beatsFor (another track = no beats). */
+  beats: [],
+  beatsFor: null,
   /** { file, name, seconds } once brought in. Set only by the upload route, never by PUT. */
   voice: null,
   music: null,
@@ -62,6 +66,8 @@ const RULES = {
   finalShot: (v) => typeof v === 'boolean',
   arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 0.9,
   keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,
+  beats: (v) => Array.isArray(v) && v.length <= 5000 && v.every((t) => Number.isFinite(t) && t >= 0),
+  beatsFor: (v) => v === null || (typeof v === 'string' && v.length < 300),
   cameraLooks: (v) => Array.isArray(v) && v.length <= 30 && v.every((l) =>
     l && typeof l.name === 'string' && l.name.trim().length > 0 && l.name.length <= 40 &&
     [l.hold, l.speed, l.fill, l.keep].every(Number.isFinite) && typeof l.finalShot === 'boolean'),
@@ -119,6 +125,17 @@ app.get('/api/objects', (_req, res) => res.json(listObjects()))
 
 app.get('/api/textures', (_req, res) => res.json(listTextures()))
 app.get('/api/timings', (_req, res) => res.json(loadTimings()))
+
+// The waveform outline of the music, for the beat editor.
+app.get('/api/waveform', (_req, res) => {
+  const music = loadSettings().music
+  if (!music) return res.status(404).json({ error: 'There is no music yet. Add a music file first.' })
+  try {
+    res.json({ file: music.file, ...waveform(pathOf(music)) })
+  } catch (e) {
+    res.status(400).json({ error: explain(e, 'BAD_SOUND') })
+  }
+})
 
 // Textures are loaded by three.js as WebGL images, which must be CORS-clean.
 app.use('/api/textures/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
