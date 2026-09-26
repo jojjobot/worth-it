@@ -30,10 +30,12 @@ export type Thing = {
   shape: ShapeKind
   /** '#rrggbb', or null for "the object colour in the settings". */
   colour: string | null
+  /** sphere3d only: the texture file named on the line, or null to guess one from the name. */
+  texture: string | null
 }
 
-export type ShapeKind = 'rect' | 'circle' | 'image'
-export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image']
+export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d'
+export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d']
 
 export type Problem = {
   /** 1-based line number; 0 means the paste as a whole. */
@@ -165,7 +167,11 @@ const SHAPE_WORDS: Record<string, ShapeKind> = {
   rect: 'rect', rectangle: 'rect', box: 'rect',
   circle: 'circle', sphere: 'circle', ball: 'circle',
   image: 'image', picture: 'image', photo: 'image',
+  sphere3d: 'sphere3d', globe: 'sphere3d', '3d': 'sphere3d',
 }
+
+/** "2k_jupiter.jpg" - a texture is recognised by being a picture FILE name. */
+const TEXTURE_FILE = /^[^/\:*?"<>|]+\.(?:jpe?g|png|webp)$/i
 
 export function readShape(raw: string): ShapeKind | null {
   return SHAPE_WORDS[raw.trim().toLowerCase()] ?? null
@@ -210,12 +216,13 @@ export function readColour(raw: string): string | null {
   return NAMED[s.replace(/[\s_-]+/g, '')] ?? null
 }
 
-type Extras = { ok: true; shape: ShapeKind; colour: string | null } | { ok: false; message: string }
+type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null } | { ok: false; message: string }
 
 /** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
 function readExtras(parts: string[]): Extras {
   let shape: ShapeKind | null = null
   let colour: string | null = null
+  let texture: string | null = null
   for (const raw of parts) {
     const part = raw.trim()
     if (!part) continue // "Bus | 12 |" - an empty field is just nothing
@@ -227,16 +234,22 @@ function readExtras(parts: string[]): Extras {
     } else if (c) {
       if (colour) return { ok: false, message: `This line has two colours. Give it one, like blue or #4a90d9.` }
       colour = c
+    } else if (TEXTURE_FILE.test(part)) {
+      if (texture) return { ok: false, message: `This line has two texture files. Give it one, like 2k_jupiter.jpg.` }
+      texture = part
     } else if (part.startsWith('#')) {
       return { ok: false, message: `"${part}" is not a colour I can read. Write it like #4a90d9, or a colour name like blue.` }
     } else {
       return {
         ok: false,
-        message: `I don't know "${part}". After the size you can put a shape (rect, circle or image) and a colour (like blue or #4a90d9).`,
+        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image or sphere3d) and a colour (like blue or #4a90d9).`,
       }
     }
   }
-  return { ok: true, shape: shape ?? 'rect', colour }
+  if (texture && shape !== 'sphere3d') {
+    return { ok: false, message: `A texture file only goes with sphere3d. Write it like: Jupiter | 139820 km | sphere3d | ${texture}` }
+  }
+  return { ok: true, shape: shape ?? 'rect', colour, texture }
 }
 
 /** 1.8 -> "1.8 m", 8849 -> "8,849 m", 0.004 -> "0.004 m", 12742000 -> "12,742 km". */
@@ -261,7 +274,9 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
   return { ok: true, name }
 }
 
-type Read = { ok: true; name: string; metres: number; note?: string; shape: ShapeKind; colour: string | null } | { ok: false; message: string }
+type Read =
+  | { ok: true; name: string; metres: number; note?: string; shape: ShapeKind; colour: string | null; texture: string | null }
+  | { ok: false; message: string }
 
 /**
  * "Name | size | shape | colour". The shape and colour are peeled off the RIGHT first, then
@@ -279,12 +294,12 @@ function readLine(line: string): Read {
     const extras = readExtras(parts.slice(2))
     if (!extras.ok) return extras
     const r = readNameAndSize(parts[0], parts[1])
-    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour } : r
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture } : r
   }
 
   if (text.includes(',')) return commaLine(text)
   const r = readPlainLine(text)
-  return r.ok ? { ...r, shape: 'rect', colour: null } : r
+  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null } : r
 }
 
 function readNameAndSize(nameText: string, sizeText: string): LineRead {
@@ -303,7 +318,7 @@ function commaLine(text: string): Read {
     const cut = rest.lastIndexOf(',')
     if (cut === -1) break
     const last = rest.slice(cut + 1)
-    if (!readShape(last) && !readColour(last)) break
+    if (!readShape(last) && !readColour(last) && !TEXTURE_FILE.test(last.trim())) break
     // Only if something with a size is still left in front of it ("Bus, red" is not a size).
     if (!rest.slice(0, cut).includes(',')) break
     extras.unshift(last)
@@ -312,7 +327,7 @@ function commaLine(text: string): Read {
   const r = readPlainLine(rest)
   if (r.ok) {
     const e = readExtras(extras)
-    return e.ok ? { ...r, shape: e.shape, colour: e.colour } : e
+    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture } : e
   }
   // "Earth, 12742 km, sphre": the front reads fine, the word on the end is what is wrong.
   const cut = rest.lastIndexOf(',')
@@ -364,7 +379,7 @@ export function parseThings(paste: string): ParseResult {
       return
     }
     if (r.note) notes.push({ line, text: text.trim(), message: r.note })
-    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour: r.colour })
+    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour: r.colour, texture: r.texture })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

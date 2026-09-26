@@ -14,6 +14,10 @@ import { ensureBrowser, renderMedia, selectComposition } from '@remotion/rendere
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const say = (o) => process.stdout.write(JSON.stringify(o) + '\n')
 const job = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+// WebGL in the headless browser needs ANGLE. Only asked for when there is 3D in the video,
+// so a video of flat shapes is drawn exactly as it always was.
+const threeD = (job.inputProps?.things ?? []).some((t) => t.shape === 'sphere3d')
+const chromiumOptions = threeD ? { gl: 'angle' } : {}
 
 let stage = 'BROWSER_DOWNLOAD'
 try {
@@ -38,7 +42,7 @@ try {
     rootDir: ROOT,
     webpackOverride: (c) => ({ ...c, resolve: { ...c.resolve, symlinks: false } }),
   })
-  const composition = await selectComposition({ serveUrl, id: 'ScaleVideo', inputProps: job.inputProps })
+  const composition = await selectComposition({ serveUrl, id: 'ScaleVideo', inputProps: job.inputProps, chromiumOptions })
 
   // 3. Every frame, silent: the sound is ffmpeg's job, afterwards.
   say({ phase: 'Drawing the frames', progress: 0.08 })
@@ -47,6 +51,7 @@ try {
     composition,
     serveUrl,
     inputProps: job.inputProps,
+    chromiumOptions,
     codec: 'h264',
     pixelFormat: 'yuv420p',
     crf: 18,

@@ -10,6 +10,8 @@ const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 
 export const SILHOUETTES = path.join(ASSETS, 'silhouettes')
 /** Real pictures, drawn as they are. Used by the `image` shape. */
 export const OBJECTS = path.join(ASSETS, 'objects')
+/** Equirectangular maps wrapped onto the `sphere3d` shape (plus Saturn's ring strip). */
+export const TEXTURES = path.join(ASSETS, 'textures')
 
 function pngAspect(buf) {
   // Width and height sit at bytes 16-23 of every PNG, straight after the signature.

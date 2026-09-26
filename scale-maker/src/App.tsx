@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MIN_THINGS, parseThings } from './lib/parse'
-import { framesFor, missingPhotos, type Shapes } from './lib/layout'
+import { framesFor, missingPhotos, missingTextures, type Shapes, type Textures } from './lib/layout'
 import {
-  checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
-  type EngineState, type Settings, type Silhouettes,
+  checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
+  type EngineState, type Settings, type Silhouettes, type TextureList,
 } from './lib/api'
 import type { SceneProps } from './video/ScaleScene'
 import PasteBox from './ui/PasteBox'
@@ -20,11 +20,14 @@ export default function App() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [pictures, setPictures] = useState<Silhouettes>({ found: {}, unreadable: [] })
   const [objects, setObjects] = useState<Silhouettes>({ found: {}, unreadable: [] })
+  const [textureList, setTextureList] = useState<TextureList>({ files: {} })
+  const [threeD, setThreeD] = useState(false)
   const [mode, setMode] = useState<'video' | 'still'>('video')
 
   const lookForPictures = useCallback(() => {
     loadSilhouettes().then(setPictures, () => { /* the engine banner says why */ })
     loadObjects().then(setObjects, () => { /* the engine banner says why */ })
+    loadTextures().then(setTextureList, () => { /* the engine banner says why */ })
   }, [])
 
   // Bring back everything from last time.
@@ -59,6 +62,12 @@ export default function App() {
     return out
   }, [pictures])
 
+  const textures = useMemo<Textures>(() => {
+    const out: Textures = {}
+    for (const [file, t] of Object.entries(textureList.files)) out[file.toLowerCase()] = { url: textureUrl(file), average: t.average }
+    return out
+  }, [textureList])
+
   const photos = useMemo<Shapes>(() => {
     const out: Shapes = {}
     for (const [slug, p] of Object.entries(objects.found)) out[slug] = { url: objectUrl(p.file), aspect: p.aspect }
@@ -72,6 +81,8 @@ export default function App() {
             things: result.things,
             shapes,
             photos,
+            textures,
+            threeD,
             look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize },
             still: false,
             audio: {
@@ -82,7 +93,7 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, shapes, photos, settings.background, settings.objectColor, settings.fontSize, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, shapes, photos, textures, threeD, settings.background, settings.objectColor, settings.fontSize, settings.voice, settings.music, settings.musicDb],
   )
 
   // With narration, the video is exactly as long as it; otherwise the length you set.
@@ -94,7 +105,7 @@ export default function App() {
 
   const usedPictures = result.things.filter((t) => t.shape !== 'circle' && !(t.shape === 'image' && photos[t.slug]) && shapes[t.slug]).length
   const usedPhotos = result.things.filter((t) => t.shape === 'image' && photos[t.slug]).length
-  const unfound = missingPhotos(result.things, photos).length
+  const unfound = missingPhotos(result.things, photos).length + missingTextures(result.things, textures).length
   const unreadable = [...pictures.unreadable, ...objects.unreadable]
 
   return (
@@ -124,7 +135,7 @@ export default function App() {
 
           <section className="panel">
             <h2>What the app read</h2>
-            <ThingList result={result} empty={!settings.paste.trim()} pictures={shapes} photos={photos} colour={settings.objectColor} />
+            <ThingList result={result} empty={!settings.paste.trim()} pictures={shapes} photos={photos} textures={textures} colour={settings.objectColor} />
           </section>
 
           <section className="panel">
@@ -132,7 +143,8 @@ export default function App() {
             <LookControls settings={settings} onChange={change} />
             <div className="pictures">
               <p className="muted small">
-                A line can say <b>circle</b> (drawn as a sphere), <b>image</b> (a picture from
+                A line can say <b>circle</b> (drawn as a sphere), <b>sphere3d</b> (a textured planet from
+                {' '}<code>assets/textures</code>), <b>image</b> (a picture from
                 {' '}<code>assets/objects</code>, in its own colours) or nothing (a rectangle - or a silhouette
                 from <code>assets/silhouettes</code>, filled with the colour).
                 {usedPhotos > 0 && ` ${usedPhotos} ${usedPhotos === 1 ? 'object uses a picture' : 'objects use a picture'}.`}
@@ -159,7 +171,17 @@ export default function App() {
 
           <section className="panel">
             <h2>4. Save the video</h2>
-            <SavePanel scene={scene} durationInFrames={durationInFrames} />
+            <SavePanel scene={scene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} />
+            {result.things.some((t) => t.shape === 'sphere3d') && (
+              <div className="credit">
+                <label className="field">
+                  <span>For your video description - the textures' licence asks for credit</span>
+                  <input type="text" value={settings.attribution} onChange={(e) => change({ attribution: e.target.value })} />
+                </label>
+                <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(settings.attribution)}>Copy</button>
+                <p className="muted small">This is not put into the video. Paste it under the video when you upload.</p>
+              </div>
+            )}
           </section>
         </div>
 
@@ -167,6 +189,15 @@ export default function App() {
           <section className="panel">
             <h2>Preview</h2>
             <Preview scene={scene} durationInFrames={durationInFrames} mode={mode} onMode={setMode} />
+            {result.things.some((t) => t.shape === 'sphere3d') && (
+              <label className="check">
+                <input type="checkbox" checked={threeD} onChange={(e) => setThreeD(e.target.checked)} />
+                <span>
+                  <b>3D preview</b> - show the planets as real 3D spheres here too. Slower to scrub; the saved
+                  video always has them in 3D.
+                </span>
+              </label>
+            )}
           </section>
         </div>
       </main>

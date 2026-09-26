@@ -18,6 +18,8 @@ export const Root = () => (
       things: [],
       shapes: {},
       photos: {},
+      textures: {},
+      threeD: true,
       look: { background: '#0b0d12', objectColor: '#3ec5ff', fontSize: 46 },
       still: false,
       durationInFrames: 25 * FPS,

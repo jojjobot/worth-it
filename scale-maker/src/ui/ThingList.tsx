@@ -1,11 +1,18 @@
 import { formatMetres, MAX_THINGS, MIN_THINGS, type ParseResult } from '../lib/parse'
-import type { Shapes } from '../lib/layout'
+import { missingTextures, ringCandidates, ringFor, textureCandidates, textureFor, type Shapes, type Textures } from '../lib/layout'
 import { sphereBackground } from '../lib/sphere'
 import type { Thing } from '../lib/parse'
 
 /** A small picture of what will be drawn: the colour, in the shape. */
-function ShapeIcon({ thing, colour }: { thing: Thing; colour: string }) {
+function ShapeIcon({ thing, colour, textures }: { thing: Thing; colour: string; textures: Textures }) {
   const c = thing.colour ?? colour
+  if (thing.shape === 'sphere3d') {
+    const t = textureFor(thing, textures)
+    // The texture itself, round, with the sphere shading laid over it.
+    return t
+      ? <span className="icon icon-circle" style={{ background: `radial-gradient(circle at 34% 30%, rgba(255,255,255,0.25), rgba(0,0,0,0) 40%, rgba(0,0,0,0.6) 85%), url("${t.url}") center / cover` }} title="3D planet" />
+      : <span className="icon icon-circle" style={{ background: sphereBackground(c) }} title="3D planet - texture not found" />
+  }
   if (thing.shape === 'circle') return <span className="icon icon-circle" style={{ background: sphereBackground(c) }} title="Circle (drawn as a sphere)" />
   if (thing.shape === 'image') {
     return (
@@ -34,13 +41,14 @@ type Props = {
   /** assets/silhouettes (filled with the colour) and assets/objects (drawn as they are). */
   pictures: Shapes
   photos: Shapes
+  textures: Textures
   /** The object colour from the settings, for lines that do not give one. */
   colour: string
 }
 
 const fileOf = (url: string) => decodeURIComponent(url.split('/').pop() ?? '')
 
-export default function ThingList({ result, empty, pictures, photos, colour }: Props) {
+export default function ThingList({ result, empty, pictures, photos, textures, colour }: Props) {
   const { things, problems, notes } = result
 
   if (empty) {
@@ -53,6 +61,11 @@ export default function ThingList({ result, empty, pictures, photos, colour }: P
   const smallest = things.length ? things[0].metres : 0
   const ready = problems.length === 0 && things.length >= MIN_THINGS
   const missing = things.filter((t) => t.shape === 'image' && !photos[t.slug])
+  const lostTextures = missingTextures(things, textures)
+  // A textured planet's square shows the texture's average - the colour of its flat preview.
+  const swatchOf = (t: Thing) => t.colour ?? (t.shape === 'sphere3d' ? textureFor(t, textures)?.average : null) ?? colour
+  // Saturn without rings looks wrong, so it is said out loud. Other planets never have rings.
+  const ringless = things.filter((t) => t.shape === 'sphere3d' && t.slug === 'saturn' && textureFor(t, textures) && !ringFor(t, textures))
 
   return (
     <div className="things">
@@ -92,8 +105,8 @@ export default function ThingList({ result, empty, pictures, photos, colour }: P
             return (
               <li key={t.line + ':' + t.name} className="thing">
                 <span className="thing-num">{i + 1}</span>
-                <span className="swatch" style={{ background: t.colour ?? colour }} title={t.colour ?? `${colour} (the object colour)`} />
-                <ShapeIcon thing={t} colour={colour} />
+                <span className="swatch" style={{ background: swatchOf(t) }} title={swatchOf(t)} />
+                <ShapeIcon thing={t} colour={colour} textures={textures} />
                 <div className="thing-body">
                   <div className="thing-top">
                     <span className="thing-name">{t.name}</span>
@@ -101,7 +114,11 @@ export default function ThingList({ result, empty, pictures, photos, colour }: P
                   </div>
                   <div className="bar"><div style={{ width: `max(3px, ${share * 100}%)` }} /></div>
                   <div className="muted small">
-                    Line {t.line} · {t.shape === 'circle'
+                    Line {t.line} · {t.shape === 'sphere3d'
+                      ? textureFor(t, textures)
+                        ? <span className="good-text">3D planet, texture {fileOf(textureFor(t, textures)!.url)}{ringFor(t, textures) && <>, rings {fileOf(ringFor(t, textures)!.url)}</>}</span>
+                        : <span className="warn-text">texture not found, so a flat circle for now</span>
+                      : t.shape === 'circle'
                       ? <>sphere</>
                       : t.shape === 'image' && photos[t.slug]
                         ? <span className="good-text">picture {fileOf(photos[t.slug].url)}</span>
@@ -132,6 +149,29 @@ export default function ThingList({ result, empty, pictures, photos, colour }: P
           ))}
         </div>
       )}
+
+      {lostTextures.length > 0 && (
+        <div className="notes">
+          <h3 className="warn-text">Textures not found</h3>
+          <p className="muted small">
+            These are drawn as flat circles until the texture is in <code>scale-maker/assets/textures</code>. Then press
+            {' '}<b>Look for new pictures</b>.
+          </p>
+          {lostTextures.map((t) => (
+            <div key={t.line} className="note">
+              <span className="line-tag soft">Line {t.line}</span> {t.name}: looked for{' '}
+              {textureCandidates(t).map((f, i) => <span key={f}>{i > 0 && ' and '}<code>{f}</code></span>)}, found {textureCandidates(t).length > 1 ? 'neither' : 'nothing'}.
+            </div>
+          ))}
+        </div>
+      )}
+
+      {ringless.map((t) => (
+        <div key={'ring' + t.line} className="note warn-text small">
+          <span className="line-tag soft">Line {t.line}</span> Saturn is drawn without rings: looked for{' '}
+          {ringCandidates(t).map((f, i) => <span key={f}>{i > 0 && ' and '}<code>{f}</code></span>)} in <code>assets/textures</code>, found neither.
+        </div>
+      ))}
 
       {notes.length > 0 && (
         <div className="notes">

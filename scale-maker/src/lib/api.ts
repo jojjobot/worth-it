@@ -7,6 +7,8 @@ export type Settings = {
   fontSize: number
   duration: number
   musicDb: number
+  /** The credit line for the video description. Never drawn into the video. */
+  attribution: string
   voice: Sound | null
   music: Sound | null
 }
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: 46,
   duration: 25,
   musicDb: -18,
+  attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
   voice: null,
   music: null,
 }
@@ -70,6 +73,15 @@ export const silhouetteUrl = (file: string, base = '') => `${base}/api/silhouett
 export const loadObjects = () => ask<Silhouettes>('/api/objects')
 
 export const objectUrl = (file: string) => `/api/objects/file/${encodeURIComponent(file)}`
+
+/** assets/textures: every file by its exact name, with its average colour. */
+export type TextureList = { files: Record<string, { average: string | null }> }
+export type Timing = { prep: number; perFrame: number; samples: number }
+export type Timings = { flat: Timing; threeD: Timing }
+export const loadTimings = () => ask<Timings>('/api/timings')
+
+export const loadTextures = () => ask<TextureList>('/api/textures')
+export const textureUrl = (file: string) => `/api/textures/file/${encodeURIComponent(file)}`
 
 /** Sends a sound file to the engine as it is - no form, no re-encoding in the browser. */
 export const bringInSound = (kind: 'voice' | 'music', file: File) =>

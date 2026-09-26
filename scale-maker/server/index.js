@@ -6,7 +6,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findFfmpeg, installHelp } from './ffmpeg.js'
 import { spawn } from 'node:child_process'
-import { listObjects, listSilhouettes, OBJECTS, SILHOUETTES } from './silhouettes.js'
+import { listObjects, listSilhouettes, OBJECTS, SILHOUETTES, TEXTURES } from './silhouettes.js'
+import { listTextures } from './textures.js'
+import { loadTimings } from './timings.js'
 import { AUDIO, bringIn, forget } from './audio.js'
 import { jobState, OUTPUT, startRender } from './render.js'
 import { explain, Problem } from './errors.js'
@@ -27,6 +29,8 @@ const DEFAULTS = {
   fontSize: 46,
   duration: 25,
   musicDb: -18,
+  /** Credit for the planet textures - shown as a reminder for the video DESCRIPTION, never burned in. */
+  attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
   /** { file, name, seconds } once brought in. Set only by the upload route, never by PUT. */
   voice: null,
   music: null,
@@ -40,6 +44,7 @@ const RULES = {
   fontSize: (v) => Number.isFinite(v) && v >= 20 && v <= 110,
   duration: (v) => Number.isFinite(v) && v >= 5 && v <= 180,
   musicDb: (v) => Number.isFinite(v) && v >= -40 && v <= 0,
+  attribution: (v) => typeof v === 'string' && v.length <= 500,
 }
 
 function loadSettings() {
@@ -91,6 +96,13 @@ app.use('/api/silhouettes/file', (_req, res, next) => { res.set('Access-Control-
   express.static(SILHOUETTES, { fallthrough: false }))
 
 app.get('/api/objects', (_req, res) => res.json(listObjects()))
+
+app.get('/api/textures', (_req, res) => res.json(listTextures()))
+app.get('/api/timings', (_req, res) => res.json(loadTimings()))
+
+// Textures are loaded by three.js as WebGL images, which must be CORS-clean.
+app.use('/api/textures/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
+  express.static(TEXTURES, { fallthrough: false }))
 app.use('/api/objects/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
   express.static(OBJECTS, { fallthrough: false }))
 
@@ -135,10 +147,14 @@ app.post('/api/render', (req, res) => {
     }
     const shapes = addressed(listSilhouettes().found, 'silhouettes')
     const photos = addressed(listObjects().found, 'objects')
+    const textures = {}
+    for (const [file, t] of Object.entries(listTextures().files)) {
+      textures[file.toLowerCase()] = { url: `http://127.0.0.1:${PORT}/api/textures/file/${encodeURIComponent(file)}`, average: t.average }
+    }
     const frames = Math.round(Number(durationInFrames))
     if (!Number.isFinite(frames) || frames < 30 || frames > 30 * 200) throw new Problem('NOT_READY')
     const id = startRender({
-      scene: { ...scene, shapes, photos, audio: undefined },
+      scene: { ...scene, shapes, photos, textures, threeD: true, audio: undefined },
       durationInFrames: frames,
       sound: { voice: settings.voice, music: settings.music },
       musicDb: settings.musicDb,

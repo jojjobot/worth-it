@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { findFfmpeg } from './ffmpeg.js'
 import { explain, Problem } from './errors.js'
 import { pathOf } from './audio.js'
+import { remember } from './timings.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const OUTPUT = path.join(ROOT, 'output')
@@ -67,7 +68,12 @@ function draw(job, inputProps, output) {
       for (const line of lines) {
         let msg
         try { msg = JSON.parse(line) } catch { continue } // Remotion's own chatter
-        if (msg.phase) job.phase = msg.phase
+        if (msg.phase) {
+          job.phase = msg.phase
+          // Timed for the estimate: when drawing starts, and whether a download got in the way.
+          if (msg.phase === 'Drawing the frames') job.drawStarted = Date.now()
+          if (msg.phase.startsWith('One-time download')) job.downloaded = true
+        }
         if (typeof msg.progress === 'number') job.progress = msg.progress
         if (msg.failed) failed = msg.failed
       }
@@ -85,7 +91,7 @@ function draw(job, inputProps, output) {
 export function jobState(id) {
   const j = jobs.get(id)
   if (!j) return null
-  const { id: _id, ...rest } = j
+  const { id: _id, started: _s, drawStarted: _d, downloaded: _dl, ...rest } = j
   return rest
 }
 
@@ -101,7 +107,7 @@ export function startRender({ scene, durationInFrames, sound, musicDb }) {
   if ((sound.voice || sound.music) && !findFfmpeg().ok) throw new Problem('NO_FFMPEG')
 
   const id = randomUUID()
-  const job = { id, phase: 'Getting ready', progress: 0, file: null, folder: OUTPUT, error: null, done: false }
+  const job = { id, phase: 'Getting ready', progress: 0, file: null, folder: OUTPUT, error: null, done: false, started: Date.now() }
   jobs.set(id, job)
   running = id
   run(job, { scene, durationInFrames, sound, musicDb })
@@ -124,6 +130,13 @@ async function run(job, { scene, durationInFrames, sound, musicDb }) {
 
   // 1-3. The picture: browser check, scene packaging, every frame - in draw-worker.mjs.
   await draw(job, { ...scene, still: false, durationInFrames }, silent)
+  if (job.drawStarted) {
+    const kind = scene.things.some((t) => t.shape === 'sphere3d') ? 'threeD' : 'flat'
+    remember(kind, {
+      prep: job.downloaded ? null : (job.drawStarted - job.started) / 1000,
+      perFrame: (Date.now() - job.drawStarted) / 1000 / durationInFrames,
+    })
+  }
 
   // 4. The sound, with system ffmpeg. The picture is copied, never re-encoded.
   job.phase = 'Adding the sound'

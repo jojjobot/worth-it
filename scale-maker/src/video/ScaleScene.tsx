@@ -8,9 +8,10 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatMetres } from '../lib/parse'
 import {
-  cameraAt, cameraEnds, firstSeen, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, progressAt, WIDTH, type Placed, type Shapes,
+  cameraAt, cameraEnds, firstSeen, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, progressAt, WIDTH, type Placed, type Shapes, type Textures,
 } from '../lib/layout'
 import { sphereBackground } from '../lib/sphere'
+import { Planets3D, type Ball3D } from './Planets3D'
 
 export type Look = { background: string; objectColor: string; fontSize: number }
 
@@ -20,6 +21,14 @@ export type SceneProps = {
   shapes: Shapes
   /** assets/objects: pictures for the `image` shape, drawn as they are. */
   photos: Shapes
+  /** assets/textures, for sphere3d. */
+  textures: Textures
+  /**
+   * Draw sphere3d as real textured 3D spheres. Always on in the export; in the preview only
+   * when "3D preview" is ticked - otherwise a flat circle in the texture's average colour,
+   * so scrubbing stays quick.
+   */
+  threeD: boolean
   look: Look
   /** true = hold the final wide shot the whole time (the still picture). */
   still: boolean
@@ -60,6 +69,8 @@ function drawn(item: Placed, fallback: string, width: number, height: number): R
   switch (item.draw.kind) {
     case 'sphere':
       return { borderRadius: '50%', background: sphereBackground(colour) }
+    case 'globe': // the flat stand-in: shaded in the texture's own average colour
+      return { borderRadius: '50%', background: sphereBackground(item.thing.colour ?? item.draw.average ?? fallback) }
     case 'photo':
       return {} // the <Img> inside fills it; the box already has the picture's own shape
     case 'silhouette': {
@@ -76,12 +87,34 @@ function drawn(item: Placed, fallback: string, width: number, height: number): R
   }
 }
 
-export function ScaleScene({ things, shapes, photos, look, still, audio }: SceneProps) {
+/** The textured spheres on screen at this frame, in pixels. */
+function ballsAt(items: Placed[], cam: ReturnType<typeof cameraAt>): Ball3D[] {
+  const out: Ball3D[] = []
+  for (const item of items) {
+    if (item.draw.kind !== 'globe') continue
+    const box = onScreen(item, cam)
+    const pad = item.pad * cam.s
+    if (box.left - pad > WIDTH || box.left + box.width + pad < 0) continue
+    const r = Math.max(box.width / 2, 0.75)
+    out.push({ key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: GROUND_Y - r, r, texture: item.draw.url, ring: item.draw.ring })
+  }
+  return out
+}
+
+export function ScaleScene(scene: SceneProps) {
+  const { things, shapes, photos, look, still, audio } = scene
+  const textures = scene.textures ?? {}
+  const threeD = Boolean(scene.threeD)
   const frame = useCurrentFrame()
   const { durationInFrames } = useVideoConfig()
   useSilhouettesLoaded(shapes)
 
-  const row = useMemo(() => placeRow(things, shapes, photos), [things, shapes, photos])
+  const row = useMemo(() => placeRow(things, shapes, photos, textures), [things, shapes, photos, textures])
+  // Every texture in the row, loaded up front so no later frame has to wait for one.
+  const textureUrls = useMemo(
+    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring] : [])] : [])))],
+    [row],
+  )
   const ends = useMemo(() => (row.items.length ? cameraEnds(row, look.fontSize) : null), [row, look.fontSize])
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
@@ -112,6 +145,7 @@ export function ScaleScene({ things, shapes, photos, look, still, audio }: Scene
         const box = onScreen(item, cam)
         // Off to the side: nothing to draw.
         if (box.left > WIDTH || box.left + box.width < 0) return null
+        if (item.draw.kind === 'globe' && threeD) return null // the 3D layer draws it
         const width = Math.max(box.width, 1.5)
         const height = Math.max(box.height, 1.5)
         return (
@@ -123,6 +157,8 @@ export function ScaleScene({ things, shapes, photos, look, still, audio }: Scene
           </div>
         )
       })}
+
+      {threeD && textureUrls.length > 0 && <Planets3D balls={ballsAt(row.items, cam)} textures={textureUrls} />}
 
       {labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize).map((label) =>
         label.opacity <= 0.01 ? null : (

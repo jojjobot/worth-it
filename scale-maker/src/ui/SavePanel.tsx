@@ -1,17 +1,28 @@
 import { useEffect, useState } from 'react'
-import { renderState, showInFolder, startRender, type RenderState } from '../lib/api'
+import { loadTimings, renderState, showInFolder, startRender, type RenderState, type Timings } from '../lib/api'
 import type { SceneProps } from '../video/ScaleScene'
 
-type Props = { scene: SceneProps | null; durationInFrames: number }
+type Props = { scene: SceneProps | null; durationInFrames: number; hasSound: boolean }
+
+/** "about 40 seconds" / "about 2 minutes". Rounded, because it is an estimate. */
+function roughly(seconds: number): string {
+  if (seconds < 55) return `about ${Math.max(10, Math.round(seconds / 5) * 5)} seconds`
+  const m = Math.round(seconds / 30) / 2
+  return `about ${m === 1 ? '1 minute' : `${m} minutes`}`
+}
 
 /**
  * The render button, the progress bar, and - once it is done - the file: where it is, a
  * button that opens that folder, and the video itself to play right here.
  */
-export default function SavePanel({ scene, durationInFrames }: Props) {
+export default function SavePanel({ scene, durationInFrames, hasSound }: Props) {
   const [jobId, setJobId] = useState<string | null>(null)
   const [state, setState] = useState<RenderState | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [timings, setTimings] = useState<Timings | null>(null)
+
+  // Re-read after every finished render: the engine learns from each one.
+  useEffect(() => { loadTimings().then(setTimings, () => {}) }, [state?.done])
 
   useEffect(() => {
     if (!jobId) return
@@ -33,6 +44,10 @@ export default function SavePanel({ scene, durationInFrames }: Props) {
   const working = !!jobId && !!state && !state.done
   const finished = state?.done && state.file ? state : null
 
+  const threeD = !!scene?.things.some((t) => t.shape === 'sphere3d')
+  const t = timings ? (threeD ? timings.threeD : timings.flat) : null
+  const estimate = t ? t.prep + t.perFrame * durationInFrames + (hasSound ? 3 : 1) : null
+
   const go = async () => {
     if (!scene) return
     setError(null)
@@ -52,6 +67,12 @@ export default function SavePanel({ scene, durationInFrames }: Props) {
       <button className="btn big" disabled={!scene || working} onClick={go}>
         {working ? 'Making the video...' : 'Make the video'}
       </button>
+      {scene && estimate !== null && !working && (
+        <p className="muted small">
+          This one takes {roughly(estimate)} to make{threeD ? ' - the 3D planets are drawn frame by frame, which is the slow part' : ''}.
+          {t!.samples === 0 && ' (A first guess - it gets more exact after each video you make.)'}
+        </p>
+      )}
       {!scene && <p className="muted small">Fix the list first - the video needs at least 2 objects and no lines to fix.</p>}
 
       {working && state && (

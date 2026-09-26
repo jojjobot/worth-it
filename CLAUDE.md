@@ -476,6 +476,36 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   names the files it looked for. `rect` is unchanged - including the automatic silhouette
   from `assets/silhouettes`, which is a one-colour MASK, a different thing from `image`.
   "Load planets example" fills in the eight planets in km.
+- **`sphere3d` = a real textured 3D planet** (`src/video/Planets3D.tsx`, three.js via
+  `@remotion/three` 4.0.529 + **`@react-three/fiber` pinned to 8.18 - v9 needs React 19**).
+  ONE WebGL canvas over the whole frame with an ORTHOGRAPHIC camera in screen pixels, so a
+  globe sits exactly where layout.ts put the flat circle. Textures live in
+  `assets/textures` (git-ignored: CC BY, Solar System Scope's 2K set, named `2k_jupiter.jpg`,
+  `2k_earth_daymap.jpg`, `2k_venus_atmosphere.jpg`...); a line may name the file, else
+  `2k_<name>.jpg` then `<name>.jpg` is tried. Missing -> flat circle + a note naming the
+  files. Lit from the upper left (terminator lower right), ambient 0.1, one turn per 30 s
+  from the FRAME number. The draw worker asks for `gl: 'angle'` ONLY when a sphere3d is in
+  the video, so flat videos render exactly as before.
+  **Two traps that cost the export its opening frames**: the texture hold must be taken
+  while the component is MADE (an effect runs after the first frame is captured), and while
+  exporting ThreeCanvas redraws ONLY on a frame change - textures that arrive mid-frame never
+  reach the picture, so `<DrawNow>` calls R3F's `advance()` and only then releases the hold.
+  A full-frame brightness scan (750 frames, no jumps) is how that was proved.
+- **Saturn's rings** (`saturn-ring.png` or `2k_saturn_ring_alpha.png`): a RingGeometry whose
+  UVs are REMAPPED by radius (the picture is a strip inner->outer; the default mapping lays
+  it across the disc), 1.24-2.27 x the radius, tipped 27 degrees towards the viewer, a
+  little emissive or the grazing light leaves them grey. layout.ts keeps `pad` room each
+  side so they never cut into a neighbour; the label still says the planet's size.
+- **The preview is FLAT by default** (the texture's average colour, from ffmpeg scaled to
+  1x1 in `server/textures.js`) and 3D only with the "3D preview" tick - the one deliberate
+  place where preview != export, because the user asked for fast scrubbing. The export
+  always forces `threeD: true`.
+- **The render-time estimate** (`server/timings.js` -> `data/timings.json`): prep seconds +
+  seconds per frame, flat and 3D kept apart, blended half-and-half with each real render.
+  Measured 2026-09-26: 3D ~10 s prep + ~0.09 s/frame (a 25 s planets video ~55 s all told);
+  the FIRST 3D render after an install spent ~57 s packaging (cold cache).
+- `settings.attribution` ("Planet textures by Solar System Scope, CC BY 4.0") is shown with
+  a Copy button for the video DESCRIPTION and is never drawn into the video.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`
   only draws** - and the SAME scene runs in the page's Remotion `<Player>` and in the
   export, so preview == export. The camera zooms in LOG space (each doubling gets its

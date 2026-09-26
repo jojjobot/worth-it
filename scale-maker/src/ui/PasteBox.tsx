@@ -7,15 +7,17 @@ Statue of Liberty | 93
 Eiffel Tower | 330
 Burj Khalifa | 828`
 
-// Mean diameters (NASA planetary fact sheet), in km so the labels read in km too.
-const PLANETS = `Mercury | 4,879 km | circle | #9c9a97
-Venus | 12,104 km | circle | #e3bb76
-Earth | 12,742 km | circle | #3d7fd9
-Mars | 6,779 km | circle | #c1502e
-Jupiter | 139,820 km | circle | #d8a47f
-Saturn | 116,460 km | circle | #e3c98f
-Uranus | 50,724 km | circle | #9fd8e0
-Neptune | 49,244 km | circle | #3f5fd6`
+// Mean diameters (NASA planetary fact sheet), in km so the labels read in km too. The
+// texture names are those of the Solar System Scope 2K set in assets/textures; Venus is its
+// cloud tops (atmosphere), which is what Venus looks like from space.
+const PLANETS = `Mercury | 4,879 km | sphere3d | 2k_mercury.jpg
+Venus | 12,104 km | sphere3d | 2k_venus_atmosphere.jpg
+Earth | 12,742 km | sphere3d | 2k_earth_daymap.jpg
+Mars | 6,779 km | sphere3d | 2k_mars.jpg
+Jupiter | 139,820 km | sphere3d | 2k_jupiter.jpg
+Saturn | 116,460 km | sphere3d | 2k_saturn.jpg
+Uranus | 50,724 km | sphere3d | 2k_uranus.jpg
+Neptune | 49,244 km | sphere3d | 2k_neptune.jpg`
 
 type Props = {
   value: string
@@ -38,7 +40,7 @@ export default function PasteBox({ value, onChange, problemLines }: Props) {
       <p className="help">
         One object per line: its name, a <b>|</b> (or a comma), then how big it really is in metres.
         The order does not matter - the app puts them smallest first. After the size you can add a
-        shape (<b>rect</b>, <b>circle</b> or <b>image</b>) and a colour (<b>blue</b> or <b>#4a90d9</b>):
+        shape (<b>rect</b>, <b>circle</b>, <b>image</b> or <b>sphere3d</b>) and a colour (<b>blue</b> or <b>#4a90d9</b>):
         {' '}<code>Earth | 12742 km | circle | #4a90d9</code>
       </p>
       <div className="paste-box">

@@ -108,9 +108,20 @@ G | 7 | circle
 H | 8 |`)
 check('extras: six bad lines, two good', r.things.length === 2 && r.problems.length === 6, r)
 check('extras: problems on lines 1-6', r.problems.map((p) => p.line).join(',') === '1,2,3,4,5,6', r.problems)
-check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle or image'), r.problems[0])
+check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle, image or sphere3d'), r.problems[0])
 check('extras: bad hex says how to write one', r.problems[1].message.includes('#4a90d9'), r.problems[1])
 check('extras: the comma form points at the word too', r.problems[5].message.includes('sphre'), r.problems[5])
+r = parseThings(`Jupiter | 139820 km | sphere3d | 2k_jupiter.jpg
+Earth, 12,742 km, sphere3d, 2k_earth_daymap.jpg
+Mars | 6779 km | globe
+Moon | 3474 km | circle | moon.jpg
+Pluto | 2377 km | sphere3d | a.jpg | b.jpg`)
+check('sphere3d: three read, two refused', r.things.length === 3 && r.problems.length === 2, r)
+const b3 = Object.fromEntries(r.things.map((t) => [t.name, t]))
+check('sphere3d: texture from the pipe form', b3.Jupiter.shape === 'sphere3d' && b3.Jupiter.texture === '2k_jupiter.jpg', b3.Jupiter)
+check('sphere3d: texture from the comma form', b3.Earth?.texture === '2k_earth_daymap.jpg' && b3.Earth?.metres === 12742000, b3.Earth)
+check('sphere3d: no texture given = guess later', b3.Mars.shape === 'sphere3d' && b3.Mars.texture === null, b3.Mars)
+check('sphere3d: a texture on a circle is refused and says why', r.problems[0].message.includes('only goes with sphere3d'), r.problems[0])
 check('km: labels switch to km from 10 km', formatMetres(12742000) === '12,742 km' && formatMetres(8800) === '8,800 m', [formatMetres(12742000), formatMetres(8800)])
 check('km: no pointless "km read as km" note', parseThings('A | 12742 km\nB | 5 km').notes.length === 1, parseThings('A | 12742 km\nB | 5 km').notes)
 

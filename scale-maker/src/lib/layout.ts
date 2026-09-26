@@ -37,6 +37,9 @@ const EASE_POWER = 2.2
 
 export type Shape = { url: string; aspect: number }
 export type Shapes = Record<string, Shape>
+/** assets/textures, keyed by LOWER-CASE file name. `average` paints the flat stand-in. */
+export type Texture = { url: string; average: string | null }
+export type Textures = Record<string, Texture>
 
 /**
  * What an object is drawn as. `box` is also the fallback for an `image` whose picture is
@@ -47,6 +50,8 @@ export type Draw =
   | { kind: 'silhouette'; url: string }
   | { kind: 'sphere' }
   | { kind: 'photo'; url: string }
+  /** A textured 3D sphere (sphere3d with its texture found), with its ring picture if it has one. */
+  | { kind: 'globe'; url: string; average: string | null; ring: string | null }
 
 export type Placed = {
   thing: Thing
@@ -54,11 +59,61 @@ export type Placed = {
   x: number
   w: number
   h: number
+  /** Extra room kept clear on EACH side (Saturn's rings), in metres. The size stays w. */
+  pad: number
   draw: Draw
 }
 
-function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes): { draw: Draw; aspect: number } {
+/**
+ * Saturn's rings, as multiples of the planet's radius: the C ring's inner edge to the A
+ * ring's outer edge (74,658 and 136,775 km over a 60,268 km equatorial radius), which is
+ * the span the ring texture covers. Tilted 27 degrees towards the viewer.
+ */
+export const RING = { inner: 1.24, outer: 2.27, tiltDegrees: 27 }
+
+/** "saturn-ring.png" (the brief) or "2k_saturn_ring_alpha.png" (the downloaded set). */
+export function ringCandidates(thing: Thing): string[] {
+  const u = thing.slug.replace(/-/g, '_')
+  return [`${thing.slug}-ring.png`, `2k_${u}_ring_alpha.png`]
+}
+
+export function ringFor(thing: Thing, textures: Textures): Texture | null {
+  for (const file of ringCandidates(thing)) {
+    const t = textures[file.toLowerCase()]
+    if (t) return t
+  }
+  return null
+}
+
+/**
+ * The files a sphere3d line looks for: the one it names, or else - from the name -
+ * "2k_jupiter.jpg" (how the downloaded set is named) and then "jupiter.jpg".
+ */
+export function textureCandidates(thing: Thing): string[] {
+  if (thing.texture) return [thing.texture]
+  return [`2k_${thing.slug.replace(/-/g, '_')}.jpg`, `${thing.slug}.jpg`]
+}
+
+export function textureFor(thing: Thing, textures: Textures): Texture | null {
+  for (const file of textureCandidates(thing)) {
+    const t = textures[file.toLowerCase()]
+    if (t) return t
+  }
+  return null
+}
+
+/** sphere3d lines whose texture is not in assets/textures. They are drawn as a flat circle. */
+export function missingTextures(things: Thing[], textures: Textures): Thing[] {
+  return things.filter((t) => t.shape === 'sphere3d' && !textureFor(t, textures))
+}
+
+function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
+  if (thing.shape === 'sphere3d') {
+    const t = textureFor(thing, textures)
+    const ring = t ? ringFor(thing, textures)?.url ?? null : null
+    return { draw: t ? { kind: 'globe', url: t.url, average: t.average, ring } : { kind: 'sphere' }, aspect: 1 }
+  }
   const photo = thing.shape === 'image' ? photos[thing.slug] : undefined
   if (photo) return { draw: { kind: 'photo', url: photo.url }, aspect: photo.aspect }
   // rect - and an image with no picture, which falls back to exactly what a rect does.
@@ -79,19 +134,24 @@ export type Row = { items: Placed[]; width: number; tallest: number }
  * (a whale, a bus) takes it as its length and lies flat; everything else stands up to it.
  * A sphere is as wide as it is tall, so its diameter is the number.
  */
-export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}): Row {
+export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}): Row {
   const sized = things.map((thing) => {
-    const { draw, aspect } = drawFor(thing, shapes, photos)
+    const { draw, aspect } = drawFor(thing, shapes, photos, textures)
     const w = aspect > 1 ? thing.metres : thing.metres * aspect
     const h = aspect > 1 ? thing.metres / aspect : thing.metres
-    return { thing, w, h, draw }
+    // Rings reach 2.27x the radius: that much room is kept clear on each side, or they would
+    // cut into the neighbours. The object itself - and its label's size - stays the planet.
+    const pad = draw.kind === 'globe' && draw.ring ? (RING.outer - 1) * (w / 2) : 0
+    return { thing, w, h, pad, draw }
   })
   const items: Placed[] = []
   let x = 0
   sized.forEach((s, i) => {
-    if (i > 0) x += GAP * ((sized[i - 1].w + s.w) / 2)
+    const prev = sized[i - 1]
+    if (prev) x += GAP * ((prev.w + 2 * prev.pad + s.w + 2 * s.pad) / 2)
+    x += s.pad
     items.push({ ...s, x })
-    x += s.w
+    x += s.w + s.pad
   })
   return { items, width: x, tallest: Math.max(0, ...items.map((p) => p.h)) }
 }
