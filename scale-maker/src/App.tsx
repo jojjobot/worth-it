@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MIN_THINGS, parseThings } from './lib/parse'
-import { framesFor, missingPhotos, missingTextures, starsIn, type Shapes, type Textures } from './lib/layout'
+import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, starsIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
+import TourControls from './ui/TourControls'
 import {
   checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
   type EngineState, type Settings, type Silhouettes, type TextureList,
@@ -74,6 +75,11 @@ export default function App() {
     return out
   }, [objects])
 
+  const tour = useMemo<TourOptions>(
+    () => ({ hold: settings.holdSeconds, speed: settings.travelSpeed, finalShot: settings.finalShot }),
+    [settings.holdSeconds, settings.travelSpeed, settings.finalShot],
+  )
+
   const scene = useMemo<SceneProps | null>(
     () =>
       ready
@@ -83,6 +89,7 @@ export default function App() {
             photos,
             textures,
             threeD,
+            tour,
             look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize, stars: settings.stars },
             still: false,
             audio: {
@@ -93,11 +100,17 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, shapes, photos, textures, threeD, settings.background, settings.objectColor, settings.fontSize, settings.stars, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.stars, settings.voice, settings.music, settings.musicDb],
   )
 
-  // With narration, the video is exactly as long as it; otherwise the length you set.
-  const durationInFrames = framesFor(settings.voice ? settings.voice.seconds : settings.duration)
+  // The length comes from the tour; a longer narration stretches the holds to fit it.
+  const tourPlan = useMemo(() => {
+    if (!ready) return null
+    const row = placeRow(result.things, shapes, photos, textures)
+    return planTour(row, tour, settings.fontSize)
+  }, [ready, result.things, shapes, photos, textures, tour, settings.fontSize])
+  const videoSeconds = tourPlan ? Math.max(tourPlan.total, settings.voice?.seconds ?? 0) : null
+  const durationInFrames = framesFor(videoSeconds ?? 10)
 
   // A sound upload answers with the whole settings file, but only the sounds are taken from
   // it - anything typed in the last moment and not yet saved must not be overwritten.
@@ -165,12 +178,21 @@ export default function App() {
           </section>
 
           <section className="panel">
-            <h2>3. Length and sound</h2>
+            <h2>3. The camera</h2>
+            <TourControls
+              settings={settings} onChange={change}
+              tourSeconds={tourPlan?.total ?? null} videoSeconds={videoSeconds}
+              finalSkipped={tourPlan?.finalSkipped === 'too-small'}
+            />
+          </section>
+
+          <section className="panel">
+            <h2>4. Sound</h2>
             <SoundPanel settings={settings} onChange={change} onSettings={takeSounds} />
           </section>
 
           <section className="panel">
-            <h2>4. Save the video</h2>
+            <h2>5. Save the video</h2>
             <SavePanel scene={scene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} />
             {result.things.some((t) => t.shape === 'sphere3d') && (
               <div className="credit">

@@ -6,9 +6,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
-import { formatMetres } from '../lib/parse'
+import { formatLike, formatMetres } from '../lib/parse'
 import {
-  cameraAt, cameraEnds, firstSeen, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, progressAt, WIDTH, type Placed, type Shapes, type Textures, starsIn,
+  captionAt, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, planTour, starsIn, tourCamera, WIDTH,
+  type Camera, type Placed, type Shapes, type Textures, type TourOptions,
 } from '../lib/layout'
 import { sphereBackground } from '../lib/sphere'
 import { Planets3D, type Ball3D } from './Planets3D'
@@ -29,6 +30,8 @@ export type SceneProps = {
    * so scrubbing stays quick.
    */
   threeD: boolean
+  /** Hold time, travel speed and the last wide shot. The camera path itself is layout.ts's. */
+  tour?: TourOptions
   look: Look
   /** true = hold the final wide shot the whole time (the still picture). */
   still: boolean
@@ -88,7 +91,7 @@ function drawn(item: Placed, fallback: string, width: number, height: number): R
 }
 
 /** The textured spheres on screen at this frame, in pixels. */
-function ballsAt(items: Placed[], cam: ReturnType<typeof cameraAt>): Ball3D[] {
+function ballsAt(items: Placed[], cam: Camera): Ball3D[] {
   const out: Ball3D[] = []
   for (const item of items) {
     if (item.draw.kind !== 'globe') continue
@@ -115,14 +118,20 @@ export function ScaleScene(scene: SceneProps) {
     () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring] : [])] : [])))],
     [row],
   )
-  const ends = useMemo(() => (row.items.length ? cameraEnds(row, look.fontSize) : null), [row, look.fontSize])
+  const opts = scene.tour ?? DEFAULT_TOUR
+  // The page makes the video at least as long as the tour; any extra (a longer narration)
+  // is shared out over the holds by planTour.
+  const tour = useMemo(
+    () => (row.items.length ? planTour(row, opts, look.fontSize, durationInFrames / FPS) : null),
+    [row, opts.hold, opts.speed, opts.finalShot, look.fontSize, durationInFrames],
+  )
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
-    () => (ends && !still ? firstSeen(row, ends, durationInFrames) : row.items.map(() => 0)),
-    [row, ends, still, durationInFrames],
+    () => (tour && !still ? firstSeen(row, (f) => tourCamera(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
+    [row, tour, still, durationInFrames],
   )
 
-  if (!ends) {
+  if (!tour) {
     return (
       <AbsoluteFill style={{ background: look.background, color: '#fff', fontFamily: FONT, justifyContent: 'center', alignItems: 'center', fontSize: 48 }}>
         Paste at least two objects
@@ -130,8 +139,9 @@ export function ScaleScene(scene: SceneProps) {
     )
   }
 
-  const p = still ? 1 : progressAt(frame, durationInFrames)
-  const cam = cameraAt(ends, p)
+  const cam = still ? tour.wide : tourCamera(row, tour, frame / FPS)
+  const caption = still ? null : captionAt(tour, frame / FPS)
+  const k = look.fontSize / 46 // the caption scales with the label size setting
 
   return (
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
@@ -165,7 +175,28 @@ export function ScaleScene(scene: SceneProps) {
 
       {threeD && textureUrls.length > 0 && <Planets3D balls={ballsAt(row.items, cam)} textures={textureUrls} />}
 
-      {labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize).map((label) =>
+      {caption && caption.opacity > 0.01 && (
+        // Under the ground line, where the frame is otherwise empty: the name, its size
+        // counting up to the real figure, and how much bigger it is than the one before.
+        <div
+          style={{
+            position: 'absolute', left: 40, right: 40, top: GROUND_Y + 34 * k, textAlign: 'center',
+            color: '#fff', opacity: caption.opacity, lineHeight: 1.1,
+          }}
+        >
+          <div style={{ fontSize: 104 * k, fontWeight: 900, letterSpacing: -1 }}>{row.items[caption.index].thing.name}</div>
+          <div style={{ fontSize: 64 * k, fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166' }}>
+            {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres)}
+          </div>
+          {caption.index > 0 && (
+            <div style={{ fontSize: 42 * k, fontWeight: 600, marginTop: 12 * k, opacity: 0.85 }}>
+              {compareLine(row.items[caption.index].thing, row.items[caption.index - 1].thing)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0)).map((label) =>
         label.opacity <= 0.01 ? null : (
           <div
             key={'label:' + label.item.thing.line}

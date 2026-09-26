@@ -33,6 +33,10 @@ const DEFAULTS = {
   attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
   /** A starfield (assets/textures/2k_stars.jpg) behind everything instead of the plain colour. */
   stars: false,
+  /** The camera: seconds on each object, travel speed, and the last wide shot. */
+  holdSeconds: 2,
+  travelSpeed: 1,
+  finalShot: true,
   /** { file, name, seconds } once brought in. Set only by the upload route, never by PUT. */
   voice: null,
   music: null,
@@ -48,6 +52,9 @@ const RULES = {
   musicDb: (v) => Number.isFinite(v) && v >= -40 && v <= 0,
   attribution: (v) => typeof v === 'string' && v.length <= 500,
   stars: (v) => typeof v === 'boolean',
+  holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
+  travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
+  finalShot: (v) => typeof v === 'boolean',
 }
 
 function loadSettings() {

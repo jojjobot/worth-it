@@ -11,6 +11,10 @@ export type Settings = {
   attribution: string
   /** A starfield behind everything instead of the plain background colour. */
   stars: boolean
+  /** The camera: seconds held on each object, travel speed (1 = normal), the last wide shot. */
+  holdSeconds: number
+  travelSpeed: number
+  finalShot: boolean
   voice: Sound | null
   music: Sound | null
 }
@@ -26,6 +30,9 @@ export const DEFAULT_SETTINGS: Settings = {
   musicDb: -18,
   attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
   stars: false,
+  holdSeconds: 2,
+  travelSpeed: 1,
+  finalShot: true,
   voice: null,
   music: null,
 }

@@ -26,7 +26,7 @@ To play any game: open the `.html` file directly in a browser.
 | `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — the whole ranking PASTED IN as one block of text, music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, taking a finished video APART into the clips it was made from, and FINDING TikToks to use (keyword search, best five). Opens on a MY VIDEOS list — every video saved on its own — with take-apart and Find TikToks as places of their own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
-| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export); Remotion draws, system ffmpeg adds the sound. Run with `Start Scale Maker.bat`. See its own README.md. |
+| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export) and replaced by an arrive/hold/travel TOUR the same day; Remotion draws, system ffmpeg adds the sound. Run with `Start Scale Maker.bat`. See its own README.md. |
 
 ## fortnite-org-sim (APEX ORG)
 
@@ -511,11 +511,24 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   a Copy button for the video DESCRIPTION and is never drawn into the video.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`
   only draws** - and the SAME scene runs in the page's Remotion `<Player>` and in the
-  export, so preview == export. The camera zooms in LOG space (each doubling gets its
-  share of the time) with ease-out on top; the left edge of the row moves linearly in
-  PIXELS, so the smallest glides out of the middle while the rest come in from the right.
-  Gaps scale with the neighbours; the final shot fits the whole ROW (width-limited when
-  sizes are similar); the last 2 s hold still. Labels (`labelsAt`) fade in over 0.5 s from
+  export, so preview == export. **The camera is a TOUR** (`planTour` / `tourCamera`),
+  replacing the old single pull-back on 2026-09-26 because by its end even Jupiter was a
+  dot: ARRIVE on each object (70% of the height, or 80% of the width when round/wide - a
+  1080-wide frame cannot fit a 1344 px planet), HOLD (`holdSeconds`), TRAVEL to the next
+  with cubic ease-in-out. During a travel the zoom moves in LOG space and the object being
+  LEFT glides in a straight line on screen from where it was to where it will be - so it
+  is seen to shrink and never leaves early. Travel = 0.8 s + 1.2 s per doubling, clamped
+  0.8-7 s (7, not 4: ant->Everest at 4 s was a 42%-a-frame blur), / `travelSpeed`. Of the
+  spare width on arrival 3/4 goes LEFT, where the visited ones are; two SIMILAR sizes
+  cannot both fit, so the old one slides out at the left late in the travel (measured:
+  never before 2/3 of it). Gaps are 0.35 x the SMALLER neighbour. Optional last shot
+  (`finalShot`): 2.2 s pull-back + 0.8 s still to the whole ROW, skipped (and said so)
+  when the smallest's biggest side would be under 3 px. The length is COMPUTED - no slider;
+  a longer narration stretches every hold equally (`planTour(..., stretchTo)`), never the
+  travels. The big caption lives in the ground band under the line: name, size counting up
+  in the FINAL unit (`formatLike`), and `compareLine` ("5% bigger than Venus" under 1.5x,
+  one decimal under 10x, whole numbers above). The "see the whole line-up" still is the
+  wide shot. Labels (`labelsAt`) fade in over 0.5 s from
   the frame their object is first >= 6 px and on screen, fade out once it is under ~1.1x the
   font size, and give way to a BIGGER object's label they overlap (weighted x3 so two are
   never half-and-half). Label width is ESTIMATED from the character count - layout.ts is

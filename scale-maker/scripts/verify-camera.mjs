@@ -1,9 +1,10 @@
-// npm run verify:camera - the pull-back, checked frame by frame against the brief:
-// starts tight on the smallest, widens smoothly and never back in, ends with the WHOLE row
-// in frame, holds the last 2 seconds still, and brings each object in one after another.
+// npm run verify:camera - the travelling camera, checked frame by frame against the brief:
+// ARRIVE on each object big (70% of the height, or 80% of the width when it is round or
+// wide), HOLD, TRAVEL to the next with the one just left staying in view and visibly
+// shrinking, travel time growing with the size jump, and the optional last wide shot.
 import { parseThings } from '../src/lib/parse.ts'
 import {
-  cameraAt, cameraEnds, firstSeen, FPS, framesFor, GROUND_Y, HOLD_SECONDS, labelsAt, onScreen, placeRow, progressAt, roomAbove, WIDTH,
+  captionAt, compareLine, DEFAULT_TOUR, firstSeen, FPS, framesFor, HEIGHT, labelsAt, onScreen, placeRow, planTour, tourCamera, travelSeconds, WIDTH,
 } from '../src/lib/layout.ts'
 
 let failed = 0
@@ -13,72 +14,87 @@ const check = (what, ok, got) => {
 }
 
 const FONT = 46
+const PLANETS = 'Mercury | 4,879 km | circle\nVenus | 12,104 km | circle\nEarth | 12,742 km | circle\nMars | 6,779 km | circle\nJupiter | 139,820 km | circle\nSaturn | 116,460 km | circle\nUranus | 50,724 km | circle\nNeptune | 49,244 km | circle'
 const lists = {
   'the brief': 'Human | 1.8\nBus | 12\nBlue whale | 30\nStatue of Liberty | 93\nEiffel Tower | 330\nBurj Khalifa | 828',
   'all about the same size': 'A | 300\nB | 380\nC | 450\nD | 520\nE | 640\nF | 800',
   'just two': 'Ant | 0.005\nEverest | 8849',
-  'the eight planets, as circles': 'Mercury | 4,879 km | circle\nVenus | 12,104 km | circle\nEarth | 12,742 km | circle\nMars | 6,779 km | circle\nJupiter | 139,820 km | circle\nSaturn | 116,460 km | circle\nUranus | 50,724 km | circle\nNeptune | 49,244 km | circle',
   'twelve, 1 mm to 10 km': Array.from({ length: 12 }, (_, i) => `T${i} | ${String(+(0.001 * Math.pow(10, (i * 7) / 11)).toPrecision(3))}`).join('\n'),
+  'the eight planets, as circles': PLANETS,
 }
+
+const visible = (b) => b.left < WIDTH && b.left + b.width > 0 && Math.max(b.width, b.height) >= 1
 
 for (const [title, paste] of Object.entries(lists)) {
   console.log(`\n${title}`)
   const { things, problems } = parseThings(paste)
   check('reads cleanly', problems.length === 0, problems)
   const row = placeRow(things, {})
-  if (things.some((t) => t.shape === 'circle')) {
-    check('circles: a sphere, as wide as it is tall, diameter = the size', row.items.every((p) =>
-      p.draw.kind === 'sphere' && p.w === p.thing.metres && p.h === p.thing.metres), row.items.map((p) => [p.draw.kind, p.w, p.h]))
-  }
-  const ends = cameraEnds(row, FONT)
-  const total = framesFor(25)
-  const room = roomAbove(FONT)
-  const cams = Array.from({ length: total }, (_, f) => cameraAt(ends, progressAt(f, total)))
+  const tour = planTour(row, DEFAULT_TOUR, FONT)
+  const total = framesFor(tour.total)
+  const cams = Array.from({ length: total }, (_, f) => tourCamera(row, tour, f / FPS))
+  const holds = tour.legs.filter((l) => l.kind === 'hold')
+  const travels = tour.legs.filter((l) => l.kind === 'travel')
 
-  const first = onScreen(row.items[0], cams[0])
-  const firstCentre = first.left + first.width / 2
-  check('frame 0: the smallest is centred', Math.abs(firstCentre - WIDTH / 2) < 1, firstCentre)
-  check('frame 0: the smallest fills a good part of the screen',
-    first.height >= 0.5 * room || first.width >= 0.6 * WIDTH, { height: first.height, width: first.width })
+  check('one hold per object, one travel between each pair', holds.length === row.items.length && travels.length === row.items.length - 1)
+  check('the legs run back to back with no gap', tour.legs.every((l, i) => i === 0 ? l.start === 0 : Math.abs(l.start - tour.legs[i - 1].end) < 1e-9))
 
-  let widening = true
-  for (let f = 1; f < total; f++) if (cams[f].s > cams[f - 1].s * (1 + 1e-9)) widening = false
-  check('the camera only ever pulls back', widening)
-
-  // No jumps: the zoom from one frame to the next never changes by more than a set share.
-  let worst = 0
-  for (let f = 1; f < total; f++) worst = Math.max(worst, Math.abs(Math.log(cams[f].s / cams[f - 1].s)))
-  check(`smooth: the biggest one-frame zoom step is ${(Math.exp(worst) * 100 - 100).toFixed(1)}%`, Math.exp(worst) < 1.25, worst)
-
-  const holdFrom = total - HOLD_SECONDS * FPS - 1
-  const held = cams.slice(holdFrom).every((c) => c.s === cams[total - 1].s && c.left === cams[total - 1].left)
-  check(`the last ${HOLD_SECONDS} seconds are held still`, held)
-
-  const last = cams[total - 1]
-  const boxes = row.items.map((it) => onScreen(it, last))
-  const inFrame = boxes.every((b) => b.left >= 0 && b.left + b.width <= WIDTH && b.top >= GROUND_Y - room)
-  check('the final shot has EVERY object in frame', inFrame, boxes.map((b) => [Math.round(b.left), Math.round(b.width)]))
-  const tallest = Math.max(...boxes.map((b) => b.height))
-  const wide = row.items.at(-1).x + row.items.at(-1).w
-  console.log(`       final shot: tallest ${Math.round(tallest)} px of ${Math.round(room)} px room; row ${Math.round(wide * last.s)} px of ${WIDTH}`)
-
-  // When does each one come into view? It should be one after another, spread out.
-  const enters = row.items.map((it) => {
-    for (let f = 0; f < total; f++) {
-      const b = onScreen(it, cams[f])
-      if (b.left < WIDTH && b.left + b.width > 0 && b.height >= 6) return f / FPS
-    }
-    return null
+  // ARRIVE: big, and wholly on screen.
+  const framing = holds.map((h) => {
+    const b = onScreen(row.items[h.index], cams[Math.round(((h.start + h.end) / 2) * FPS)])
+    return { name: row.items[h.index].thing.name, hPct: b.height / HEIGHT, wPct: b.width / WIDTH, left: b.left, right: b.left + b.width }
   })
-  check('every object comes into view', enters.every((t) => t !== null), enters)
-  console.log('       comes into view at: ' + row.items.map((it, i) => `${it.thing.name} ${enters[i]?.toFixed(1)}s`).join(', '))
+  check('every arrival fills 70% of the height or 80% of the width', framing.every((f) => f.hPct > 0.695 || f.wPct > 0.795), framing)
+  check('every arrival is wholly on screen', framing.every((f) => f.left >= -0.5 && f.right <= WIDTH + 0.5), framing)
+  check('the camera holds still during a hold', holds.every((h) => {
+    const a = cams[Math.ceil(h.start * FPS)], b = cams[Math.floor(h.end * FPS) - 1]
+    return !a || !b || (Math.abs(a.s - b.s) < 1e-9 && Math.abs(a.left - b.left) < 1e-6)
+  }))
 
-  // Labels: never two readable ones on top of each other, at ANY frame; each one fades in
-  // after its object arrives; and the biggest is always named at the end.
-  const seen = firstSeen(row, ends, total)
+  // TRAVEL: the object left stays in view and shrinks; the zoom moves smoothly.
+  const leaving = travels.map((t) => {
+    const from = row.items[t.from]
+    const fs = []
+    for (let f = Math.ceil(t.start * FPS); f < t.end * FPS; f++) fs.push(onScreen(from, cams[f]))
+    const shrinks = fs.every((b, i) => i === 0 || b.height <= fs[i - 1].height + 1e-6)
+    // Shrunk below a pixel counts as fine: the brief says to let those go.
+    const inView = fs.filter((b) => visible(b) || Math.max(b.width, b.height) < 1).length / Math.max(1, fs.length)
+    const landing = onScreen(from, tour.cams[t.to])
+    return { name: from.thing.name, shrinks, inView, stillThere: visible(landing), endPx: Math.round(landing.width) }
+  })
+  check('the object being left always shrinks, never grows back', leaving.every((l) => l.shrinks), leaving.filter((l) => !l.shrinks))
+  // Where it still fits beside the next it must never leave the frame. Where it cannot (two
+  // similar sizes, the new one 80% of the width) it slides out at the left - but only late.
+  check('the object being left stays in view the whole way, wherever it fits beside the next', leaving.every((l) => !l.stillThere || l.inView > 0.999), leaving.filter((l) => l.stillThere && l.inView <= 0.999))
+  check('where it cannot fit, it stays in view for at least the first 2/3 of the travel', leaving.every((l) => l.stillThere || l.inView >= 0.66), leaving.filter((l) => !l.stillThere && l.inView < 0.66))
+  console.log('       still in frame on arrival at the next: ' + leaving.map((l) => `${l.name} ${l.stillThere ? l.endPx + 'px' : 'gone'}`).join(', '))
+  let maxStep = 0
+  for (let f = 1; f < total; f++) maxStep = Math.max(maxStep, Math.abs(Math.log(cams[f].s / cams[f - 1].s)))
+  check(`smooth: the biggest one-frame zoom step is ${((Math.exp(maxStep) - 1) * 100).toFixed(1)}%`, Math.exp(maxStep) - 1 < 0.25)
+
+  // Travel time follows the jump, in doublings.
+  const pairs = travels.map((t) => ({ r: row.items[t.to].thing.metres / row.items[t.from].thing.metres, s: t.end - t.start }))
+  check('a bigger jump never gets a shorter travel', pairs.every((a) => pairs.every((b) => !(a.r > b.r * 1.001 && a.s < b.s - 1e-9))), pairs)
+  console.log('       travels: ' + travels.map((t) => `${row.items[t.from].thing.name}->${row.items[t.to].thing.name} ${(t.end - t.start).toFixed(1)}s`).join(', '))
+
+  // The caption belongs to the object being held.
+  check('the caption names the object held, at every hold', holds.every((h) => captionAt(tour, (h.start + h.end) / 2)?.index === h.index))
+
+  // The last shot: everything in frame, or left out because the smallest would vanish.
+  if (tour.legs.at(-1).kind === 'final') {
+    const boxes = row.items.map((it) => onScreen(it, cams[total - 1]))
+    check('the last shot has EVERY object in frame', boxes.every((b) => b.left >= -0.5 && b.left + b.width <= WIDTH + 0.5))
+    check('and the smallest is still at least 3 px on its biggest side', Math.max(row.items[0].w, row.items[0].h) * cams[total - 1].s >= 3)
+  } else {
+    console.log(`       last wide shot left out (${tour.finalSkipped}) - ends on ${row.items.at(-1).thing.name}`)
+  }
+
+  // Labels: never two readable ones on top of each other, at ANY frame.
+  const seen = firstSeen(row, (f) => cams[Math.min(f, total - 1)], total)
   let clash = null
   for (let f = 0; f < total && !clash; f++) {
-    const ls = labelsAt(row, cams[f], f, seen, FONT).filter((l) => l.opacity > 0.5)
+    const cap = captionAt(tour, f / FPS)
+    const ls = labelsAt(row, cams[f], f, seen, FONT, (i) => (cap?.index === i ? cap.opacity : 0)).filter((l) => l.opacity > 0.5)
     for (let a = 0; a < ls.length && !clash; a++) for (let b = a + 1; b < ls.length; b++) {
       const ox = Math.min(ls[a].cx + ls[a].width / 2, ls[b].cx + ls[b].width / 2) - Math.max(ls[a].cx - ls[a].width / 2, ls[b].cx - ls[b].width / 2)
       const oy = Math.min(ls[a].top + ls[a].height, ls[b].top + ls[b].height) - Math.max(ls[a].top, ls[b].top)
@@ -86,16 +102,25 @@ for (const [title, paste] of Object.entries(lists)) {
     }
   }
   check('no two readable labels overlap, at any frame', !clash, clash)
-  const early = row.items.findIndex((_, i) => seen[i] > 0 && labelsAt(row, cams[seen[i]], seen[i], seen, FONT)[i].opacity > 0.01)
-  check('a label is invisible on the frame its object arrives, then fades in', early === -1, early)
-  const endLabels = labelsAt(row, last, total - 1, seen, FONT)
-  check('the biggest object is named in the final shot', endLabels.at(-1).opacity > 0.99, endLabels.at(-1).opacity)
-  console.log('       named in the final shot: ' + endLabels.filter((l) => l.opacity > 0.5).map((l) => l.item.thing.name).join(', '))
+  console.log(`       ${tour.total.toFixed(1)} s in all`)
+}
 
-  // Half of the zoom (in doublings) should not be over in the first moment, nor the last.
-  const halfway = Math.sqrt(ends.start.s * ends.end.s)
-  const halfFrame = cams.findIndex((c) => c.s <= halfway)
-  console.log(`       half the zoom (in doublings) is done at ${(halfFrame / FPS).toFixed(1)}s of ${(total / FPS).toFixed(0)}s`)
+// --- the comparison line ------------------------------------------------------------------
+const t = (name, metres) => ({ name, metres })
+check('compare: 5% bigger', compareLine(t('Earth', 12742), t('Venus', 12104)) === '5% bigger than Venus', compareLine(t('Earth', 12742), t('Venus', 12104)))
+check('compare: 3.9 times', compareLine(t('Neptune', 49244), t('Earth', 12742)) === '3.9 times bigger than Earth', compareLine(t('Neptune', 49244), t('Earth', 12742)))
+check('compare: whole numbers from 10x', compareLine(t('Jupiter', 139820), t('Mercury', 4879)) === '29 times bigger than Mercury')
+check('compare: 2 times, not 2.0', compareLine(t('B', 2), t('A', 1)) === '2 times bigger than A', compareLine(t('B', 2), t('A', 1)))
+check('compare: same size', compareLine(t('B', 1), t('A', 1)) === 'the same size as A')
+
+// --- stretching for a narration -------------------------------------------------------------
+{
+  const row = placeRow(parseThings(PLANETS).things, {})
+  const plain = planTour(row, DEFAULT_TOUR, FONT)
+  const long = planTour(row, DEFAULT_TOUR, FONT, plain.total + 8)
+  check('a longer narration stretches the tour to fit it exactly', Math.abs(long.total - (plain.total + 8)) < 1e-6, [plain.total, long.total])
+  check('by lengthening the holds, not the travels', long.legs.filter((l) => l.kind === 'travel').every((l, i) => Math.abs((l.end - l.start) - (plain.legs.filter((p) => p.kind === 'travel')[i].end - plain.legs.filter((p) => p.kind === 'travel')[i].start)) < 1e-9))
+  check('speed 2 halves every travel', Math.abs(travelSeconds(row.items[0], row.items[4], 2) * 2 - travelSeconds(row.items[0], row.items[4], 1)) < 1e-9)
 }
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll camera checks passed.')

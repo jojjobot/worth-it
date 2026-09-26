@@ -252,6 +252,19 @@ function readExtras(parts: string[]): Extras {
   return { ok: true, shape: shape ?? 'rect', colour, texture }
 }
 
+/**
+ * A size partway through counting up to `final`, written in FINAL's unit and decimals - so
+ * a count to "12,742 km" never starts out in metres and jumps unit halfway.
+ */
+export function formatLike(value: number, final: number): string {
+  if (final >= 10000) {
+    const d = final / 1000 >= 100 ? 0 : 1
+    return `${Number((value / 1000).toFixed(d)).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })} km`
+  }
+  const digits = final >= 100 ? 0 : final >= 10 ? 1 : final >= 1 ? 2 : 4
+  return `${Number(value.toFixed(digits)).toLocaleString('en-US', { maximumFractionDigits: digits })} m`
+}
+
 /** 1.8 -> "1.8 m", 8849 -> "8,849 m", 0.004 -> "0.004 m", 12742000 -> "12,742 km". */
 export function formatMetres(m: number): string {
   // A planet in metres is a wall of digits; from 10 km up it is said in km.

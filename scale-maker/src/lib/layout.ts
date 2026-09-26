@@ -15,25 +15,19 @@ export const HEIGHT = 1920
 export const FPS = 30
 /** The ground line sits this far down the screen; below it is ground. */
 export const GROUND_Y = Math.round(HEIGHT * 0.8)
-/** The final wide shot is held this long. */
-export const HOLD_SECONDS = 2
 
 /** A plain rectangle is this wide for its height. */
 export const RECT_ASPECT = 0.25
-/** The gap between two neighbours, as a share of their average width. */
-const GAP = 0.3
-/** How much of the room above the ground the smallest fills at the start, and the biggest at the end. */
-const START_FILL = 0.62
+/**
+ * The gap between two neighbours, as a share of the SMALLER one's width (rings included).
+ * Small things cluster, big ones stand further apart - and the gap stays small enough
+ * that the object just left can still be seen beside the one arrived at.
+ */
+const GAP = 0.35
+/** How much of the room above the ground the biggest fills in the final wide shot. */
 const END_FILL = 0.88
 /** Of the screen width. */
-const START_WIDE = 0.7
 const END_WIDE = 0.9
-/**
- * Ease-out: the pull-back starts fast and slows as it widens. Applied to the zoom in LOG
- * space, so every doubling of size gets its share of the time - zooming evenly in metres
- * would lose the human in the first second and spend the rest crawling past the tower.
- */
-const EASE_POWER = 2.2
 
 export type Shape = { url: string; aspect: number }
 export type Shapes = Record<string, Shape>
@@ -153,7 +147,7 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
   let x = 0
   sized.forEach((s, i) => {
     const prev = sized[i - 1]
-    if (prev) x += GAP * ((prev.w + 2 * prev.pad + s.w + 2 * s.pad) / 2)
+    if (prev) x += GAP * Math.min(prev.w + 2 * prev.pad, s.w + 2 * s.pad)
     x += s.pad
     items.push({ ...s, x })
     x += s.w + s.pad
@@ -168,34 +162,159 @@ export function roomAbove(fontSize: number): number {
   return GROUND_Y - (fontSize * 2.6 + 120)
 }
 
-/** The opening close-up on the smallest, and the final shot that fits the whole row. */
-export function cameraEnds(row: Row, fontSize: number): { start: Camera; end: Camera } {
+/** The shot that fits the whole row: the "see the whole line-up" still, and the optional last shot. */
+export function wideCamera(row: Row, fontSize: number): Camera {
   const room = roomAbove(fontSize)
-  const first = row.items[0]
-  const endS = Math.min((END_FILL * room) / row.tallest, (END_WIDE * WIDTH) / row.width)
-  // Never zoom IN: if everything is about the same size, the "close-up" is the wide shot.
-  const startS = Math.max(endS, Math.min((START_FILL * room) / first.h, (START_WIDE * WIDTH) / first.w))
-  return {
-    start: { s: startS, left: WIDTH / 2 - (first.x + first.w / 2) * startS },
-    end: { s: endS, left: WIDTH / 2 - (row.width / 2) * endS },
-  }
+  const s = Math.min((END_FILL * room) / row.tallest, (END_WIDE * WIDTH) / row.width)
+  return { s, left: WIDTH / 2 - (row.width / 2) * s }
 }
 
-/** 0 at the first frame, 1 once the pull-back is done (the last HOLD_SECONDS stay at 1). */
-export function progressAt(frame: number, totalFrames: number): number {
-  const moving = Math.max(1, totalFrames - HOLD_SECONDS * FPS - 1)
-  const u = Math.min(1, Math.max(0, frame / moving))
-  return 1 - Math.pow(1 - u, EASE_POWER)
+// ---------------------------------------------------------------------------------------
+// The tour: ARRIVE on each object, HOLD, TRAVEL to the next, smallest to biggest
+// ---------------------------------------------------------------------------------------
+
+/**
+ * Arriving, an object fills 70% of the screen height - or, when it is round or wide, 80%
+ * of the width, because a vertical frame is only 1080 px across. Of the width left over,
+ * three quarters goes on the LEFT, where the objects already visited are.
+ */
+const ARRIVE_HEIGHT = 0.7
+const ARRIVE_WIDTH = 0.8
+const LEFT_SHARE = 0.75
+/**
+ * Seconds: a base, plus this much for every doubling in size; clamped. Then / speed. The
+ * cap is 7 s, not less: an ant to Everest is 20 doublings, and squeezed into 4 s that was
+ * a 42%-a-frame blur.
+ */
+const TRAVEL = { base: 0.8, perDoubling: 1.2, min: 0.8, max: 7 }
+/** The optional last shot: a pull-back to everything, then a moment still. */
+const FINAL = { move: 2.2, still: 0.8, minPx: 3 }
+/** On arrival: the caption fades in, the size counts up; leaving, it fades out. */
+export const CAPTION = { fadeIn: 0.35, count: 0.9, fadeOut: 0.3 }
+
+export type TourOptions = { hold: number; speed: number; finalShot: boolean }
+export const DEFAULT_TOUR: TourOptions = { hold: 2, speed: 1, finalShot: true }
+
+export type Leg =
+  | { kind: 'hold'; index: number; start: number; end: number }
+  | { kind: 'travel'; from: number; to: number; start: number; end: number }
+  | { kind: 'final'; start: number; end: number }
+
+export type Tour = {
+  legs: Leg[]
+  /** The arrival shot on each object. */
+  cams: Camera[]
+  wide: Camera
+  /** Seconds. */
+  total: number
+  /** Why the last wide shot was left out, when it was asked for. */
+  finalSkipped: null | 'too-small'
 }
 
-export function cameraAt(ends: { start: Camera; end: Camera }, p: number): Camera {
-  const { start, end } = ends
-  return {
-    s: Math.exp(Math.log(start.s) + (Math.log(end.s) - Math.log(start.s)) * p),
-    // In screen pixels, so the smallest glides from the middle to its final place while
-    // the bigger ones come in from the right.
-    left: start.left + (end.left - start.left) * p,
+export function arrivalCamera(item: Placed): Camera {
+  const outer = item.w + 2 * item.pad
+  const s = Math.min((ARRIVE_HEIGHT * HEIGHT) / item.h, (ARRIVE_WIDTH * WIDTH) / outer)
+  const spare = WIDTH - outer * s
+  return { s, left: spare * LEFT_SHARE - (item.x - item.pad) * s }
+}
+
+/** Longer for a bigger jump, on a log scale so the biggest do not run absurdly long. */
+export function travelSeconds(a: Placed, b: Placed, speed: number): number {
+  const doublings = Math.log2(Math.max(1, b.thing.metres / a.thing.metres))
+  const t = Math.min(TRAVEL.max, Math.max(TRAVEL.min, TRAVEL.base + TRAVEL.perDoubling * doublings))
+  return t / Math.max(0.25, speed)
+}
+
+/**
+ * Would the smallest still be visible in the wide shot? Its BIGGEST side is what counts:
+ * a person 3 px tall is still a person, even though they are under a pixel wide.
+ */
+function finalFits(row: Row, wide: Camera): boolean {
+  const small = row.items[0]
+  return Math.max(small.w, small.h) * wide.s >= FINAL.minPx
+}
+
+/**
+ * The whole path. `stretchTo` (seconds) makes the video at least that long by giving every
+ * hold an equal share of the extra - so a narration longer than the tour is never cut off.
+ */
+export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchTo = 0): Tour {
+  const n = row.items.length
+  const cams = row.items.map(arrivalCamera)
+  const wide = wideCamera(row, fontSize)
+  const travels = row.items.slice(1).map((b, i) => travelSeconds(row.items[i], b, opts.speed))
+  const wantFinal = opts.finalShot && n > 1
+  const fits = n > 0 && finalFits(row, wide)
+  const withFinal = wantFinal && fits
+  const natural = n * opts.hold + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
+  const hold = opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n)
+
+  const legs: Leg[] = []
+  let t = 0
+  row.items.forEach((_, i) => {
+    legs.push({ kind: 'hold', index: i, start: t, end: (t += hold) })
+    if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += travels[i]) })
+  })
+  if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
+  return { legs, cams, wide, total: t, finalSkipped: wantFinal && !fits ? 'too-small' : null }
+}
+
+/** Accelerates out of the hold, fast through the middle, eases into the arrival. */
+const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
+
+/**
+ * Between two shots. The zoom moves in LOG space (every doubling gets its share of the
+ * time) and the object being LEFT glides in a straight line across the screen from where it
+ * was to where it will be - so it never leaves the frame early and is seen to shrink.
+ */
+function between(a: Camera, b: Camera, anchorX: number, e: number): Camera {
+  const s = Math.exp(Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * e)
+  const from = a.left + anchorX * a.s
+  const to = b.left + anchorX * b.s
+  return { s, left: from + (to - from) * e - anchorX * s }
+}
+
+const centreX = (p: Placed) => p.x + p.w / 2
+
+/** The camera at a moment of the tour (seconds). */
+export function tourCamera(row: Row, tour: Tour, t: number): Camera {
+  const leg = tour.legs.find((l) => t < l.end) ?? tour.legs[tour.legs.length - 1]
+  if (leg.kind === 'hold') return tour.cams[leg.index]
+  const last = tour.cams[tour.cams.length - 1]
+  if (leg.kind === 'final') {
+    const u = Math.min(1, Math.max(0, (t - leg.start) / FINAL.move))
+    return between(last, tour.wide, centreX(row.items[row.items.length - 1]), ease(u))
   }
+  const u = Math.min(1, Math.max(0, (t - leg.start) / (leg.end - leg.start)))
+  return between(tour.cams[leg.from], tour.cams[leg.to], centreX(row.items[leg.from]), ease(u))
+}
+
+/**
+ * The big caption under the ground line: which object, how visible, and how far its size
+ * has counted up (0-1). It arrives with the object and leaves as the next travel starts.
+ */
+export function captionAt(tour: Tour, t: number): { index: number; opacity: number; count: number } | null {
+  const holds = tour.legs.filter((l): l is Extract<Leg, { kind: 'hold' }> => l.kind === 'hold')
+  if (!holds.length) return null
+  let hold = holds[0]
+  for (const h of holds) if (t >= h.start) hold = h
+  const since = t - hold.start
+  const isLast = hold.index === holds.length - 1
+  // The last one stays up to the end, unless the wide shot pulls away from it.
+  const leaving = isLast && !tour.legs.some((l) => l.kind === 'final') ? -1 : t - hold.end
+  const fadeIn = hold.index === 0 ? 1 : Math.min(1, since / CAPTION.fadeIn)
+  const fadeOut = leaving < 0 ? 1 : Math.max(0, 1 - leaving / CAPTION.fadeOut)
+  const u = Math.min(1, since / CAPTION.count)
+  return { index: hold.index, opacity: fadeIn * fadeOut, count: 1 - Math.pow(1 - u, 3) }
+}
+
+/** "5% bigger than Venus", "3.9 times bigger than Earth", "29 times bigger than Mercury". */
+export function compareLine(big: Thing, small: Thing): string {
+  const r = big.metres / small.metres
+  if (r < 1.005) return `the same size as ${small.name}`
+  if (r < 1.5) return `${Math.round((r - 1) * 100)}% bigger than ${small.name}`
+  if (r < 10) return `${r.toFixed(1).replace(/\.0$/, '')} times bigger than ${small.name}`
+  return `${Math.round(r).toLocaleString('en-US')} times bigger than ${small.name}`
 }
 
 export type OnScreen = { left: number; width: number; top: number; height: number }
@@ -206,7 +325,7 @@ export function onScreen(item: Placed, cam: Camera): OnScreen {
 }
 
 export function framesFor(seconds: number): number {
-  return Math.max(Math.round(seconds * FPS), (HOLD_SECONDS + 1) * FPS)
+  return Math.max(Math.round(seconds * FPS), 3 * FPS)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -229,10 +348,11 @@ function labelSize(item: Placed, fontSize: number) {
 }
 
 /** The first frame each object is in view - where its label starts to fade in. */
-export function firstSeen(row: Row, ends: { start: Camera; end: Camera }, totalFrames: number): number[] {
+export function firstSeen(row: Row, camAt: (frame: number) => Camera, totalFrames: number): number[] {
+  const cams = Array.from({ length: totalFrames }, (_, f) => camAt(f))
   return row.items.map((item) => {
     for (let f = 0; f < totalFrames; f++) {
-      const b = onScreen(item, cameraAt(ends, progressAt(f, totalFrames)))
+      const b = onScreen(item, cams[f])
       if (b.left < WIDTH && b.left + b.width > 0 && b.height >= SEEN_PX) return f
     }
     return totalFrames
@@ -252,7 +372,11 @@ const smooth = (a: number, b: number, v: number) => {
  *  - it fades out again once its object has shrunk too small to be worth naming;
  *  - it gives way to a BIGGER object's label it would sit on top of.
  */
-export function labelsAt(row: Row, cam: Camera, frame: number, seen: number[], fontSize: number): LabelBox[] {
+export function labelsAt(
+  row: Row, cam: Camera, frame: number, seen: number[], fontSize: number,
+  /** 0-1 per object: how much the big caption has taken over its small label. */
+  captioned: (i: number) => number = () => 0,
+): LabelBox[] {
   const tooSmall = fontSize * 1.1
   const bigEnough = fontSize * 1.9
   const boxes: LabelBox[] = row.items.map((item, i) => {
@@ -263,7 +387,7 @@ export function labelsAt(row: Row, cam: Camera, frame: number, seen: number[], f
     const top = Math.max(40, b.top - 16 - height)
     const fadeIn = seen[i] === 0 ? 1 : clamp01((frame - seen[i]) / (LABEL_FADE_SECONDS * FPS))
     const onIt = b.left < WIDTH && b.left + b.width > 0 ? 1 : 0
-    return { item, cx, top, width, height, opacity: fadeIn * onIt * smooth(tooSmall, bigEnough, b.height) }
+    return { item, cx, top, width, height, opacity: fadeIn * onIt * smooth(tooSmall, bigEnough, b.height) * (1 - captioned(i)) }
   })
 
   // Biggest first: a big object's label is never pushed aside by a small one's.

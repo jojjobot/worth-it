@@ -69,7 +69,7 @@ export default function SoundPanel({ settings, onChange, onSettings }: Props) {
     <div className="sound">
       <SoundSlot
         kind="voice" title="Narration" sound={settings.voice} onSettings={onSettings}
-        hint="Optional. Drop an MP3 here - the video becomes exactly as long as it."
+        hint="Optional. Drop an MP3 here - if it is longer than the tour, each object is held longer to fit it."
       />
       <SoundSlot
         kind="music" title="Music" sound={settings.music} onSettings={onSettings}
@@ -89,18 +89,9 @@ export default function SoundPanel({ settings, onChange, onSettings }: Props) {
         </label>
       )}
 
-      {settings.voice ? (
-        <p className="muted small">The video is <b>{seconds(settings.voice.seconds)}</b> long - the length of your narration.</p>
-      ) : (
-        <label className="field">
-          <span>How long the video is <b>{settings.duration} seconds</b></span>
-          <input
-            type="range" min={8} max={60} step={1} value={settings.duration}
-            onChange={(e) => onChange({ duration: Number(e.target.value) })}
-          />
-        </label>
+      {settings.voice && (
+        <p className="muted small">Your narration is <b>{seconds(settings.voice.seconds)}</b> long. The video is never shorter than it.</p>
       )}
-      <p className="muted small">The last 2 seconds always hold still on the wide shot.</p>
     </div>
   )
 }
