@@ -26,6 +26,7 @@ To play any game: open the `.html` file directly in a browser.
 | `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — the whole ranking PASTED IN as one block of text, music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, taking a finished video APART into the clips it was made from, and FINDING TikToks to use (keyword search, best five). Opens on a MY VIDEOS list — every video saved on its own — with take-apart and Find TikToks as places of their own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
+| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. **Being built in six stages, one at a time, the user testing each** — stage 1 (paste box + parsed list) done 2026-09-26; Remotion arrives at stage 2. Run with `Start Scale Maker.bat`. See its own README.md. |
 
 ## fortnite-org-sim (APEX ORG)
 
@@ -444,6 +445,34 @@ errors, no jargon on screen.
   not an opinion. Run it after touching `server/subtitles.js`. **Build the fixture over
   MOVING, DETAILED picture**: over a flat or out-of-focus band a blur costs nothing and the
   test agrees with anything.
+
+## scale-maker (Scale Maker)
+
+Scale-comparison Shorts for the same non-technical user as ranking-maker. The brief says
+**ONE visual metaphor only** (side by side on a ground line + a camera pull-back) - no
+layout library, no plugin system, until this one is proven. Built in six stages the user
+tests one by one: parsing, still picture, pull-back, labels, audio, export.
+
+- **`src/lib/parse.ts` is the ONLY place pasted text is read.** Pipe, comma or tab;
+  commas are tried left to right so a name OR a size may hold one ("Washington, D.C.
+  Monument, 169", "8,849"); a lone comma not followed by exactly three digits is a
+  DECIMAL comma (German user: "1,8") and a note says so. Units are CONVERTED (km, cm, ft,
+  mi), never stripped - "8.8 km" as 8.8 m would be wrong a thousandfold - and an unknown
+  unit is a problem. Every bad line comes back with its 1-based line number and is never
+  skipped quietly. The 2-12 limit counts broken lines too, so fixing one cannot tip the
+  list over. Plain TS with no enums so node runs it directly: `npm run verify:parse`.
+- The number is the object's BIGGEST dimension (a whale's length), agreed with the user.
+  Planned: the camera zooms in LOG space (each doubling takes equal time) with ease-out
+  on top; gaps scale with the neighbours; the final shot fits the whole ROW, not just the
+  largest; labels of objects shrunk below readable fade out again.
+- Settings live in `data/settings.json` via the engine (git-ignored), written atomically
+  and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
+  git-ignored except its README.txt.
+- `scripts/dev.mjs` is ranking-maker's launcher plus two changes: it reinstalls when
+  package.json is newer than `node_modules/.package-lock.json` (so a stage that adds a
+  package installs it), and it looks for leftovers with `netstat -ano`, not `-p TCP` -
+  that flag lists IPv4 only and Vite often listens on [::1] alone, so a leftover page was
+  never found. **ranking-maker's dev.mjs still has that bug.**
 
 ## tiktok-saver (TikTok Saver)
 
