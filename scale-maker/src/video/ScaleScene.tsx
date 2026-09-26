@@ -4,7 +4,7 @@
  * layout.ts - this file only draws.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { AbsoluteFill, continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion'
+import { AbsoluteFill, Audio, continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
 import { formatMetres } from '../lib/parse'
 import {
@@ -19,6 +19,11 @@ export type SceneProps = {
   look: Look
   /** true = hold the final wide shot the whole time (the still picture). */
   still: boolean
+  /**
+   * PREVIEW ONLY: the sound to hear while scrubbing. The export never passes this - there
+   * the picture is drawn silent and ffmpeg levels and mixes the sound properly.
+   */
+  audio?: { voice: string | null; music: string | null; musicVolume: number }
 }
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
@@ -45,7 +50,7 @@ function useSilhouettesLoaded(shapes: Shapes) {
   }, [handle, urls])
 }
 
-export function ScaleScene({ things, shapes, look, still }: SceneProps) {
+export function ScaleScene({ things, shapes, look, still, audio }: SceneProps) {
   const frame = useCurrentFrame()
   const { durationInFrames } = useVideoConfig()
   useSilhouettesLoaded(shapes)
@@ -71,6 +76,8 @@ export function ScaleScene({ things, shapes, look, still }: SceneProps) {
 
   return (
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
+      {audio?.voice && !still && <Audio src={audio.voice} />}
+      {audio?.music && !still && <Audio src={audio.music} loop volume={audio.musicVolume} />}
       {/* the ground */}
       <div style={{ position: 'absolute', left: 0, top: GROUND_Y, width: WIDTH, height: HEIGHT - GROUND_Y, background: 'rgba(255,255,255,0.05)' }} />
       <div style={{ position: 'absolute', left: 0, top: GROUND_Y - 2, width: WIDTH, height: 4, background: 'rgba(255,255,255,0.55)' }} />

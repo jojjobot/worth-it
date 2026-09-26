@@ -158,3 +158,25 @@ h3 { margin: 0 0 6px; font-size: 16px; }
 .field input[type="range"] { width: 100%; height: 34px; accent-color: var(--accent); cursor: pointer; }
 .pictures { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .pictures p { margin: 0 0 10px; }
+
+/* ---------- stages 5 and 6: sound + save ---------- */
+.bad-text { color: var(--bad); }
+.row.tight { margin-top: 0; }
+.sound { display: flex; flex-direction: column; gap: 14px; }
+.slot {
+  display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 14px; border: 1px dashed var(--line-hover); border-radius: var(--radius); background: var(--panel-2);
+}
+.slot.over { border-color: var(--accent); background: var(--accent-soft); }
+.slot-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
+.save { display: flex; flex-direction: column; gap: 14px; }
+.btn.big { min-height: 64px; font-size: 19px; }
+.progress { display: flex; flex-direction: column; gap: 8px; }
+.progress p { margin: 0; }
+.progress-bar { height: 14px; border-radius: 7px; background: var(--panel-2); overflow: hidden; }
+.progress-bar div { height: 100%; background: var(--accent); transition: width 0.5s ease; }
+.finished { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--radius); background: #4ce1b610; border: 1px solid #4ce1b644; }
+.finished p { margin: 0; }
+.path { overflow-wrap: anywhere; }
+.linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
+.result { width: min(100%, 300px); aspect-ratio: 9 / 16; border-radius: 12px; background: #000; }

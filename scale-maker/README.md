@@ -5,9 +5,7 @@ size, then pull the camera back so you feel how big the biggest one is.
 
 Everything happens on your own computer. Nothing is uploaded anywhere.
 
-> **Being built in stages.** Right now (stage 1 of 6) the app reads your list and shows it
-> back to you, smallest first. The picture, the camera move, the sound and the video file
-> come in the next stages.
+The finished video is 1080 x 1920, 30 frames a second, MP4 - ready to upload as a Short.
 
 ## Starting it
 
@@ -29,7 +27,7 @@ If double-clicking does nothing, or the black window says `'npm' is not recogniz
 go to **nodejs.org**, download the button that says **LTS**, install it with all the normal
 options, then double-click **Start Scale Maker** again.
 
-## You will need ffmpeg (for the sound, later)
+## You will need ffmpeg (for the sound)
 
 ffmpeg is a free program that puts the voice and music into the finished video. If it is
 missing, the black window tells you and prints the steps. On Windows it is:
@@ -69,11 +67,57 @@ Your list is remembered, so it is still there next time you start the app.
 Put PNG or SVG pictures in `scale-maker/assets/silhouettes`, named after the object in
 small letters with dashes for spaces: `Blue whale` becomes `blue-whale.svg`. The list in
 the app shows the exact file name it looks for next to each object. Anything without a
-picture is drawn as a plain rectangle.
+picture is drawn as a plain rectangle. After adding pictures, press **Look for new pictures**.
+
+- A picture is filled with your object colour, whatever colour it was drawn in - so it
+  needs a **see-through background**. A PNG with a white background comes out as a solid block.
+- A picture keeps its own shape. One that is wider than it is tall (a whale, a bus, a
+  plane) lies flat, and its number is taken as its length.
+
+## The look, the preview
+
+**The look** sets the background colour, the object colour and how big the labels are.
+Your choices are remembered.
+
+**The preview** on the right is the real video. **Play the video** plays it - drag the bar
+under it to move through - and **See the whole line-up** shows the last, widest shot, to
+check everything is the right size.
+
+How the video moves: it starts close up on the smallest object and pulls back, fast at
+first and slowing down, until everything fits. Each name fades in as its object arrives,
+and fades away again when that object has become too small to see. The last 2 seconds
+stay still on the wide shot.
+
+## Sound (optional)
+
+- **Narration**: choose (or drop in) an MP3. The video becomes exactly as long as it.
+- **Music**: choose an MP3. It repeats if it is shorter than the video. The slider sets how
+  far under the narration it sits; -18 dB is a good start. With no narration the music plays
+  at full volume.
+- With no narration, set the length with the **How long the video is** slider (25 seconds
+  to start with).
+
+Both sounds are evened out to the same loudness when the video is made, and fade out over
+the last second and a half. The preview plays them without that evening-out, so the
+balance in the finished video can sound slightly different - trust the finished file.
+
+## Making the video
+
+Press **Make the video**. A bar shows how far along it is. When it is done, the app shows
+where the file is (the `scale-maker/output` folder), a **Show it in its folder** button,
+and the video itself to play.
+
+**The very first video takes a minute longer**: the app downloads the part that draws the
+frames (about 100 MB, once). After that a 25-second video takes about half a minute.
 
 ## For whoever works on the code
 
 - `npm run dev` is what the launcher runs: installs if needed, checks ffmpeg, starts the
   engine (port 5193) and the page (port 5194).
 - `npm run verify:parse` checks the paste-box reader against every kind of line.
-- `src/lib/parse.ts` is the ONLY place pasted text is read. Everything else reads its result.
+- `npm run verify:camera` checks the camera move and the labels frame by frame.
+- `src/lib/parse.ts` is the ONLY place pasted text is read; `src/lib/layout.ts` the ONLY
+  place positions, the camera and the labels are worked out. `src/video/ScaleScene.tsx`
+  draws them, both in the page (Remotion Player) and in the export.
+- Rendering runs `server/draw-worker.mjs` in its own process, through a junction at
+  `%LOCALAPPDATA%\ScaleMaker\app`: webpack refuses paths containing "!". See `render.js`.

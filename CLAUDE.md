@@ -26,7 +26,7 @@ To play any game: open the `.html` file directly in a browser.
 | `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — the whole ranking PASTED IN as one block of text, music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, taking a finished video APART into the clips it was made from, and FINDING TikToks to use (keyword search, best five). Opens on a MY VIDEOS list — every video saved on its own — with take-apart and Find TikToks as places of their own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
-| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. **Being built in six stages, one at a time, the user testing each** — stage 1 (paste box + parsed list) done 2026-09-26; Remotion arrives at stage 2. Run with `Start Scale Maker.bat`. See its own README.md. |
+| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export); Remotion draws, system ffmpeg adds the sound. Run with `Start Scale Maker.bat`. See its own README.md. |
 
 ## fortnite-org-sim (APEX ORG)
 
@@ -462,9 +462,39 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   skipped quietly. The 2-12 limit counts broken lines too, so fixing one cannot tip the
   list over. Plain TS with no enums so node runs it directly: `npm run verify:parse`.
 - The number is the object's BIGGEST dimension (a whale's length), agreed with the user.
-  Planned: the camera zooms in LOG space (each doubling takes equal time) with ease-out
-  on top; gaps scale with the neighbours; the final shot fits the whole ROW, not just the
-  largest; labels of objects shrunk below readable fade out again.
+- **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`
+  only draws** - and the SAME scene runs in the page's Remotion `<Player>` and in the
+  export, so preview == export. The camera zooms in LOG space (each doubling gets its
+  share of the time) with ease-out on top; the left edge of the row moves linearly in
+  PIXELS, so the smallest glides out of the middle while the rest come in from the right.
+  Gaps scale with the neighbours; the final shot fits the whole ROW (width-limited when
+  sizes are similar); the last 2 s hold still. Labels (`labelsAt`) fade in over 0.5 s from
+  the frame their object is first >= 6 px and on screen, fade out once it is under ~1.1x the
+  font size, and give way to a BIGGER object's label they overlap (weighted x3 so two are
+  never half-and-half). Label width is ESTIMATED from the character count - layout.ts is
+  pure and runs under node. Known limit: six similar sizes leave some unnamed at the end.
+  `npm run verify:camera` proves the move and "no two readable labels overlap at any frame".
+- Silhouettes are a CSS MASK filled with the object colour (so they need transparency);
+  aspect read from the PNG header / SVG viewBox in `server/silhouettes.js`. A mask image is
+  not waited for by Remotion, hence the delayRender preload; and it is CORS-fetched, hence
+  `Access-Control-Allow-Origin: *` on `/api/silhouettes/file`.
+- **Webpack refuses any path containing "!"** (loader syntax), and this repo's folder is
+  `claude code !!!!!!!!!!!!!!!!!!`. So `render.js` makes a JUNCTION
+  `%LOCALAPPDATA%\ScaleMaker\app` -> the project (no admin needed) and runs
+  `server/draw-worker.mjs` THROUGH it with `--preserve-symlinks --preserve-symlinks-main`,
+  plus `resolve.symlinks: false` in the webpack override - otherwise Node and Remotion's own
+  `require.resolve` lookups resolve back to the real "!" path. The engine itself never
+  imports `@remotion/*`. The worker reports JSON lines on stdout.
+- Render: worker draws SILENT h264 (crf 18); `mux()` then copies the video and adds sound:
+  both files `loudnorm`ed to -16 LUFS first (so "-18 dB under the voice" means the same for
+  any files), music `-stream_loop -1` at `musicDb` (0 dB when there is no narration), `amix
+  normalize=0`, 1.5 s `afade` out, cut to the exact length; no sound at all still gets a
+  silent AAC track. Narration sets the length. Measured 2026-09-26: voice band -18 dB,
+  music band -35 dB, last 0.2 s -41 dB; a 12 s video renders in ~19 s after the one-time
+  Chrome Headless Shell download. Output is `yuvj420p` (Remotion's) - the colours were
+  measured exact (#3ec5ff in, 62/197/255 out), so the range flag is consistent.
+- The preview's `<Audio>` (scene prop `audio`) is PREVIEW ONLY and approximates the
+  levelling with a plain volume; the page strips it before posting a render.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.

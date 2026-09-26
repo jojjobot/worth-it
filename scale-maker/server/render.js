@@ -1,0 +1,208 @@
+// Making the video: Remotion draws every frame of the SAME scene the preview plays, then
+// system ffmpeg puts the narration and the music under it.
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, realpathSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { findFfmpeg } from './ffmpeg.js'
+import { explain, Problem } from './errors.js'
+import { pathOf } from './audio.js'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+export const OUTPUT = path.join(ROOT, 'output')
+const WORK = path.join(ROOT, 'data', 'work')
+const FPS = 30
+
+/** Loudness both sounds are levelled to before the music is set under the voice. */
+const LEVEL = 'loudnorm=I=-16:TP=-1.5:LRA=11'
+/** The sound fades out over the last this-many seconds, so it never stops dead. */
+const FADE_OUT = 1.5
+
+const jobs = new Map()
+let running = null
+
+/**
+ * The project folder as Remotion is allowed to see it.
+ *
+ * Webpack (which Remotion packages the scene with) refuses any path containing "!" - it is
+ * its loader syntax - and this app lives in "claude code !!!!!!!!!!!!!!!!!!". Renaming the
+ * user's folder is not ours to do, so the drawing is done through a JUNCTION with a plain
+ * name that points back here (no admin rights needed), in a separate Node process started
+ * with --preserve-symlinks so that Node, and Remotion's own lookups, keep using the link's
+ * path instead of resolving it back to the real one. A folder without "!" is used as it is.
+ */
+function linkedRoot() {
+  if (!ROOT.includes('!')) return ROOT
+  const base = process.env.LOCALAPPDATA || os.tmpdir()
+  const link = path.join(base, 'ScaleMaker', 'app')
+  let pointsHere = false
+  try { pointsHere = realpathSync(link) === realpathSync(ROOT) } catch { /* not there yet */ }
+  if (!pointsHere) {
+    try { rmdirSync(link) } catch { /* nothing to remove */ } // removes the link only, never what it points at
+    mkdirSync(path.dirname(link), { recursive: true })
+    symlinkSync(ROOT, link, 'junction')
+  }
+  return link
+}
+
+/** Runs draw-worker.mjs and passes its progress on to the job. */
+function draw(job, inputProps, output) {
+  const root = linkedRoot()
+  const jobFile = path.join(WORK, `${job.id}.json`)
+  writeFileSync(jobFile, JSON.stringify({ inputProps, output }))
+  return new Promise((resolve, reject) => {
+    const p = spawn(
+      process.execPath,
+      ['--preserve-symlinks', '--preserve-symlinks-main', path.join(root, 'server', 'draw-worker.mjs'), jobFile],
+      { cwd: root, windowsHide: true },
+    )
+    let failed = null
+    let buffer = ''
+    p.stdout.on('data', (chunk) => {
+      buffer += chunk
+      const lines = buffer.split('\n')
+      buffer = lines.pop()
+      for (const line of lines) {
+        let msg
+        try { msg = JSON.parse(line) } catch { continue } // Remotion's own chatter
+        if (msg.phase) job.phase = msg.phase
+        if (typeof msg.progress === 'number') job.progress = msg.progress
+        if (msg.failed) failed = msg.failed
+      }
+    })
+    p.stderr.on('data', (d) => process.stderr.write(d))
+    p.on('error', () => reject(new Problem('DRAW_FAILED')))
+    p.on('close', (code) => {
+      rmSync(jobFile, { force: true })
+      if (code === 0 && !failed) resolve()
+      else reject(new Problem(failed || 'DRAW_FAILED'))
+    })
+  })
+}
+
+export function jobState(id) {
+  const j = jobs.get(id)
+  if (!j) return null
+  const { id: _id, ...rest } = j
+  return rest
+}
+
+/**
+ * Starts a render and returns its id at once; the page asks for progress with jobState().
+ * `scene` is exactly what the preview is playing, `sound` what settings.json holds.
+ */
+export function startRender({ scene, durationInFrames, sound, musicDb }) {
+  if (running) throw new Problem('BUSY')
+  if (!scene?.things || scene.things.length < 2) throw new Problem('NOT_READY')
+  if (sound.voice && !existsSync(pathOf(sound.voice))) throw new Problem('VOICE_MISSING')
+  if (sound.music && !existsSync(pathOf(sound.music))) throw new Problem('MUSIC_MISSING')
+  if ((sound.voice || sound.music) && !findFfmpeg().ok) throw new Problem('NO_FFMPEG')
+
+  const id = randomUUID()
+  const job = { id, phase: 'Getting ready', progress: 0, file: null, folder: OUTPUT, error: null, done: false }
+  jobs.set(id, job)
+  running = id
+  run(job, { scene, durationInFrames, sound, musicDb })
+    .catch((e) => {
+      console.error(e)
+      job.error = explain(e, job.phase === 'Adding the sound' ? 'SOUND_FAILED' : 'DRAW_FAILED')
+    })
+    .finally(() => {
+      job.done = true
+      running = null
+    })
+  return id
+}
+
+async function run(job, { scene, durationInFrames, sound, musicDb }) {
+  mkdirSync(WORK, { recursive: true })
+  mkdirSync(OUTPUT, { recursive: true })
+  const silent = path.join(WORK, `${job.id}-picture.mp4`)
+  const seconds = durationInFrames / FPS
+
+  // 1-3. The picture: browser check, scene packaging, every frame - in draw-worker.mjs.
+  await draw(job, { ...scene, still: false, durationInFrames }, silent)
+
+  // 4. The sound, with system ffmpeg. The picture is copied, never re-encoded.
+  job.phase = 'Adding the sound'
+  job.progress = 0.93
+  const name = uniqueName(scene.things)
+  const finished = path.join(OUTPUT, name)
+  const temp = path.join(WORK, `${job.id}-final.mp4`)
+  await mux({ silent, out: temp, seconds, sound, musicDb })
+  renameSync(temp, finished)
+  rmSync(silent, { force: true })
+
+  job.progress = 1
+  job.phase = 'Done'
+  job.file = name
+}
+
+/**
+ * The ffmpeg half. Both sounds are levelled to the same loudness first, so "-18 dB under
+ * the voice" means the same thing whatever files you bring. The music loops if it is too
+ * short; everything is cut to the picture's exact length and fades out at the very end.
+ * No sound at all still gets a silent AAC track - some apps refuse a video without one.
+ */
+export function mux({ silent, out, seconds, sound, musicDb }) {
+  const ff = findFfmpeg()
+  if (!ff.ok) throw new Problem('NO_FFMPEG')
+  const args = ['-y', '-v', 'error', '-i', silent]
+  const parts = []
+  let n = 1
+  if (sound.voice) {
+    args.push('-i', pathOf(sound.voice))
+    parts.push(`[${n++}:a]${LEVEL},aresample=48000,apad[voice]`)
+  }
+  if (sound.music) {
+    args.push('-stream_loop', '-1', '-i', pathOf(sound.music))
+    // With no narration there is nothing to sit under, so the music plays at full level.
+    const gain = sound.voice ? musicDb : 0
+    parts.push(`[${n++}:a]${LEVEL},aresample=48000,volume=${gain}dB[music]`)
+  }
+  if (!sound.voice && !sound.music) {
+    args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo')
+    parts.push(`[1:a]anull[mix]`)
+  } else if (sound.voice && sound.music) {
+    // normalize=0: amix would otherwise halve both, quietly undoing the levelling.
+    parts.push('[voice][music]amix=inputs=2:normalize=0:duration=longest[mix]')
+  } else {
+    parts.push(`[${sound.voice ? 'voice' : 'music'}]anull[mix]`)
+  }
+  const fadeAt = Math.max(0, seconds - FADE_OUT).toFixed(3)
+  parts.push(`[mix]afade=t=out:st=${fadeAt}:d=${FADE_OUT},atrim=0:${seconds.toFixed(3)}[a]`)
+
+  args.push(
+    '-filter_complex', parts.join(';'),
+    '-map', '0:v', '-map', '[a]',
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+    '-t', seconds.toFixed(3), '-movflags', '+faststart', out,
+  )
+  return new Promise((resolve, reject) => {
+    const p = spawn(ff.ffmpegPath, args, { windowsHide: true })
+    let err = ''
+    p.stderr.on('data', (d) => { err += d })
+    p.on('error', () => reject(new Problem('SOUND_FAILED')))
+    p.on('close', (code) => {
+      if (code === 0) resolve()
+      else {
+        console.error(err)
+        reject(new Problem('SOUND_FAILED'))
+      }
+    })
+  })
+}
+
+/** "human-to-burj-khalifa 2026-09-26 14.05.mp4", with (2) added if that is taken. */
+function uniqueName(things) {
+  const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'object'
+  const d = new Date()
+  const pad = (v) => String(v).padStart(2, '0')
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}.${pad(d.getMinutes())}`
+  const base = `${slug(things[0].name)}-to-${slug(things[things.length - 1].name)} ${stamp}`
+  let name = `${base}.mp4`
+  for (let i = 2; existsSync(path.join(OUTPUT, name)); i++) name = `${base} (${i}).mp4`
+  return name
+}

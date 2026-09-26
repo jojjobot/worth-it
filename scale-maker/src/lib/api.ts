@@ -7,7 +7,11 @@ export type Settings = {
   fontSize: number
   duration: number
   musicDb: number
+  voice: Sound | null
+  music: Sound | null
 }
+
+export type Sound = { file: string; name: string; seconds: number }
 
 export const DEFAULT_SETTINGS: Settings = {
   paste: '',
@@ -16,6 +20,8 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: 46,
   duration: 25,
   musicDb: -18,
+  voice: null,
+  music: null,
 }
 
 export type Silhouettes = { found: Record<string, { file: string; aspect: number }>; unreadable: string[] }
@@ -59,3 +65,32 @@ export const saveSettings = (s: Partial<Settings>) =>
 export const loadSilhouettes = () => ask<Silhouettes>('/api/silhouettes')
 
 export const silhouetteUrl = (file: string, base = '') => `${base}/api/silhouettes/file/${encodeURIComponent(file)}`
+
+/** Sends a sound file to the engine as it is - no form, no re-encoding in the browser. */
+export const bringInSound = (kind: 'voice' | 'music', file: File) =>
+  ask<Settings>(`/api/sound/${kind}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
+    body: file,
+  })
+
+export const removeSound = (kind: 'voice' | 'music') => ask<Settings>(`/api/sound/${kind}`, { method: 'DELETE' })
+
+export const soundUrl = (s: Sound) => `/api/sound/file/${encodeURIComponent(s.file)}`
+
+export type RenderState = {
+  phase: string
+  progress: number
+  file: string | null
+  folder: string
+  error: string | null
+  done: boolean
+}
+
+export const startRender = (body: unknown) =>
+  ask<{ id: string }>('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+export const renderState = (id: string) => ask<RenderState>(`/api/render/${id}`)
+
+export const showInFolder = (file: string) =>
+  ask<{ ok: true }>('/api/show', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }) })

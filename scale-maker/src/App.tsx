@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MIN_THINGS, parseThings } from './lib/parse'
 import { framesFor, type Shapes } from './lib/layout'
 import {
-  checkEngine, DEFAULT_SETTINGS, loadSettings, loadSilhouettes, saveSettings, silhouetteUrl,
+  checkEngine, DEFAULT_SETTINGS, loadSettings, loadSilhouettes, saveSettings, silhouetteUrl, soundUrl,
   type EngineState, type Settings, type Silhouettes,
 } from './lib/api'
 import type { SceneProps } from './video/ScaleScene'
@@ -10,6 +10,8 @@ import PasteBox from './ui/PasteBox'
 import ThingList from './ui/ThingList'
 import Preview from './ui/Preview'
 import LookControls from './ui/LookControls'
+import SoundPanel from './ui/SoundPanel'
+import SavePanel from './ui/SavePanel'
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
@@ -63,10 +65,23 @@ export default function App() {
             shapes,
             look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize },
             still: false,
+            audio: {
+              voice: settings.voice ? soundUrl(settings.voice) : null,
+              music: settings.music ? soundUrl(settings.music) : null,
+              // The export levels both files first; the preview can only approximate that.
+              musicVolume: settings.voice ? Math.pow(10, settings.musicDb / 20) : 1,
+            },
           }
         : null,
-    [ready, result.things, shapes, settings.background, settings.objectColor, settings.fontSize],
+    [ready, result.things, shapes, settings.background, settings.objectColor, settings.fontSize, settings.voice, settings.music, settings.musicDb],
   )
+
+  // With narration, the video is exactly as long as it; otherwise the length you set.
+  const durationInFrames = framesFor(settings.voice ? settings.voice.seconds : settings.duration)
+
+  // A sound upload answers with the whole settings file, but only the sounds are taken from
+  // it - anything typed in the last moment and not yet saved must not be overwritten.
+  const takeSounds = useCallback((s: Settings) => change({ voice: s.voice, music: s.music }), [change])
 
   const usedPictures = result.things.filter((t) => shapes[t.slug]).length
 
@@ -118,12 +133,22 @@ export default function App() {
               <button className="btn ghost" onClick={lookForPictures}>Look for new pictures</button>
             </div>
           </section>
+
+          <section className="panel">
+            <h2>3. Length and sound</h2>
+            <SoundPanel settings={settings} onChange={change} onSettings={takeSounds} />
+          </section>
+
+          <section className="panel">
+            <h2>4. Save the video</h2>
+            <SavePanel scene={scene} durationInFrames={durationInFrames} />
+          </section>
         </div>
 
         <div className="stick">
           <section className="panel">
             <h2>Preview</h2>
-            <Preview scene={scene} durationInFrames={framesFor(settings.duration)} mode={mode} onMode={setMode} />
+            <Preview scene={scene} durationInFrames={durationInFrames} mode={mode} onMode={setMode} />
           </section>
         </div>
       </main>

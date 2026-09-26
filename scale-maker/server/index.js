@@ -5,7 +5,11 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findFfmpeg, installHelp } from './ffmpeg.js'
+import { spawn } from 'node:child_process'
 import { listSilhouettes, SILHOUETTES } from './silhouettes.js'
+import { AUDIO, bringIn, forget } from './audio.js'
+import { jobState, OUTPUT, startRender } from './render.js'
+import { explain, Problem } from './errors.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'data')
@@ -23,6 +27,9 @@ const DEFAULTS = {
   fontSize: 46,
   duration: 25,
   musicDb: -18,
+  /** { file, name, seconds } once brought in. Set only by the upload route, never by PUT. */
+  voice: null,
+  music: null,
 }
 
 /** What the page may set, and the range each number is held to. Colours must be #rrggbb. */
@@ -82,6 +89,76 @@ app.get('/api/silhouettes', (_req, res) => res.json(listSilhouettes()))
 // a mask image from another address is only allowed when the file says so.
 app.use('/api/silhouettes/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
   express.static(SILHOUETTES, { fallthrough: false }))
+
+// ---------- sound ----------
+app.post('/api/sound/:kind', express.raw({ type: '*/*', limit: '300mb' }), (req, res) => {
+  const kind = req.params.kind
+  try {
+    const settings = loadSettings()
+    const name = decodeURIComponent(String(req.get('X-File-Name') || ''))
+    settings[kind] = bringIn(kind, name, req.body, settings[kind])
+    saveSettings(settings)
+    res.json(settings)
+  } catch (e) {
+    res.status(400).json({ error: explain(e, 'BAD_SOUND') })
+  }
+})
+
+app.delete('/api/sound/:kind', (req, res) => {
+  const kind = req.params.kind
+  if (kind !== 'voice' && kind !== 'music') return res.status(404).json({ error: 'Unknown sound.' })
+  const settings = loadSettings()
+  forget(settings[kind])
+  settings[kind] = null
+  saveSettings(settings)
+  res.json(settings)
+})
+
+app.use('/api/sound/file', express.static(AUDIO, { fallthrough: false }))
+
+// ---------- making the video ----------
+app.post('/api/render', (req, res) => {
+  try {
+    const settings = loadSettings()
+    const { scene, durationInFrames } = req.body ?? {}
+    // The silhouettes are fetched by the drawing browser, so they need the engine's full address.
+    const found = listSilhouettes().found
+    const shapes = {}
+    for (const [slug, p] of Object.entries(found)) {
+      shapes[slug] = { url: `http://127.0.0.1:${PORT}/api/silhouettes/file/${encodeURIComponent(p.file)}`, aspect: p.aspect }
+    }
+    const frames = Math.round(Number(durationInFrames))
+    if (!Number.isFinite(frames) || frames < 30 || frames > 30 * 200) throw new Problem('NOT_READY')
+    const id = startRender({
+      scene: { ...scene, shapes, audio: undefined },
+      durationInFrames: frames,
+      sound: { voice: settings.voice, music: settings.music },
+      musicDb: settings.musicDb,
+    })
+    res.json({ id })
+  } catch (e) {
+    res.status(400).json({ error: explain(e) })
+  }
+})
+
+app.get('/api/render/:id', (req, res) => {
+  const state = jobState(req.params.id)
+  if (!state) return res.status(404).json({ error: 'That video job has finished or was never started.' })
+  res.json(state)
+})
+
+app.use('/api/output', express.static(OUTPUT, { fallthrough: false }))
+
+// Opens the output folder with the finished video picked out.
+app.post('/api/show', (req, res) => {
+  const name = path.basename(String(req.body?.file || ''))
+  const full = path.join(OUTPUT, name)
+  if (!name || !existsSync(full)) return res.status(404).json({ error: explain(new Problem('NO_SUCH_FILE')) })
+  if (process.platform === 'win32') spawn('explorer.exe', [`/select,${full}`], { detached: true, stdio: 'ignore' }).unref()
+  else if (process.platform === 'darwin') spawn('open', ['-R', full], { detached: true, stdio: 'ignore' }).unref()
+  else spawn('xdg-open', [OUTPUT], { detached: true, stdio: 'ignore' }).unref()
+  res.json({ ok: true })
+})
 
 // The launcher asks the engine to stop itself when clearing up after a badly closed window.
 app.post('/api/stop', (_req, res) => {
