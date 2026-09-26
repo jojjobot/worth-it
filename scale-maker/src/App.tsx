@@ -76,8 +76,8 @@ export default function App() {
   }, [objects])
 
   const tour = useMemo<TourOptions>(
-    () => ({ hold: settings.holdSeconds, speed: settings.travelSpeed, finalShot: settings.finalShot }),
-    [settings.holdSeconds, settings.travelSpeed, settings.finalShot],
+    () => ({ hold: settings.holdSeconds, speed: settings.travelSpeed, finalShot: settings.finalShot, fill: settings.arriveFill, keep: settings.keepInView }),
+    [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.arriveFill, settings.keepInView],
   )
 
   const scene = useMemo<SceneProps | null>(

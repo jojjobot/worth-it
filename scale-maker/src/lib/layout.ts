@@ -174,13 +174,16 @@ export function wideCamera(row: Row, fontSize: number): Camera {
 // ---------------------------------------------------------------------------------------
 
 /**
- * Arriving, an object fills 70% of the screen height - or, when it is round or wide, 80%
- * of the width, because a vertical frame is only 1080 px across. Of the width left over,
- * three quarters goes on the LEFT, where the objects already visited are.
+ * Arriving, an object fills `fill` of the screen WIDTH (0.8 by default) or 7/8 of that of
+ * the height (70%), whichever it hits first - a vertical frame is only 1080 px across, so
+ * a planet is width-limited and a tower height-limited. Of the width left over, three
+ * quarters goes on the LEFT, where the objects already visited are.
  */
-const ARRIVE_HEIGHT = 0.7
-const ARRIVE_WIDTH = 0.8
+const HEIGHT_PER_FILL = 0.875
+const MAX_HEIGHT_FILL = 0.75
 const LEFT_SHARE = 0.75
+/** With objects kept in view, the kept span may use this much of the width. */
+const SPAN_FILL = 0.94
 /**
  * Seconds: a base, plus this much for every doubling in size; clamped. Then / speed. The
  * cap is 7 s, not less: an ant to Everest is 20 doublings, and squeezed into 4 s that was
@@ -192,8 +195,17 @@ const FINAL = { move: 2.2, still: 0.8, minPx: 3 }
 /** On arrival: the caption fades in, the size counts up; leaving, it fades out. */
 export const CAPTION = { fadeIn: 0.35, count: 0.9, fadeOut: 0.3 }
 
-export type TourOptions = { hold: number; speed: number; finalShot: boolean }
-export const DEFAULT_TOUR: TourOptions = { hold: 2, speed: 1, finalShot: true }
+export type TourOptions = {
+  hold: number
+  speed: number
+  finalShot: boolean
+  /** How much of the frame an object fills on arrival (of the width), 0.3-0.9. */
+  fill: number
+  /** How many of the objects before it stay in the shot on arrival: 0, 1, 2 ... 99 = all. */
+  keep: number
+}
+export const DEFAULT_TOUR: TourOptions = { hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0 }
+export const KEEP_ALL = 99
 
 export type Leg =
   | { kind: 'hold'; index: number; start: number; end: number }
@@ -211,11 +223,26 @@ export type Tour = {
   finalSkipped: null | 'too-small'
 }
 
-export function arrivalCamera(item: Placed): Camera {
+/**
+ * The shot on arriving at item `i`. With `keep` > 0 the camera also fits the objects before
+ * it (the last `keep`, or all of them) - so the comparison stays in the picture - which
+ * means the new one comes out SMALLER than `fill` whenever they would not all fit.
+ */
+export function arrivalCamera(row: Row, i: number, opts: Pick<TourOptions, 'fill' | 'keep'> = DEFAULT_TOUR): Camera {
+  const item = row.items[i]
   const outer = item.w + 2 * item.pad
-  const s = Math.min((ARRIVE_HEIGHT * HEIGHT) / item.h, (ARRIVE_WIDTH * WIDTH) / outer)
-  const spare = WIDTH - outer * s
-  return { s, left: spare * LEFT_SHARE - (item.x - item.pad) * s }
+  const fillH = Math.min(MAX_HEIGHT_FILL, opts.fill * HEIGHT_PER_FILL)
+  const alone = Math.min((fillH * HEIGHT) / item.h, (opts.fill * WIDTH) / outer)
+  const first = row.items[Math.max(0, i - Math.max(0, Math.round(opts.keep)))]
+  if (first === item) {
+    const spare = WIDTH - outer * alone
+    return { s: alone, left: spare * LEFT_SHARE - (item.x - item.pad) * alone }
+  }
+  const from = first.x - first.pad
+  const span = item.x + item.w + item.pad - from
+  const s = Math.min(alone, (SPAN_FILL * WIDTH) / span)
+  // The kept span, centred.
+  return { s, left: (WIDTH - span * s) / 2 - from * s }
 }
 
 /** Longer for a bigger jump, on a log scale so the biggest do not run absurdly long. */
@@ -240,7 +267,7 @@ function finalFits(row: Row, wide: Camera): boolean {
  */
 export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchTo = 0): Tour {
   const n = row.items.length
-  const cams = row.items.map(arrivalCamera)
+  const cams = row.items.map((_, i) => arrivalCamera(row, i, opts))
   const wide = wideCamera(row, fontSize)
   const travels = row.items.slice(1).map((b, i) => travelSeconds(row.items[i], b, opts.speed))
   const wantFinal = opts.finalShot && n > 1

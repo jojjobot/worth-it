@@ -37,6 +37,11 @@ const DEFAULTS = {
   holdSeconds: 2,
   travelSpeed: 1,
   finalShot: true,
+  /** How much of the frame an object fills on arrival, and how many before it stay in view (99 = all). */
+  arriveFill: 0.8,
+  keepInView: 0,
+  /** Camera styles the user saved: [{ name, hold, speed, finalShot, fill, keep }]. */
+  cameraLooks: [],
   /** { file, name, seconds } once brought in. Set only by the upload route, never by PUT. */
   voice: null,
   music: null,
@@ -55,6 +60,11 @@ const RULES = {
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
   travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
   finalShot: (v) => typeof v === 'boolean',
+  arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 0.9,
+  keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,
+  cameraLooks: (v) => Array.isArray(v) && v.length <= 30 && v.every((l) =>
+    l && typeof l.name === 'string' && l.name.trim().length > 0 && l.name.length <= 40 &&
+    [l.hold, l.speed, l.fill, l.keep].every(Number.isFinite) && typeof l.finalShot === 'boolean'),
 }
 
 function loadSettings() {

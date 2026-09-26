@@ -199,3 +199,16 @@ h3 { margin: 0 0 6px; font-size: 16px; }
 .credit input[type=text] { min-height: var(--tap); padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; }
 .credit p { grid-column: 1 / -1; margin: 0; }
 .check.wide { grid-column: 1 / -1; margin-top: 0; }
+
+/* ---------- camera styles ---------- */
+.looks { display: flex; flex-wrap: wrap; gap: 8px; }
+.look { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.look.on { border-color: var(--accent); background: var(--accent-soft); }
+.look button { background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; }
+.look-pick { min-height: 44px; padding: 0 16px; font-weight: 600; }
+.look-x { padding: 0 12px 0 4px; color: var(--muted); font-size: 18px; }
+.look-x:hover { color: var(--bad); }
+.controls select { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; }
+.save-look { display: flex; gap: 8px; }
+.save-look input { flex: 1; min-height: var(--tap); padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; }
+.controls > .wide { grid-column: 1 / -1; }

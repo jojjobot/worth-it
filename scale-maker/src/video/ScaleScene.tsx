@@ -118,12 +118,13 @@ export function ScaleScene(scene: SceneProps) {
     () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring] : [])] : [])))],
     [row],
   )
-  const opts = scene.tour ?? DEFAULT_TOUR
+  // Older saved scenes lack the newer options; the defaults fill them in.
+  const opts = { ...DEFAULT_TOUR, ...scene.tour }
   // The page makes the video at least as long as the tour; any extra (a longer narration)
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, durationInFrames / FPS) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, look.fontSize, durationInFrames],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, look.fontSize, durationInFrames],
   )
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(

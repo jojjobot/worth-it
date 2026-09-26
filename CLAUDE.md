@@ -528,7 +528,15 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   travels. The big caption lives in the ground band under the line: name, size counting up
   in the FINAL unit (`formatLike`), and `compareLine` ("5% bigger than Venus" under 1.5x,
   one decimal under 10x, whole numbers above). The "see the whole line-up" still is the
-  wide shot. Labels (`labelsAt`) fade in over 0.5 s from
+  wide shot. **Camera styles** (`src/lib/cameraLooks.ts`, `TourControls.tsx`): three
+  built-in - Close-up (default, keep 0), Side by side (keep 1), Everyone in view (keep all,
+  fill 0.85) - plus the user's own in `settings.cameraLooks`; a style is ONLY the five camera
+  numbers, copied into the settings when picked, so every slider still works after. `keep`
+  (`keepInView`, 99 = all) makes `arrivalCamera` also fit the last N objects (centred, 94%
+  of the width), which makes the new one SMALLER than `fill` (`arriveFill`) whenever they do
+  not all fit - with all eight planets Jupiter arrives at 27% of the width. During a travel
+  the OLDEST kept one may leave; `verify:camera` checks the rest stay wholly in the picture
+  at every frame. Labels (`labelsAt`) fade in over 0.5 s from
   the frame their object is first >= 6 px and on screen, fade out once it is under ~1.1x the
   font size, and give way to a BIGGER object's label they overlap (weighted x3 so two are
   never half-and-half). Label width is ESTIMATED from the character count - layout.ts is

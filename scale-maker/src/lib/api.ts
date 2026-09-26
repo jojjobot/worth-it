@@ -1,4 +1,5 @@
 // Every call the page makes to the engine, with every failure turned into a sentence.
+import type { CameraLook } from './cameraLooks'
 
 export type Settings = {
   paste: string
@@ -15,6 +16,11 @@ export type Settings = {
   holdSeconds: number
   travelSpeed: number
   finalShot: boolean
+  /** Share of the frame an object fills on arrival; how many before it stay in view (99 = all). */
+  arriveFill: number
+  keepInView: number
+  /** The user's own saved camera styles. */
+  cameraLooks: CameraLook[]
   voice: Sound | null
   music: Sound | null
 }
@@ -33,6 +39,9 @@ export const DEFAULT_SETTINGS: Settings = {
   holdSeconds: 2,
   travelSpeed: 1,
   finalShot: true,
+  arriveFill: 0.8,
+  keepInView: 0,
+  cameraLooks: [],
   voice: null,
   music: null,
 }

@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { Settings } from '../lib/api'
+import { BUILT_IN, KEEP_CHOICES, lookOf, sameLook, settingsOf, type CameraLook } from '../lib/cameraLooks'
 
 type Props = {
   settings: Settings
@@ -13,12 +15,67 @@ type Props = {
 const secs = (s: number) => (s < 60 ? `${s.toFixed(1).replace(/\.0$/, '')} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`)
 
 /**
- * How the camera travels. There is no length slider any more: the length comes from these,
- * and is shown as they change.
+ * How the camera travels: a row of styles to pick from (the ready-made ones and your own),
+ * then every setting underneath, and a way to save what you have as a style of your own.
+ * The length comes from these and is shown as they change.
  */
 export default function TourControls({ settings, onChange, tourSeconds, videoSeconds, finalSkipped }: Props) {
+  const [name, setName] = useState('')
+  const now = lookOf(settings, '')
+  const mine = settings.cameraLooks
+  const pick = (l: CameraLook) => onChange(settingsOf(l))
+  const active: (CameraLook & { about?: string }) | undefined = [...BUILT_IN, ...mine].find((l) => sameLook(l, now))
+  const taken = name.trim() !== '' && [...BUILT_IN, ...mine].some((l) => l.name.toLowerCase() === name.trim().toLowerCase())
+
+  const save = () => {
+    const n = name.trim()
+    if (!n) return
+    // The same name again replaces that style rather than making a second one.
+    const rest = mine.filter((l) => l.name.toLowerCase() !== n.toLowerCase())
+    onChange({ cameraLooks: [...rest, lookOf(settings, n)] })
+    setName('')
+  }
+
   return (
     <div className="controls">
+      <div className="looks wide">
+        {[...BUILT_IN, ...mine].map((l) => {
+          const own = !BUILT_IN.includes(l as (typeof BUILT_IN)[number])
+          return (
+            <div key={(own ? 'mine:' : '') + l.name} className={'look' + (sameLook(l, now) ? ' on' : '')}>
+              <button className="look-pick" onClick={() => pick(l)} title={'about' in l ? String(l.about) : 'One of your own'}>
+                {l.name}
+                {!own && l.name === BUILT_IN[0].name && <span className="muted"> (default)</span>}
+              </button>
+              {own && (
+                <button className="look-x" aria-label={`Remove ${l.name}`} title="Remove this style"
+                  onClick={() => onChange({ cameraLooks: mine.filter((m) => m !== l) })}>×</button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <p className="wide muted small">
+        {active ? ('about' in active ? active.about : 'One of your own styles.') : 'Your own mix - save it below to keep it.'}
+      </p>
+
+      <label className="field wide">
+        <span>Keep in view on arrival</span>
+        <select value={settings.keepInView} onChange={(e) => onChange({ keepInView: Number(e.target.value) })}>
+          {KEEP_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+        </select>
+        <span className="muted small">
+          Keeping the smaller ones in the picture keeps the comparison on screen - but the new one then comes out
+          smaller whenever they would not all fit.
+        </span>
+      </label>
+      <label className="field wide">
+        <span>Object size on arrival <b>{Math.round(settings.arriveFill * 100)}%</b> of the frame <span className="muted">- the rest is background</span></span>
+        <input
+          type="range" min={0.3} max={0.9} step={0.05} value={settings.arriveFill}
+          onChange={(e) => onChange({ arriveFill: Number(e.target.value) })}
+        />
+      </label>
       <label className="field wide">
         <span>Time on each object <b>{settings.holdSeconds.toFixed(1)} s</b></span>
         <input
@@ -43,6 +100,17 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
           {finalSkipped && <span className="warn-text"> Left out for this list: the smallest would be too small to see, so the video ends on the biggest.</span>}
         </span>
       </label>
+
+      <div className="save-look wide">
+        <input
+          type="text" value={name} maxLength={40} placeholder="Name your style, e.g. My planets"
+          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save() }}
+        />
+        <button className="btn" onClick={save} disabled={!name.trim() || BUILT_IN.some((l) => l.name.toLowerCase() === name.trim().toLowerCase())}>
+          {taken && !BUILT_IN.some((l) => l.name.toLowerCase() === name.trim().toLowerCase()) ? 'Replace my style' : 'Save as my own style'}
+        </button>
+      </div>
+
       {tourSeconds !== null && videoSeconds !== null && (
         <p className="wide small">
           The video is <b>{secs(videoSeconds)}</b> long.

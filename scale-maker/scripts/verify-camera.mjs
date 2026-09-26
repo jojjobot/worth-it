@@ -105,6 +105,36 @@ for (const [title, paste] of Object.entries(lists)) {
   console.log(`       ${tour.total.toFixed(1)} s in all`)
 }
 
+// --- keeping the smaller ones in view, and the object size ---------------------------------
+{
+  const row = placeRow(parseThings(PLANETS).things, {})
+  for (const [label, keep] of [['the one before', 1], ['all of them', 99]]) {
+    console.log(`\nplanets, keeping ${label} in view`)
+    const tour = planTour(row, { ...DEFAULT_TOUR, keep }, FONT)
+    const total = framesFor(tour.total)
+    let lost = null
+    for (let f = 0; f < total && !lost; f++) {
+      const t = f / FPS
+      const cam = tourCamera(row, tour, t)
+      const leg = tour.legs.find((l) => t < l.end) ?? tour.legs.at(-1)
+      const current = leg.kind === 'hold' ? leg.index : leg.kind === 'travel' ? leg.from : row.items.length - 1
+      // Everything that must be in view at this moment: while held, the kept ones before it;
+      // while travelling, the ones still kept at the NEXT object (the oldest may go).
+      const from = Math.max(0, (leg.kind === 'travel' ? leg.to : current) - keep)
+      for (let i = from; i <= current; i++) {
+        const b = onScreen(row.items[i], cam)
+        if (!(b.left >= -0.5 && b.left + b.width <= WIDTH + 0.5)) { lost = { t: t.toFixed(2), name: row.items[i].thing.name }; break }
+      }
+    }
+    check('the kept ones are wholly in the picture at every frame', !lost, lost)
+    const sizes = tour.cams.map((c, i) => Math.round((row.items[i].w * c.s) / WIDTH * 100))
+    console.log(`       each one's width on arrival, % of the frame: ${sizes.join(', ')}`)
+  }
+  const small = planTour(row, { ...DEFAULT_TOUR, fill: 0.4 }, FONT)
+  const w = row.items.map((it, i) => (it.w * small.cams[i].s) / WIDTH)
+  check('object size 40%: every planet arrives at 40% of the width', w.every((x) => Math.abs(x - 0.4) < 0.01), w)
+}
+
 // --- the comparison line ------------------------------------------------------------------
 const t = (name, metres) => ({ name, metres })
 check('compare: 5% bigger', compareLine(t('Earth', 12742), t('Venus', 12104)) === '5% bigger than Venus', compareLine(t('Earth', 12742), t('Venus', 12104)))
