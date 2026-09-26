@@ -126,7 +126,20 @@ for (const [title, paste] of Object.entries(lists)) {
         if (!(b.left >= -0.5 && b.left + b.width <= WIDTH + 0.5)) { lost = { t: t.toFixed(2), name: row.items[i].thing.name }; break }
       }
     }
-    check('the kept ones are wholly in the picture at every frame', !lost, lost)
+    if (keep >= 99) check('the kept ones are wholly in the picture at every frame', !lost, lost)
+    else {
+      // Side by side: the camera goes in closer than "fit them all" - the one before may run
+      // off the left, but keeps at least 40% of itself in the picture.
+      const close = planTour(row, { ...DEFAULT_TOUR, keep: 0 }, FONT)
+      const ratio = tour.cams.map((c, i) => +(c.s / close.cams[i].s).toFixed(2))
+      check('the new one stays at least 70% of its close-up size', ratio.every((r) => r >= 0.695), ratio)
+      console.log('       size against the close-up: ' + ratio.join(', '))
+      const part = tour.cams.slice(1).map((c, i) => {
+        const b = onScreen(row.items[i], c)
+        return (Math.min(WIDTH, b.left + b.width) - Math.max(0, b.left)) / b.width
+      })
+      check('and the one before keeps at least 40% of itself in the picture', part.every((p) => p >= 0.399), part.map((p) => +p.toFixed(2)))
+    }
     const sizes = tour.cams.map((c, i) => Math.round((row.items[i].w * c.s) / WIDTH * 100))
     console.log(`       each one's width on arrival, % of the frame: ${sizes.join(', ')}`)
   }

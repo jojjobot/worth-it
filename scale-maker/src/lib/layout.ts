@@ -185,6 +185,21 @@ const LEFT_SHARE = 0.75
 /** With objects kept in view, the kept span may use this much of the width. */
 const SPAN_FILL = 0.94
 /**
+ * Keeping the ones before in view: two similar planets side by side each got under half the
+ * width and the tall frame was mostly empty. So when they do not all fit, the camera goes
+ * in as far as this share of the close-up size, letting the older ones run off the left
+ * edge - but never so far that the one just before shows less than KEEP_PREV_SHOWN of
+ * itself. "Everyone in view" (KEEP_ALL) is exempt: seeing them all is its whole point.
+ */
+const KEEP_MAX_SIZE = 0.85
+const KEEP_PREV_SHOWN = 0.4
+/**
+ * Framing a ringed planet counts its rings only out to this many radii (they really reach
+ * RING.outer, 2.27) - counted in full, Saturn arrived at a third of the width, the frame
+ * nearly all empty. The ring tips run off the sides instead, which is how Saturn is usually shown.
+ */
+const RING_FRAMED = 1.3
+/**
  * Seconds: a base, plus this much for every doubling in size; clamped. Then / speed. The
  * cap is 7 s, not less: an ant to Everest is 20 doublings, and squeezed into 4 s that was
  * a 42%-a-frame blur.
@@ -230,19 +245,28 @@ export type Tour = {
  */
 export function arrivalCamera(row: Row, i: number, opts: Pick<TourOptions, 'fill' | 'keep'> = DEFAULT_TOUR): Camera {
   const item = row.items[i]
-  const outer = item.w + 2 * item.pad
+  const framedPad = (p: Placed) => Math.min(p.pad, ((RING_FRAMED - 1) * p.w) / 2)
+  const outer = item.w + 2 * framedPad(item)
   const fillH = Math.min(MAX_HEIGHT_FILL, opts.fill * HEIGHT_PER_FILL)
   const alone = Math.min((fillH * HEIGHT) / item.h, (opts.fill * WIDTH) / outer)
-  const first = row.items[Math.max(0, i - Math.max(0, Math.round(opts.keep)))]
+  const keep = Math.max(0, Math.round(opts.keep))
+  const first = row.items[Math.max(0, i - keep)]
   if (first === item) {
     const spare = WIDTH - outer * alone
-    return { s: alone, left: spare * LEFT_SHARE - (item.x - item.pad) * alone }
+    return { s: alone, left: spare * LEFT_SHARE - (item.x - framedPad(item)) * alone }
   }
-  const from = first.x - first.pad
-  const span = item.x + item.w + item.pad - from
-  const s = Math.min(alone, (SPAN_FILL * WIDTH) / span)
-  // The kept span, centred.
-  return { s, left: (WIDTH - span * s) / 2 - from * s }
+  const from = first.x - framedPad(first)
+  const right = item.x + item.w + framedPad(item)
+  const span = right - from
+  const fitsAll = (SPAN_FILL * WIDTH) / span
+  // Right-aligned, the one just before shows KEEP_PREV_SHOWN of itself at this zoom.
+  const prev = row.items[i - 1]
+  const prevShown = (WIDTH * (1 + SPAN_FILL)) / 2 / (right - (prev.x + prev.w) + KEEP_PREV_SHOWN * prev.w)
+  const s = Math.min(alone, keep >= KEEP_ALL ? fitsAll : Math.max(fitsAll, Math.min(alone * KEEP_MAX_SIZE, prevShown)))
+  // The kept span, centred - or, when it does not fit, the new one's right edge at the
+  // margin and the older ones running off the left.
+  if (s <= fitsAll + 1e-12) return { s, left: (WIDTH - span * s) / 2 - from * s }
+  return { s, left: WIDTH * (1 + SPAN_FILL) / 2 - right * s }
 }
 
 /** Longer for a bigger jump, on a log scale so the biggest do not run absurdly long. */

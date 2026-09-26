@@ -542,7 +542,13 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   numbers, copied into the settings when picked, so every slider still works after. `keep`
   (`keepInView`, 99 = all) makes `arrivalCamera` also fit the last N objects (centred, 94%
   of the width), which makes the new one SMALLER than `fill` (`arriveFill`) whenever they do
-  not all fit - with all eight planets Jupiter arrives at 27% of the width. During a travel
+  not all fit - with all eight planets Jupiter arrives at 27% of the width. With keep 1-98 the new one is NOT shrunk
+  just to fit them all (similar planets side by side were under half the width each): the
+  camera goes in up to 85% of the close-up (`KEEP_MAX_SIZE`) and lets older ones run off the
+  LEFT, but the one just before keeps 40% of itself in view (`KEEP_PREV_SHOWN`); keep-all is
+  exempt. A ringed planet is FRAMED as if its rings reached 1.3 radii (`RING_FRAMED`; really
+  2.27), so Saturn arrives big with its ring tips off the sides - counted in full it filled
+  7% of the picture. During a travel
   the OLDEST kept one may leave; `verify:camera` checks the rest stay wholly in the picture
   at every frame. Labels (`labelsAt`) fade in over 0.5 s from
   the frame their object is first >= 6 px and on screen, fade out once it is under ~1.1x the
