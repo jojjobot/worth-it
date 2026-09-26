@@ -8,12 +8,12 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatMetres } from '../lib/parse'
 import {
-  cameraAt, cameraEnds, firstSeen, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, progressAt, WIDTH, type Placed, type Shapes, type Textures,
+  cameraAt, cameraEnds, firstSeen, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, progressAt, WIDTH, type Placed, type Shapes, type Textures, starsIn,
 } from '../lib/layout'
 import { sphereBackground } from '../lib/sphere'
 import { Planets3D, type Ball3D } from './Planets3D'
 
-export type Look = { background: string; objectColor: string; fontSize: number }
+export type Look = { background: string; objectColor: string; fontSize: number; stars?: boolean }
 
 export type SceneProps = {
   things: Thing[]
@@ -137,6 +137,11 @@ export function ScaleScene(scene: SceneProps) {
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
       {audio?.voice && !still && <Audio src={audio.voice} />}
       {audio?.music && !still && <Audio src={audio.music} loop volume={audio.musicVolume} />}
+      {/* The starfield: one still picture filling the frame, behind everything. It does not
+          move with the camera - stars are so far away that they would not. */}
+      {look.stars && starsIn(textures) && (
+        <Img src={starsIn(textures)!.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover' }} />
+      )}
       {/* the ground */}
       <div style={{ position: 'absolute', left: 0, top: GROUND_Y, width: WIDTH, height: HEIGHT - GROUND_Y, background: 'rgba(255,255,255,0.05)' }} />
       <div style={{ position: 'absolute', left: 0, top: GROUND_Y - 2, width: WIDTH, height: 4, background: 'rgba(255,255,255,0.55)' }} />

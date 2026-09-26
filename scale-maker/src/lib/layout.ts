@@ -41,6 +41,11 @@ export type Shapes = Record<string, Shape>
 export type Texture = { url: string; average: string | null }
 export type Textures = Record<string, Texture>
 
+/** The starfield picture, from the same folder as the planet textures. */
+export const STARS_FILES = ['2k_stars.jpg', 'stars.jpg']
+export const starsIn = (textures: Textures): Texture | null =>
+  STARS_FILES.map((f) => textures[f]).find(Boolean) ?? null
+
 /**
  * What an object is drawn as. `box` is also the fallback for an `image` whose picture is
  * not in assets/objects - the page says which file it looked for.

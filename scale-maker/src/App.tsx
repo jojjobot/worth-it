@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MIN_THINGS, parseThings } from './lib/parse'
-import { framesFor, missingPhotos, missingTextures, type Shapes, type Textures } from './lib/layout'
+import { framesFor, missingPhotos, missingTextures, starsIn, type Shapes, type Textures } from './lib/layout'
 import {
   checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
   type EngineState, type Settings, type Silhouettes, type TextureList,
@@ -83,7 +83,7 @@ export default function App() {
             photos,
             textures,
             threeD,
-            look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize },
+            look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize, stars: settings.stars },
             still: false,
             audio: {
               voice: settings.voice ? soundUrl(settings.voice) : null,
@@ -93,7 +93,7 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, shapes, photos, textures, threeD, settings.background, settings.objectColor, settings.fontSize, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, shapes, photos, textures, threeD, settings.background, settings.objectColor, settings.fontSize, settings.stars, settings.voice, settings.music, settings.musicDb],
   )
 
   // With narration, the video is exactly as long as it; otherwise the length you set.
@@ -140,7 +140,7 @@ export default function App() {
 
           <section className="panel">
             <h2>2. The look</h2>
-            <LookControls settings={settings} onChange={change} />
+            <LookControls settings={settings} onChange={change} starsFound={!!starsIn(textures)} />
             <div className="pictures">
               <p className="muted small">
                 A line can say <b>circle</b> (drawn as a sphere), <b>sphere3d</b> (a textured planet from

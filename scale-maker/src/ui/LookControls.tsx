@@ -1,9 +1,9 @@
 import type { Settings } from '../lib/api'
 import { DEFAULT_SETTINGS } from '../lib/api'
 
-type Props = { settings: Settings; onChange: (patch: Partial<Settings>) => void }
+type Props = { settings: Settings; onChange: (patch: Partial<Settings>) => void; starsFound: boolean }
 
-export default function LookControls({ settings, onChange }: Props) {
+export default function LookControls({ settings, onChange, starsFound }: Props) {
   const changed =
     settings.background !== DEFAULT_SETTINGS.background ||
     settings.objectColor !== DEFAULT_SETTINGS.objectColor ||
@@ -24,6 +24,13 @@ export default function LookControls({ settings, onChange }: Props) {
           type="range" min={24} max={96} step={2} value={settings.fontSize}
           onChange={(e) => onChange({ fontSize: Number(e.target.value) })}
         />
+      </label>
+      <label className="check wide">
+        <input type="checkbox" checked={settings.stars && starsFound} disabled={!starsFound} onChange={(e) => onChange({ stars: e.target.checked })} />
+        <span>
+          <b>Stars in the background</b> - a starfield behind everything instead of the plain colour.
+          {!starsFound && <> Needs <code>2k_stars.jpg</code> (or <code>stars.jpg</code>) in <code>scale-maker/assets/textures</code>.</>}
+        </span>
       </label>
       <button
         className="btn ghost"

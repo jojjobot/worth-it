@@ -504,6 +504,9 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   seconds per frame, flat and 3D kept apart, blended half-and-half with each real render.
   Measured 2026-09-26: 3D ~10 s prep + ~0.09 s/frame (a 25 s planets video ~55 s all told);
   the FIRST 3D render after an install spent ~57 s packaging (cold cache).
+- `settings.stars` puts `assets/textures/2k_stars.jpg` (or `stars.jpg`) behind everything,
+  one still `<Img>` covering the frame - it does NOT move with the camera (stars would not).
+  Off by default so non-space videos keep their plain colour.
 - `settings.attribution` ("Planet textures by Solar System Scope, CC BY 4.0") is shown with
   a Copy button for the video DESCRIPTION and is never drawn into the video.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`

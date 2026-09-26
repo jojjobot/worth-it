@@ -9,6 +9,8 @@ export type Settings = {
   musicDb: number
   /** The credit line for the video description. Never drawn into the video. */
   attribution: string
+  /** A starfield behind everything instead of the plain background colour. */
+  stars: boolean
   voice: Sound | null
   music: Sound | null
 }
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   duration: 25,
   musicDb: -18,
   attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
+  stars: false,
   voice: null,
   music: null,
 }

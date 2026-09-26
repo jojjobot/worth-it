@@ -31,6 +31,8 @@ const DEFAULTS = {
   musicDb: -18,
   /** Credit for the planet textures - shown as a reminder for the video DESCRIPTION, never burned in. */
   attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
+  /** A starfield (assets/textures/2k_stars.jpg) behind everything instead of the plain colour. */
+  stars: false,
   /** { file, name, seconds } once brought in. Set only by the upload route, never by PUT. */
   voice: null,
   music: null,
@@ -45,6 +47,7 @@ const RULES = {
   duration: (v) => Number.isFinite(v) && v >= 5 && v <= 180,
   musicDb: (v) => Number.isFinite(v) && v >= -40 && v <= 0,
   attribution: (v) => typeof v === 'string' && v.length <= 500,
+  stars: (v) => typeof v === 'boolean',
 }
 
 function loadSettings() {
