@@ -118,3 +118,78 @@ export function onScreen(item: Placed, cam: Camera): OnScreen {
 export function framesFor(seconds: number): number {
   return Math.max(Math.round(seconds * FPS), (HOLD_SECONDS + 1) * FPS)
 }
+
+// ---------------------------------------------------------------------------------------
+// Labels
+// ---------------------------------------------------------------------------------------
+
+/** A label fades in over this long once its object comes into view. */
+const LABEL_FADE_SECONDS = 0.5
+/** An object has to be at least this many pixels tall (and on screen) to count as "in view". */
+const SEEN_PX = 6
+
+export type LabelBox = { item: Placed; cx: number; top: number; width: number; height: number; opacity: number }
+
+/** Roughly how wide a label is. Bold sans-serif runs a little over half its size per letter. */
+function labelSize(item: Placed, fontSize: number) {
+  const name = item.thing.name.length * fontSize * 0.6
+  const size = 8 * fontSize * 0.72 * 0.6 // "8,849 m" - the size line under the name
+  return { width: Math.max(name, size) + fontSize * 0.9, height: fontSize * 2.05 }
+}
+
+/** The first frame each object is in view - where its label starts to fade in. */
+export function firstSeen(row: Row, ends: { start: Camera; end: Camera }, totalFrames: number): number[] {
+  return row.items.map((item) => {
+    for (let f = 0; f < totalFrames; f++) {
+      const b = onScreen(item, cameraAt(ends, progressAt(f, totalFrames)))
+      if (b.left < WIDTH && b.left + b.width > 0 && b.height >= SEEN_PX) return f
+    }
+    return totalFrames
+  })
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+const smooth = (a: number, b: number, v: number) => {
+  const t = clamp01((v - a) / (b - a))
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * Every label at one frame, and how visible it is. Three things decide it, all smooth in
+ * time so nothing pops:
+ *  - it fades in over half a second from the frame its object comes into view;
+ *  - it fades out again once its object has shrunk too small to be worth naming;
+ *  - it gives way to a BIGGER object's label it would sit on top of.
+ */
+export function labelsAt(row: Row, cam: Camera, frame: number, seen: number[], fontSize: number): LabelBox[] {
+  const tooSmall = fontSize * 1.1
+  const bigEnough = fontSize * 1.9
+  const boxes: LabelBox[] = row.items.map((item, i) => {
+    const b = onScreen(item, cam)
+    const { width, height } = labelSize(item, fontSize)
+    // Kept on screen at the sides and the top, so a label is never half cut off.
+    const cx = Math.min(WIDTH - width / 2 - 16, Math.max(width / 2 + 16, b.left + b.width / 2))
+    const top = Math.max(40, b.top - 16 - height)
+    const fadeIn = seen[i] === 0 ? 1 : clamp01((frame - seen[i]) / (LABEL_FADE_SECONDS * FPS))
+    const onIt = b.left < WIDTH && b.left + b.width > 0 ? 1 : 0
+    return { item, cx, top, width, height, opacity: fadeIn * onIt * smooth(tooSmall, bigEnough, b.height) }
+  })
+
+  // Biggest first: a big object's label is never pushed aside by a small one's.
+  const order = boxes.map((_, i) => i).sort((a, b) => row.items[b].h - row.items[a].h)
+  const shown: LabelBox[] = []
+  for (const i of order) {
+    const me = boxes[i]
+    let covered = 0
+    for (const other of shown) {
+      const ox = Math.max(0, Math.min(me.cx + me.width / 2, other.cx + other.width / 2) - Math.max(me.cx - me.width / 2, other.cx - other.width / 2))
+      const oy = Math.max(0, Math.min(me.top + me.height, other.top + other.height) - Math.max(me.top, other.top))
+      // Weighted x3: the smaller one is gone by the time the bigger one is a third of the
+      // way in, so the two are never seen half-and-half on top of each other.
+      covered = Math.max(covered, ((ox * oy) / (me.width * me.height)) * Math.min(1, other.opacity * 3))
+    }
+    me.opacity *= 1 - smooth(0.002, 0.025, covered)
+    if (me.opacity > 0.01) shown.push(me)
+  }
+  return boxes
+}

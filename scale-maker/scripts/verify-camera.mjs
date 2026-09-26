@@ -3,7 +3,7 @@
 // in frame, holds the last 2 seconds still, and brings each object in one after another.
 import { parseThings } from '../src/lib/parse.ts'
 import {
-  cameraAt, cameraEnds, FPS, framesFor, GROUND_Y, HOLD_SECONDS, onScreen, placeRow, progressAt, roomAbove, WIDTH,
+  cameraAt, cameraEnds, firstSeen, FPS, framesFor, GROUND_Y, HOLD_SECONDS, labelsAt, onScreen, placeRow, progressAt, roomAbove, WIDTH,
 } from '../src/lib/layout.ts'
 
 let failed = 0
@@ -67,6 +67,25 @@ for (const [title, paste] of Object.entries(lists)) {
   })
   check('every object comes into view', enters.every((t) => t !== null), enters)
   console.log('       comes into view at: ' + row.items.map((it, i) => `${it.thing.name} ${enters[i]?.toFixed(1)}s`).join(', '))
+
+  // Labels: never two readable ones on top of each other, at ANY frame; each one fades in
+  // after its object arrives; and the biggest is always named at the end.
+  const seen = firstSeen(row, ends, total)
+  let clash = null
+  for (let f = 0; f < total && !clash; f++) {
+    const ls = labelsAt(row, cams[f], f, seen, FONT).filter((l) => l.opacity > 0.5)
+    for (let a = 0; a < ls.length && !clash; a++) for (let b = a + 1; b < ls.length; b++) {
+      const ox = Math.min(ls[a].cx + ls[a].width / 2, ls[b].cx + ls[b].width / 2) - Math.max(ls[a].cx - ls[a].width / 2, ls[b].cx - ls[b].width / 2)
+      const oy = Math.min(ls[a].top + ls[a].height, ls[b].top + ls[b].height) - Math.max(ls[a].top, ls[b].top)
+      if (ox > 0 && oy > 0 && ox * oy > 0.03 * Math.min(ls[a].width * ls[a].height, ls[b].width * ls[b].height)) { clash = { frame: f, a: ls[a].item.thing.name, b: ls[b].item.thing.name }; break }
+    }
+  }
+  check('no two readable labels overlap, at any frame', !clash, clash)
+  const early = row.items.findIndex((_, i) => seen[i] > 0 && labelsAt(row, cams[seen[i]], seen[i], seen, FONT)[i].opacity > 0.01)
+  check('a label is invisible on the frame its object arrives, then fades in', early === -1, early)
+  const endLabels = labelsAt(row, last, total - 1, seen, FONT)
+  check('the biggest object is named in the final shot', endLabels.at(-1).opacity > 0.99, endLabels.at(-1).opacity)
+  console.log('       named in the final shot: ' + endLabels.filter((l) => l.opacity > 0.5).map((l) => l.item.thing.name).join(', '))
 
   // Half of the zoom (in doublings) should not be over in the first moment, nor the last.
   const halfway = Math.sqrt(ends.start.s * ends.end.s)

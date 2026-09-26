@@ -8,7 +8,7 @@ import { AbsoluteFill, continueRender, delayRender, useCurrentFrame, useVideoCon
 import type { Thing } from '../lib/parse'
 import { formatMetres } from '../lib/parse'
 import {
-  cameraAt, cameraEnds, GROUND_Y, HEIGHT, onScreen, placeRow, progressAt, WIDTH, type Shapes,
+  cameraAt, cameraEnds, firstSeen, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, progressAt, WIDTH, type Shapes,
 } from '../lib/layout'
 
 export type Look = { background: string; objectColor: string; fontSize: number }
@@ -52,6 +52,11 @@ export function ScaleScene({ things, shapes, look, still }: SceneProps) {
 
   const row = useMemo(() => placeRow(things, shapes), [things, shapes])
   const ends = useMemo(() => (row.items.length ? cameraEnds(row, look.fontSize) : null), [row, look.fontSize])
+  // When each object first comes into view. Worked out once, not on every frame.
+  const seen = useMemo(
+    () => (ends && !still ? firstSeen(row, ends, durationInFrames) : row.items.map(() => 0)),
+    [row, ends, still, durationInFrames],
+  )
 
   if (!ends) {
     return (
@@ -95,30 +100,31 @@ export function ScaleScene({ things, shapes, look, still }: SceneProps) {
         )
       })}
 
-      {row.items.map((item) => {
-        const box = onScreen(item, cam)
-        const cx = box.left + box.width / 2
-        if (cx < -400 || cx > WIDTH + 400) return null
-        return (
+      {labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize).map((label) =>
+        label.opacity <= 0.01 ? null : (
           <div
-            key={'label:' + item.thing.line}
+            key={'label:' + label.item.thing.line}
             style={{
               position: 'absolute',
-              left: cx,
-              top: box.top - 18,
-              transform: 'translate(-50%, -100%)',
+              left: label.cx,
+              top: label.top,
+              transform: 'translateX(-50%)',
+              opacity: label.opacity,
               textAlign: 'center',
               color: '#fff',
               whiteSpace: 'nowrap',
               lineHeight: 1.1,
-              textShadow: '0 2px 10px rgba(0,0,0,0.7)',
+              padding: `${look.fontSize * 0.14}px ${look.fontSize * 0.4}px`,
+              borderRadius: look.fontSize * 0.3,
+              // A soft backing so a name stays readable where it crosses a taller object.
+              background: 'rgba(0,0,0,0.38)',
             }}
           >
-            <div style={{ fontSize: look.fontSize, fontWeight: 800 }}>{item.thing.name}</div>
-            <div style={{ fontSize: look.fontSize * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(item.thing.metres)}</div>
+            <div style={{ fontSize: look.fontSize, fontWeight: 800 }}>{label.item.thing.name}</div>
+            <div style={{ fontSize: look.fontSize * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(label.item.thing.metres)}</div>
           </div>
-        )
-      })}
+        ),
+      )}
     </AbsoluteFill>
   )
 }
