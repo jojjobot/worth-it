@@ -21,6 +21,9 @@ export type Settings = {
   /** Share of the frame an object fills on arrival; how many before it stay in view (99 = all). */
   arriveFill: number
   keepInView: number
+  /** Centres on one line (space) or bottoms on the ground (buildings); the centre line, share of the height down. */
+  layout: 'centred' | 'grounded'
+  centreLine: number
   /** The user's own saved camera styles. */
   cameraLooks: CameraLook[]
   /** Beat times in seconds - they belong to the music file named in beatsFor. */
@@ -47,6 +50,8 @@ export const DEFAULT_SETTINGS: Settings = {
   finalShot: true,
   arriveFill: 0.8,
   keepInView: 0,
+  layout: 'centred',
+  centreLine: 0.45,
   cameraLooks: [],
   beats: [],
   beatsFor: null,

@@ -1,5 +1,6 @@
 /**
- * Where everything goes: every object on the ground line, and the camera at every frame.
+ * Where everything goes: every object on one line - centres on the centre line, or bottoms on
+ * the ground - and the camera at every frame.
  *
  * The same discipline as ranking-maker's playback.ts: this file decides, the scene only
  * draws. The live preview and the rendered MP4 are the SAME React scene reading these
@@ -15,6 +16,16 @@ export const HEIGHT = 1920
 export const FPS = 30
 /** The ground line sits this far down the screen; below it is ground. */
 export const GROUND_Y = Math.round(HEIGHT * 0.8)
+/**
+ * The big caption (name, size, comparison) is fixed to the SCREEN here, whatever the layout:
+ * it starts just under where the ground line is, and scales with the label size.
+ */
+export const captionTop = (fontSize: number) => GROUND_Y + 34 * (fontSize / 46)
+/**
+ * Centred, an object may reach up to this close to the top of the frame, and down to this
+ * close to the caption. Its size on arrival is held inside that room.
+ */
+const CENTRED_MARGIN = 40
 
 /** A plain rectangle is this wide for its height. */
 export const RECT_ASPECT = 0.25
@@ -157,14 +168,45 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
 
 export type Camera = { s: number; left: number }
 
-/** Room above the ground for the objects, leaving the top for the labels. */
-export function roomAbove(fontSize: number): number {
-  return GROUND_Y - (fontSize * 2.6 + 120)
+/**
+ * Where the objects stand. 'grounded': bottoms on the ground line (buildings, people,
+ * mountains). 'centred': every CENTRE on one line `centre` of the way down the frame, so a big
+ * one reaches above AND below a small one - it surrounds it (planets, anything in space).
+ */
+export type Stage = { layout: 'centred' | 'grounded'; centre: number }
+export const DEFAULT_STAGE: Stage = { layout: 'centred', centre: 0.45 }
+
+/** An older saved setting has no layout: it gets the default. */
+export const stageOf = (o: Partial<Stage>): Stage => ({
+  layout: o.layout === 'grounded' ? 'grounded' : 'centred',
+  centre: Math.min(0.6, Math.max(0.25, o.centre ?? DEFAULT_STAGE.centre)),
+})
+
+export const centreY = (stage: Stage) => HEIGHT * stage.centre
+
+/** The screen y of the top of something `height` px tall. */
+export function topFor(height: number, stage: Stage): number {
+  return stage.layout === 'grounded' ? GROUND_Y - height : centreY(stage) - height / 2
+}
+
+/**
+ * Centred: the tallest an object may be on screen - twice the SMALLER of the room above the
+ * centre line and the room down to the caption, so it never runs into the writing.
+ */
+export function centredRoom(stage: Stage, fontSize: number, topRoom = CENTRED_MARGIN): number {
+  const c = centreY(stage)
+  return 2 * Math.max(0, Math.min(c - topRoom, captionTop(fontSize) - CENTRED_MARGIN - c))
+}
+
+/** Room for the objects in the wide shot, leaving the top for the labels. */
+export function roomAbove(fontSize: number, stage: Stage = DEFAULT_STAGE): number {
+  const labels = fontSize * 2.6 + 120
+  return stage.layout === 'grounded' ? GROUND_Y - labels : centredRoom(stage, fontSize, labels)
 }
 
 /** The shot that fits the whole row: the "see the whole line-up" still, and the optional last shot. */
-export function wideCamera(row: Row, fontSize: number): Camera {
-  const room = roomAbove(fontSize)
+export function wideCamera(row: Row, fontSize: number, stage: Stage = DEFAULT_STAGE): Camera {
+  const room = roomAbove(fontSize, stage)
   const s = Math.min((END_FILL * room) / row.tallest, (END_WIDE * WIDTH) / row.width)
   return { s, left: WIDTH / 2 - (row.width / 2) * s }
 }
@@ -218,8 +260,8 @@ export type TourOptions = {
   fill: number
   /** How many of the objects before it stay in the shot on arrival: 0, 1, 2 ... 99 = all. */
   keep: number
-}
-export const DEFAULT_TOUR: TourOptions = { hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0 }
+} & Stage
+export const DEFAULT_TOUR: TourOptions = { hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0, ...DEFAULT_STAGE }
 export const KEEP_ALL = 99
 
 export type Leg =
@@ -243,12 +285,17 @@ export type Tour = {
  * it (the last `keep`, or all of them) - so the comparison stays in the picture - which
  * means the new one comes out SMALLER than `fill` whenever they would not all fit.
  */
-export function arrivalCamera(row: Row, i: number, opts: Pick<TourOptions, 'fill' | 'keep'> = DEFAULT_TOUR): Camera {
+export function arrivalCamera(
+  row: Row, i: number, opts: Pick<TourOptions, 'fill' | 'keep'> & Partial<Stage> = DEFAULT_TOUR, fontSize = 46,
+): Camera {
   const item = row.items[i]
   const framedPad = (p: Placed) => Math.min(p.pad, ((RING_FRAMED - 1) * p.w) / 2)
   const outer = item.w + 2 * framedPad(item)
-  const fillH = Math.min(MAX_HEIGHT_FILL, opts.fill * HEIGHT_PER_FILL)
-  const alone = Math.min((fillH * HEIGHT) / item.h, (opts.fill * WIDTH) / outer)
+  const fillH = Math.min(MAX_HEIGHT_FILL, opts.fill * HEIGHT_PER_FILL) * HEIGHT
+  // Centred, a tall one also has to stay clear of the top of the frame and of the caption.
+  const stage = stageOf(opts)
+  const roomH = stage.layout === 'centred' ? Math.min(fillH, centredRoom(stage, fontSize)) : fillH
+  const alone = Math.min(roomH / item.h, (opts.fill * WIDTH) / outer)
   const keep = Math.max(0, Math.round(opts.keep))
   const first = row.items[Math.max(0, i - keep)]
   if (first === item) {
@@ -291,8 +338,8 @@ function finalFits(row: Row, wide: Camera): boolean {
  */
 export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchTo = 0): Tour {
   const n = row.items.length
-  const cams = row.items.map((_, i) => arrivalCamera(row, i, opts))
-  const wide = wideCamera(row, fontSize)
+  const cams = row.items.map((_, i) => arrivalCamera(row, i, opts, fontSize))
+  const wide = wideCamera(row, fontSize, stageOf(opts))
   const travels = row.items.slice(1).map((b, i) => travelSeconds(row.items[i], b, opts.speed))
   const wantFinal = opts.finalShot && n > 1
   // Kept even when the smallest shrinks to nothing: that IS the point - the viewer sees how
@@ -371,9 +418,9 @@ export function compareLine(big: Thing, small: Thing): string {
 
 export type OnScreen = { left: number; width: number; top: number; height: number }
 
-export function onScreen(item: Placed, cam: Camera): OnScreen {
+export function onScreen(item: Placed, cam: Camera, stage: Stage = DEFAULT_STAGE): OnScreen {
   const height = item.h * cam.s
-  return { left: cam.left + item.x * cam.s, width: item.w * cam.s, top: GROUND_Y - height, height }
+  return { left: cam.left + item.x * cam.s, width: item.w * cam.s, top: topFor(height, stage), height }
 }
 
 export function framesFor(seconds: number): number {
@@ -388,11 +435,24 @@ export function framesFor(seconds: number): number {
 const LABEL_FADE_SECONDS = 0.5
 /** An object has to be at least this many pixels tall (and on screen) to count as "in view". */
 const SEEN_PX = 6
+/**
+ * A label follows how big its object LOOKS right now (its bigger side, in pixels): full
+ * strength and full size from FULL_PX up; down to FAINT (opacity) and SMALL (text size) at
+ * FAINT_PX x the label size and under - "Earth is back there and tiny" without a pile of
+ * full-size writing on the left - and gone altogether between GONE x the label size and
+ * that plus GONE_BY. In between it moves smoothly, on a log scale, so nothing pops.
+ */
+const LABEL = { FULL_PX: 0.25 * WIDTH, FAINT_PX: 2.5, FAINT: 0.3, SMALL: 0.6, GONE: 0.3, GONE_BY: 0.25 }
 
-export type LabelBox = { item: Placed; cx: number; top: number; width: number; height: number; opacity: number }
+export type LabelBox = {
+  item: Placed; cx: number; top: number; width: number; height: number; opacity: number
+  /** Text size, as a share of the label size setting. */
+  scale: number
+}
 
 /** Roughly how wide a label is. Bold sans-serif runs a little over half its size per letter. */
-function labelSize(item: Placed, fontSize: number) {
+function labelSize(item: Placed, fontSize: number, scale = 1) {
+  fontSize *= scale
   const name = item.thing.name.length * fontSize * 0.6
   // "8,849 m" or "139,820 km" - the size line under the name
   const size = (item.thing.metres >= 1e4 ? 10 : 8) * fontSize * 0.72 * 0.6
@@ -428,18 +488,23 @@ export function labelsAt(
   row: Row, cam: Camera, frame: number, seen: number[], fontSize: number,
   /** 0-1 per object: how much the big caption has taken over its small label. */
   captioned: (i: number) => number = () => 0,
+  stage: Stage = DEFAULT_STAGE,
 ): LabelBox[] {
-  const tooSmall = fontSize * 1.1
-  const bigEnough = fontSize * 1.9
+  const faint = Math.log(LABEL.FAINT_PX * fontSize)
+  const full = Math.log(LABEL.FULL_PX)
   const boxes: LabelBox[] = row.items.map((item, i) => {
-    const b = onScreen(item, cam)
-    const { width, height } = labelSize(item, fontSize)
+    const b = onScreen(item, cam, stage)
+    const px = Math.max(b.width, b.height)
+    const presence = smooth(faint, full, Math.log(Math.max(px, 1e-9)))
+    const scale = LABEL.SMALL + (1 - LABEL.SMALL) * presence
+    const strength = (LABEL.FAINT + (1 - LABEL.FAINT) * presence) * smooth(LABEL.GONE * fontSize, (LABEL.GONE + LABEL.GONE_BY) * fontSize, px)
+    const { width, height } = labelSize(item, fontSize, scale)
     // Kept on screen at the sides and the top, so a label is never half cut off.
     const cx = Math.min(WIDTH - width / 2 - 16, Math.max(width / 2 + 16, b.left + b.width / 2))
     const top = Math.max(40, b.top - 16 - height)
     const fadeIn = seen[i] === 0 ? 1 : clamp01((frame - seen[i]) / (LABEL_FADE_SECONDS * FPS))
     const onIt = b.left < WIDTH && b.left + b.width > 0 ? 1 : 0
-    return { item, cx, top, width, height, opacity: fadeIn * onIt * smooth(tooSmall, bigEnough, b.height) * (1 - captioned(i)) }
+    return { item, cx, top, width, height, scale, opacity: fadeIn * onIt * strength * (1 - captioned(i)) }
   })
 
   // Biggest first: a big object's label is never pushed aside by a small one's.

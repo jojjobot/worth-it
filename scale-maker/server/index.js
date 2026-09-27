@@ -43,6 +43,9 @@ const DEFAULTS = {
   /** How much of the frame an object fills on arrival, and how many before it stay in view (99 = all). */
   arriveFill: 0.8,
   keepInView: 0,
+  /** 'centred' (centres on one line, for space) or 'grounded' (bottoms on the ground); where the centre line sits. */
+  layout: 'centred',
+  centreLine: 0.45,
   /** Camera styles the user saved: [{ name, hold, speed, finalShot, fill, keep }]. */
   cameraLooks: [],
   /** Beat times in seconds, for the music file named in beatsFor (another track = no beats). */
@@ -69,6 +72,8 @@ const RULES = {
   finalShot: (v) => typeof v === 'boolean',
   arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 0.9,
   keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,
+  layout: (v) => v === 'centred' || v === 'grounded',
+  centreLine: (v) => Number.isFinite(v) && v >= 0.25 && v <= 0.6,
   beats: (v) => Array.isArray(v) && v.length <= 5000 && v.every((t) => Number.isFinite(t) && t >= 0),
   beatsFor: (v) => v === null || (typeof v === 'string' && v.length < 300),
   cameraLooks: (v) => Array.isArray(v) && v.length <= 30 && v.every((l) =>

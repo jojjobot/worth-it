@@ -76,7 +76,11 @@ picture is drawn as a plain rectangle. After adding pictures, press **Look for n
 
 ## The look, the preview
 
-**The look** sets the background colour, the object colour and how big the labels are.
+**The look** sets the layout, the background colour, the object colour and how big the labels are.
+**Layout**: *Centred* (the start) lines the objects up on their middles, for planets and
+anything in space - a big one reaches above and below a small one. The *Centre line* slider
+moves that line up or down. *Grounded* stands them on the ground, for buildings, people and
+mountains. The name and size always sit in the same place under the picture.
 Your choices are remembered.
 
 **The preview** on the right is the real video. **Play the video** plays it - drag the bar

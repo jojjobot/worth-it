@@ -4,7 +4,8 @@
 // shrinking, travel time growing with the size jump, and the optional last wide shot.
 import { parseThings } from '../src/lib/parse.ts'
 import {
-  captionAt, compareLine, DEFAULT_TOUR, firstSeen, FPS, framesFor, HEIGHT, labelsAt, onScreen, placeRow, planTour, tourCamera, travelSeconds, WIDTH,
+  captionAt, captionTop, centredRoom, centreY, compareLine, DEFAULT_TOUR, firstSeen, FPS, framesFor, HEIGHT, labelsAt, onScreen, placeRow, planTour,
+  tourCamera, travelSeconds, WIDTH,
 } from '../src/lib/layout.ts'
 
 let failed = 0
@@ -23,14 +24,18 @@ const lists = {
   'the eight planets, as circles': PLANETS,
 }
 
+const onScreenAt = onScreen
 const visible = (b) => b.left < WIDTH && b.left + b.width > 0 && Math.max(b.width, b.height) >= 1
 
-for (const [title, paste] of Object.entries(lists)) {
-  console.log(`\n${title}`)
+for (const layout of ['grounded', 'centred']) for (const [title, paste] of Object.entries(lists)) {
+  console.log(`\n${title} - ${layout}`)
   const { things, problems } = parseThings(paste)
   check('reads cleanly', problems.length === 0, problems)
   const row = placeRow(things, {})
-  const tour = planTour(row, DEFAULT_TOUR, FONT)
+  const opts = { ...DEFAULT_TOUR, layout }
+  const stage = { layout, centre: opts.centre }
+  const onScreen = (item, cam) => onScreenAt(item, cam, stage)
+  const tour = planTour(row, opts, FONT)
   const total = framesFor(tour.total)
   const cams = Array.from({ length: total }, (_, f) => tourCamera(row, tour, f / FPS))
   const holds = tour.legs.filter((l) => l.kind === 'hold')
@@ -44,7 +49,24 @@ for (const [title, paste] of Object.entries(lists)) {
     const b = onScreen(row.items[h.index], cams[Math.round(((h.start + h.end) / 2) * FPS)])
     return { name: row.items[h.index].thing.name, hPct: b.height / HEIGHT, wPct: b.width / WIDTH, left: b.left, right: b.left + b.width }
   })
-  check('every arrival fills 70% of the height or 80% of the width', framing.every((f) => f.hPct > 0.695 || f.wPct > 0.795), framing)
+  // Centred, a tall one is held inside the room between the top and the caption instead.
+  const tallest = layout === 'centred' ? Math.min(0.7, centredRoom(stage, FONT) / HEIGHT) : 0.7
+  check(`every arrival fills ${(tallest * 100).toFixed(1)}% of the height or 80% of the width`, framing.every((f) => f.hPct > tallest - 0.005 || f.wPct > 0.795), framing)
+  if (layout === 'centred') {
+    // Every object's centre on the centre line, and nothing ever runs into the caption or off the top.
+    let off = null
+    for (let f = 0; f < total && !off; f++) for (const it of row.items) {
+      const b = onScreen(it, cams[f])
+      if (b.left > WIDTH || b.left + b.width < 0) continue
+      if (Math.abs(b.top + b.height / 2 - centreY(stage)) > 1e-6) { off = { f, name: it.thing.name, why: 'off the centre line' }; break }
+      // Only while it is the one being shown: an object passing through on its way to many
+      // screens big is supposed to fill the frame.
+      const leg = tour.legs.find((l) => f / FPS < l.end) ?? tour.legs.at(-1)
+      const shown = leg.kind === 'hold' ? row.items[leg.index] === it : leg.kind === 'final'
+      if (shown && (b.top < -0.5 || b.top + b.height > captionTop(FONT) + 0.5)) { off = { f, name: it.thing.name, top: b.top, bottom: b.top + b.height, why: 'into the caption or off the top' }; break }
+    }
+    check('centred: every centre on the centre line, and the one shown never runs into the caption', !off, off)
+  }
   check('every arrival is wholly on screen', framing.every((f) => f.left >= -0.5 && f.right <= WIDTH + 0.5), framing)
   check('the camera holds still during a hold', holds.every((h) => {
     const a = cams[Math.ceil(h.start * FPS)], b = cams[Math.floor(h.end * FPS) - 1]
@@ -94,7 +116,7 @@ for (const [title, paste] of Object.entries(lists)) {
   let clash = null
   for (let f = 0; f < total && !clash; f++) {
     const cap = captionAt(tour, f / FPS)
-    const ls = labelsAt(row, cams[f], f, seen, FONT, (i) => (cap?.index === i ? cap.opacity : 0)).filter((l) => l.opacity > 0.5)
+    const ls = labelsAt(row, cams[f], f, seen, FONT, (i) => (cap?.index === i ? cap.opacity : 0), stage).filter((l) => l.opacity > 0.5)
     for (let a = 0; a < ls.length && !clash; a++) for (let b = a + 1; b < ls.length; b++) {
       const ox = Math.min(ls[a].cx + ls[a].width / 2, ls[b].cx + ls[b].width / 2) - Math.max(ls[a].cx - ls[a].width / 2, ls[b].cx - ls[b].width / 2)
       const oy = Math.min(ls[a].top + ls[a].height, ls[b].top + ls[b].height) - Math.max(ls[a].top, ls[b].top)
@@ -146,6 +168,34 @@ for (const [title, paste] of Object.entries(lists)) {
   const small = planTour(row, { ...DEFAULT_TOUR, fill: 0.4 }, FONT)
   const w = row.items.map((it, i) => (it.w * small.cams[i].s) / WIDTH)
   check('object size 40%: every planet arrives at 40% of the width', w.every((x) => Math.abs(x - 0.4) < 0.01), w)
+}
+
+// --- labels follow how big their object looks ----------------------------------------------
+{
+  console.log('\nlabels on the eight planets, centred')
+  const row = placeRow(parseThings(PLANETS).things, {})
+  const tour = planTour(row, DEFAULT_TOUR, FONT)
+  const total = framesFor(tour.total)
+  const last = tourCamera(row, tour, (total - 1) / FPS)
+  const ls = labelsAt(row, last, total - 1, row.items.map(() => 0), FONT)
+  const by = Object.fromEntries(ls.map((l) => [l.item.thing.name, l]))
+  const px = (n) => Math.round(onScreen(by[n].item, last).width)
+  console.log('       last shot: ' + ls.map((l) => `${l.item.thing.name} ${px(l.item.thing.name)}px -> ${Math.round(l.opacity * 100)}% at ${Math.round(l.scale * 100)}% size`).join(', '))
+  check('the biggest (Jupiter) keeps a full-strength, full-size label', by.Jupiter.opacity > 0.99 && by.Jupiter.scale > 0.99, by.Jupiter)
+  check('a small one left behind (Earth) is faint and smaller', by.Earth.opacity < 0.5 && by.Earth.opacity > 0.1 && by.Earth.scale < 0.75, by.Earth)
+  check('the smallest (Mercury) has no label at all', by.Mercury.opacity < 0.01, by.Mercury)
+  check('never fainter than 30% while still shown', ls.every((l) => l.opacity < 0.01 || l.opacity >= 0.3 - 1e-9 || onScreen(l.item, last).width < 1.3 * FONT))
+  // While an object is being left behind, its label only ever dims and shrinks.
+  let grew = null
+  for (const t of tour.legs.filter((l) => l.kind === 'travel')) {
+    let prev = null
+    for (let f = Math.ceil(t.start * FPS) + 12; f < t.end * FPS; f++) {
+      const l = labelsAt(row, tourCamera(row, tour, f / FPS), f, row.items.map(() => 0), FONT)[t.from]
+      if (prev && (l.scale > prev.scale + 1e-9)) { grew = { from: row.items[t.from].thing.name, f }; break }
+      prev = l
+    }
+  }
+  check('the label of the object being left only ever shrinks', !grew, grew)
 }
 
 // --- the comparison line ------------------------------------------------------------------

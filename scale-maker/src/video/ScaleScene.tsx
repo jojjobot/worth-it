@@ -8,8 +8,8 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  captionAt, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, planTour, starsIn, tourCamera, WIDTH,
-  type Camera, type Placed, type Shapes, type Textures, type TourOptions,
+  captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, planTour, stageOf, starsIn,
+  topFor, tourCamera, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { sphereBackground } from '../lib/sphere'
 import { Planets3D, type Ball3D } from './Planets3D'
@@ -123,7 +123,7 @@ function glowColour(item: Placed, fallback: string): string {
 }
 
 /** The textured spheres on screen at this frame, in pixels. */
-function ballsAt(items: Placed[], cam: Camera): Ball3D[] {
+function ballsAt(items: Placed[], cam: Camera, stage: Stage): Ball3D[] {
   const out: Ball3D[] = []
   for (const item of items) {
     if (item.draw.kind !== 'globe') continue
@@ -131,7 +131,7 @@ function ballsAt(items: Placed[], cam: Camera): Ball3D[] {
     const pad = item.pad * cam.s
     if (box.left - pad > WIDTH || box.left + box.width + pad < 0) continue
     const r = Math.max(box.width / 2, 0.75)
-    out.push({ key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: GROUND_Y - r, r, texture: item.draw.url, ring: item.draw.ring })
+    out.push({ key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: topFor(2 * r, stage) + r, r, texture: item.draw.url, ring: item.draw.ring })
   }
   return out
 }
@@ -156,8 +156,9 @@ export function ScaleScene(scene: SceneProps) {
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, durationInFrames / FPS) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, look.fontSize, durationInFrames],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, look.fontSize, durationInFrames],
   )
+  const stage = stageOf(opts)
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
     () => (tour && !still ? firstSeen(row, (f) => tourCamera(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
@@ -186,12 +187,16 @@ export function ScaleScene(scene: SceneProps) {
       {look.stars && starsIn(textures) && (
         <Img src={starsIn(textures)!.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover' }} />
       )}
-      {/* the ground */}
-      <div style={{ position: 'absolute', left: 0, top: GROUND_Y, width: WIDTH, height: HEIGHT - GROUND_Y, background: 'rgba(255,255,255,0.05)' }} />
-      <div style={{ position: 'absolute', left: 0, top: GROUND_Y - 2, width: WIDTH, height: 4, background: 'rgba(255,255,255,0.55)' }} />
+      {/* the ground - only when things stand on it; centred, they float in space */}
+      {stage.layout === 'grounded' && (
+        <>
+          <div style={{ position: 'absolute', left: 0, top: GROUND_Y, width: WIDTH, height: HEIGHT - GROUND_Y, background: 'rgba(255,255,255,0.05)' }} />
+          <div style={{ position: 'absolute', left: 0, top: GROUND_Y - 2, width: WIDTH, height: 4, background: 'rgba(255,255,255,0.55)' }} />
+        </>
+      )}
 
       {row.items.map((item) => {
-        const box = onScreen(item, cam)
+        const box = onScreen(item, cam, stage)
         // Off to the side: nothing to draw.
         if (box.left > WIDTH || box.left + box.width < 0) return null
         const width = Math.max(box.width, 1.5)
@@ -204,12 +209,12 @@ export function ScaleScene(scene: SceneProps) {
         if (item.draw.kind === 'globe' && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (
-            <div key={key} style={{ position: 'absolute', left: box.left, top: GROUND_Y - box.width, width: box.width, height: box.width, borderRadius: '50%', boxShadow: glow.join(', ') }} />
+            <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(box.width, stage), width: box.width, height: box.width, borderRadius: '50%', boxShadow: glow.join(', ') }} />
           )
         }
         // The glow goes on a WRAPPER: on the object itself a silhouette's mask would cut it away.
         return (
-          <div key={key} style={{ position: 'absolute', left: box.left, top: GROUND_Y - height, width, height, filter: glow ? glow.map((s) => `drop-shadow(${s})`).join(' ') : undefined }}>
+          <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(height, stage), width, height, filter: glow ? glow.map((s) => `drop-shadow(${s})`).join(' ') : undefined }}>
             <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height) }}>
               {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
             </div>
@@ -217,14 +222,15 @@ export function ScaleScene(scene: SceneProps) {
         )
       })}
 
-      {threeD && textureUrls.length > 0 && <Planets3D balls={ballsAt(row.items, cam)} textures={textureUrls} />}
+      {threeD && textureUrls.length > 0 && <Planets3D balls={ballsAt(row.items, cam, stage)} textures={textureUrls} />}
 
       {caption && caption.opacity > 0.01 && (
-        // Under the ground line, where the frame is otherwise empty: the name, its size
-        // counting up to the real figure, and how much bigger it is than the one before.
+        // Fixed to the SCREEN in the lower part of the frame, whatever the layout and however
+        // big the object: the name, its size counting up to the real figure, and how much
+        // bigger it is than the one before.
         <div
           style={{
-            position: 'absolute', left: 40, right: 40, top: GROUND_Y + 34 * k, textAlign: 'center',
+            position: 'absolute', left: 40, right: 40, top: captionTop(look.fontSize), textAlign: 'center',
             color: '#fff', opacity: caption.opacity, lineHeight: 1.1,
           }}
         >
@@ -242,7 +248,7 @@ export function ScaleScene(scene: SceneProps) {
         </div>
       )}
 
-      {labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0)).map((label) =>
+      {labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0), stage).map((label) =>
         label.opacity <= 0.01 ? null : (
           <div
             key={'label:' + label.item.thing.line}
@@ -256,14 +262,14 @@ export function ScaleScene(scene: SceneProps) {
               color: '#fff',
               whiteSpace: 'nowrap',
               lineHeight: 1.1,
-              padding: `${look.fontSize * 0.14}px ${look.fontSize * 0.4}px`,
-              borderRadius: look.fontSize * 0.3,
+              padding: `${look.fontSize * label.scale * 0.14}px ${look.fontSize * label.scale * 0.4}px`,
+              borderRadius: look.fontSize * label.scale * 0.3,
               // A soft backing so a name stays readable where it crosses a taller object.
               background: 'rgba(0,0,0,0.38)',
             }}
           >
-            <div style={{ fontSize: look.fontSize, fontWeight: 800, textShadow: textGlow('#fff', glowColour(label.item, look.objectColor), look.fontSize, g) }}>{label.item.thing.name}</div>
-            <div style={{ fontSize: look.fontSize * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(label.item.thing.metres)}</div>
+            <div style={{ fontSize: look.fontSize * label.scale, fontWeight: 800, textShadow: textGlow('#fff', glowColour(label.item, look.objectColor), look.fontSize * label.scale, g) }}>{label.item.thing.name}</div>
+            <div style={{ fontSize: look.fontSize * label.scale * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(label.item.thing.metres)}</div>
           </div>
         ),
       )}

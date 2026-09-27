@@ -550,9 +550,19 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   2.27), so Saturn arrives big with its ring tips off the sides - counted in full it filled
   7% of the picture. During a travel
   the OLDEST kept one may leave; `verify:camera` checks the rest stay wholly in the picture
-  at every frame. Labels (`labelsAt`) fade in over 0.5 s from
-  the frame their object is first >= 6 px and on screen, fade out once it is under ~1.1x the
-  font size, and give way to a BIGGER object's label they overlap (weighted x3 so two are
+  at every frame. **Two layouts** (`settings.layout`, Look step, 2026-09-27): `centred` (the
+  DEFAULT) puts every object's CENTRE on a line `centreLine` (25-60%, default 45%) down the
+  frame, so a big one surrounds a small one; `grounded` is the old bottoms-on-the-ground-line
+  with the ground drawn. ONE function, `topFor(height, stage)`, answers where a thing's top
+  is - objects, 3D globes, glow, labels and `onScreen` all read it. The big caption is fixed
+  to the SCREEN (`captionTop`) in both. Centred, an arriving object is held inside
+  `centredRoom` (2 x the smaller of: centre-line-to-top, centre-line-to-caption, 40 px margins),
+  so tall things arrive at 69.4% of the height at 45% instead of 70%, and everything shrinks
+  as the line goes lower. Labels (`labelsAt`) fade in over 0.5 s from
+  the frame their object is first >= 6 px and on screen, then FOLLOW HOW BIG THE OBJECT LOOKS
+  (`LABEL` in layout.ts, bigger side in px, log-scale): full strength and size from 25% of the
+  width up, down to 30% opacity at 60% text size at 2.5x the font size, gone under ~0.3-0.55x
+  the font size (planets' last shot: Jupiter full, Earth faint, Mercury none), and give way to a BIGGER object's label they overlap (weighted x3 so two are
   never half-and-half). Label width is ESTIMATED from the character count - layout.ts is
   pure and runs under node. Known limit: six similar sizes leave some unnamed at the end.
   `npm run verify:camera` proves the move and "no two readable labels overlap at any frame".

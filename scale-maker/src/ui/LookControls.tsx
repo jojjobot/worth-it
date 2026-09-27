@@ -11,6 +11,27 @@ export default function LookControls({ settings, onChange, starsFound }: Props) 
     settings.glow !== DEFAULT_SETTINGS.glow
   return (
     <div className="controls">
+      <label className="field wide">
+        <span>Layout</span>
+        <select value={settings.layout} onChange={(e) => onChange({ layout: e.target.value as Settings['layout'] })}>
+          <option value="centred">Centred - for planets and anything in space</option>
+          <option value="grounded">Grounded - for buildings, people, mountains</option>
+        </select>
+        <span className="muted small">
+          {settings.layout === 'centred'
+            ? 'Every object sits on one centre line, so a big one reaches above AND below a small one.'
+            : 'Every object stands on the ground line and grows upward.'}
+        </span>
+      </label>
+      {settings.layout === 'centred' && (
+        <label className="field wide">
+          <span>Centre line <b>{Math.round(settings.centreLine * 100)}%</b> down from the top <span className="muted">- the name and size stay underneath</span></span>
+          <input
+            type="range" min={0.25} max={0.6} step={0.01} value={settings.centreLine}
+            onChange={(e) => onChange({ centreLine: Number(e.target.value) })}
+          />
+        </label>
+      )}
       <label className="field">
         <span>Background colour</span>
         <input type="color" value={settings.background} onChange={(e) => onChange({ background: e.target.value })} />
