@@ -4,7 +4,7 @@
 // shrinking, travel time growing with the size jump, and the optional last wide shot.
 import { parseThings } from '../src/lib/parse.ts'
 import {
-  captionAt, captionTop, centredRoom, centreY, compareLine, DEFAULT_TOUR, firstSeen, FPS, framesFor, HEIGHT, labelsAt, onScreen, placeRow, planTour,
+  captionAt, captionTop, centredRoom, centreY, compareLine, DEFAULT_TOUR, firstSeen, FPS, framesFor, HEIGHT, inOpening, labelsAt, onScreen, placeRow, planTour,
   tourCamera, travelSeconds, WIDTH,
 } from '../src/lib/layout.ts'
 
@@ -139,6 +139,7 @@ for (const layout of ['grounded', 'centred']) for (const [title, paste] of Objec
       const t = f / FPS
       const cam = tourCamera(row, tour, t)
       const leg = tour.legs.find((l) => t < l.end) ?? tour.legs.at(-1)
+      if (inOpening(tour, t)) continue // the opening has its own checks
       const current = leg.kind === 'hold' ? leg.index : leg.kind === 'travel' ? leg.from : row.items.length - 1
       // Everything that must be in view at this moment: while held, the kept ones before it;
       // while travelling, the ones still kept at the NEXT object (the oldest may go).
@@ -168,6 +169,37 @@ for (const layout of ['grounded', 'centred']) for (const [title, paste] of Objec
   const small = planTour(row, { ...DEFAULT_TOUR, fill: 0.4 }, FONT)
   const w = row.items.map((it, i) => (it.w * small.cams[i].s) / WIDTH)
   check('object size 40%: every planet arrives at 40% of the width', w.every((x) => Math.abs(x - 0.4) < 0.01), w)
+}
+
+// --- the opening: an empty frame, then the first object flies in from the left -------------
+for (const [title, paste] of [['planets', PLANETS], ['the brief', lists['the brief']]]) {
+  console.log(`\nthe opening - ${title}`)
+  const row = placeRow(parseThings(paste).things, {})
+  const tour = planTour(row, DEFAULT_TOUR, FONT)
+  const [empty, fly, hold0] = tour.legs
+  check('it starts with the empty frame, then the fly-in, then the first hold', empty.kind === 'empty' && fly.kind === 'flyin' && hold0.kind === 'hold' && hold0.index === 0)
+  check('0.8 s empty, 1 s flying (the defaults)', Math.abs(empty.end - 0.8) < 1e-9 && Math.abs(fly.end - fly.start - 1) < 1e-9)
+  const at = (t) => onScreen(row.items[0], tourCamera(row, tour, t))
+  let seen = null
+  for (let f = 0; f < fly.start * FPS; f++) { const b = at(f / FPS); if (b.left + b.width + row.items[0].pad * tourCamera(row, tour, f / FPS).s > 0) { seen = f; break } }
+  check('nothing on screen during the empty frame (rings included)', seen === null, seen)
+  check('the other objects are hidden until the first has landed', inOpening(tour, fly.end - 0.01) && !inOpening(tour, hold0.start))
+  check('no caption until it has landed', captionAt(tour, fly.end - 0.01) === null && captionAt(tour, hold0.start + 0.01)?.index === 0)
+  const target = at(hold0.start).left
+  const xs = []
+  for (let f = Math.ceil(fly.start * FPS); f <= Math.floor(fly.end * FPS); f++) xs.push(at(f / FPS).left)
+  const over = Math.max(...xs) - target
+  const travel = target - at(fly.start).left
+  let turns = 0
+  for (let i = 2; i < xs.length; i++) if (Math.sign(xs[i] - xs[i - 1]) !== Math.sign(xs[i - 1] - xs[i - 2]) && Math.abs(xs[i] - xs[i - 1]) > 1e-6) turns++
+  check(`it goes past its spot by a little (${over.toFixed(0)} px, ${((over / travel) * 100).toFixed(1)}% of the way) and turns back ONCE`, over > 0 && over / travel < 0.05 && turns === 1, { over, turns })
+  const steps = xs.slice(1).map((x, i) => x - xs[i])
+  check('it decelerates: the first step is the biggest', steps[0] === Math.max(...steps), steps.slice(0, 4))
+  check('it ends exactly on its arrival shot', Math.abs(at(fly.end).left - target) < 1e-6)
+  const cap = captionAt(tour, hold0.start + 0.01)
+  check('the caption snaps in whole and a touch big, then settles', cap.opacity === 1 && cap.scale > 1 && captionAt(tour, hold0.start + 0.2).scale === 1)
+  const off = planTour(row, { ...DEFAULT_TOUR, opening: false }, FONT)
+  check('switched off, the video starts on the first object as before', off.legs[0].kind === 'hold' && Math.abs(tour.total - off.total - 1.8) < 1e-9)
 }
 
 // --- labels follow how big their object looks ----------------------------------------------

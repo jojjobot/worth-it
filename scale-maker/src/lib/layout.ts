@@ -251,6 +251,14 @@ const TRAVEL = { base: 0.8, perDoubling: 1.2, min: 0.8, max: 7 }
 const FINAL = { move: 2.2, still: 0.8, minPx: 3 }
 /** On arrival: the caption fades in, the size counts up; leaving, it fades out. */
 export const CAPTION = { fadeIn: 0.35, count: 0.9, fadeOut: 0.3 }
+/**
+ * The opening: an empty frame, then the first object FLIES IN from off the left edge.
+ * `overshoot` is the ease-out-back constant: 1.0 carries it 3.7% of the way past its spot
+ * before it settles back (1.70 would be 10% - a bounce, not a settle). `clear` is how far
+ * past the left edge it starts, so no glow or ring tip peeks in during the empty hold.
+ * `pop`: the caption snaps in at this size and shrinks to normal over `popSeconds`.
+ */
+const OPENING = { overshoot: 1.0, clear: 120, pop: 1.12, popSeconds: 0.15 }
 
 export type TourOptions = {
   hold: number
@@ -260,11 +268,23 @@ export type TourOptions = {
   fill: number
   /** How many of the objects before it stay in the shot on arrival: 0, 1, 2 ... 99 = all. */
   keep: number
+  /** Start on an empty frame and fly the first object in; seconds empty, seconds flying. */
+  opening: boolean
+  openingHold: number
+  flyIn: number
 } & Stage
-export const DEFAULT_TOUR: TourOptions = { hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0, ...DEFAULT_STAGE }
+export const DEFAULT_TOUR: TourOptions = {
+  hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0, opening: true, openingHold: 0.8, flyIn: 1, ...DEFAULT_STAGE,
+}
 export const KEEP_ALL = 99
 
+/**
+ * The legs of the tour, back to back. An ARRIVAL is the end of a 'flyin' or a 'travel' - the
+ * fly-in is an ordinary arrival, so anything that times arrivals (beats) treats it like the rest.
+ */
 export type Leg =
+  | { kind: 'empty'; start: number; end: number }
+  | { kind: 'flyin'; start: number; end: number }
   | { kind: 'hold'; index: number; start: number; end: number }
   | { kind: 'travel'; from: number; to: number; start: number; end: number }
   | { kind: 'final'; start: number; end: number }
@@ -273,6 +293,8 @@ export type Tour = {
   legs: Leg[]
   /** The arrival shot on each object. */
   cams: Camera[]
+  /** The opening's empty frame: the first object's arrival shot, with it off the left edge. */
+  enter: Camera | null
   wide: Camera
   /** Seconds. */
   total: number
@@ -345,17 +367,29 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   // Kept even when the smallest shrinks to nothing: that IS the point - the viewer sees how
   // big the difference is. The page only says so.
   const withFinal = wantFinal
-  const natural = n * opts.hold + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
+  const opening = opts.opening !== false && n > 0
+  const openHold = Math.max(0, opts.openingHold ?? DEFAULT_TOUR.openingHold)
+  const flyIn = Math.max(0.2, opts.flyIn ?? DEFAULT_TOUR.flyIn)
+  const natural = (opening ? openHold + flyIn : 0) + n * opts.hold + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
   const hold = opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n)
 
   const legs: Leg[] = []
   let t = 0
+  let enter: Camera | null = null
+  if (opening) {
+    // The first object's right edge (rings and glow included) this far past the left edge.
+    const first = row.items[0]
+    const right = cams[0].left + (first.x + first.w + first.pad) * cams[0].s
+    enter = { s: cams[0].s, left: cams[0].left - right - OPENING.clear }
+    if (openHold > 0) legs.push({ kind: 'empty', start: t, end: (t += openHold) })
+    legs.push({ kind: 'flyin', start: t, end: (t += flyIn) })
+  }
   row.items.forEach((_, i) => {
     legs.push({ kind: 'hold', index: i, start: t, end: (t += hold) })
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += travels[i]) })
   })
   if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
-  return { legs, cams, wide, total: t, finalTiny: withFinal && !finalFits(row, wide) }
+  return { legs, cams, enter, wide, total: t, finalTiny: withFinal && !finalFits(row, wide) }
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
@@ -375,10 +409,32 @@ function between(a: Camera, b: Camera, anchorX: number, e: number): Camera {
 
 const centreX = (p: Placed) => p.x + p.w / 2
 
+/** Fast in, decelerating, a little past the spot, then back onto it. */
+const easeOutBack = (u: number) => {
+  const c1 = OPENING.overshoot
+  const v = u - 1
+  return 1 + (c1 + 1) * v * v * v + c1 * v * v
+}
+
+/**
+ * The opening is on screen: before the first hold starts, only the first object may be drawn
+ * - the one after it would otherwise slide across the empty frame ahead of it.
+ */
+export function inOpening(tour: Tour, t: number): boolean {
+  const first = tour.legs.find((l) => l.kind === 'hold')
+  return !!tour.enter && !!first && t < first.start
+}
+
 /** The camera at a moment of the tour (seconds). */
 export function tourCamera(row: Row, tour: Tour, t: number): Camera {
   const leg = tour.legs.find((l) => t < l.end) ?? tour.legs[tour.legs.length - 1]
   if (leg.kind === 'hold') return tour.cams[leg.index]
+  if (leg.kind === 'empty') return tour.enter ?? tour.cams[0]
+  if (leg.kind === 'flyin') {
+    const from = tour.enter ?? tour.cams[0]
+    const u = Math.min(1, Math.max(0, (t - leg.start) / (leg.end - leg.start)))
+    return { s: from.s, left: from.left + (tour.cams[0].left - from.left) * easeOutBack(u) }
+  }
   const last = tour.cams[tour.cams.length - 1]
   if (leg.kind === 'final') {
     const u = Math.min(1, Math.max(0, (t - leg.start) / FINAL.move))
@@ -392,9 +448,11 @@ export function tourCamera(row: Row, tour: Tour, t: number): Camera {
  * The big caption under the ground line: which object, how visible, and how far its size
  * has counted up (0-1). It arrives with the object and leaves as the next travel starts.
  */
-export function captionAt(tour: Tour, t: number): { index: number; opacity: number; count: number } | null {
+export function captionAt(tour: Tour, t: number): { index: number; opacity: number; count: number; scale: number } | null {
   const holds = tour.legs.filter((l): l is Extract<Leg, { kind: 'hold' }> => l.kind === 'hold')
   if (!holds.length) return null
+  // Nothing written during the opening: it snaps in once the first object has settled.
+  if (inOpening(tour, t)) return null
   let hold = holds[0]
   for (const h of holds) if (t >= h.start) hold = h
   const since = t - hold.start
@@ -404,7 +462,8 @@ export function captionAt(tour: Tour, t: number): { index: number; opacity: numb
   const fadeIn = hold.index === 0 ? 1 : Math.min(1, since / CAPTION.fadeIn)
   const fadeOut = leaving < 0 ? 1 : Math.max(0, 1 - leaving / CAPTION.fadeOut)
   const u = Math.min(1, since / CAPTION.count)
-  return { index: hold.index, opacity: fadeIn * fadeOut, count: 1 - Math.pow(1 - u, 3) }
+  const pop = hold.index === 0 && tour.enter ? Math.max(0, 1 - since / OPENING.popSeconds) : 0
+  return { index: hold.index, opacity: fadeIn * fadeOut, count: 1 - Math.pow(1 - u, 3), scale: 1 + (OPENING.pop - 1) * pop * pop }
 }
 
 /** "5% bigger than Venus", "3.9 times bigger than Earth", "29 times bigger than Mercury". */

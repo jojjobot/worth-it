@@ -21,6 +21,10 @@ export type Settings = {
   /** Share of the frame an object fills on arrival; how many before it stay in view (99 = all). */
   arriveFill: number
   keepInView: number
+  /** Start on an empty frame and fly the first object in from the left; seconds empty, seconds flying. */
+  opening: boolean
+  openingHold: number
+  flyIn: number
   /** Centres on one line (space) or bottoms on the ground (buildings); the centre line, share of the height down. */
   layout: 'centred' | 'grounded'
   centreLine: number
@@ -50,6 +54,9 @@ export const DEFAULT_SETTINGS: Settings = {
   finalShot: true,
   arriveFill: 0.8,
   keepInView: 0,
+  opening: true,
+  openingHold: 0.8,
+  flyIn: 1,
   layout: 'centred',
   centreLine: 0.45,
   cameraLooks: [],

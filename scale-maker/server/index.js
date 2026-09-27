@@ -43,6 +43,10 @@ const DEFAULTS = {
   /** How much of the frame an object fills on arrival, and how many before it stay in view (99 = all). */
   arriveFill: 0.8,
   keepInView: 0,
+  /** The opening: an empty frame this long, then the first object flies in over flyIn seconds. */
+  opening: true,
+  openingHold: 0.8,
+  flyIn: 1,
   /** 'centred' (centres on one line, for space) or 'grounded' (bottoms on the ground); where the centre line sits. */
   layout: 'centred',
   centreLine: 0.45,
@@ -72,6 +76,9 @@ const RULES = {
   finalShot: (v) => typeof v === 'boolean',
   arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 0.9,
   keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,
+  opening: (v) => typeof v === 'boolean',
+  openingHold: (v) => Number.isFinite(v) && v >= 0 && v <= 3,
+  flyIn: (v) => Number.isFinite(v) && v >= 0.4 && v <= 2.5,
   layout: (v) => v === 'centred' || v === 'grounded',
   centreLine: (v) => Number.isFinite(v) && v >= 0.25 && v <= 0.6,
   beats: (v) => Array.isArray(v) && v.length <= 5000 && v.every((t) => Number.isFinite(t) && t >= 0),

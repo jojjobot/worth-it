@@ -8,7 +8,7 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, onScreen, placeRow, planTour, stageOf, starsIn,
+  captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, inOpening, labelsAt, onScreen, placeRow, planTour, stageOf, starsIn,
   topFor, tourCamera, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { sphereBackground } from '../lib/sphere'
@@ -156,7 +156,7 @@ export function ScaleScene(scene: SceneProps) {
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, durationInFrames / FPS) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, look.fontSize, durationInFrames],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.openingHold, opts.flyIn, look.fontSize, durationInFrames],
   )
   const stage = stageOf(opts)
   // When each object first comes into view. Worked out once, not on every frame.
@@ -175,6 +175,9 @@ export function ScaleScene(scene: SceneProps) {
 
   const cam = still ? tour.wide : tourCamera(row, tour, frame / FPS)
   const caption = still ? null : captionAt(tour, frame / FPS)
+  // The opening: only the first object, flying in on its own, and no writing until it lands.
+  const opening = !still && inOpening(tour, frame / FPS)
+  const drawnItems = opening ? row.items.slice(0, 1) : row.items
   const k = look.fontSize / 46 // the caption scales with the label size setting
   const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
 
@@ -195,7 +198,7 @@ export function ScaleScene(scene: SceneProps) {
         </>
       )}
 
-      {row.items.map((item) => {
+      {drawnItems.map((item) => {
         const box = onScreen(item, cam, stage)
         // Off to the side: nothing to draw.
         if (box.left > WIDTH || box.left + box.width < 0) return null
@@ -222,7 +225,7 @@ export function ScaleScene(scene: SceneProps) {
         )
       })}
 
-      {threeD && textureUrls.length > 0 && <Planets3D balls={ballsAt(row.items, cam, stage)} textures={textureUrls} />}
+      {threeD && textureUrls.length > 0 && <Planets3D balls={ballsAt(drawnItems, cam, stage)} textures={textureUrls} />}
 
       {caption && caption.opacity > 0.01 && (
         // Fixed to the SCREEN in the lower part of the frame, whatever the layout and however
@@ -232,6 +235,7 @@ export function ScaleScene(scene: SceneProps) {
           style={{
             position: 'absolute', left: 40, right: 40, top: captionTop(look.fontSize), textAlign: 'center',
             color: '#fff', opacity: caption.opacity, lineHeight: 1.1,
+            transform: caption.scale !== 1 ? `scale(${caption.scale})` : undefined, transformOrigin: '50% 0',
           }}
         >
           <div style={{ fontSize: 104 * k, fontWeight: 900, letterSpacing: -1, textShadow: textGlow('#fff', glowColour(row.items[caption.index], look.objectColor), 104 * k, g) }}>
@@ -248,7 +252,7 @@ export function ScaleScene(scene: SceneProps) {
         </div>
       )}
 
-      {labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0), stage).map((label) =>
+      {!opening && labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0), stage).map((label) =>
         label.opacity <= 0.01 ? null : (
           <div
             key={'label:' + label.item.thing.line}
