@@ -113,7 +113,7 @@ function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => void })
   return null
 }
 
-export function Planets3D({ balls, textures }: { balls: Ball3D[]; textures: string[] }) {
+export function Planets3D({ balls, textures, filter }: { balls: Ball3D[]; textures: string[]; filter?: string }) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const { maps, version, drawn } = useTextures(textures)
@@ -128,7 +128,7 @@ export function Planets3D({ balls, textures }: { balls: Ball3D[]; textures: stri
       orthographic
       flat
       camera={{ position: [0, 0, depth], near: 0.1, far: depth * 2, zoom: 1 }}
-      style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}
+      style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', filter }}
     >
       {/* Sun from the upper left and a little in front: the day/night line (terminator) then
           crosses the lower right of every planet, which is what makes it read as a ball and

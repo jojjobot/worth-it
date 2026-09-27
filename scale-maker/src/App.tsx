@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MIN_THINGS, parseThings } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, starsIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import TourControls from './ui/TourControls'
+import EffectsPanel from './ui/EffectsPanel'
 import BeatPanel from './ui/BeatPanel'
 import {
   checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
@@ -188,6 +189,14 @@ export default function App() {
               tourSeconds={tourPlan?.total ?? null} videoSeconds={videoSeconds}
               finalTiny={!!tourPlan?.finalTiny}
             />
+            <div className="subsection">
+              <h3>Movement effects</h3>
+              <EffectsPanel
+                settings={settings} onChange={change}
+                hasStars={settings.stars && !!starsIn(textures)}
+                has3D={result.things.some((t) => t.shape === 'sphere3d')}
+              />
+            </div>
           </section>
 
           <section className="panel">

@@ -226,3 +226,7 @@ h3 { margin: 0 0 6px; font-size: 16px; }
 .beat .beat-t { flex: 1; text-align: left; color: #ffd166; font-variant-numeric: tabular-nums; }
 .subsection { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .subsection h3 { margin: 0 0 12px; font-size: 16px; }
+/* The movement effects: one card per effect - its switch and description, then its strength. */
+.effect { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; gap: 4px; }
+.effect .check { margin-top: 0; }
+.effect input[type="range"]:disabled { opacity: 0.35; cursor: default; }

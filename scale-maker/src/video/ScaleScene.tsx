@@ -11,7 +11,7 @@ import {
   captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, inOpening, labelsAt, onScreen, placeRow, planTour, stageOf, starsIn,
   topFor, tourCamera, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
-import { blurAt, fxOf, motionAt, streakAt, type Effects } from '../lib/effects'
+import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
 import { Planets3D, type Ball3D } from './Planets3D'
 
@@ -139,6 +139,32 @@ function ballsAt(items: Placed[], cam: Camera, stage: Stage): Ball3D[] {
   return out
 }
 
+/**
+ * Depth blur on the 3D planets: three layers - everything else (blurred as much as the
+ * biggest of them allows), the one being left (going soft) and the one in focus (sharp, or
+ * sharpening). Worked out from the same focus numbers as the flat objects.
+ */
+function focusLayers(items: Placed[], focus: number[], cam: Camera, stage: Stage, fx: Effects): { balls: Ball3D[]; blur: number }[] {
+  const all = ballsAt(items, cam, stage)
+  const byKey = new Map(items.map((it, i) => [it.thing.line + ':' + it.thing.name, i]))
+  const sizeOf = (b: Ball3D) => b.r * 2
+  const ranked = items.map((_, i) => i).sort((a, b) => focus[b] - focus[a])
+  const sharp = ranked[0]
+  const second = focus[ranked[1]] > 0 ? ranked[1] : -1
+  const layers = [
+    { balls: [] as Ball3D[], blur: 0, pick: (i: number) => i !== sharp && i !== second },
+    { balls: [] as Ball3D[], blur: 0, pick: (i: number) => i === second },
+    { balls: [] as Ball3D[], blur: 0, pick: (i: number) => i === sharp },
+  ]
+  for (const b of all) {
+    const i = byKey.get(b.key) ?? -1
+    const layer = layers.find((l) => l.pick(i))!
+    layer.balls.push(b)
+    layer.blur = Math.max(layer.blur, depthBlurAt(fx, focus[i], sizeOf(b)))
+  }
+  return layers.map(({ balls, blur }) => ({ balls, blur }))
+}
+
 export function ScaleScene(scene: SceneProps) {
   const { things, shapes, photos, look, still, audio } = scene
   const textures = scene.textures ?? {}
@@ -188,6 +214,14 @@ export function ScaleScene(scene: SceneProps) {
   const blur = blurAt(fx, motion)
   const stars = look.stars ? starsIn(textures) : null
   const streak = streakAt(fx, stars ? motion : { pan: 0, zoom: 0 })
+  const lines = still ? [] : speedLinesAt(fx, motion, frame)
+  // Shake moves the objects and the ground, never the stars: they are too far away to move
+  // when the camera does - which is also why their edge never shows.
+  const shake = still ? { x: 0, y: 0 } : shakeAt(fx, tour, frame / FPS)
+  const shaken = shake.x !== 0 || shake.y !== 0 ? `translate(${shake.x.toFixed(2)}px, ${shake.y.toFixed(2)}px)` : undefined
+  // Depth blur: 0-1 in focus per object, and whether it is on at all.
+  const depth = strength(fx, 'focus') > 0
+  const focus = depth && !still ? focusAt(tour, frame / FPS, row.items.length) : row.items.map(() => 1)
 
   return (
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
@@ -216,6 +250,7 @@ export function ScaleScene(scene: SceneProps) {
           }} />
         </>
       )}
+      <AbsoluteFill style={{ transform: shaken }}>
       {/* the ground - only when things stand on it; centred, they float in space */}
       {stage.layout === 'grounded' && (
         <>
@@ -234,7 +269,7 @@ export function ScaleScene(scene: SceneProps) {
         </svg>
       )}
       <AbsoluteFill style={{ filter: blur > 0 ? 'url(#scale-motion-blur)' : undefined }}>
-      {drawnItems.map((item) => {
+      {drawnItems.map((item, i) => {
         const box = onScreen(item, cam, stage)
         // Off to the side: nothing to draw.
         if (box.left > WIDTH || box.left + box.width < 0) return null
@@ -244,16 +279,18 @@ export function ScaleScene(scene: SceneProps) {
         // Not on something many screens big passing through: its glow is off screen anyway,
         // and a filter that size would slow every frame.
         const glow = g > 0 && size < 3 * HEIGHT ? glowShadows(glowColour(item, look.objectColor), size, g) : null
+        const soft = depth ? depthBlurAt(fx, focus[i], size) : 0
+        const filters = [...(glow ?? []).map((s) => `drop-shadow(${s})`), ...(soft > 0 ? [`blur(${soft.toFixed(2)}px)`] : [])]
         const key = item.thing.line + ':' + item.thing.name
         if (item.draw.kind === 'globe' && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (
-            <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(box.width, stage), width: box.width, height: box.width, borderRadius: '50%', boxShadow: glow.join(', ') }} />
+            <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(box.width, stage), width: box.width, height: box.width, borderRadius: '50%', boxShadow: glow.join(', '), filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined }} />
           )
         }
         // The glow goes on a WRAPPER: on the object itself a silhouette's mask would cut it away.
         return (
-          <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(height, stage), width, height, filter: glow ? glow.map((s) => `drop-shadow(${s})`).join(' ') : undefined }}>
+          <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(height, stage), width, height, filter: filters.length ? filters.join(' ') : undefined }}>
             <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height) }}>
               {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
             </div>
@@ -261,8 +298,23 @@ export function ScaleScene(scene: SceneProps) {
         )
       })}
 
-      {threeD && textureUrls.length > 0 && <Planets3D balls={ballsAt(drawnItems, cam, stage)} textures={textureUrls} />}
+      {threeD && textureUrls.length > 0 && !depth && <Planets3D balls={ballsAt(drawnItems, cam, stage)} textures={textureUrls} />}
+      {/* With depth blur the globes are split over three 3D layers - the rest, the one being
+          left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
+          All three stay mounted so none has to load its textures mid-video. */}
+      {threeD && textureUrls.length > 0 && depth && focusLayers(drawnItems, focus, cam, stage, fx).map((layer, n) => (
+        <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
+      ))}
       </AbsoluteFill>
+      </AbsoluteFill>
+
+      {/* Speed lines along the top and bottom edges, only while the camera moves. */}
+      {lines.map((l, n) => (
+        <div key={'line' + n} style={{
+          position: 'absolute', left: l.x, top: l.y - l.thickness / 2, width: l.length, height: l.thickness, opacity: l.opacity,
+          background: 'linear-gradient(90deg, rgba(255,255,255,0), #fff 45%, #fff 55%, rgba(255,255,255,0))', borderRadius: l.thickness,
+        }} />
+      ))}
 
       {caption && caption.opacity > 0.01 && (
         // Fixed to the SCREEN in the lower part of the frame, whatever the layout and however

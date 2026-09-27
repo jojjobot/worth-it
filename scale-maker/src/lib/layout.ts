@@ -393,7 +393,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
-const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
+export const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
 
 /**
  * Between two shots. The zoom moves in LOG space (every doubling gets its share of the

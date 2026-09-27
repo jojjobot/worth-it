@@ -3,7 +3,7 @@
  * layout.ts - this file decides, the scene only draws - so the preview and the export are
  * the same numbers. Everything here comes from the CAMERA PATH, so nothing can drift from it.
  */
-import { FPS, tourCamera, WIDTH, type Row, type Tour } from './layout.ts'
+import { ease, FPS, HEIGHT, tourCamera, WIDTH, type Row, type Tour } from './layout.ts'
 
 /** One effect: switched on or not, and how strong (0-100). */
 export type Effect = { on: boolean; amount: number }
@@ -97,4 +97,77 @@ export function streakAt(fx: Effects, motion: { pan: number; zoom: number }): { 
   const length = raw < STREAK.min ? 0 : Math.min(STREAK.maxPx * 1.5, raw)
   const spread = length / 3
   return { length, dir: motion.pan > 0 ? -1 : 1, spread, gain: 1 + spread * 0.9 }
+}
+
+/**
+ * Speed lines: thin white lines in two bands along the top and bottom edges, sliding the way
+ * the picture slides and only as visible as the camera is fast. Where each one sits and how
+ * long it is comes from a fixed list, so every frame of the export draws the same line in
+ * the same place the preview did.
+ */
+export type SpeedLine = { x: number; y: number; length: number; thickness: number; opacity: number }
+const LINES = { count: 18, band: 0.13, min: 0.02 }
+const seeded = (i: number, k: number) => {
+  const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453
+  return v - Math.floor(v)
+}
+export function speedLinesAt(fx: Effects, motion: { pan: number; zoom: number }, frame: number): SpeedLine[] {
+  const a = strength(fx, 'lines') * speedOf(motion)
+  if (a < LINES.min) return []
+  const dir = motion.pan < 0 ? -1 : 1
+  return Array.from({ length: LINES.count }, (_, i) => {
+    const top = i % 2 === 0
+    const inBand = seeded(i, 1) * LINES.band
+    const y = top ? 0.015 + inBand : 1 - 0.015 - inBand
+    const length = 160 + seeded(i, 2) * 300
+    const pace = 50 + seeded(i, 3) * 70 // px a frame
+    const run = WIDTH + length
+    const x = ((((seeded(i, 4) * run + dir * frame * pace) % run) + run) % run) - length
+    // Lines nearest the edge are the strongest; the ones reaching into the picture fade.
+    const opacity = Math.min(0.85, a * (1 - (inBand / LINES.band) * 0.6) * (0.6 + 0.4 * seeded(i, 5)))
+    return { x, y: y * HEIGHT, length, thickness: 1.5 + seeded(i, 6) * 1.5, opacity }
+  })
+}
+
+/**
+ * Camera shake: a small wobble when the camera lands (the end of the fly-in and of each
+ * travel), dying away within SHAKE.seconds. At full strength it starts at SHAKE.px; the
+ * default (25) is a quarter of that - felt more than seen. Worked out from the time since the
+ * landing, so it is the same wobble in the preview and the export.
+ */
+export const SHAKE = { px: 16, seconds: 0.18 }
+export function shakeAt(fx: Effects, tour: Tour, t: number): { x: number; y: number } {
+  const amp = strength(fx, 'shake') * SHAKE.px
+  if (amp <= 0) return { x: 0, y: 0 }
+  const landing = tour.legs.find((l) => (l.kind === 'flyin' || l.kind === 'travel') && t >= l.end && t < l.end + SHAKE.seconds)
+  if (!landing) return { x: 0, y: 0 }
+  const age = t - landing.end
+  const fall = Math.exp(-age * 25)
+  return { x: amp * fall * Math.sin(age * 2 * Math.PI * 22), y: 0.6 * amp * fall * Math.cos(age * 2 * Math.PI * 17) }
+}
+
+/**
+ * Depth blur: how soft each object is (px of CSS blur). The one being looked at is sharp;
+ * during a travel the focus pulls from the one being left to the one arrived at, with the
+ * same easing as the camera; the last wide shot brings everything into focus. A small object
+ * is never blurred by more than a share of its own size, or it would smear to nothing.
+ */
+export const FOCUS = { px: 10, ofSize: 0.12 }
+export function focusAt(tour: Tour, t: number, n: number): number[] {
+  const leg = tour.legs.find((l) => t < l.end) ?? tour.legs[tour.legs.length - 1]
+  const out = Array.from({ length: n }, () => 0)
+  const u = Math.min(1, Math.max(0, (t - leg.start) / Math.max(1e-9, leg.end - leg.start)))
+  if (leg.kind === 'empty' || leg.kind === 'flyin') out[0] = 1
+  else if (leg.kind === 'hold') out[leg.index] = 1
+  else if (leg.kind === 'travel') { out[leg.from] = 1 - ease(u); out[leg.to] = ease(u) }
+  else {
+    // The wide shot: everything sharpens over the pull-back (2.2 s of its length).
+    const e = ease(Math.min(1, (t - leg.start) / 2.2))
+    return out.map((_, i) => (i === n - 1 ? 1 : e))
+  }
+  return out
+}
+export function depthBlurAt(fx: Effects, focus: number, sizePx: number): number {
+  const b = Math.min(strength(fx, 'focus') * FOCUS.px * (1 - focus), sizePx * FOCUS.ofSize)
+  return b < 0.3 ? 0 : b
 }
