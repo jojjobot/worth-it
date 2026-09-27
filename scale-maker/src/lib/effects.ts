@@ -73,3 +73,28 @@ export function blurAt(fx: Effects, motion: { pan: number }): number {
   const b = Math.min(BLUR.max, strength(fx, 'blur') * BLUR.perPx * Math.abs(motion.pan))
   return b < BLUR.min ? 0 : b
 }
+
+/**
+ * How fast the camera is going, 0-1: the sideways slide and the zoom at the screen's edge
+ * together, against SPEED_FULL px a frame. The travels between planets reach it; a slow creep
+ * does not. The effects that are about "moving fast" (streaks, speed lines) follow this.
+ */
+const SPEED_FULL = 100
+export function speedOf(motion: { pan: number; zoom: number }): number {
+  return Math.min(1, Math.hypot(motion.pan, motion.zoom) / SPEED_FULL)
+}
+
+/**
+ * Star streak: how long the starfield's lines are (px) and which way they trail (-1 = to the
+ * left of each star, +1 = right). The picture slides one way, so the streak trails the other.
+ * Drawn as ONE more copy of the starfield, blurred sideways into lines and brightened back up
+ * (a blur spreads a 1 px star thin), laid over the stars and shifted half a length back so
+ * the line trails. Stepped copies were tried first and came out as dotted dashes.
+ */
+export const STREAK = { maxPx: 120, min: 1.5 }
+export function streakAt(fx: Effects, motion: { pan: number; zoom: number }): { length: number; dir: number; spread: number; gain: number } {
+  const raw = strength(fx, 'streak') * STREAK.maxPx * speedOf(motion)
+  const length = raw < STREAK.min ? 0 : Math.min(STREAK.maxPx * 1.5, raw)
+  const spread = length / 3
+  return { length, dir: motion.pan > 0 ? -1 : 1, spread, gain: 1 + spread * 0.9 }
+}

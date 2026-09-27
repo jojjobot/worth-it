@@ -11,7 +11,7 @@ import {
   captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, inOpening, labelsAt, onScreen, placeRow, planTour, stageOf, starsIn,
   topFor, tourCamera, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
-import { blurAt, fxOf, motionAt, type Effects } from '../lib/effects'
+import { blurAt, fxOf, motionAt, streakAt, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
 import { Planets3D, type Ball3D } from './Planets3D'
 
@@ -186,6 +186,8 @@ export function ScaleScene(scene: SceneProps) {
   const fx = fxOf(scene.fx)
   const motion = still ? { pan: 0, zoom: 0 } : motionAt(row, tour, frame / FPS)
   const blur = blurAt(fx, motion)
+  const stars = look.stars ? starsIn(textures) : null
+  const streak = streakAt(fx, stars ? motion : { pan: 0, zoom: 0 })
 
   return (
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
@@ -193,8 +195,26 @@ export function ScaleScene(scene: SceneProps) {
       {audio?.music && !still && <Audio src={audio.music} loop volume={audio.musicVolume} />}
       {/* The starfield: one still picture filling the frame, behind everything. It does not
           move with the camera - stars are so far away that they would not. */}
-      {look.stars && starsIn(textures) && (
-        <Img src={starsIn(textures)!.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover' }} />
+      {stars && <Img src={stars.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover' }} />}
+      {/* Star streak: the starfield once more, smeared sideways into lines, brightened back up,
+          shifted half a line back so it trails - over the stars. Only while moving. */}
+      {stars && streak.length > 0 && (
+        <>
+          <svg width={0} height={0} style={{ position: 'absolute' }}>
+            <filter id="scale-star-streak" x="-10%" y="0" width="120%" height="100%" colorInterpolationFilters="sRGB">
+              <feGaussianBlur stdDeviation={`${streak.spread.toFixed(2)} 0`} />
+              <feComponentTransfer>
+                <feFuncR type="linear" slope={streak.gain} />
+                <feFuncG type="linear" slope={streak.gain} />
+                <feFuncB type="linear" slope={streak.gain} />
+              </feComponentTransfer>
+            </filter>
+          </svg>
+          <Img src={stars.url} style={{
+            position: 'absolute', top: 0, left: (streak.dir * streak.length) / 2, width: WIDTH, height: HEIGHT,
+            objectFit: 'cover', filter: 'url(#scale-star-streak)', mixBlendMode: 'screen',
+          }} />
+        </>
       )}
       {/* the ground - only when things stand on it; centred, they float in space */}
       {stage.layout === 'grounded' && (

@@ -3,7 +3,7 @@
 // and never jumps. Pure numbers - what the scene draws comes from these.
 import { parseThings } from '../src/lib/parse.ts'
 import { DEFAULT_TOUR, FPS, framesFor, onScreen, placeRow, planTour, tourCamera } from '../src/lib/layout.ts'
-import { blurAt, DEFAULT_FX, fxOf, motionAt, strength } from '../src/lib/effects.ts'
+import { blurAt, DEFAULT_FX, fxOf, motionAt, streakAt, strength } from '../src/lib/effects.ts'
 
 let failed = 0
 const check = (what, ok, got) => {
@@ -49,6 +49,18 @@ check(`it fades in and out where it can be seen: biggest change in one frame ${j
 const landing = tour.legs.filter((l) => l.kind === 'travel' || l.kind === 'flyin').map((l) => blur[Math.min(total - 1, Math.round(l.end * FPS) - 1)])
 check('it has all but gone by the moment of each arrival', landing.every((b) => b < 2), landing.map((b) => +b.toFixed(1)))
 check('switched off, there is none at all', frames.every((x) => blurAt(fxOf({ blur: { on: false, amount: 30 } }), x.m) === 0))
+
+console.log('\nstar streak (planets)')
+const streak = frames.map((x) => streakAt(DEFAULT_FX, x.m))
+check('none while the camera holds', frames.every((x, i) => !(x.leg.kind === 'hold' && x.t > x.leg.start + 1 / FPS) || streak[i].length === 0))
+const longest = Math.max(...streak.map((s) => s.length))
+check(`short lines at the default: ${longest.toFixed(0)} px at the fastest moment`, longest > 20 && longest <= 40, longest)
+check('it trails BEHIND the movement: the picture slides right, the lines reach left',
+  frames.every((x, i) => streak[i].length === 0 || Math.abs(x.m.pan) < 1 || streak[i].dir === -Math.sign(x.m.pan)))
+let sj = 0
+for (let i = 1; i < total; i++) if (!unseen(i)) sj = Math.max(sj, Math.abs(streak[i].length - streak[i - 1].length))
+check(`it grows and dies away, never jumps: ${sj.toFixed(1)} px at most in one frame`, sj < 8, sj)
+check('no movement, no streak (the scene passes none when there are no stars)', streakAt(DEFAULT_FX, { pan: 0, zoom: 0 }).length === 0)
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll effects checks passed.')
 process.exit(failed ? 1 : 0)
