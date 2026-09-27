@@ -94,6 +94,7 @@ export default function App() {
             threeD,
             tour,
             look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize, stars: settings.stars, glow: settings.glow },
+            fx: settings.effects,
             still: false,
             audio: {
               voice: settings.voice ? soundUrl(settings.voice) : null,
@@ -103,7 +104,7 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.stars, settings.glow, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.stars, settings.glow, settings.effects, settings.voice, settings.music, settings.musicDb],
   )
 
   // The length comes from the tour; a longer narration stretches the holds to fit it.

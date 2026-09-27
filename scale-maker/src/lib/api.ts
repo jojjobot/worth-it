@@ -1,5 +1,6 @@
 // Every call the page makes to the engine, with every failure turned into a sentence.
 import type { CameraLook } from './cameraLooks'
+import { DEFAULT_FX, type Effects } from './effects'
 
 export type Settings = {
   paste: string
@@ -28,6 +29,8 @@ export type Settings = {
   /** Centres on one line (space) or bottoms on the ground (buildings); the centre line, share of the height down. */
   layout: 'centred' | 'grounded'
   centreLine: number
+  /** The movement effects on the travels, each on/off with a strength, plus a master. */
+  effects: Effects
   /** The user's own saved camera styles. */
   cameraLooks: CameraLook[]
   /** Beat times in seconds - they belong to the music file named in beatsFor. */
@@ -59,6 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   flyIn: 1,
   layout: 'centred',
   centreLine: 0.45,
+  effects: DEFAULT_FX,
   cameraLooks: [],
   beats: [],
   beatsFor: null,

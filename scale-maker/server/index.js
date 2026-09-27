@@ -50,6 +50,15 @@ const DEFAULTS = {
   /** 'centred' (centres on one line, for space) or 'grounded' (bottoms on the ground); where the centre line sits. */
   layout: 'centred',
   centreLine: 0.45,
+  /** The movement effects: each { on, amount 0-100 }, and a master 0-150 that scales them all. */
+  effects: {
+    blur: { on: true, amount: 30 },
+    streak: { on: true, amount: 30 },
+    lines: { on: false, amount: 40 },
+    shake: { on: false, amount: 25 },
+    focus: { on: false, amount: 40 },
+    master: 100,
+  },
   /** Camera styles the user saved: [{ name, hold, speed, finalShot, fill, keep }]. */
   cameraLooks: [],
   /** Beat times in seconds, for the music file named in beatsFor (another track = no beats). */
@@ -80,6 +89,9 @@ const RULES = {
   openingHold: (v) => Number.isFinite(v) && v >= 0 && v <= 3,
   flyIn: (v) => Number.isFinite(v) && v >= 0.4 && v <= 2.5,
   layout: (v) => v === 'centred' || v === 'grounded',
+  effects: (v) => !!v && typeof v === 'object' && Number.isFinite(v.master) && v.master >= 0 && v.master <= 150 &&
+    ['blur', 'streak', 'lines', 'shake', 'focus'].every((k) =>
+      v[k] && typeof v[k].on === 'boolean' && Number.isFinite(v[k].amount) && v[k].amount >= 0 && v[k].amount <= 100),
   centreLine: (v) => Number.isFinite(v) && v >= 0.25 && v <= 0.6,
   beats: (v) => Array.isArray(v) && v.length <= 5000 && v.every((t) => Number.isFinite(t) && t >= 0),
   beatsFor: (v) => v === null || (typeof v === 'string' && v.length < 300),

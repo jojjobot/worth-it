@@ -11,6 +11,7 @@ import {
   captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, inOpening, labelsAt, onScreen, placeRow, planTour, stageOf, starsIn,
   topFor, tourCamera, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
+import { blurAt, fxOf, motionAt, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
 import { Planets3D, type Ball3D } from './Planets3D'
 
@@ -37,6 +38,8 @@ export type SceneProps = {
   /** Hold time, travel speed and the last wide shot. The camera path itself is layout.ts's. */
   tour?: TourOptions
   look: Look
+  /** The movement effects; older saved scenes have none, and get the defaults. */
+  fx?: Partial<Effects>
   /** true = hold the final wide shot the whole time (the still picture). */
   still: boolean
   /**
@@ -180,6 +183,9 @@ export function ScaleScene(scene: SceneProps) {
   const drawnItems = opening ? row.items.slice(0, 1) : row.items
   const k = look.fontSize / 46 // the caption scales with the label size setting
   const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
+  const fx = fxOf(scene.fx)
+  const motion = still ? { pan: 0, zoom: 0 } : motionAt(row, tour, frame / FPS)
+  const blur = blurAt(fx, motion)
 
   return (
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
@@ -198,6 +204,16 @@ export function ScaleScene(scene: SceneProps) {
         </>
       )}
 
+      {/* Motion blur: one sideways SVG blur over the objects (and the 3D layer) - never over
+          the writing. Only there on frames that move, which is what keeps its cost down. */}
+      {blur > 0 && (
+        <svg width={0} height={0} style={{ position: 'absolute' }}>
+          <filter id="scale-motion-blur" x="-5%" y="0" width="110%" height="100%" colorInterpolationFilters="sRGB">
+            <feGaussianBlur stdDeviation={`${blur.toFixed(2)} 0`} />
+          </filter>
+        </svg>
+      )}
+      <AbsoluteFill style={{ filter: blur > 0 ? 'url(#scale-motion-blur)' : undefined }}>
       {drawnItems.map((item) => {
         const box = onScreen(item, cam, stage)
         // Off to the side: nothing to draw.
@@ -226,6 +242,7 @@ export function ScaleScene(scene: SceneProps) {
       })}
 
       {threeD && textureUrls.length > 0 && <Planets3D balls={ballsAt(drawnItems, cam, stage)} textures={textureUrls} />}
+      </AbsoluteFill>
 
       {caption && caption.opacity > 0.01 && (
         // Fixed to the SCREEN in the lower part of the frame, whatever the layout and however
