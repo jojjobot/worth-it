@@ -47,6 +47,8 @@ const DEFAULTS = {
   opening: true,
   openingHold: 0.8,
   flyIn: 1,
+  /** The slow drift while holding on an object: 0 = still, 20 = the default, 100 = the most. */
+  drift: 20,
   /** 'centred' (centres on one line, for space) or 'grounded' (bottoms on the ground); where the centre line sits. */
   layout: 'centred',
   centreLine: 0.45,
@@ -88,6 +90,7 @@ const RULES = {
   opening: (v) => typeof v === 'boolean',
   openingHold: (v) => Number.isFinite(v) && v >= 0 && v <= 3,
   flyIn: (v) => Number.isFinite(v) && v >= 0.4 && v <= 2.5,
+  drift: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   layout: (v) => v === 'centred' || v === 'grounded',
   effects: (v) => !!v && typeof v === 'object' && Number.isFinite(v.master) && v.master >= 0 && v.master <= 150 &&
     ['blur', 'streak', 'lines', 'shake', 'focus'].every((k) =>

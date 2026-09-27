@@ -68,10 +68,23 @@ for (const layout of ['grounded', 'centred']) for (const [title, paste] of Objec
     check('centred: every centre on the centre line, and the one shown never runs into the caption', !off, off)
   }
   check('every arrival is wholly on screen', framing.every((f) => f.left >= -0.5 && f.right <= WIDTH + 0.5), framing)
-  check('the camera holds still during a hold', holds.every((h) => {
-    const a = cams[Math.ceil(h.start * FPS)], b = cams[Math.floor(h.end * FPS) - 1]
-    return !a || !b || (Math.abs(a.s - b.s) < 1e-9 && Math.abs(a.left - b.left) < 1e-6)
+  // During a hold the camera only DRIFTS: the object moves and grows by a few pixels at most.
+  const drift = holds.map((h) => {
+    const a = onScreen(row.items[h.index], tourCamera(row, tour, h.start)), b = onScreen(row.items[h.index], tourCamera(row, tour, h.end - 1e-6))
+    return { name: row.items[h.index].thing.name, moved: Math.abs(b.left + b.width / 2 - (a.left + a.width / 2)), grew: b.width - a.width }
+  })
+  check('during a hold the camera only drifts: under 8 px across, under 8 px bigger', drift.every((d) => d.moved < 8 && d.grew >= 0 && d.grew < 8), drift)
+  const still = planTour(row, { ...opts, drift: 0 }, FONT)
+  check('with the drift off it holds perfectly still', still.legs.filter((l) => l.kind === 'hold').every((h) => {
+    const a = tourCamera(row, still, h.start), b = tourCamera(row, still, h.end - 1e-6)
+    return Math.abs(a.s - b.s) < 1e-12 && Math.abs(a.left - b.left) < 1e-6
   }))
+  // Where a hold hands over to a move, the move starts from where the drift got to.
+  const seams = tour.legs.filter((l) => l.kind === 'travel' || l.kind === 'final').map((l) => {
+    const a = tourCamera(row, tour, l.start - 1e-6), b = tourCamera(row, tour, l.start + 1e-6)
+    return Math.abs(Math.log(a.s / b.s)) < 1e-4 && Math.abs(a.left - b.left) < 0.5
+  })
+  check('no jump where a hold hands over to a move', seams.every(Boolean), seams)
 
   // TRAVEL: the object left stays in view and shrinks; the zoom moves smoothly.
   const leaving = travels.map((t) => {

@@ -259,6 +259,13 @@ export const CAPTION = { fadeIn: 0.35, count: 0.9, fadeOut: 0.3 }
  * `pop`: the caption snaps in at this size and shrinks to normal over `popSeconds`.
  */
 const OPENING = { overshoot: 1.0, clear: 120, pop: 1.12, popSeconds: 0.15 }
+/**
+ * The idle drift during a hold, at drift 20 (the default): a push-in of 0.25% a second around
+ * the object and a sideways slide of 2 px a second, alternating left and right from one hold
+ * to the next. A 2 s hold on an 864 px planet: about 4 px bigger, 4 px across - never frozen,
+ * never seen to move. Scales with the setting (100 = five times that).
+ */
+const DRIFT = { per: 20, zoomPerSecond: 0.0025, pxPerSecond: 2 }
 
 export type TourOptions = {
   hold: number
@@ -272,9 +279,11 @@ export type TourOptions = {
   opening: boolean
   openingHold: number
   flyIn: number
+  /** The slow drift during holds: 0 = still, 20 = the default, 100 = the most. */
+  drift: number
 } & Stage
 export const DEFAULT_TOUR: TourOptions = {
-  hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0, opening: true, openingHold: 0.8, flyIn: 1, ...DEFAULT_STAGE,
+  hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0, opening: true, openingHold: 0.8, flyIn: 1, drift: 20, ...DEFAULT_STAGE,
 }
 export const KEEP_ALL = 99
 
@@ -295,6 +304,10 @@ export type Tour = {
   cams: Camera[]
   /** The opening's empty frame: the first object's arrival shot, with it off the left edge. */
   enter: Camera | null
+  /** Where the camera has drifted to by the END of each hold - the travel after it starts there. */
+  leaving: Camera[]
+  /** The drift setting, carried so tourCamera can drift the holds (and the last still). */
+  drift: number
   wide: Camera
   /** Seconds. */
   total: number
@@ -389,7 +402,9 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += travels[i]) })
   })
   if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
-  return { legs, cams, enter, wide, total: t, finalTiny: withFinal && !finalFits(row, wide) }
+  const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
+  const leaving = cams.map((c, i) => drifted(c, centreX(row.items[i]), hold, i, drift))
+  return { legs, cams, enter, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide) }
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
@@ -408,6 +423,18 @@ function between(a: Camera, b: Camera, anchorX: number, e: number): Camera {
 }
 
 const centreX = (p: Placed) => p.x + p.w / 2
+
+/**
+ * `cam` after drifting for `age` seconds: pushed in around world x `anchor` (which keeps its
+ * place on screen) and slid sideways, left on even holds, right on odd ones.
+ */
+function drifted(cam: Camera, anchor: number, age: number, index: number, drift: number): Camera {
+  if (drift <= 0 || age <= 0) return cam
+  const k = drift / DRIFT.per
+  const s = cam.s * (1 + DRIFT.zoomPerSecond * k * age)
+  const slide = DRIFT.pxPerSecond * k * age * (index % 2 === 0 ? -1 : 1)
+  return { s, left: cam.left + anchor * cam.s + slide - anchor * s }
+}
 
 /** Fast in, decelerating, a little past the spot, then back onto it. */
 const easeOutBack = (u: number) => {
@@ -428,20 +455,24 @@ export function inOpening(tour: Tour, t: number): boolean {
 /** The camera at a moment of the tour (seconds). */
 export function tourCamera(row: Row, tour: Tour, t: number): Camera {
   const leg = tour.legs.find((l) => t < l.end) ?? tour.legs[tour.legs.length - 1]
-  if (leg.kind === 'hold') return tour.cams[leg.index]
+  if (leg.kind === 'hold') return drifted(tour.cams[leg.index], centreX(row.items[leg.index]), t - leg.start, leg.index, tour.drift)
   if (leg.kind === 'empty') return tour.enter ?? tour.cams[0]
   if (leg.kind === 'flyin') {
     const from = tour.enter ?? tour.cams[0]
     const u = Math.min(1, Math.max(0, (t - leg.start) / (leg.end - leg.start)))
     return { s: from.s, left: from.left + (tour.cams[0].left - from.left) * easeOutBack(u) }
   }
-  const last = tour.cams[tour.cams.length - 1]
+  // Each move starts where the drift of the hold before it left the camera.
+  const last = tour.leaving[tour.leaving.length - 1]
   if (leg.kind === 'final') {
     const u = Math.min(1, Math.max(0, (t - leg.start) / FINAL.move))
-    return between(last, tour.wide, centreX(row.items[row.items.length - 1]), ease(u))
+    if (u < 1) return between(last, tour.wide, centreX(row.items[row.items.length - 1]), ease(u))
+    // The last still drifts too, around the middle of the row.
+    const middle = (row.items[0].x + row.items[row.items.length - 1].x + row.items[row.items.length - 1].w) / 2
+    return drifted(tour.wide, middle, t - leg.start - FINAL.move, row.items.length, tour.drift)
   }
   const u = Math.min(1, Math.max(0, (t - leg.start) / (leg.end - leg.start)))
-  return between(tour.cams[leg.from], tour.cams[leg.to], centreX(row.items[leg.from]), ease(u))
+  return between(tour.leaving[leg.from], tour.cams[leg.to], centreX(row.items[leg.from]), ease(u))
 }
 
 /**

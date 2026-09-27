@@ -185,7 +185,7 @@ export function ScaleScene(scene: SceneProps) {
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, durationInFrames / FPS) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.openingHold, opts.flyIn, look.fontSize, durationInFrames],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.openingHold, opts.flyIn, opts.drift, look.fontSize, durationInFrames],
   )
   const stage = stageOf(opts)
   // When each object first comes into view. Worked out once, not on every frame.

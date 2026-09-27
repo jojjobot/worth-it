@@ -114,6 +114,14 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
           onChange={(e) => onChange({ travelSpeed: Number(e.target.value) })}
         />
       </label>
+      <label className="field wide">
+        <span>
+          Slow drift while holding <b>{settings.drift ? settings.drift + '%' : 'off'}</b>{' '}
+          <span className="muted">- a very slow push-in so the picture never looks frozen</span>
+        </span>
+        <input type="range" min={0} max={100} step={5} value={settings.drift}
+          onChange={(e) => onChange({ drift: Number(e.target.value) })} />
+      </label>
       <label className="check wide">
         <input type="checkbox" checked={settings.finalShot} onChange={(e) => onChange({ finalShot: e.target.checked })} />
         <span>

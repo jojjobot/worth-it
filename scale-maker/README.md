@@ -87,10 +87,16 @@ Your choices are remembered.
 under it to move through - and **See the whole line-up** shows the last, widest shot, to
 check everything is the right size.
 
-How the video moves: it starts close up on the smallest object and pulls back, fast at
-first and slowing down, until everything fits. Each name fades in as its object arrives,
-and fades away again when that object has become too small to see. The last 2 seconds
-stay still on the wide shot.
+How the video moves: it opens on an empty frame, then the smallest object flies in from the
+left, goes a touch past its spot and settles, and its name pops up. The camera then visits
+each object in turn, smallest to biggest, and can end on the whole line-up. While it rests on
+an object it drifts very slowly, so the picture never looks frozen. **The camera** step sets
+all of this - switch the entrance off to start straight on the first object.
+
+**Movement effects** (under the camera): motion blur, star streak, speed lines, camera shake
+and depth blur, each with its own switch and strength, and one **Intensity** slider that
+turns them all up or down together. Motion blur and star streak start on and low; the rest
+start off. The star streak only shows with "Stars in the background" ticked.
 
 ## Sound (optional)
 

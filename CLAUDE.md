@@ -585,6 +585,29 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   music band -35 dB, last 0.2 s -41 dB; a 12 s video renders in ~19 s after the one-time
   Chrome Headless Shell download. Output is `yuvj420p` (Remotion's) - the colours were
   measured exact (#3ec5ff in, 62/197/255 out), so the range flag is consistent.
+- **The opening** (2026-09-27): two legs before the first hold, `empty` (0.8 s) and
+  `flyin` (1 s) - the camera starts at `tour.enter` (the first arrival shot with the object
+  120 px past the left edge) and eases in with ease-out-back 1.0 (3.7% past, then back).
+  **The fly-in is an ORDINARY ARRIVAL** (an arrival = the end of a `flyin` or `travel` leg):
+  beat-sync stage 3 must snap it like any other - the user refused a special timing path.
+  `inOpening()` hides every other object, the labels and the caption until it lands; the
+  caption then pops (1.12 -> 1 over 0.15 s). Settings `opening`/`openingHold`/`flyIn`.
+- **Idle drift** (`tour.drift`, 0-100, default 20): each hold pushes in 0.25%/s around its
+  object and slides 2 px/s (alternating sides); `tour.leaving[i]` is where hold i ended, and
+  the next move starts THERE, so nothing jumps. The last still drifts too.
+- **Movement effects** (`src/lib/effects.ts` + `EffectsPanel.tsx`, `settings.effects`): each
+  `{ on, amount }` times `master` (0-150). All come from the CAMERA PATH (`motionAt`: sideways
+  slide of the screen centre + zoom at the edge, px/frame), never drawn from anything else.
+  Motion blur = ONE sideways SVG gaussian over objects + 3D layer, never the writing (sideways
+  only - agreed; a row of tall buildings is almost all zoom, so it barely fires there). Star
+  streak = one more starfield copy, blurred sideways + brightened, `screen`-blended (stepped
+  copies came out dotted). Speed lines = seeded, top/bottom bands. Shake = 0.18 s damped
+  wobble after each landing, objects and ground only (stars are too far away to move).
+  Depth blur = focus pulled with the camera's ease; on 3D it needs THREE WebGL layers
+  (rest / one left / in focus). Defaults: blur + streak on at 30, the rest off. **Measured on
+  the full 3D planets render (966 frames): none 25.5 s, blur <2%, streak +4%, depth blur
+  +2-3%, everything high +3%** - far below the +15% / +50-100% first estimated, because the
+  frame capture, not the drawing, is the cost. `npm run verify:effects`.
 - **Beats** (`src/lib/beats.ts` + `BeatPanel.tsx`, under Sound once music is in; stages 1-2
   of the beat-sync brief, 2026-09-26): `settings.beats` (seconds) belong to the music FILE
   named in `beatsFor` - another track starts with none. `web-audio-beat-detector` runs in

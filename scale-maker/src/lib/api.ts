@@ -26,6 +26,8 @@ export type Settings = {
   opening: boolean
   openingHold: number
   flyIn: number
+  /** The slow drift while holding on an object: 0 = still, 20 = the default. */
+  drift: number
   /** Centres on one line (space) or bottoms on the ground (buildings); the centre line, share of the height down. */
   layout: 'centred' | 'grounded'
   centreLine: number
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   opening: true,
   openingHold: 0.8,
   flyIn: 1,
+  drift: 20,
   layout: 'centred',
   centreLine: 0.45,
   effects: DEFAULT_FX,
