@@ -107,5 +107,13 @@ for (let f = 1; f < total; f++) {
 }
 check(`focus pulls smoothly: ${fj.toFixed(2)} px change at most in a frame`, fj < 1, fj)
 
+console.log('\nthe master intensity')
+const fast = frames.reduce((b, x) => (Math.abs(x.m.pan) > Math.abs(b.m.pan) ? x : b), frames[0])
+const scaled = (master) => fxOf({ ...ALL_ON, master })
+check('0% turns every effect off', blurAt(scaled(0), fast.m) === 0 && streakAt(scaled(0), fast.m).length === 0 && speedLinesAt(scaled(0), fast.m, fast.f).length === 0 && depthBlurAt(scaled(0), 0, 500) === 0)
+check('150% is half as much again as 100%, for each one', Math.abs(depthBlurAt(scaled(150), 0, 500) - 1.5 * depthBlurAt(scaled(100), 0, 500)) < 1e-9 &&
+  Math.abs(blurAt(scaled(150), { pan: 20 }) - 1.5 * blurAt(scaled(100), { pan: 20 })) < 1e-9)
+check('an effect that is off stays off at any intensity', blurAt(fxOf({ blur: { on: false, amount: 100 }, master: 150 }), fast.m) === 0)
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll effects checks passed.')
 process.exit(failed ? 1 : 0)

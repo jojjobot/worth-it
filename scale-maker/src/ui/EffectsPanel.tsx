@@ -29,6 +29,14 @@ export default function EffectsPanel({ settings, onChange, hasStars, has3D }: Pr
 
   return (
     <div className="controls">
+      <label className="field wide">
+        <span>
+          Intensity <b>{fx.master}%</b>{' '}
+          <span className="muted">- turns every effect that is on up or down together</span>
+        </span>
+        <input type="range" min={0} max={150} step={5} value={fx.master}
+          onChange={(ev) => set({ master: Number(ev.target.value) })} />
+      </label>
       {EFFECT_NAMES.map((k) => {
         const e = fx[k]
         return (
