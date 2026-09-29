@@ -1,6 +1,6 @@
 // npm run verify:stars - a star's colour comes from its temperature, computed (not looked up),
 // and its edge is darker than its middle by the amount the brief asks for.
-import { kelvinToHex, kelvinToLinear, limb, linearToHex, starBackground, toSrgb } from '../src/lib/stars.ts'
+import { GRANULES, kelvinToHex, kelvinToLinear, limb, linearToHex, starBackground, toSrgb } from '../src/lib/stars.ts'
 import { parseThings } from '../src/lib/parse.ts'
 import { placeRow } from '../src/lib/layout.ts'
 
@@ -32,8 +32,13 @@ const edgeOnScreen = toSrgb(0.4) / toSrgb(1)
 check('which on screen is 30-40% darker, as asked', edgeOnScreen >= 0.6 && edgeOnScreen <= 0.7, edgeOnScreen)
 check('it falls off steadily, never brightens outward', [1, 0.9, 0.7, 0.5, 0.3, 0.1, 0].every((mu, i, a) => i === 0 || limb(mu) < limb(a[i - 1])))
 const bg = starBackground(5778)
-check('the flat stand-in starts at the star\'s own colour', bg.includes(kelvinToHex(5778) + ' 0.00%'), bg)
-check('and ends darker, at the edge of the disc', bg.includes(linearToHex(kelvinToLinear(5778), limb(Math.sqrt(1 - 0.995 ** 2)))), bg)
+check('the flat stand-in starts at the star\'s colour, at the boiling surface\'s average', bg.includes(linearToHex(kelvinToLinear(5778), 1, GRANULES.headroom) + ' 0.00%'), bg)
+check('and ends darker, at the edge of the disc', bg.includes(linearToHex(kelvinToLinear(5778), limb(Math.sqrt(1 - 0.995 ** 2)), GRANULES.headroom)), bg)
+
+console.log('\nGranulation')
+check('the brightest cell is exactly full, never clipped', Math.abs(GRANULES.headroom * (1 + GRANULES.contrast) - 1) < 1e-9)
+check('+-15% on screen, as asked', GRANULES.contrast === 0.15)
+check('a big cell lives 6-10 s', GRANULES.lifeSeconds >= 6 && GRANULES.lifeSeconds <= 10)
 
 console.log('\nIn the layout')
 const row = placeRow(parseThings('Sun | 1391400 km | star3d | 5778K\nBetelgeuse | 1063030000 km | star3d | 3500K').things, {})

@@ -539,6 +539,16 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   same formula into CSS stops. **The real colours are PALE** (3500K is light orange).
   Measured: exports draw on the RX 7600 through ANGLE/D3D11 (not SwiftShader); a 1545-frame
   10-star render took 52.6 s against ~56 s expected for any 3D video. `npm run verify:stars`.
+  **Granulation (step 2) is a Voronoi ON THE SPHERE**: `GRANULES.count` (320) centres from
+  `granuleCentres()` (Fibonacci spread + jitter + a wobble on each cell's own clock, all from
+  the time, so any frame stands alone) go in as a uniform array; each pixel finds its two
+  nearest by dot product. **A 3D cellular noise cut by the sphere was tried first and
+  abandoned**: cells that only graze the surface leave slivers that read as stray lanes, and
+  no tuning (bigger search, screen-space lane width) removes them. Brightness is varied on
+  SCREEN, around `headroom` (1/1.15) so the brightest cell is exactly full; the flat stand-in
+  uses the same headroom. Measured: 90% of the surface within +-13%, extremes +-18%; frame to
+  frame 0.999 alike, 0.59 after 1.8 s (boils, no flicker); the 10-star render 46-48 s vs
+  52.6 s without it - no measurable cost.
 - `settings.attribution` ("Planet textures by Solar System Scope, CC BY 4.0") is shown with
   a Copy button for the video DESCRIPTION and is never drawn into the video.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`

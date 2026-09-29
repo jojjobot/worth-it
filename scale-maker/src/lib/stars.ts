@@ -17,6 +17,95 @@ export const KELVIN_RANGE = { min: 1000, max: 50000 }
 export const LIMB_U = 0.6
 export const limb = (mu: number) => 1 - LIMB_U * (1 - Math.min(1, Math.max(0, mu)))
 
+/**
+ * Granulation - the boiling cells on the surface (step 2). Read by the shader in
+ * src/video/starShader.ts; `headroom` is read by the flat stand-in too, so both have the same
+ * average brightness.
+ *  - count: cells over the whole sphere. 320 makes one ~10% of the disc across (the brief: 8-12%).
+ *  - jitter: how far each centre is pushed off an even spread, as a share of the spacing -
+ *    so the cells come in different sizes.
+ *  - wobble: how far a centre drifts back and forth over its life, same units.
+ *  - lane: how wide the dark lanes are, as a share of the spacing.
+ *  - dome: how much darker a cell's edge is than its middle.
+ *  - warp: how far a slow large noise bends the cell edges, as a share of the spacing.
+ *  - cellSwing: how much each cell brightens and fades over its life (0 = not at all).
+ *  - middle: the average of a cell's brightness, so the pattern swings around 0.
+ *  - fine: how strong the finer mottling inside the cells is.
+ *  - fadePx: a layer fades out as its cells shrink from fadePx[1] to fadePx[0] pixels across -
+ *    below that it could only shimmer.
+ *  - lifeSeconds: how long one cell takes to rise and fade (the brief: 6-10 s).
+ *  - spread: scales the sum so its usual range fills -1..+1.
+ *  - contrast: +-15% brightness on screen - more reads as lava, not plasma.
+ *  - headroom: the average sits this far under full, so the brightest cell is exactly full.
+ */
+export const GRANULES = {
+  count: 320,
+  jitter: 0.35,
+  wobble: 0.08,
+  lane: 0.12,
+  dome: 0.45,
+  warp: 0.25,
+  cellSwing: 0.35,
+  middle: 0.6,
+  fine: 0.25,
+  fadePx: [2, 6] as [number, number],
+  lifeSeconds: 8,
+  spread: 1,
+  contrast: 0.15,
+  headroom: 1 / 1.15,
+}
+
+/** A small seeded random number source (mulberry32), so a star's cells are the same every render. */
+function random(seed: number) {
+  let a = Math.floor(seed * 1000) >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/**
+ * The cell centres on the unit sphere at `seconds`, 4 numbers each: x, y, z and the cell's own
+ * clock (0-1). An even spread (the Fibonacci sphere) pushed off it by `jitter`, then wobbled
+ * by `wobble` along the surface on each cell's own clock. Worked out from the time alone, so
+ * any frame can be drawn on its own - which is what lets the preview and the export agree.
+ */
+export function granuleCentres(seed: number, seconds: number): Float32Array {
+  const n = GRANULES.count
+  const out = new Float32Array(n * 4)
+  const rand = random(seed + 1)
+  const spacing = Math.sqrt((4 * Math.PI) / n)
+  const golden = Math.PI * (3 - Math.sqrt(5))
+  const turn = (seconds / GRANULES.lifeSeconds) * 2 * Math.PI
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n
+    const r = Math.sqrt(1 - y * y)
+    const phi = i * golden + seed
+    const b = [r * Math.cos(phi), y, r * Math.sin(phi)]
+    // Two directions along the surface at that point.
+    const up = Math.abs(b[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
+    const t1 = normalise(cross(up, b))
+    const t2 = cross(b, t1)
+    const [ja, jb, pa, pb, clock] = [rand() * 2 - 1, rand() * 2 - 1, rand(), rand(), rand()]
+    const a = spacing * (GRANULES.jitter * ja + GRANULES.wobble * Math.sin(turn + pa * 2 * Math.PI))
+    const c = spacing * (GRANULES.jitter * jb + GRANULES.wobble * Math.sin(turn + pb * 2 * Math.PI))
+    const p = normalise([b[0] + a * t1[0] + c * t2[0], b[1] + a * t1[1] + c * t2[1], b[2] + a * t1[2] + c * t2[2]])
+    out.set([p[0], p[1], p[2], clock], i * 4)
+  }
+  return out
+}
+
+function cross(a: number[], b: number[]): number[] {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+function normalise(v: number[]): number[] {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1
+  return [v[0] / l, v[1] / l, v[2] / l]
+}
+
 // ---------------------------------------------------------------------------------------
 // Temperature -> colour: the blackbody spectrum, seen through the eye's colour matching
 // functions, turned into screen RGB. Computed, not looked up, so any temperature works.
@@ -73,9 +162,9 @@ export const toSrgb = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.
 
 const hex2 = (c: number) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, '0')
 
-/** Linear rgb times `bright` -> "#rrggbb". */
-export function linearToHex(rgb: Rgb, bright = 1): string {
-  return '#' + rgb.map((c) => hex2(toSrgb(c * bright))).join('')
+/** Linear rgb times `bright` -> "#rrggbb", then times `screen` on the screen (sRGB) value. */
+export function linearToHex(rgb: Rgb, bright = 1, screen = 1): string {
+  return '#' + rgb.map((c) => hex2(toSrgb(c * bright) * screen)).join('')
 }
 
 /** "#rrggbb" of the middle of the disc - the star's own colour. */
@@ -83,7 +172,8 @@ export const kelvinToHex = (kelvin: number) => linearToHex(kelvinToLinear(kelvin
 
 /**
  * The flat stand-in (preview without 3D, and the list icon): a radial gradient with limb
- * darkening sampled from the same formula, each stop converted to sRGB - a CSS gradient blends
+ * darkening sampled from the same formula, at the same average brightness as the boiling
+ * surface (GRANULES.headroom), each stop converted to sRGB - a CSS gradient blends
  * in sRGB, so the stops are placed close enough that the blend between them does not matter.
  * No light direction: a star is its own light.
  */
@@ -91,7 +181,7 @@ export function starBackground(kelvin: number): string {
   const rgb = kelvinToLinear(kelvin)
   const stops = [0, 0.3, 0.5, 0.65, 0.75, 0.83, 0.89, 0.93, 0.96, 0.98, 0.995].map((r) => {
     const mu = Math.sqrt(1 - r * r)
-    return `${linearToHex(rgb, limb(mu))} ${(r * 70.71).toFixed(2)}%`
+    return `${linearToHex(rgb, limb(mu), GRANULES.headroom)} ${(r * 70.71).toFixed(2)}%`
   })
   // `circle closest-side` would be tidier, but farthest-corner of a square is r * sqrt(2):
   // so 70.71% of the gradient IS the edge of the disc.

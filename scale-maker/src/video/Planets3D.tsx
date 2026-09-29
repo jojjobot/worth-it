@@ -13,8 +13,8 @@ import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 're
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { HEIGHT, RING, WIDTH } from '../lib/layout'
-import type { Rgb } from '../lib/stars'
-import { makeStarMaterial } from './starShader'
+import { granuleCentres, type Rgb } from '../lib/stars'
+import { makeStarMaterial, setStarFrame } from './starShader'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
@@ -35,13 +35,28 @@ export type Ball3D = {
   star: Rgb | null
 }
 
-/** One shader material per star colour, made once - not a new one on every frame. */
-const starMaterials = new Map<string, THREE.ShaderMaterial>()
-function starMaterial(colour: Rgb) {
-  const key = colour.join(',')
-  let m = starMaterials.get(key)
-  if (!m) starMaterials.set(key, (m = makeStarMaterial(colour)))
-  return m
+/** A steady number from a star's key, so its cells are the same in every frame and render. */
+function seedOf(key: string): number {
+  let h = 2166136261
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619)
+  return ((h >>> 0) % 1000) / 10
+}
+
+/**
+ * One star: its own material (its size on screen and its seed are its own), made once and
+ * then only fed the time and the size each frame.
+ */
+function StarMesh({ ball, seconds }: { ball: Ball3D; seconds: number }) {
+  const colour = ball.star!
+  const seed = seedOf(ball.key)
+  const material = useMemo(() => makeStarMaterial(colour, seed), [colour.join(','), seed])
+  useEffect(() => () => material.dispose(), [material])
+  setStarFrame(material, seconds, ball.r, granuleCentres(seed, seconds))
+  return (
+    <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material}>
+      <sphereGeometry args={[ball.r, 96, 96]} />
+    </mesh>
+  )
 }
 
 /**
@@ -150,14 +165,8 @@ export function Planets3D({ balls, textures, filter }: { balls: Ball3D[]; textur
       <ambientLight intensity={LIGHT.ambient} />
       <directionalLight position={LIGHT.sun} intensity={LIGHT.strength} />
       {balls.map((b) => {
-        if (b.star) {
-          // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
-          return (
-            <mesh key={b.key} position={[b.cx - WIDTH / 2, HEIGHT / 2 - b.cy, 0]} material={starMaterial(b.star)}>
-              <sphereGeometry args={[b.r, 64, 64]} />
-            </mesh>
-          )
-        }
+        // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
+        if (b.star) return <StarMesh key={b.key} ball={b} seconds={frame / fps} />
         const map = b.texture ? maps.get(b.texture) : undefined
         if (!map) return null
         const ringMap = b.ring ? maps.get(b.ring) : undefined
