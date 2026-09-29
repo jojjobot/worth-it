@@ -219,7 +219,8 @@ export function wideCamera(row: Row, fontSize: number, stage: Stage = DEFAULT_ST
  * Arriving, an object fills `fill` of the screen WIDTH (0.8 by default) or 7/8 of that of
  * the height (70%), whichever it hits first - a vertical frame is only 1080 px across, so
  * a planet is width-limited and a tower height-limited. Of the width left over, three
- * quarters goes on the LEFT, where the objects already visited are.
+ * quarters goes on the LEFT, where the objects already visited are - but only of the width
+ * the default size leaves; any more that a smaller `fill` frees is split evenly.
  */
 const HEIGHT_PER_FILL = 0.875
 const MAX_HEIGHT_FILL = 0.75
@@ -330,12 +331,21 @@ export function arrivalCamera(
   // Centred, a tall one also has to stay clear of the top of the frame and of the caption.
   const stage = stageOf(opts)
   const roomH = stage.layout === 'centred' ? Math.min(fillH, centredRoom(stage, fontSize)) : fillH
+  const sizeAt = (fill: number) => {
+    const fH = Math.min(MAX_HEIGHT_FILL, fill * HEIGHT_PER_FILL) * HEIGHT
+    const rH = stage.layout === 'centred' ? Math.min(fH, centredRoom(stage, fontSize)) : fH
+    return Math.min(rH / item.h, (fill * WIDTH) / outer)
+  }
   const alone = Math.min(roomH / item.h, (opts.fill * WIDTH) / outer)
   const keep = Math.max(0, Math.round(opts.keep))
   const first = row.items[Math.max(0, i - keep)]
   if (first === item) {
     const spare = WIDTH - outer * alone
-    return { s: alone, left: spare * LEFT_SHARE - (item.x - framedPad(item)) * alone }
+    // Only the spare width the DEFAULT size would leave is shared out unevenly; the extra a
+    // smaller size frees goes half each side - at 55% the planet sat 120 px right of centre.
+    const uneven = Math.min(spare, Math.max(0, WIDTH - outer * sizeAt(DEFAULT_TOUR.fill)))
+    const leftGap = spare / 2 + uneven * (LEFT_SHARE - 0.5)
+    return { s: alone, left: leftGap - (item.x - framedPad(item)) * alone }
   }
   const from = first.x - framedPad(first)
   const right = item.x + item.w + framedPad(item)
