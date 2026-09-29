@@ -154,13 +154,14 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
         <div className="notes">
           <h3 className="warn-text">Textures not found</h3>
           <p className="muted small">
-            These are drawn as flat circles until the texture is in <code>scale-maker/assets/textures</code>. Then press
+            These are drawn as flat circles until the texture is in <code>scale-maker/assets/textures</code>
+            {' '}(<code>npm run fetch-textures</code> in the scale-maker folder downloads the whole planet set). Then press
             {' '}<b>Look for new pictures</b>.
           </p>
           {lostTextures.map((t) => (
             <div key={t.line} className="note">
               <span className="line-tag soft">Line {t.line}</span> {t.name}: looked for{' '}
-              {textureCandidates(t).map((f, i) => <span key={f}>{i > 0 && ' and '}<code>{f}</code></span>)}, found {textureCandidates(t).length > 1 ? 'neither' : 'nothing'}.
+              {textureCandidates(t).map((f, i, all) => <span key={f}>{i > 0 && (i === all.length - 1 ? ' and ' : ', ')}<code>{f}</code></span>)}, found {textureCandidates(t).length > 2 ? 'none of them' : textureCandidates(t).length > 1 ? 'neither' : 'nothing'}.
             </div>
           ))}
         </div>

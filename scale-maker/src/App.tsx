@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MIN_THINGS, parseThings } from './lib/parse'
-import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, starsIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
+import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import TourControls from './ui/TourControls'
 import EffectsPanel from './ui/EffectsPanel'
 import BeatPanel from './ui/BeatPanel'
@@ -94,7 +94,7 @@ export default function App() {
             textures,
             threeD,
             tour,
-            look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize, stars: settings.stars, glow: settings.glow },
+            look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize, backdrop: settings.backdrop, backdropBrightness: settings.backdropBrightness, glow: settings.glow },
             fx: settings.effects,
             still: false,
             audio: {
@@ -105,7 +105,7 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.stars, settings.glow, settings.effects, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.glow, settings.effects, settings.voice, settings.music, settings.musicDb],
   )
 
   // The length comes from the tour; a longer narration stretches the holds to fit it.
@@ -158,7 +158,7 @@ export default function App() {
 
           <section className="panel">
             <h2>2. The look</h2>
-            <LookControls settings={settings} onChange={change} starsFound={!!starsIn(textures)} />
+            <LookControls settings={settings} onChange={change} found={{ stars: !!backdropIn(textures, 'stars'), milkyway: !!backdropIn(textures, 'milkyway') }} />
             <div className="pictures">
               <p className="muted small">
                 A line can say <b>circle</b> (drawn as a sphere), <b>sphere3d</b> (a textured planet from
@@ -193,7 +193,7 @@ export default function App() {
               <h3>Movement effects</h3>
               <EffectsPanel
                 settings={settings} onChange={change}
-                hasStars={settings.stars && !!starsIn(textures)}
+                hasStars={!!backdropIn(textures, settings.backdrop)}
                 has3D={result.things.some((t) => t.shape === 'sphere3d')}
               />
             </div>

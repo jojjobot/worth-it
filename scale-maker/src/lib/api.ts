@@ -1,6 +1,7 @@
 // Every call the page makes to the engine, with every failure turned into a sentence.
 import type { CameraLook } from './cameraLooks'
 import { DEFAULT_FX, type Effects } from './effects'
+import type { Backdrop } from './layout'
 
 export type Settings = {
   paste: string
@@ -11,8 +12,10 @@ export type Settings = {
   musicDb: number
   /** The credit line for the video description. Never drawn into the video. */
   attribution: string
-  /** A starfield behind everything instead of the plain background colour. */
-  stars: boolean
+  /** Behind everything: the plain background colour, the starfield or the Milky Way. */
+  backdrop: Backdrop
+  /** How bright that picture is, 0-100. Low by default so it never competes with the objects. */
+  backdropBrightness: number
   /** 0 = off, 100 = brightest: a glow round the objects and the writing. */
   glow: number
   /** The camera: seconds held on each object, travel speed (1 = normal), the last wide shot. */
@@ -52,7 +55,8 @@ export const DEFAULT_SETTINGS: Settings = {
   duration: 25,
   musicDb: -18,
   attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
-  stars: false,
+  backdrop: 'plain',
+  backdropBrightness: 35,
   glow: 0,
   holdSeconds: 2,
   travelSpeed: 1,

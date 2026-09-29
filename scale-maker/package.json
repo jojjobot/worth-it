@@ -12,7 +12,9 @@
     "verify:parse": "node scripts/verify-parse.mjs",
     "verify:camera": "node scripts/verify-camera.mjs",
     "verify:beats": "node scripts/verify-beats.mjs",
-    "verify:effects": "node scripts/verify-effects.mjs"
+    "verify:effects": "node scripts/verify-effects.mjs",
+    "verify:textures": "node scripts/verify-textures.mjs",
+    "fetch-textures": "node scripts/fetch-textures.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "8.18.0",

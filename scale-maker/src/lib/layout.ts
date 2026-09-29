@@ -46,10 +46,18 @@ export type Shapes = Record<string, Shape>
 export type Texture = { url: string; average: string | null }
 export type Textures = Record<string, Texture>
 
-/** The starfield picture, from the same folder as the planet textures. */
-export const STARS_FILES = ['2k_stars.jpg', 'stars.jpg']
-export const starsIn = (textures: Textures): Texture | null =>
-  STARS_FILES.map((f) => textures[f]).find(Boolean) ?? null
+/** What is behind the objects: the plain colour, or one of two pictures of the sky. */
+export type Backdrop = 'plain' | 'stars' | 'milkyway'
+/**
+ * The pictures, from the same folder as the planet textures: the short names that
+ * `npm run fetch-textures` saves, then the names of the set as it downloads by hand.
+ */
+export const BACKDROP_FILES: Record<Exclude<Backdrop, 'plain'>, string[]> = {
+  stars: ['stars.jpg', '2k_stars.jpg'],
+  milkyway: ['milkyway.jpg', '8k_stars_milky_way.jpg', '2k_stars_milky_way.jpg'],
+}
+export const backdropIn = (textures: Textures, backdrop: Backdrop): Texture | null =>
+  backdrop === 'plain' ? null : BACKDROP_FILES[backdrop].map((f) => textures[f]).find(Boolean) ?? null
 
 /**
  * What an object is drawn as. `box` is also the fallback for an `image` whose picture is
@@ -96,12 +104,36 @@ export function ringFor(thing: Thing, textures: Textures): Texture | null {
 }
 
 /**
+ * The two names the same picture goes by: what `npm run fetch-textures` saves it as, and
+ * what it is called in the set as it downloads by hand. A name not listed here pairs as
+ * "jupiter.jpg" <-> "2k_jupiter.jpg". Either one, named on a line, finds the other.
+ */
+const SAME_PICTURE: [string, string][] = [
+  ['venus.jpg', '2k_venus_atmosphere.jpg'],
+  ['venus-surface.jpg', '2k_venus_surface.jpg'],
+  ['earth.jpg', '2k_earth_daymap.jpg'],
+]
+function otherName(file: string): string | null {
+  const f = file.toLowerCase()
+  for (const [short, long] of SAME_PICTURE) {
+    if (f === short) return long
+    if (f === long) return short
+  }
+  const m = /^2k_([a-z0-9_]+)\.jpg$/.exec(f)
+  if (m) return `${m[1].replace(/_/g, '-')}.jpg`
+  const n = /^([a-z0-9-]+)\.jpg$/.exec(f)
+  return n ? `2k_${n[1].replace(/-/g, '_')}.jpg` : null
+}
+
+/**
  * The files a sphere3d line looks for: the one it names, or else - from the name -
- * "2k_jupiter.jpg" (how the downloaded set is named) and then "jupiter.jpg".
+ * "jupiter.jpg" (what fetch-textures saves) and "2k_jupiter.jpg" (the set's own name),
+ * plus the other name of whichever it names (so "Earth" finds 2k_earth_daymap.jpg).
  */
 export function textureCandidates(thing: Thing): string[] {
-  if (thing.texture) return [thing.texture]
-  return [`2k_${thing.slug.replace(/-/g, '_')}.jpg`, `${thing.slug}.jpg`]
+  const named = thing.texture ? [thing.texture] : [`${thing.slug}.jpg`]
+  const all = [...named, ...named.map(otherName)].filter((f): f is string => !!f)
+  return [...new Set(all.map((f) => f.toLowerCase()))]
 }
 
 export function textureFor(thing: Thing, textures: Textures): Texture | null {

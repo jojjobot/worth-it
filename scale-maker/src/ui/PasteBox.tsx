@@ -7,17 +7,17 @@ Statue of Liberty | 93
 Eiffel Tower | 330
 Burj Khalifa | 828`
 
-// Mean diameters (NASA planetary fact sheet), in km so the labels read in km too. The
-// texture names are those of the Solar System Scope 2K set in assets/textures; Venus is its
-// cloud tops (atmosphere), which is what Venus looks like from space.
-const PLANETS = `Mercury | 4,879 km | sphere3d | 2k_mercury.jpg
-Venus | 12,104 km | sphere3d | 2k_venus_atmosphere.jpg
-Earth | 12,742 km | sphere3d | 2k_earth_daymap.jpg
-Mars | 6,779 km | sphere3d | 2k_mars.jpg
-Jupiter | 139,820 km | sphere3d | 2k_jupiter.jpg
-Saturn | 116,460 km | sphere3d | 2k_saturn.jpg
-Uranus | 50,724 km | sphere3d | 2k_uranus.jpg
-Neptune | 49,244 km | sphere3d | 2k_neptune.jpg`
+// Mean diameters (NASA planetary fact sheet), in km so the labels read in km too. No texture
+// named: each finds its own - "venus.jpg" from npm run fetch-textures (Venus's cloud tops,
+// which is what Venus looks like from space) or the set's own "2k_venus_atmosphere.jpg".
+const PLANETS = `Mercury | 4,879 km | sphere3d
+Venus | 12,104 km | sphere3d
+Earth | 12,742 km | sphere3d
+Mars | 6,779 km | sphere3d
+Jupiter | 139,820 km | sphere3d
+Saturn | 116,460 km | sphere3d
+Uranus | 50,724 km | sphere3d
+Neptune | 49,244 km | sphere3d`
 
 type Props = {
   value: string

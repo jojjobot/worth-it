@@ -74,9 +74,32 @@ picture is drawn as a plain rectangle. After adding pictures, press **Look for n
 - A picture keeps its own shape. One that is wider than it is tall (a whale, a bus, a
   plane) lies flat, and its number is taken as its length.
 
+## Planet textures and the sky (one command)
+
+To get the whole planet set, open a terminal in the `scale-maker` folder and run:
+
+    npm run fetch-textures
+
+It downloads the Solar System Scope textures from Wikimedia Commons into
+`scale-maker/assets/textures` as `mercury.jpg`, `venus.jpg` (the cloudy Venus you know),
+`venus-surface.jpg`, `earth.jpg`, `mars.jpg`, `jupiter.jpg`, `saturn.jpg`, `saturn-ring.png`,
+`uranus.jpg`, `neptune.jpg`, `sun.jpg`, `moon.jpg`, `stars.jpg` and `milkyway.jpg` (the
+sharp 8k one - a background fills the whole frame). Files you already have are skipped;
+add `-- --force` to download them all again. At the end it says what came down, what was
+skipped and what failed, and why. It also writes `ATTRIBUTION.txt` in that folder with the
+credit line to paste into your video description (the textures are CC BY 4.0, so the credit
+is required). Then press **Look for new pictures** in the app.
+
+Textures you downloaded by hand under the set's own names (`2k_jupiter.jpg`,
+`2k_venus_atmosphere.jpg`...) still work - either name is found.
+
 ## The look, the preview
 
 **The look** sets the layout, the background colour, the object colour and how big the labels are.
+**Background**: *Plain* (your background colour), *Stars* or *Milky Way*, with a
+**Background brightness** slider for the two skies. The sky stays still while the camera
+moves. A new video starts the slider at 35%; the pictures are dark to begin with, so check
+the preview - at 35% the Milky Way is only just visible.
 **Layout**: *Centred* (the start) lines the objects up on their middles, for planets and
 anything in space - a big one reaches above and below a small one. The *Centre line* slider
 moves that line up or down. *Grounded* stands them on the ground, for buildings, people and
@@ -96,7 +119,7 @@ all of this - switch the entrance off to start straight on the first object.
 **Movement effects** (under the camera): motion blur, star streak, speed lines, camera shake
 and depth blur, each with its own switch and strength, and one **Intensity** slider that
 turns them all up or down together. Motion blur and star streak start on and low; the rest
-start off. The star streak only shows with "Stars in the background" ticked.
+start off. The star streak only shows with a Stars or Milky Way background.
 
 ## Sound (optional)
 

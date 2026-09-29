@@ -32,8 +32,12 @@ const DEFAULTS = {
   musicDb: -18,
   /** Credit for the planet textures - shown as a reminder for the video DESCRIPTION, never burned in. */
   attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
-  /** A starfield (assets/textures/2k_stars.jpg) behind everything instead of the plain colour. */
-  stars: false,
+  /**
+   * Behind everything: 'plain' (the background colour), 'stars' or 'milkyway' (pictures from
+   * assets/textures), at a brightness of 0-100 - low, so the sky never outshines the objects.
+   */
+  backdrop: 'plain',
+  backdropBrightness: 35,
   /** 0 = off, 100 = brightest: a glow round the objects and the writing, to catch the eye. */
   glow: 0,
   /** The camera: seconds on each object, travel speed, and the last wide shot. */
@@ -80,7 +84,8 @@ const RULES = {
   duration: (v) => Number.isFinite(v) && v >= 5 && v <= 180,
   musicDb: (v) => Number.isFinite(v) && v >= -40 && v <= 0,
   attribution: (v) => typeof v === 'string' && v.length <= 500,
-  stars: (v) => typeof v === 'boolean',
+  backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway',
+  backdropBrightness: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   glow: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
   travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
@@ -105,7 +110,15 @@ const RULES = {
 
 function loadSettings() {
   try {
-    return { ...DEFAULTS, ...JSON.parse(readFileSync(SETTINGS, 'utf8')) }
+    const saved = JSON.parse(readFileSync(SETTINGS, 'utf8'))
+    // Before the three-way choice the starfield was a tick, shown at full strength. A ticked
+    // one comes back as 'stars' at 100%, so a saved look does not quietly change.
+    if (typeof saved.stars === 'boolean') {
+      if (!('backdrop' in saved)) saved.backdrop = saved.stars ? 'stars' : 'plain'
+      if (!('backdropBrightness' in saved) && saved.stars) saved.backdropBrightness = 100
+      delete saved.stars
+    }
+    return { ...DEFAULTS, ...saved }
   } catch {
     return { ...DEFAULTS }
   }

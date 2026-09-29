@@ -511,9 +511,21 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   transparent WebGL canvas. Colour = the object's own (a texture's average) mixed 35% towards
   white, or Earth's navy barely glows. Radius 6-80 px scaled by size, skipped on objects over
   3 screens tall (off screen anyway, and a filter that size is slow).
-- `settings.stars` puts `assets/textures/2k_stars.jpg` (or `stars.jpg`) behind everything,
-  one still `<Img>` covering the frame - it does NOT move with the camera (stars would not).
-  Off by default so non-space videos keep their plain colour.
+- **`npm run fetch-textures`** (`scripts/fetch-textures.mjs`, zero deps) pulls the Solar System
+  Scope set from Wikimedia Commons via the API (category listing + one imageinfo call), saves
+  SHORT names (`venus.jpg` = the ATMOSPHERE one, `venus-surface.jpg`, `saturn-ring.png`,
+  `milkyway.jpg` = the 8K one, 1.9 MB), skips what is there unless `--force`, and writes
+  `ATTRIBUTION.txt`. Commons' file server **429s after ~12 quick downloads**, hence a gap
+  between files and a Retry-After wait. `--into <dir>` and `WIKIMEDIA_API` are for testing.
+  Lookup (`textureCandidates` in layout.ts) finds a picture under EITHER naming - short or the
+  set's own `2k_...` - via `SAME_PICTURE`, so hand-downloaded folders keep working.
+  `npm run verify:textures`.
+- **`settings.backdrop`** = `plain` | `stars` | `milkyway` (`BACKDROP_FILES`) replaced the old
+  `stars` tick (an old save is migrated in `loadSettings`, a ticked one at 100%). One still
+  `<Img>` covering the frame - it does NOT move with the camera (stars would not).
+  `backdropBrightness` (0-100, new default 35) is a black layer OVER the sky and its streak,
+  UNDER the objects. **The pictures are dark already**: measured mean luma (of 255) Milky Way
+  1.5 at 100%, 0.29 at 35%; the starfield at 35% only 0.09 - at 35% it barely shows.
 - `settings.attribution` ("Planet textures by Solar System Scope, CC BY 4.0") is shown with
   a Copy button for the video DESCRIPTION and is never drawn into the video.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`

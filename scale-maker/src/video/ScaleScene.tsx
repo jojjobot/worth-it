@@ -8,7 +8,7 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, inOpening, labelsAt, onScreen, placeRow, planTour, stageOf, starsIn,
+  captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, inOpening, labelsAt, onScreen, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, tourCamera, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -16,7 +16,7 @@ import { sphereBackground } from '../lib/sphere'
 import { Planets3D, type Ball3D } from './Planets3D'
 
 export type Look = {
-  background: string; objectColor: string; fontSize: number; stars?: boolean
+  background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number
   /** 0 = none, 100 = brightest: a soft glow round every object and every piece of writing. */
   glow?: number
 }
@@ -212,7 +212,9 @@ export function ScaleScene(scene: SceneProps) {
   const fx = fxOf(scene.fx)
   const motion = still ? { pan: 0, zoom: 0 } : motionAt(row, tour, frame / FPS)
   const blur = blurAt(fx, motion)
-  const stars = look.stars ? starsIn(textures) : null
+  const stars = backdropIn(textures, look.backdrop ?? 'plain')
+  // The sky's brightness: a black layer over the picture (and its streak), never over the objects.
+  const dim = 1 - Math.min(1, Math.max(0, (look.backdropBrightness ?? 100) / 100))
   const streak = streakAt(fx, stars ? motion : { pan: 0, zoom: 0 })
   const lines = still ? [] : speedLinesAt(fx, motion, frame)
   // Shake moves the objects and the ground, never the stars: they are too far away to move
@@ -227,8 +229,8 @@ export function ScaleScene(scene: SceneProps) {
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
       {audio?.voice && !still && <Audio src={audio.voice} />}
       {audio?.music && !still && <Audio src={audio.music} loop volume={audio.musicVolume} />}
-      {/* The starfield: one still picture filling the frame, behind everything. It does not
-          move with the camera - stars are so far away that they would not. */}
+      {/* The sky (stars or the Milky Way): one still picture filling the frame, behind
+          everything. It does not move with the camera - stars are so far away that they would not. */}
       {stars && <Img src={stars.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover' }} />}
       {/* Star streak: the starfield once more, smeared sideways into lines, brightened back up,
           shifted half a line back so it trails - over the stars. Only while moving. */}
@@ -250,6 +252,7 @@ export function ScaleScene(scene: SceneProps) {
           }} />
         </>
       )}
+      {stars && dim > 0 && <div style={{ position: 'absolute', inset: 0, background: '#000', opacity: dim }} />}
       <AbsoluteFill style={{ transform: shaken }}>
       {/* the ground - only when things stand on it; centred, they float in space */}
       {stage.layout === 'grounded' && (

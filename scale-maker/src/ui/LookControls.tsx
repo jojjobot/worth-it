@@ -1,9 +1,23 @@
 import type { Settings } from '../lib/api'
 import { DEFAULT_SETTINGS } from '../lib/api'
+import { BACKDROP_FILES, type Backdrop } from '../lib/layout'
 
-type Props = { settings: Settings; onChange: (patch: Partial<Settings>) => void; starsFound: boolean }
+type Props = {
+  settings: Settings
+  onChange: (patch: Partial<Settings>) => void
+  /** Which of the two sky pictures are in assets/textures. */
+  found: Record<Exclude<Backdrop, 'plain'>, boolean>
+}
 
-export default function LookControls({ settings, onChange, starsFound }: Props) {
+const SKIES: { value: Backdrop; name: string }[] = [
+  { value: 'plain', name: 'Plain' },
+  { value: 'stars', name: 'Stars' },
+  { value: 'milkyway', name: 'Milky Way' },
+]
+
+export default function LookControls({ settings, onChange, found }: Props) {
+  const sky = settings.backdrop
+  const missing = sky !== 'plain' && !found[sky]
   const changed =
     settings.background !== DEFAULT_SETTINGS.background ||
     settings.objectColor !== DEFAULT_SETTINGS.objectColor ||
@@ -54,13 +68,40 @@ export default function LookControls({ settings, onChange, starsFound }: Props) 
           onChange={(e) => onChange({ glow: Number(e.target.value) })}
         />
       </label>
-      <label className="check wide">
-        <input type="checkbox" checked={settings.stars && starsFound} disabled={!starsFound} onChange={(e) => onChange({ stars: e.target.checked })} />
-        <span>
-          <b>Stars in the background</b> - a starfield behind everything instead of the plain colour.
-          {!starsFound && <> Needs <code>2k_stars.jpg</code> (or <code>stars.jpg</code>) in <code>scale-maker/assets/textures</code>.</>}
+      <div className="field wide">
+        <span>Background</span>
+        <div className="seg">
+          {SKIES.map((s) => (
+            <button
+              key={s.value}
+              className={sky === s.value ? 'on' : ''}
+              onClick={() => onChange({ backdrop: s.value })}
+            >
+              {s.name}
+            </button>
+          ))}
+        </div>
+        <span className="muted small">
+          {sky === 'plain' && 'The background colour above, and nothing else.'}
+          {sky === 'stars' && 'A starfield behind everything. It stays still while the camera moves - stars are that far away.'}
+          {sky === 'milkyway' && 'The band of the Milky Way behind everything. It stays still while the camera moves.'}
         </span>
-      </label>
+        {missing && (
+          <span className="warn-text small">
+            Not found: needs <code>{BACKDROP_FILES[sky][0]}</code> in <code>scale-maker/assets/textures</code>, so the
+            plain colour shows for now. Run <code>npm run fetch-textures</code> in the scale-maker folder to download it.
+          </span>
+        )}
+      </div>
+      {sky !== 'plain' && (
+        <label className="field wide">
+          <span>Background brightness <b>{settings.backdropBrightness}%</b> <span className="muted">- lower it if the sky pulls the eye away from the objects</span></span>
+          <input
+            type="range" min={0} max={100} step={5} value={settings.backdropBrightness}
+            onChange={(e) => onChange({ backdropBrightness: Number(e.target.value) })}
+          />
+        </label>
+      )}
       <button
         className="btn ghost"
         disabled={!changed}
