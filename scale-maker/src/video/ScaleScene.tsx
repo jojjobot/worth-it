@@ -13,6 +13,7 @@ import {
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
+import { kelvinToHex, kelvinToLinear, starBackground } from '../lib/stars'
 import { Planets3D, type Ball3D } from './Planets3D'
 
 export type Look = {
@@ -79,6 +80,8 @@ function drawn(item: Placed, fallback: string, width: number, height: number): R
   switch (item.draw.kind) {
     case 'sphere':
       return { borderRadius: '50%', background: sphereBackground(colour) }
+    case 'star': // the flat stand-in: limb-darkened, no light direction - it is its own light
+      return { borderRadius: '50%', background: starBackground(item.draw.kelvin) }
     case 'globe': // the flat stand-in: shaded in the texture's own average colour
       return { borderRadius: '50%', background: sphereBackground(item.thing.colour ?? item.draw.average ?? fallback) }
     case 'photo':
@@ -121,7 +124,8 @@ function textGlow(core: string, outer: string, fontSize: number, g: number): str
  * lifted towards white - Earth's average is a dark navy that would barely glow at all.
  */
 function glowColour(item: Placed, fallback: string): string {
-  const own = item.draw.kind === 'globe' ? item.thing.colour ?? item.draw.average ?? fallback : item.thing.colour ?? fallback
+  const own = item.draw.kind === 'star' ? kelvinToHex(item.draw.kelvin)
+    : item.draw.kind === 'globe' ? item.thing.colour ?? item.draw.average ?? fallback : item.thing.colour ?? fallback
   return `color-mix(in srgb, ${own} 65%, white)`
 }
 
@@ -129,12 +133,15 @@ function glowColour(item: Placed, fallback: string): string {
 function ballsAt(items: Placed[], cam: Camera, stage: Stage): Ball3D[] {
   const out: Ball3D[] = []
   for (const item of items) {
-    if (item.draw.kind !== 'globe') continue
+    if (item.draw.kind !== 'globe' && item.draw.kind !== 'star') continue
     const box = onScreen(item, cam)
     const pad = item.pad * cam.s
     if (box.left - pad > WIDTH || box.left + box.width + pad < 0) continue
     const r = Math.max(box.width / 2, 0.75)
-    out.push({ key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: topFor(2 * r, stage) + r, r, texture: item.draw.url, ring: item.draw.ring })
+    const at = { key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: topFor(2 * r, stage) + r, r }
+    out.push(item.draw.kind === 'star'
+      ? { ...at, texture: null, ring: null, star: kelvinToLinear(item.draw.kelvin) }
+      : { ...at, texture: item.draw.url, ring: item.draw.ring, star: null })
   }
   return out
 }
@@ -188,6 +195,8 @@ export function ScaleScene(scene: SceneProps) {
     [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.openingHold, opts.flyIn, opts.drift, look.fontSize, durationInFrames],
   )
   const stage = stageOf(opts)
+  // Anything for the 3D layer to draw: a textured planet or a star.
+  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star')
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
     () => (tour && !still ? firstSeen(row, (f) => tourCamera(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
@@ -285,7 +294,7 @@ export function ScaleScene(scene: SceneProps) {
         const soft = depth ? depthBlurAt(fx, focus[i], size) : 0
         const filters = [...(glow ?? []).map((s) => `drop-shadow(${s})`), ...(soft > 0 ? [`blur(${soft.toFixed(2)}px)`] : [])]
         const key = item.thing.line + ':' + item.thing.name
-        if (item.draw.kind === 'globe' && threeD) {
+        if ((item.draw.kind === 'globe' || item.draw.kind === 'star') && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (
             <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(box.width, stage), width: box.width, height: box.width, borderRadius: '50%', boxShadow: glow.join(', '), filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined }} />
@@ -301,11 +310,11 @@ export function ScaleScene(scene: SceneProps) {
         )
       })}
 
-      {threeD && textureUrls.length > 0 && !depth && <Planets3D balls={ballsAt(drawnItems, cam, stage)} textures={textureUrls} />}
+      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, cam, stage)} textures={textureUrls} />}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
-      {threeD && textureUrls.length > 0 && depth && focusLayers(drawnItems, focus, cam, stage, fx).map((layer, n) => (
+      {threeD && any3D && depth && focusLayers(drawnItems, focus, cam, stage, fx).map((layer, n) => (
         <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>

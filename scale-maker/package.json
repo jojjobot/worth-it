@@ -14,6 +14,7 @@
     "verify:beats": "node scripts/verify-beats.mjs",
     "verify:effects": "node scripts/verify-effects.mjs",
     "verify:textures": "node scripts/verify-textures.mjs",
+    "verify:stars": "node scripts/verify-stars.mjs",
     "fetch-textures": "node scripts/fetch-textures.mjs"
   },
   "dependencies": {

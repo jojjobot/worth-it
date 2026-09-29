@@ -10,6 +10,7 @@
  * The camera is { s: pixels per metre, left: the screen x of world x = 0 }.
  */
 import type { Thing } from './parse'
+import { SUN_KELVIN } from './stars.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -70,6 +71,8 @@ export type Draw =
   | { kind: 'photo'; url: string }
   /** A textured 3D sphere (sphere3d with its texture found), with its ring picture if it has one. */
   | { kind: 'globe'; url: string; average: string | null; ring: string | null }
+  /** A star (star3d): self-lit, its colour and look from its temperature alone. */
+  | { kind: 'star'; kelvin: number }
 
 export type Placed = {
   thing: Thing
@@ -151,6 +154,7 @@ export function missingTextures(things: Thing[], textures: Textures): Thing[] {
 
 function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
+  if (thing.shape === 'star3d') return { draw: { kind: 'star', kelvin: thing.kelvin ?? SUN_KELVIN }, aspect: 1 }
   if (thing.shape === 'sphere3d') {
     const t = textureFor(thing, textures)
     const ring = t ? ringFor(thing, textures)?.url ?? null : null

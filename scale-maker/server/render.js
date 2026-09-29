@@ -131,7 +131,7 @@ async function run(job, { scene, durationInFrames, sound, musicDb }) {
   // 1-3. The picture: browser check, scene packaging, every frame - in draw-worker.mjs.
   await draw(job, { ...scene, still: false, durationInFrames }, silent)
   if (job.drawStarted) {
-    const kind = scene.things.some((t) => t.shape === 'sphere3d') ? 'threeD' : 'flat'
+    const kind = scene.things.some((t) => t.shape === 'sphere3d' || t.shape === 'star3d') ? 'threeD' : 'flat'
     remember(kind, {
       prep: job.downloaded ? null : (job.drawStarted - job.started) / 1000,
       perFrame: (Date.now() - job.drawStarted) / 1000 / durationInFrames,

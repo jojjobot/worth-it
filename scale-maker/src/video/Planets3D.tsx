@@ -13,6 +13,8 @@ import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 're
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { HEIGHT, RING, WIDTH } from '../lib/layout'
+import type { Rgb } from '../lib/stars'
+import { makeStarMaterial } from './starShader'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
@@ -25,9 +27,21 @@ export type Ball3D = {
   cx: number
   cy: number
   r: number
-  texture: string
+  /** A planet's surface picture (null for a star). */
+  texture: string | null
   /** The ring strip, or null for no rings. */
   ring: string | null
+  /** A star: its colour in linear light. Drawn self-lit by the star shader, not by the lamp. */
+  star: Rgb | null
+}
+
+/** One shader material per star colour, made once - not a new one on every frame. */
+const starMaterials = new Map<string, THREE.ShaderMaterial>()
+function starMaterial(colour: Rgb) {
+  const key = colour.join(',')
+  let m = starMaterials.get(key)
+  if (!m) starMaterials.set(key, (m = makeStarMaterial(colour)))
+  return m
 }
 
 /**
@@ -136,7 +150,15 @@ export function Planets3D({ balls, textures, filter }: { balls: Ball3D[]; textur
       <ambientLight intensity={LIGHT.ambient} />
       <directionalLight position={LIGHT.sun} intensity={LIGHT.strength} />
       {balls.map((b) => {
-        const map = maps.get(b.texture)
+        if (b.star) {
+          // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
+          return (
+            <mesh key={b.key} position={[b.cx - WIDTH / 2, HEIGHT / 2 - b.cy, 0]} material={starMaterial(b.star)}>
+              <sphereGeometry args={[b.r, 64, 64]} />
+            </mesh>
+          )
+        }
+        const map = b.texture ? maps.get(b.texture) : undefined
         if (!map) return null
         const ringMap = b.ring ? maps.get(b.ring) : undefined
         return (

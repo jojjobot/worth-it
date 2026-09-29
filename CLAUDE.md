@@ -526,6 +526,19 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   `backdropBrightness` (0-100, new default 35) is a black layer OVER the sky and its streak,
   UNDER the objects. **The pictures are dark already**: measured mean luma (of 255) Milky Way
   1.5 at 100%, 0.29 at 35%; the starfield at 35% only 0.09 - at 35% it barely shows.
+- **`star3d` = a self-lit star** (`Name | size | star3d | 3500K`; `star` also works; no
+  temperature = the Sun's 5778K plus a note; a colour or texture on a star3d is a problem).
+  **Everything about a star comes from `src/lib/stars.ts`**: `kelvinToLinear` integrates
+  Planck over the CIE 1931 curves (Wyman-Sloan-Shirley fit) -> D65 sRGB, brightest channel 1 -
+  within 5 steps of Mitchell Charity's table at every point checked. Limb darkening
+  `1 - u(1 - mu)` with u = 0.6 (the Sun's own), done in LINEAR light: 40% light at the rim,
+  which on screen is ~35% darker. The 3D star is a `ShaderMaterial` (`src/video/starShader.ts`)
+  that writes sRGB itself - the canvas is `flat`, and a ShaderMaterial gets no three.js colour
+  conversion - so its centre is exactly `kelvinToHex` (measured 255,240,233 for #fff1ea). The
+  lamp does not touch it, so no terminator. The flat stand-in (`starBackground`) samples the
+  same formula into CSS stops. **The real colours are PALE** (3500K is light orange).
+  Measured: exports draw on the RX 7600 through ANGLE/D3D11 (not SwiftShader); a 1545-frame
+  10-star render took 52.6 s against ~56 s expected for any 3D video. `npm run verify:stars`.
 - `settings.attribution` ("Planet textures by Solar System Scope, CC BY 4.0") is shown with
   a Copy button for the video DESCRIPTION and is never drawn into the video.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`

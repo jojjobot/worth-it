@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MIN_THINGS, parseThings } from './lib/parse'
+import { is3D, MIN_THINGS, parseThings } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import TourControls from './ui/TourControls'
 import EffectsPanel from './ui/EffectsPanel'
@@ -194,7 +194,7 @@ export default function App() {
               <EffectsPanel
                 settings={settings} onChange={change}
                 hasStars={!!backdropIn(textures, settings.backdrop)}
-                has3D={result.things.some((t) => t.shape === 'sphere3d')}
+                has3D={result.things.some(is3D)}
               />
             </div>
           </section>
@@ -230,11 +230,11 @@ export default function App() {
           <section className="panel">
             <h2>Preview</h2>
             <Preview scene={scene} durationInFrames={durationInFrames} mode={mode} onMode={setMode} />
-            {result.things.some((t) => t.shape === 'sphere3d') && (
+            {result.things.some(is3D) && (
               <label className="check">
                 <input type="checkbox" checked={threeD} onChange={(e) => setThreeD(e.target.checked)} />
                 <span>
-                  <b>3D preview</b> - show the planets as real 3D spheres here too. Slower to scrub; the saved
+                  <b>3D preview</b> - show the planets and stars in real 3D here too. Slower to scrub; the saved
                   video always has them in 3D.
                 </span>
               </label>

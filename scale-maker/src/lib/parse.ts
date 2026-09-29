@@ -13,6 +13,8 @@
  * Plain TypeScript with no enums, so `node` can run it directly (scripts/verify-parse.mjs).
  */
 
+import { KELVIN_RANGE, SUN_KELVIN } from './stars.ts'
+
 export const MIN_THINGS = 2
 export const MAX_THINGS = 12
 
@@ -32,10 +34,14 @@ export type Thing = {
   colour: string | null
   /** sphere3d only: the texture file named on the line, or null to guess one from the name. */
   texture: string | null
+  /** star3d only: surface temperature in kelvin - its colour and look come from this alone. */
+  kelvin: number | null
 }
 
-export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d'
-export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d']
+export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d'
+export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d']
+/** Drawn by the 3D layer in the export (and in the preview with "3D preview" ticked). */
+export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d'
 
 export type Problem = {
   /** 1-based line number; 0 means the paste as a whole. */
@@ -168,10 +174,17 @@ const SHAPE_WORDS: Record<string, ShapeKind> = {
   circle: 'circle', sphere: 'circle', ball: 'circle',
   image: 'image', picture: 'image', photo: 'image',
   sphere3d: 'sphere3d', globe: 'sphere3d', '3d': 'sphere3d',
+  star3d: 'star3d', star: 'star3d',
 }
 
 /** "2k_jupiter.jpg" - a texture is recognised by being a picture FILE name. */
 const TEXTURE_FILE = /^[^/\:*?"<>|]+\.(?:jpe?g|png|webp)$/i
+
+/** "3500K", "5,778 K", "12100k" -> kelvin; anything else -> null. */
+export function readKelvin(raw: string): number | null {
+  const m = /^([0-9][0-9,]*(?:\.[0-9]+)?)\s*k$/i.exec(raw.trim())
+  return m ? Number(m[1].replace(/,/g, '')) : null
+}
 
 export function readShape(raw: string): ShapeKind | null {
   return SHAPE_WORDS[raw.trim().toLowerCase()] ?? null
@@ -216,24 +229,32 @@ export function readColour(raw: string): string | null {
   return NAMED[s.replace(/[\s_-]+/g, '')] ?? null
 }
 
-type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null } | { ok: false; message: string }
+type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null } | { ok: false; message: string }
 
 /** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
 function readExtras(parts: string[]): Extras {
   let shape: ShapeKind | null = null
   let colour: string | null = null
   let texture: string | null = null
+  let kelvin: number | null = null
   for (const raw of parts) {
     const part = raw.trim()
     if (!part) continue // "Bus | 12 |" - an empty field is just nothing
     const s = readShape(part)
     const c = s ? null : readColour(part)
+    const k = s || c ? null : readKelvin(part)
     if (s) {
       if (shape) return { ok: false, message: `This line has two shapes ("${shape}" and "${part}"). Give it one: rect, circle or image.` }
       shape = s
     } else if (c) {
       if (colour) return { ok: false, message: `This line has two colours. Give it one, like blue or #4a90d9.` }
       colour = c
+    } else if (k !== null) {
+      if (kelvin !== null) return { ok: false, message: `This line has two temperatures. Give it one, like 3500K.` }
+      if (k < KELVIN_RANGE.min || k > KELVIN_RANGE.max) {
+        return { ok: false, message: `${part} is not a star's temperature I can draw. Give one from ${KELVIN_RANGE.min.toLocaleString('en-US')}K to ${KELVIN_RANGE.max.toLocaleString('en-US')}K (the Sun is 5778K).` }
+      }
+      kelvin = k
     } else if (TEXTURE_FILE.test(part)) {
       if (texture) return { ok: false, message: `This line has two texture files. Give it one, like 2k_jupiter.jpg.` }
       texture = part
@@ -242,14 +263,20 @@ function readExtras(parts: string[]): Extras {
     } else {
       return {
         ok: false,
-        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image or sphere3d) and a colour (like blue or #4a90d9).`,
+        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d or star3d) and a colour (like blue or #4a90d9).`,
       }
     }
   }
   if (texture && shape !== 'sphere3d') {
     return { ok: false, message: `A texture file only goes with sphere3d. Write it like: Jupiter | 139820 km | sphere3d | ${texture}` }
   }
-  return { ok: true, shape: shape ?? 'rect', colour, texture }
+  if (kelvin !== null && shape !== 'star3d') {
+    return { ok: false, message: `A temperature only goes with star3d. Write it like: Betelgeuse | 1063030000 km | star3d | ${kelvin}K` }
+  }
+  if (shape === 'star3d' && colour) {
+    return { ok: false, message: `A star's colour comes from its temperature, so leave the colour off (like: star3d | 3500K). For a colour of your own, use circle.` }
+  }
+  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin }
 }
 
 /**
@@ -288,7 +315,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; note?: string; shape: ShapeKind; colour: string | null; texture: string | null }
+  | { ok: true; name: string; metres: number; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null }
   | { ok: false; message: string }
 
 /**
@@ -307,12 +334,12 @@ function readLine(line: string): Read {
     const extras = readExtras(parts.slice(2))
     if (!extras.ok) return extras
     const r = readNameAndSize(parts[0], parts[1])
-    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture } : r
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin } : r
   }
 
   if (text.includes(',')) return commaLine(text)
   const r = readPlainLine(text)
-  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null } : r
+  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null } : r
 }
 
 function readNameAndSize(nameText: string, sizeText: string): LineRead {
@@ -328,10 +355,18 @@ function commaLine(text: string): Read {
   const extras: string[] = []
   let rest = text
   while (extras.length < 2) {
-    const cut = rest.lastIndexOf(',')
+    let cut = rest.lastIndexOf(',')
     if (cut === -1) break
-    const last = rest.slice(cut + 1)
-    if (!readShape(last) && !readColour(last) && !TEXTURE_FILE.test(last.trim())) break
+    let last = rest.slice(cut + 1)
+    // "12,100K": the comma in a temperature is a thousands comma, not a field break.
+    if (/^\d{3}(?:\.\d+)?\s*k$/i.test(last.trim())) {
+      const before = rest.lastIndexOf(',', cut - 1)
+      if (before !== -1 && /^\s*\d{1,3}$/.test(rest.slice(before + 1, cut))) {
+        cut = before
+        last = rest.slice(cut + 1)
+      }
+    }
+    if (!readShape(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim())) break
     // Only if something with a size is still left in front of it ("Bus, red" is not a size).
     if (!rest.slice(0, cut).includes(',')) break
     extras.unshift(last)
@@ -340,7 +375,7 @@ function commaLine(text: string): Read {
   const r = readPlainLine(rest)
   if (r.ok) {
     const e = readExtras(extras)
-    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture } : e
+    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin } : e
   }
   // "Earth, 12742 km, sphre": the front reads fine, the word on the end is what is wrong.
   const cut = rest.lastIndexOf(',')
@@ -392,7 +427,10 @@ export function parseThings(paste: string): ParseResult {
       return
     }
     if (r.note) notes.push({ line, text: text.trim(), message: r.note })
-    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour: r.colour, texture: r.texture })
+    if (r.shape === 'star3d' && r.kelvin === null) {
+      notes.push({ line, text: text.trim(), message: `No temperature given, so it is drawn at the Sun's ${SUN_KELVIN}K. Add one after star3d, like: star3d | 3500K` })
+    }
+    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour: r.colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

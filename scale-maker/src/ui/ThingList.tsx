@@ -1,6 +1,7 @@
 import { formatMetres, MAX_THINGS, MIN_THINGS, type ParseResult } from '../lib/parse'
 import { missingTextures, ringCandidates, ringFor, textureCandidates, textureFor, type Shapes, type Textures } from '../lib/layout'
 import { sphereBackground } from '../lib/sphere'
+import { kelvinToHex, starBackground } from '../lib/stars'
 import type { Thing } from '../lib/parse'
 
 /** A small picture of what will be drawn: the colour, in the shape. */
@@ -13,6 +14,7 @@ function ShapeIcon({ thing, colour, textures }: { thing: Thing; colour: string; 
       ? <span className="icon icon-circle" style={{ background: `radial-gradient(circle at 34% 30%, rgba(255,255,255,0.25), rgba(0,0,0,0) 40%, rgba(0,0,0,0.6) 85%), url("${t.url}") center / cover` }} title="3D planet" />
       : <span className="icon icon-circle" style={{ background: sphereBackground(c) }} title="3D planet - texture not found" />
   }
+  if (thing.shape === 'star3d') return <span className="icon icon-circle" style={{ background: starBackground(thing.kelvin ?? 5778) }} title="Star" />
   if (thing.shape === 'circle') return <span className="icon icon-circle" style={{ background: sphereBackground(c) }} title="Circle (drawn as a sphere)" />
   if (thing.shape === 'image') {
     return (
@@ -63,7 +65,7 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
   const missing = things.filter((t) => t.shape === 'image' && !photos[t.slug])
   const lostTextures = missingTextures(things, textures)
   // A textured planet's square shows the texture's average - the colour of its flat preview.
-  const swatchOf = (t: Thing) => t.colour ?? (t.shape === 'sphere3d' ? textureFor(t, textures)?.average : null) ?? colour
+  const swatchOf = (t: Thing) => (t.kelvin !== null ? kelvinToHex(t.kelvin) : null) ?? t.colour ?? (t.shape === 'sphere3d' ? textureFor(t, textures)?.average : null) ?? colour
   // Saturn without rings looks wrong, so it is said out loud. Other planets never have rings.
   const ringless = things.filter((t) => t.shape === 'sphere3d' && t.slug === 'saturn' && textureFor(t, textures) && !ringFor(t, textures))
 
@@ -118,6 +120,8 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
                       ? textureFor(t, textures)
                         ? <span className="good-text">3D planet, texture {fileOf(textureFor(t, textures)!.url)}{ringFor(t, textures) && <>, rings {fileOf(ringFor(t, textures)!.url)}</>}</span>
                         : <span className="warn-text">texture not found, so a flat circle for now</span>
+                      : t.shape === 'star3d'
+                      ? <>star, {t.kelvin?.toLocaleString('en-US')}K</>
                       : t.shape === 'circle'
                       ? <>sphere</>
                       : t.shape === 'image' && photos[t.slug]

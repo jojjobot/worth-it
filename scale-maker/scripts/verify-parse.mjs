@@ -108,7 +108,7 @@ G | 7 | circle
 H | 8 |`)
 check('extras: six bad lines, two good', r.things.length === 2 && r.problems.length === 6, r)
 check('extras: problems on lines 1-6', r.problems.map((p) => p.line).join(',') === '1,2,3,4,5,6', r.problems)
-check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle, image or sphere3d'), r.problems[0])
+check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle, image, sphere3d or star3d'), r.problems[0])
 check('extras: bad hex says how to write one', r.problems[1].message.includes('#4a90d9'), r.problems[1])
 check('extras: the comma form points at the word too', r.problems[5].message.includes('sphre'), r.problems[5])
 r = parseThings(`Jupiter | 139820 km | sphere3d | 2k_jupiter.jpg
@@ -122,6 +122,23 @@ check('sphere3d: texture from the pipe form', b3.Jupiter.shape === 'sphere3d' &&
 check('sphere3d: texture from the comma form', b3.Earth?.texture === '2k_earth_daymap.jpg' && b3.Earth?.metres === 12742000, b3.Earth)
 check('sphere3d: no texture given = guess later', b3.Mars.shape === 'sphere3d' && b3.Mars.texture === null, b3.Mars)
 check('sphere3d: a texture on a circle is refused and says why', r.problems[0].message.includes('only goes with sphere3d'), r.problems[0])
+r = parseThings(`Sun | 1391400 km | star3d | 5778K
+Betelgeuse | 1063030000 km | star3d | 3500 K
+Rigel, 109,781,000 km, star3d, 12,100K
+Nameless | 1000 km | star
+Warm | 10 km | circle | 3500K
+Painted | 10 km | star3d | red
+Hot | 10 km | star3d | 90000K`)
+const st = Object.fromEntries(r.things.map((t) => [t.name, t]))
+check('star3d: four read, three refused', r.things.length === 4 && r.problems.length === 3, r)
+check('star3d: temperature from the pipe form', st.Sun.shape === 'star3d' && st.Sun.kelvin === 5778, st.Sun)
+check('star3d: "3500 K" with a space', st.Betelgeuse.kelvin === 3500, st.Betelgeuse)
+check('star3d: "12,100K" in the comma form keeps its thousands', st.Rigel?.kelvin === 12100 && st.Rigel?.metres === 109781000000, st.Rigel)
+check('star3d: none given = the Sun, with a note on that line', st.Nameless.kelvin === 5778 && r.notes.some((n) => n.line === 4 && n.message.includes('5778K')), r.notes)
+check('star3d: a temperature on a circle is refused', r.problems[0].line === 5 && r.problems[0].message.includes('only goes with star3d'), r.problems[0])
+check('star3d: a colour on a star is refused and says why', r.problems[1].line === 6 && r.problems[1].message.includes('comes from its temperature'), r.problems[1])
+check('star3d: out of range is refused', r.problems[2].line === 7 && r.problems[2].message.includes('1,000K to 50,000K'), r.problems[2])
+check('star3d: other shapes carry no temperature', parseThings('A | 1 | circle' + String.fromCharCode(10) + 'B | 2').things.every((t) => t.kelvin === null))
 check('km: labels switch to km from 10 km', formatMetres(12742000) === '12,742 km' && formatMetres(8800) === '8,800 m', [formatMetres(12742000), formatMetres(8800)])
 check('km: no pointless "km read as km" note', parseThings('A | 12742 km\nB | 5 km').notes.length === 1, parseThings('A | 12742 km\nB | 5 km').notes)
 

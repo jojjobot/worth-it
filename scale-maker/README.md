@@ -57,6 +57,18 @@ Burj Khalifa | 828
 - The size is the object's **biggest** measurement: a person's height, a whale's length.
 - Between 2 and 12 objects.
 
+**Stars**: write `star3d` and the star's surface temperature, and its colour, glow and look
+all come from that one number:
+
+```
+Sun | 1391400 km | star3d | 5778K
+Rigel | 109781000 km | star3d | 12100K
+Betelgeuse | 1063030000 km | star3d | 3500K
+```
+
+Hot stars come out blue-white, cool ones orange - the real colours, which are paler than
+most drawings. A star shines by itself, so it has no dark side.
+
 If a line cannot be read, the app says **which line** and **why**, marks its number in red,
 and leaves it out until you fix it. It never drops a line without telling you.
 

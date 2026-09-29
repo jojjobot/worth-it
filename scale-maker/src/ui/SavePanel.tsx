@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { is3D } from '../lib/parse'
 import { loadTimings, renderState, showInFolder, startRender, type RenderState, type Timings } from '../lib/api'
 import type { SceneProps } from '../video/ScaleScene'
 
@@ -44,7 +45,7 @@ export default function SavePanel({ scene, durationInFrames, hasSound }: Props) 
   const working = !!jobId && !!state && !state.done
   const finished = state?.done && state.file ? state : null
 
-  const threeD = !!scene?.things.some((t) => t.shape === 'sphere3d')
+  const threeD = !!scene?.things.some(is3D)
   const t = timings ? (threeD ? timings.threeD : timings.flat) : null
   const estimate = t ? t.prep + t.perFrame * durationInFrames + (hasSound ? 3 : 1) : null
 
