@@ -528,27 +528,22 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   1.5 at 100%, 0.29 at 35%; the starfield at 35% only 0.09 - at 35% it barely shows.
 - **`star3d` = a self-lit star** (`Name | size | star3d | 3500K`; `star` also works; no
   temperature = the Sun's 5778K plus a note; a colour or texture on a star3d is a problem).
-  **Everything about a star comes from `src/lib/stars.ts`**: `kelvinToLinear` integrates
-  Planck over the CIE 1931 curves (Wyman-Sloan-Shirley fit) -> D65 sRGB, brightest channel 1 -
-  within 5 steps of Mitchell Charity's table at every point checked. Limb darkening
-  `1 - u(1 - mu)` with u = 0.6 (the Sun's own), done in LINEAR light: 40% light at the rim,
-  which on screen is ~35% darker. The 3D star is a `ShaderMaterial` (`src/video/starShader.ts`)
-  that writes sRGB itself - the canvas is `flat`, and a ShaderMaterial gets no three.js colour
-  conversion - so its centre is exactly `kelvinToHex` (measured 255,240,233 for #fff1ea). The
-  lamp does not touch it, so no terminator. The flat stand-in (`starBackground`) samples the
-  same formula into CSS stops. **The real colours are PALE** (3500K is light orange).
-  Measured: exports draw on the RX 7600 through ANGLE/D3D11 (not SwiftShader); a 1545-frame
-  10-star render took 52.6 s against ~56 s expected for any 3D video. `npm run verify:stars`.
-  **Granulation (step 2) is a Voronoi ON THE SPHERE**: `GRANULES.count` (320) centres from
-  `granuleCentres()` (Fibonacci spread + jitter + a wobble on each cell's own clock, all from
-  the time, so any frame stands alone) go in as a uniform array; each pixel finds its two
-  nearest by dot product. **A 3D cellular noise cut by the sphere was tried first and
-  abandoned**: cells that only graze the surface leave slivers that read as stray lanes, and
-  no tuning (bigger search, screen-space lane width) removes them. Brightness is varied on
-  SCREEN, around `headroom` (1/1.15) so the brightest cell is exactly full; the flat stand-in
-  uses the same headroom. Measured: 90% of the surface within +-13%, extremes +-18%; frame to
-  frame 0.999 alike, 0.59 after 1.8 s (boils, no flicker); the 10-star render 46-48 s vs
-  52.6 s without it - no measurable cost.
+  **Every star wears sun.jpg, RECOLOURED by temperature** (`src/lib/stars.ts` + the shader in
+  `src/video/starShader.ts`): each texel's brightness (sun.jpg's own luma, measured lo 78 /
+  mid 149 / hi 244) picks a colour on a three-colour ramp (`STAR_PALETTE`, dark/mid/light rows
+  blended on log T). The 5778K row IS the texture's own darkest/middle/lightest colour, so the
+  Sun looks exactly like its texture. Cool rows are deep crimson and fully mottled; hot rows
+  bright white-blue with `contrast` 0.45 (the full texture on a grey-blue ramp read as icy
+  moons). `starVariety(seed)`: its own longitude, flips, 40-80 s a turn - no two show the same
+  face. A faint 4D-noise wobble of the UVs makes it seethe. **This replaced (the user's call,
+  2026-09-29: "super unnatural", "all the same", "make it look like we found actual textures")**
+  a Voronoi granulation and the TRUE blackbody colours (pale - 3500K is light orange); those are
+  gone apart from `kelvinToLinear`, kept for reference. `verify:stars` checks the ramp stays in
+  order - it caught a 4800K row yellower than the Sun. No sun.jpg = plain discs + a note
+  (`starsWithoutSurface`). Limb darkening `1 - 0.6(1 - mu)` in linear light; the ShaderMaterial
+  writes sRGB itself (the canvas is `flat`; three decodes the sRGB texture to linear, so the
+  shader re-encodes before measuring luma). Measured: exports draw on the RX 7600 via
+  ANGLE/D3D11; the 10-star render ~51 s, same as any 3D video.
   **Glow (step 3)**: `GLOW` / `haloShape` / `glowAt` in stars.ts - a corona (4% of the radius)
   plus a halo whose reach (50% at 3000K -> 30% at 25000K) and falloff (exponential ->
   Gaussian) follow the temperature on a log scale. In 3D it is a camera-facing square through
@@ -561,7 +556,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   **Starspots (step 4)**: `settings.starspots` (Look step tick, OFF by default) -> `look` ->
   Planets3D -> `hasSpots(kelvin, on)`: only under `SPOTS.maxKelvin` (4500K). One low-frequency
   4D noise, 25% darker on screen, soft-edged; first try (size 1.6) gave cell-sized dirt, so
-  0.9 - a few big patches. 3D only: the flat preview shows no spots (like granulation).
+  0.9 - a few big patches. 3D only: the flat preview shows no spots (nor the texture).
 - **Rings on any sphere3d (step 5)**: `rings:<file.png> [inner-outer] [tilt deg]` on the line
   (`readRings` in parse.ts; a pipe line may now have 5 fields). Refused on star3d ("stars do
   not get rings") and on circle/rect (a ring must pass BEHIND the planet; a flat CSS shape

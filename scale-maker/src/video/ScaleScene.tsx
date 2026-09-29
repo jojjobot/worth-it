@@ -13,7 +13,7 @@ import {
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
-import { glowReach, haloShape, kelvinToHex, starBackground, starGlowBackground } from '../lib/stars'
+import { glowReach, haloShape, starBackground, starGlowBackground, starHex } from '../lib/stars'
 import { Planets3D, type Ball3D } from './Planets3D'
 
 export type Look = {
@@ -126,7 +126,7 @@ function textGlow(core: string, outer: string, fontSize: number, g: number): str
  * lifted towards white - Earth's average is a dark navy that would barely glow at all.
  */
 function glowColour(item: Placed, fallback: string): string {
-  const own = item.draw.kind === 'star' ? kelvinToHex(item.draw.kelvin)
+  const own = item.draw.kind === 'star' ? starHex(item.draw.kelvin)
     : item.draw.kind === 'globe' ? item.thing.colour ?? item.draw.average ?? fallback : item.thing.colour ?? fallback
   return `color-mix(in srgb, ${own} 65%, white)`
 }
@@ -144,7 +144,7 @@ function ballsAt(items: Placed[], cam: Camera, stage: Stage): Ball3D[] {
     const r = Math.max(box.width / 2, 0.75)
     const at = { key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: topFor(2 * r, stage) + r, r }
     out.push(item.draw.kind === 'star'
-      ? { ...at, texture: null, ring: null, kelvin: item.draw.kelvin }
+      ? { ...at, texture: item.draw.surface, ring: null, kelvin: item.draw.kelvin }
       : { ...at, texture: item.draw.url, ring: item.draw.ring, kelvin: null })
   }
   return out
@@ -187,7 +187,7 @@ export function ScaleScene(scene: SceneProps) {
   const row = useMemo(() => placeRow(things, shapes, photos, textures), [things, shapes, photos, textures])
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
-    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : [])] : [])))],
+    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : [])] : p.draw.kind === 'star' && p.draw.surface ? [p.draw.surface] : [])))],
     [row],
   )
   // Older saved scenes lack the newer options; the defaults fill them in.

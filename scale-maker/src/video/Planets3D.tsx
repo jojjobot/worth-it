@@ -13,7 +13,7 @@ import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 're
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { HEIGHT, WIDTH, type RingDraw } from '../lib/layout'
-import { GRANULES, glowReach, granuleCentres, haloShape, hasSpots, kelvinToLinear, toSrgb, type Rgb } from '../lib/stars'
+import { glowReach, haloShape, hasSpots, starColour, starLook, starVariety } from '../lib/stars'
 import { makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
@@ -35,7 +35,7 @@ export type Ball3D = {
   kelvin: number | null
 }
 
-/** A steady number from a star's key, so its cells are the same in every frame and render. */
+/** A steady number from a star's key, so its face of the texture is the same in every frame and render. */
 function seedOf(key: string): number {
   let h = 2166136261
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619)
@@ -43,19 +43,19 @@ function seedOf(key: string): number {
 }
 
 /**
- * One star: its own material (its size on screen and its seed are its own), made once and
- * then only fed the time and the size each frame.
+ * One star: the Sun's texture recoloured to its temperature, turned to its own face, turning at
+ * its own slow speed - and its glow behind it. Materials made once, then only fed the time.
  */
-function StarMesh({ ball, seconds, spots }: { ball: Ball3D; seconds: number; spots: boolean }) {
+function StarMesh({ ball, surface, seconds, spots }: { ball: Ball3D; surface: THREE.Texture | null; seconds: number; spots: boolean }) {
   const kelvin = ball.kelvin!
   const seed = seedOf(ball.key)
+  const variety = useMemo(() => starVariety(seed), [seed])
   const { material, glow } = useMemo(() => {
-    const colour: Rgb = kelvinToLinear(kelvin)
-    const screen = colour.map((c) => toSrgb(c) * GRANULES.headroom) as [number, number, number]
-    return { material: makeStarMaterial(colour, seed), glow: makeGlowMaterial(screen) }
-  }, [kelvin, seed])
+    if (surface) { surface.wrapS = THREE.RepeatWrapping; surface.needsUpdate = true } // its own longitude wraps round
+    return { material: makeStarMaterial(starLook(kelvin), variety, seed, surface), glow: makeGlowMaterial(starColour(kelvin)) }
+  }, [kelvin, seed, variety, surface])
   useEffect(() => () => { material.dispose(); glow.dispose() }, [material, glow])
-  setStarFrame(material, seconds, ball.r, granuleCentres(seed, seconds), hasSpots(kelvin, spots))
+  setStarFrame(material, seconds, hasSpots(kelvin, spots))
   const shape = haloShape(kelvin, ball.r)
   setGlowFrame(glow, ball.r, shape)
   const side = 2 * ball.r * (1 + glowReach(shape))
@@ -65,7 +65,7 @@ function StarMesh({ ball, seconds, spots }: { ball: Ball3D; seconds: number; spo
       <mesh material={glow} renderOrder={1}>
         <planeGeometry args={[side, side]} />
       </mesh>
-      <mesh material={material}>
+      <mesh material={material} rotation={[0, (seconds / variety.turnSeconds) * 2 * Math.PI, 0]}>
         <sphereGeometry args={[ball.r, 96, 96]} />
       </mesh>
     </group>
@@ -310,7 +310,7 @@ export function Planets3D({ balls, textures, filter, spots = false }: {
       <directionalLight position={LIGHT.sun} intensity={LIGHT.strength} />
       {balls.map((b) => {
         // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
-        if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} seconds={frame / fps} spots={spots} />
+        if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />
         const map = b.texture ? maps.get(b.texture) : undefined
         if (!map) return null
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined

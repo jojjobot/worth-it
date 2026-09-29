@@ -1,32 +1,34 @@
 /**
- * The star3d surface, drawn per pixel. A star is its own light: no lamp, no day and night
- * side. What it has instead:
+ * The star3d surface, drawn per pixel. A star is its own light: no lamp, no day and night side.
  *
- *  - LIMB DARKENING - dimmer towards the edge of the disc because the line of sight there only
- *    reaches the cooler upper layers. It depends on the angle to the VIEWER, not on any light,
- *    and it is what makes a glowing ball read as a sphere. The camera is orthographic and looks
- *    straight down -z, so that angle is just the view-space normal's z.
- *  - GRANULATION - convection cells: bright middles, darker lanes where two cells meet. The
- *    cells are laid ON the sphere (GRANULES.count centres, `granuleCentres` in stars.ts) and
- *    every pixel finds its two nearest. A 3D cell pattern cut by the sphere was tried first:
- *    wherever a cell only grazed the surface it left a thin sliver that read as a stray lane
- *    across the cells, and no tuning removes that. Each cell rises and fades on its own clock
- *    and its centre wobbles a little, so the surface BOILS in place instead of sliding.
+ *  - THE SURFACE is the Sun's own photographic texture (sun.jpg), RECOLOURED: each texel's
+ *    brightness picks a colour on the star's three-colour ramp (dark / middle / light, from
+ *    starLook() in src/lib/stars.ts). So every star has real-looking plasma - bright active
+ *    regions, darker patches - in its own colours, and the Sun looks exactly like its texture.
+ *    Each star is turned to its own longitude and flipped its own way (starVariety), so no two
+ *    show the same face, and a faint slow wobble of the texture makes the surface seethe.
+ *  - LIMB DARKENING - dimmer towards the edge of the disc. It depends on the angle to the VIEWER,
+ *    not on any light, and it is what makes a glowing ball read as a sphere. The camera is
+ *    orthographic and looks straight down -z, so that angle is just the view-space normal's z.
+ *  - STARSPOTS - optional, cool stars only (see SPOTS).
  *
- * The numbers come from src/lib/stars.ts - the flat stand-in reads the same ones - and the
- * colour arrives in LINEAR light, so the light is summed in linear light and turned into sRGB
- * once, at the end. The cells' brightness is varied on SCREEN (after that conversion), which is
- * what "+-15%" means to the eye. Time is the frame number, so preview and export boil alike.
+ * Written straight to the screen in sRGB (the canvas is `flat`; a ShaderMaterial gets no
+ * three.js colour conversion). Everything moving comes from the frame number, so the preview
+ * and the export are the same.
  */
 import * as THREE from 'three'
-import { GLOW, GRANULES, LIMB_U, SPOTS, type HaloShape, type Rgb } from '../lib/stars'
+import { GLOW, LIMB_U, RAMP_MID, SPOTS, SURFACE, type HaloShape, type StarLook, type StarVariety } from '../lib/stars'
+
+const num = (x: number) => x.toFixed(5)
 
 const vertex = /* glsl */ `
 varying vec3 vNormal;
 varying vec3 vPos;
+varying vec2 vUv;
 void main() {
   vNormal = normalize(normalMatrix * normal);
-  vPos = normalize(position); // a point on the unit sphere: the cells are fixed to the star
+  vPos = normalize(position);
+  vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `
@@ -94,117 +96,105 @@ float snoise(vec4 v) {
 }
 `
 
-const N = GRANULES.count
-const num = (x: number) => x.toFixed(5)
-/** The average distance between neighbouring cell centres on the unit sphere. */
-const SPACING = Math.sqrt((4 * Math.PI) / N)
-
 const fragment = /* glsl */ `
-uniform vec3 uColour;      // linear light, brightest channel 1
-uniform float uLimb;       // I(mu) = 1 - u (1 - mu)
-uniform float uTime;       // seconds, from the frame number
-uniform float uRadiusPx;   // how big the star is on screen: cells under a few px fade out
-uniform float uSeed;       // so no two stars boil alike
-uniform float uGranules;   // 0 = a smooth disc, 1 = full granulation
-uniform float uSpots;      // 1 = starspots (a cool star with the Look step's tick on), 0 = none
-uniform vec4 uCells[${N}]; // xyz = a cell centre on the unit sphere, w = its own clock (0-1)
+uniform sampler2D uSurface;  // sun.jpg
+uniform float uHasSurface;   // 0 = the picture is not there: a plain disc in the middle colour
+uniform vec3 uDark;          // the ramp, on screen (sRGB 0-1)
+uniform vec3 uMid;
+uniform vec3 uLight;
+uniform float uContrast;
+uniform float uOffset;       // this star's own longitude on the texture
+uniform vec2 uFlip;          // 1 or -1 each way: its own way round
+uniform float uTime;         // seconds, from the frame number
+uniform float uSeed;
+uniform float uLimb;         // I(mu) = 1 - u (1 - mu)
+uniform float uSpots;        // 1 = starspots (a cool star with the Look step's tick on)
 varying vec3 vNormal;
 varying vec3 vPos;
+varying vec2 vUv;
 
 ${simplex4}
-
-const float TAU = 6.28318530718;
 
 vec3 toSrgb(vec3 c) {
   vec3 lo = 12.92 * c;
   vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
   return mix(lo, hi, step(vec3(0.0031308), c));
 }
+vec3 toLinear(vec3 c) {
+  vec3 lo = c / 12.92;
+  vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
+  return mix(lo, hi, step(vec3(0.04045), c));
+}
 
-// -1 (a dark lane) .. +1 (the middle of a bright cell).
-float granulation() {
-  float life = uTime / ${num(GRANULES.lifeSeconds)};
-  float spacing = ${num(SPACING)};
-  // A layer too small on screen to see would only shimmer, so it fades out.
-  float big = smoothstep(${num(GRANULES.fadePx[0])}, ${num(GRANULES.fadePx[1])}, uRadiusPx * spacing);
-  float fine = smoothstep(${num(GRANULES.fadePx[0])}, ${num(GRANULES.fadePx[1])}, uRadiusPx * spacing * 0.25);
+// Where on the ramp this point of the surface sits: 0 dark .. middle .. 1 light.
+float rampPlace() {
+  if (uHasSurface < 0.5) return ${num(RAMP_MID)};
+  vec2 uv = vec2(0.5 + (vUv.x - 0.5) * uFlip.x + uOffset, 0.5 + (vUv.y - 0.5) * uFlip.y);
+  // A faint, slow wobble of the picture: the surface seethes instead of sitting still.
+  float t = uTime * 0.08;
+  uv += 0.0025 * vec2(snoise(vec4(vPos * 5.0 + uSeed, t)), snoise(vec4(vPos * 5.0 + uSeed + 31.0, t)));
+  // three hands the picture over in linear light: back to screen values, as it was measured.
+  vec3 texel = toSrgb(texture2D(uSurface, uv).rgb);
+  float luma = dot(texel, vec3(0.2126, 0.7152, 0.0722)) * 255.0;
+  float place = (luma - ${num(SURFACE.lo)}) / ${num(SURFACE.hi - SURFACE.lo)};
+  return clamp(${num(RAMP_MID)} + (place - ${num(RAMP_MID)}) * uContrast, 0.0, 1.0);
+}
 
-  vec3 q = normalize(vPos);
-  // Bend the cells a little with a slow, large noise, so their edges are not dead straight.
-  vec3 wq = q * 1.75 + uSeed;
-  vec3 warp = vec3(snoise(vec4(wq, life * 0.2)), snoise(vec4(wq + 17.0, life * 0.2)), snoise(vec4(wq + 41.0, life * 0.2)));
-  vec3 p = normalize(q + ${num(GRANULES.warp)} * spacing * warp);
-
-  // The two nearest centres: the biggest dot product is the nearest on a sphere.
-  float d1 = -2.0;
-  float d2 = -2.0;
-  float clock = 0.0;
-  for (int i = 0; i < ${N}; i++) {
-    float d = dot(p, uCells[i].xyz);
-    if (d > d1) { d2 = d1; d1 = d; clock = uCells[i].w; }
-    else if (d > d2) { d2 = d; }
-  }
-  // Straight-line distances on the unit sphere.
-  float r1 = sqrt(max(0.0, 2.0 - 2.0 * d1));
-  float r2 = sqrt(max(0.0, 2.0 - 2.0 * d2));
-  // Dark in the lane (where the two nearest are equally near), rising into the cell...
-  float lane = smoothstep(0.0, ${num(GRANULES.lane)} * spacing, r2 - r1);
-  // ...brightest in its middle, where hot gas wells up...
-  float dome = 1.0 - ${num(GRANULES.dome)} * smoothstep(0.0, 0.6 * spacing, r1);
-  // ...and each cell rises and fades on its own clock, one whole life every lifeSeconds.
-  float glow = 0.5 + 0.5 * sin((life + clock) * TAU);
-  float cell = lane * dome * (1.0 - ${num(GRANULES.cellSwing)} + ${num(GRANULES.cellSwing)} * glow);
-  // Finer mottling inside the cells: plain noise, boiling faster.
-  float mottle = snoise(vec4(q * (4.0 / spacing) + uSeed, life * 2.0));
-  float g = (cell - ${num(GRANULES.middle)}) * 2.0 * big + ${num(GRANULES.fine)} * mottle * fine;
-  return clamp(g * ${num(GRANULES.spread)}, -1.0, 1.0);
+vec3 ramp(float t) {
+  return t < ${num(RAMP_MID)}
+    ? mix(uDark, uMid, t / ${num(RAMP_MID)})
+    : mix(uMid, uLight, (t - ${num(RAMP_MID)}) / ${num(1 - RAMP_MID)});
 }
 
 // 0 = no spot here .. 1 = the dark middle of one. Big, few, soft-edged, drifting slowly.
 float starspot() {
-  vec3 q = normalize(vPos);
   float drift = uTime / ${num(SPOTS.driftSeconds)};
-  float n = snoise(vec4(q * ${num(SPOTS.size)} + uSeed + 100.0, drift));
+  float n = snoise(vec4(vPos * ${num(SPOTS.size)} + uSeed + 100.0, drift));
   return smoothstep(${num(SPOTS.threshold)}, ${num(SPOTS.threshold + SPOTS.soft)}, n);
 }
 
 void main() {
+  vec3 colour = ramp(rampPlace());
+  // Limb darkening, in light (not on screen values).
   float mu = clamp(normalize(vNormal).z, 0.0, 1.0);
   float light = 1.0 - uLimb * (1.0 - mu);
-  vec3 screen = toSrgb(clamp(uColour * light, 0.0, 1.0));
-  float cells = uGranules > 0.0 ? granulation() * uGranules : 0.0;
-  // Room is kept for the brightest cells: the average sits at 1 / (1 + contrast).
-  screen *= ${num(GRANULES.headroom)} * (1.0 + ${num(GRANULES.contrast)} * cells);
+  vec3 screen = toSrgb(toLinear(colour) * light);
   if (uSpots > 0.0) screen *= 1.0 - ${num(SPOTS.darker)} * starspot();
   gl_FragColor = vec4(clamp(screen, 0.0, 1.0), 1.0);
 }
 `
 
-/**
- * One material per star (its size on screen, its seed and its cells are its own). Written
- * straight to the screen in sRGB - no three.js colour management, no tone mapping: the canvas
- * is `flat`. The cell centres are handed over every frame by `setStarFrame`.
- */
-export function makeStarMaterial(colour: Rgb, seed: number): THREE.ShaderMaterial {
+/** One material per star: its colours, its own face of the texture, its seed. */
+export function makeStarMaterial(look: StarLook, variety: StarVariety, seed: number, surface: THREE.Texture | null): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uColour: { value: new THREE.Vector3(...colour) },
-      uLimb: { value: LIMB_U },
+      uSurface: { value: surface },
+      uHasSurface: { value: surface ? 1 : 0 },
+      uDark: { value: new THREE.Vector3(...look.dark) },
+      uMid: { value: new THREE.Vector3(...look.mid) },
+      uLight: { value: new THREE.Vector3(...look.light) },
+      uContrast: { value: look.contrast },
+      uOffset: { value: variety.offset },
+      uFlip: { value: new THREE.Vector2(variety.flipU ? -1 : 1, variety.flipV ? -1 : 1) },
       uTime: { value: 0 },
-      uRadiusPx: { value: 100 },
       uSeed: { value: seed },
-      uGranules: { value: 1 },
+      uLimb: { value: LIMB_U },
       uSpots: { value: 0 },
-      uCells: { value: Array.from({ length: N }, () => new THREE.Vector4()) },
     },
     vertexShader: vertex,
     fragmentShader: fragment,
   })
 }
 
+/** This frame's time, and whether its starspots show. */
+export function setStarFrame(m: THREE.ShaderMaterial, seconds: number, spots: boolean) {
+  m.uniforms.uTime.value = seconds
+  m.uniforms.uSpots.value = spots ? 1 : 0
+}
+
 // ---------------------------------------------------------------------------------------
-// The glow (step 3): a flat square facing the camera, through the star's centre, so the
-// star's own front half hides its middle. The same corona + halo as glowAt() in stars.ts.
+// The glow: a flat square facing the camera, through the star's centre, so the star's own
+// front half hides its middle. The same corona + halo as glowAt() in stars.ts.
 // ---------------------------------------------------------------------------------------
 
 const glowVertex = /* glsl */ `
@@ -257,13 +247,4 @@ export function setGlowFrame(m: THREE.ShaderMaterial, radiusPx: number, shape: H
   m.uniforms.uWidth.value = shape.width
   m.uniforms.uSharp.value = shape.sharp
   m.uniforms.uCorona.value = shape.corona
-}
-
-/** This frame's time, size on screen and cell centres (from `granuleCentres`). */
-export function setStarFrame(m: THREE.ShaderMaterial, seconds: number, radiusPx: number, centres: Float32Array, spots: boolean) {
-  m.uniforms.uTime.value = seconds
-  m.uniforms.uSpots.value = spots ? 1 : 0
-  m.uniforms.uRadiusPx.value = radiusPx
-  const cells = m.uniforms.uCells.value as THREE.Vector4[]
-  for (let i = 0; i < N; i++) cells[i].fromArray(centres, i * 4)
 }

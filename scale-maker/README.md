@@ -66,11 +66,12 @@ Rigel | 109781000 km | star3d | 12100K
 Betelgeuse | 1063030000 km | star3d | 3500K
 ```
 
-Hot stars come out blue-white, cool ones orange - the real colours, which are paler than
-most drawings. A star shines by itself, so it has no dark side. Its surface slowly boils
-(bright cells with darker lanes between them), it is a little darker towards its edge, and it
-glows - wider and softer round cool stars, tighter round hot ones. Tick **Starspots on cool
-stars** under *The look* for a few big dark patches on stars under 4,500K. The boiling and the
+Every star wears the Sun's real surface picture (`sun.jpg`) in its own colours: cool
+supergiants deep crimson, the Sun its own orange, hot stars glowing white-blue - and each shows
+a different side of it, slowly turning. A star shines by itself, so it has no dark side; it is a
+little darker towards its edge, and it glows - wider and softer round cool stars, tighter round
+hot ones. Tick **Starspots on cool
+stars** under *The look* for a few big dark patches on stars under 4,500K. The surface and the
 spots show in the saved video and with *3D preview* ticked; the quick preview shows a plain disc.
 
 **Rings**: any `sphere3d` planet can have them. Name the ring picture after `rings:`, and if

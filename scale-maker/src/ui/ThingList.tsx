@@ -1,7 +1,7 @@
 import { formatMetres, MAX_THINGS, MIN_THINGS, type ParseResult } from '../lib/parse'
-import { missingTextures, ringCandidates, ringFor, textureCandidates, textureFor, type Shapes, type Textures } from '../lib/layout'
+import { missingTextures, ringCandidates, ringFor, starsWithoutSurface, textureCandidates, textureFor, type Shapes, type Textures } from '../lib/layout'
 import { sphereBackground } from '../lib/sphere'
-import { kelvinToHex, starBackground } from '../lib/stars'
+import { starBackground, starHex } from '../lib/stars'
 import type { Thing } from '../lib/parse'
 
 /** A small picture of what will be drawn: the colour, in the shape. */
@@ -64,8 +64,9 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
   const ready = problems.length === 0 && things.length >= MIN_THINGS
   const missing = things.filter((t) => t.shape === 'image' && !photos[t.slug])
   const lostTextures = missingTextures(things, textures)
+  const bareStars = starsWithoutSurface(things, textures)
   // A textured planet's square shows the texture's average - the colour of its flat preview.
-  const swatchOf = (t: Thing) => (t.kelvin !== null ? kelvinToHex(t.kelvin) : null) ?? t.colour ?? (t.shape === 'sphere3d' ? textureFor(t, textures)?.average : null) ?? colour
+  const swatchOf = (t: Thing) => (t.kelvin !== null ? starHex(t.kelvin) : null) ?? t.colour ?? (t.shape === 'sphere3d' ? textureFor(t, textures)?.average : null) ?? colour
   // Rings asked for (a rings: field) but not found - and Saturn without rings, which looks
   // wrong even when nobody asked. Both are said out loud, naming the files looked for.
   const ringless = things.filter((t) => t.shape === 'sphere3d' && (t.rings || t.slug === 'saturn') && textureFor(t, textures) && !ringFor(t, textures))
@@ -169,6 +170,14 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
               {textureCandidates(t).map((f, i, all) => <span key={f}>{i > 0 && (i === all.length - 1 ? ' and ' : ', ')}<code>{f}</code></span>)}, found {textureCandidates(t).length > 2 ? 'none of them' : textureCandidates(t).length > 1 ? 'neither' : 'nothing'}.
             </div>
           ))}
+        </div>
+      )}
+
+      {bareStars.length > 0 && (
+        <div className="note warn-text small">
+          {bareStars.length === 1 ? 'The star is' : `The ${bareStars.length} stars are`} drawn as plain glowing discs: their surface
+          picture <code>sun.jpg</code> is not in <code>scale-maker/assets/textures</code>. <code>npm run fetch-textures</code> gets
+          it; then press <b>Look for new pictures</b>.
         </div>
       )}
 

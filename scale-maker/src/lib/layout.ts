@@ -10,7 +10,7 @@
  * The camera is { s: pixels per metre, left: the screen x of world x = 0 }.
  */
 import type { Thing } from './parse'
-import { SUN_KELVIN } from './stars.ts'
+import { SUN_KELVIN, SURFACE_FILES } from './stars.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -71,8 +71,8 @@ export type Draw =
   | { kind: 'photo'; url: string }
   /** A textured 3D sphere (sphere3d with its texture found), with its rings if it has them. */
   | { kind: 'globe'; url: string; average: string | null; ring: RingDraw | null }
-  /** A star (star3d): self-lit, its colour and look from its temperature alone. */
-  | { kind: 'star'; kelvin: number }
+  /** A star (star3d): self-lit, wearing the Sun's texture recoloured by its temperature (`surface`, null = not found). */
+  | { kind: 'star'; kelvin: number; surface: string | null }
 
 export type Placed = {
   thing: Thing
@@ -178,6 +178,11 @@ export function textureFor(thing: Thing, textures: Textures): Texture | null {
   return null
 }
 
+/** star3d lines when the star surface picture (sun.jpg) is not in assets/textures: plain discs. */
+export function starsWithoutSurface(things: Thing[], textures: Textures): Thing[] {
+  return SURFACE_FILES.some((f) => textures[f]) ? [] : things.filter((t) => t.shape === 'star3d')
+}
+
 /** sphere3d lines whose texture is not in assets/textures. They are drawn as a flat circle. */
 export function missingTextures(things: Thing[], textures: Textures): Thing[] {
   return things.filter((t) => t.shape === 'sphere3d' && !textureFor(t, textures))
@@ -185,7 +190,10 @@ export function missingTextures(things: Thing[], textures: Textures): Thing[] {
 
 function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
-  if (thing.shape === 'star3d') return { draw: { kind: 'star', kelvin: thing.kelvin ?? SUN_KELVIN }, aspect: 1 }
+  if (thing.shape === 'star3d') {
+    const surface = SURFACE_FILES.map((f) => textures[f]).find(Boolean)?.url ?? null
+    return { draw: { kind: 'star', kelvin: thing.kelvin ?? SUN_KELVIN, surface }, aspect: 1 }
+  }
   if (thing.shape === 'sphere3d') {
     const t = textureFor(thing, textures)
     const ring = t ? ringOf(thing, textures) : null
