@@ -3,7 +3,7 @@
  * very same component frame by frame into the MP4. Everything about WHERE comes from
  * layout.ts - this file only draws.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
@@ -13,7 +13,7 @@ import {
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
-import { kelvinToHex, kelvinToLinear, starBackground } from '../lib/stars'
+import { glowReach, haloShape, kelvinToHex, starBackground, starGlowBackground } from '../lib/stars'
 import { Planets3D, type Ball3D } from './Planets3D'
 
 export type Look = {
@@ -135,13 +135,15 @@ function ballsAt(items: Placed[], cam: Camera, stage: Stage): Ball3D[] {
   for (const item of items) {
     if (item.draw.kind !== 'globe' && item.draw.kind !== 'star') continue
     const box = onScreen(item, cam)
-    const pad = item.pad * cam.s
+    // Rings reach out past the planet and a star's glow past the star: still drawn while
+    // either shows, or it would pop in at the edge of the frame.
+    const pad = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2 : item.pad * cam.s
     if (box.left - pad > WIDTH || box.left + box.width + pad < 0) continue
     const r = Math.max(box.width / 2, 0.75)
     const at = { key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: topFor(2 * r, stage) + r, r }
     out.push(item.draw.kind === 'star'
-      ? { ...at, texture: null, ring: null, star: kelvinToLinear(item.draw.kelvin) }
-      : { ...at, texture: item.draw.url, ring: item.draw.ring, star: null })
+      ? { ...at, texture: null, ring: null, kelvin: item.draw.kelvin }
+      : { ...at, texture: item.draw.url, ring: item.draw.ring, kelvin: null })
   }
   return out
 }
@@ -283,8 +285,9 @@ export function ScaleScene(scene: SceneProps) {
       <AbsoluteFill style={{ filter: blur > 0 ? 'url(#scale-motion-blur)' : undefined }}>
       {drawnItems.map((item, i) => {
         const box = onScreen(item, cam, stage)
-        // Off to the side: nothing to draw.
-        if (box.left > WIDTH || box.left + box.width < 0) return null
+        // Off to the side: nothing to draw (a star's glow reaches further than the star).
+        const reach = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2 : 0
+        if (box.left - reach > WIDTH || box.left + box.width + reach < 0) return null
         const width = Math.max(box.width, 1.5)
         const height = Math.max(box.height, 1.5)
         const size = Math.max(width, height)
@@ -300,13 +303,23 @@ export function ScaleScene(scene: SceneProps) {
             <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(box.width, stage), width: box.width, height: box.width, borderRadius: '50%', boxShadow: glow.join(', '), filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined }} />
           )
         }
+        // The flat stand-in for a star: its own glow, the same shape as the 3D one, behind the disc.
+        const starGlow = item.draw.kind === 'star' && size < 3 * HEIGHT ? starGlowBackground(item.draw.kelvin, width / 2) : null
         // The glow goes on a WRAPPER: on the object itself a silhouette's mask would cut it away.
         return (
-          <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(height, stage), width, height, filter: filters.length ? filters.join(' ') : undefined }}>
+          <Fragment key={key}>
+          {starGlow && (
+            <div style={{
+              position: 'absolute', left: box.left - reach, top: topFor(width, stage) - reach, width: width + 2 * reach, height: width + 2 * reach,
+              background: starGlow.background, filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined,
+            }} />
+          )}
+          <div style={{ position: 'absolute', left: box.left, top: topFor(height, stage), width, height, filter: filters.length ? filters.join(' ') : undefined }}>
             <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height) }}>
               {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
             </div>
           </div>
+          </Fragment>
         )
       })}
 

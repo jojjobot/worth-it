@@ -19,7 +19,7 @@
  * what "+-15%" means to the eye. Time is the frame number, so preview and export boil alike.
  */
 import * as THREE from 'three'
-import { GRANULES, LIMB_U, type Rgb } from '../lib/stars'
+import { GLOW, GRANULES, LIMB_U, type HaloShape, type Rgb } from '../lib/stars'
 
 const vertex = /* glsl */ `
 varying vec3 vNormal;
@@ -189,6 +189,63 @@ export function makeStarMaterial(colour: Rgb, seed: number): THREE.ShaderMateria
     vertexShader: vertex,
     fragmentShader: fragment,
   })
+}
+
+// ---------------------------------------------------------------------------------------
+// The glow (step 3): a flat square facing the camera, through the star's centre, so the
+// star's own front half hides its middle. The same corona + halo as glowAt() in stars.ts.
+// ---------------------------------------------------------------------------------------
+
+const glowVertex = /* glsl */ `
+varying vec2 vAt; // in star radii from the centre
+uniform float uSpan;
+void main() {
+  vAt = position.xy / uSpan;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`
+
+const glowFragment = /* glsl */ `
+uniform vec3 uScreen;   // the star's colour ON SCREEN (sRGB 0-1)
+uniform float uWidth;   // halo: where it is down to 5%, radii past the edge
+uniform float uSharp;   // halo: 1 = gentle exponential .. 2 = Gaussian
+uniform float uCorona;  // corona: where it is down to 1/e, radii past the edge
+varying vec2 vAt;
+void main() {
+  float x = length(vAt) - 1.0;
+  if (x < 0.0) discard; // behind the disc
+  float corona = ${num(GLOW.corona.strength)} * exp(-x / uCorona);
+  float halo = ${num(GLOW.halo.strength)} * exp(-3.0 * pow(x / uWidth, uSharp));
+  float a = min(1.0, corona + halo);
+  // Premultiplied: the canvas is laid over the page's own background and stars.
+  gl_FragColor = vec4(uScreen * a, a);
+}
+`
+
+/** One glow material per star; its size and shape are set each frame by `setGlowFrame`. */
+export function makeGlowMaterial(screen: [number, number, number]): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uScreen: { value: new THREE.Vector3(...screen) },
+      uWidth: { value: 0.3 },
+      uSharp: { value: 1 },
+      uCorona: { value: 0.04 },
+      uSpan: { value: 1 },
+    },
+    vertexShader: glowVertex,
+    fragmentShader: glowFragment,
+    transparent: true,
+    premultipliedAlpha: true,
+    depthWrite: false,
+  })
+}
+
+/** This frame's glow: the star's radius in pixels, and the shape at that size (see haloShape). */
+export function setGlowFrame(m: THREE.ShaderMaterial, radiusPx: number, shape: HaloShape) {
+  m.uniforms.uSpan.value = radiusPx
+  m.uniforms.uWidth.value = shape.width
+  m.uniforms.uSharp.value = shape.sharp
+  m.uniforms.uCorona.value = shape.corona
 }
 
 /** This frame's time, size on screen and cell centres (from `granuleCentres`). */

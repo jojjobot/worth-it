@@ -55,6 +55,74 @@ export const GRANULES = {
   headroom: 1 / 1.15,
 }
 
+/**
+ * The glow round a star (step 3): two layers, in units of the star's radius, measured out
+ * from its edge.
+ *  - corona: tight, hugging the surface - `width` is where it has fallen to 1/e.
+ *  - halo: wide and soft. How far it reaches (`width`, where it is down to 5%) and how it falls
+ *    off (`sharp`: 1 = a gentle exponential, 2 = a quicker Gaussian) go from `cool` to `hot`
+ *    with the temperature, on a log scale - bigger and softer on red supergiants, tighter and
+ *    sharper on blue stars.
+ *  - strength: opacity right at the edge. Kept under the limb's own brightness (~0.57 on
+ *    screen), so the glow continues the disc rather than drawing a bright ring round it.
+ *  - maxPx: neither layer is ever wider than this ON SCREEN. A star seen at its usual size
+ *    (~430 px radius) never reaches it; without it, a giant just off the edge of the frame -
+ *    Rigel next to the Sun is 79 times bigger - washed its glow over the whole picture.
+ */
+export const GLOW = {
+  corona: { width: 0.04, strength: 0.28, maxPx: 24 },
+  halo: { strength: 0.22, maxPx: 240, cool: { kelvin: 3000, width: 0.5, sharp: 1 }, hot: { kelvin: 25000, width: 0.3, sharp: 2 } },
+}
+
+/** Both layers' widths in the star's own radii, for a star `radiusPx` big on screen. */
+export type HaloShape = { width: number; sharp: number; corona: number }
+
+export function haloShape(kelvin: number, radiusPx: number): HaloShape {
+  const { cool, hot } = GLOW.halo
+  const t = Math.min(1, Math.max(0, Math.log(kelvin / cool.kelvin) / Math.log(hot.kelvin / cool.kelvin)))
+  const r = Math.max(radiusPx, 1e-6)
+  return {
+    width: Math.min(cool.width + (hot.width - cool.width) * t, GLOW.halo.maxPx / r),
+    sharp: cool.sharp + (hot.sharp - cool.sharp) * t,
+    corona: Math.min(GLOW.corona.width, GLOW.corona.maxPx / r),
+  }
+}
+
+/** How far out anything of the glow is left to draw (radii past the edge): past this it is under 0.1%. */
+export const glowReach = (shape: HaloShape) => Math.max(shape.width * Math.pow(7 / 3, 1 / shape.sharp), 7 * shape.corona)
+
+/** The glow's opacity `x` radii out from the star's edge (0 = at the edge). */
+export function glowAt(x: number, shape: HaloShape): number {
+  if (x < 0) return 0
+  const corona = GLOW.corona.strength * Math.exp(-x / shape.corona)
+  // exp(-3) = 5%: the halo is down to 5% at `width`.
+  const halo = GLOW.halo.strength * Math.exp(-3 * Math.pow(x / shape.width, shape.sharp))
+  return Math.min(1, corona + halo)
+}
+
+/**
+ * The flat stand-in's glow: a radial gradient for a box `1 + reach` radii across each way, with
+ * the star's disc in its middle. Sampled from glowAt(), so it is the same shape as the 3D one.
+ */
+export function starGlowBackground(kelvin: number, radiusPx: number): { background: string; reach: number } {
+  const shape = haloShape(kelvin, radiusPx)
+  const reach = glowReach(shape)
+  const [r, g, b] = rgbOnScreen(kelvin)
+  const edge = 1 / (1 + reach) // where the disc's edge falls, as a share of the box's half-width
+  const xs = [0, 0.01, 0.02, 0.04, 0.07, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1].map((f) => f * reach)
+  // The glow starts a little INSIDE the disc: begun exactly at its edge, the disc's own
+  // anti-aliased rim let a dark hairline show between the two.
+  const inside = `rgba(${r},${g},${b},${glowAt(0, shape).toFixed(4)})`
+  const stops = [`rgba(${r},${g},${b},0) 0%`, `rgba(${r},${g},${b},0) ${(edge * 97).toFixed(2)}%`, `${inside} ${(edge * 99).toFixed(2)}%`]
+  for (const x of xs) stops.push(`rgba(${r},${g},${b},${glowAt(x, shape).toFixed(4)}) ${(((1 + x) / (1 + reach)) * 100).toFixed(2)}%`)
+  return { background: `radial-gradient(circle closest-side, ${stops.join(', ')})`, reach }
+}
+
+/** The star's colour as 0-255 screen values, at the boiling surface's average brightness. */
+function rgbOnScreen(kelvin: number): [number, number, number] {
+  return kelvinToLinear(kelvin).map((c) => Math.round(toSrgb(c) * GRANULES.headroom * 255)) as [number, number, number]
+}
+
 /** A small seeded random number source (mulberry32), so a star's cells are the same every render. */
 function random(seed: number) {
   let a = Math.floor(seed * 1000) >>> 0

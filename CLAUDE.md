@@ -549,6 +549,15 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   uses the same headroom. Measured: 90% of the surface within +-13%, extremes +-18%; frame to
   frame 0.999 alike, 0.59 after 1.8 s (boils, no flicker); the 10-star render 46-48 s vs
   52.6 s without it - no measurable cost.
+  **Glow (step 3)**: `GLOW` / `haloShape` / `glowAt` in stars.ts - a corona (4% of the radius)
+  plus a halo whose reach (50% at 3000K -> 30% at 25000K) and falloff (exponential ->
+  Gaussian) follow the temperature on a log scale. In 3D it is a camera-facing square through
+  the star's centre (`makeGlowMaterial`, premultiplied, the star's front half hides the
+  middle); flat, a CSS gradient sampled from the same `glowAt`. **Capped on screen**
+  (`maxPx`: 240 halo, 24 corona) - uncapped, Rigel (79x the Sun) just off the edge washed its
+  glow over the Sun's whole shot. Culling in ballsAt / the flat loop allows for the glow's
+  reach so it does not pop in. Measured at ~436 px radius, glow down to 5%: Rigel 30%,
+  Betelgeuse 35%, Sun 36% of the radius; the 10-star render 49.3 s - no measurable cost.
 - `settings.attribution` ("Planet textures by Solar System Scope, CC BY 4.0") is shown with
   a Copy button for the video DESCRIPTION and is never drawn into the video.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`

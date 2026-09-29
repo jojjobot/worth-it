@@ -1,6 +1,6 @@
 // npm run verify:stars - a star's colour comes from its temperature, computed (not looked up),
 // and its edge is darker than its middle by the amount the brief asks for.
-import { GRANULES, kelvinToHex, kelvinToLinear, limb, linearToHex, starBackground, toSrgb } from '../src/lib/stars.ts'
+import { glowAt, glowReach, GRANULES, haloShape, kelvinToHex, kelvinToLinear, limb, linearToHex, starBackground, toSrgb } from '../src/lib/stars.ts'
 import { parseThings } from '../src/lib/parse.ts'
 import { placeRow } from '../src/lib/layout.ts'
 
@@ -39,6 +39,20 @@ console.log('\nGranulation')
 check('the brightest cell is exactly full, never clipped', Math.abs(GRANULES.headroom * (1 + GRANULES.contrast) - 1) < 1e-9)
 check('+-15% on screen, as asked', GRANULES.contrast === 0.15)
 check('a big cell lives 6-10 s', GRANULES.lifeSeconds >= 6 && GRANULES.lifeSeconds <= 10)
+
+console.log('\nGlow')
+const cool = haloShape(3000, 430), hot = haloShape(25000, 430)
+check('the halo reaches 50% of the radius on a 3000K star', Math.abs(cool.width - 0.5) < 1e-9, cool)
+check('and 30% on a 25000K star', Math.abs(hot.width - 0.3) < 1e-9, hot)
+check('softer on the cool star, sharper on the hot one', cool.sharp < hot.sharp, [cool.sharp, hot.sharp])
+const mids = [3000, 3600, 5778, 9940, 12100, 25000].map((k) => haloShape(k, 430).width)
+check('the halo tightens steadily as the star gets hotter', mids.every((w, i) => i === 0 || w < mids[i - 1]), mids)
+check('the corona hugs the surface: 4% of the radius', Math.abs(cool.corona - 0.04) < 1e-9)
+check('the glow at the edge is dimmer than the limb (no bright ring)', glowAt(0, cool) < toSrgb(limb(0)) * GRANULES.headroom, [glowAt(0, cool), toSrgb(limb(0)) * GRANULES.headroom])
+check('and falls off all the way out', [0, 0.02, 0.05, 0.1, 0.2, 0.4].every((x, i, a) => i === 0 || glowAt(x, cool) < glowAt(a[i - 1], cool)))
+check('it is almost nothing at its reach', glowAt(glowReach(cool), cool) < 0.001 && glowAt(glowReach(hot), hot) < 0.001)
+const giant = haloShape(12100, 34000) // Rigel just off screen, next to the Sun
+check('a giant\'s glow is capped on screen (it washed the whole frame)', giant.width * 34000 <= 240 + 1e-6 && giant.corona * 34000 <= 24 + 1e-6, giant)
 
 console.log('\nIn the layout')
 const row = placeRow(parseThings('Sun | 1391400 km | star3d | 5778K\nBetelgeuse | 1063030000 km | star3d | 3500K').things, {})
