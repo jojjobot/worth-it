@@ -19,7 +19,7 @@
  * what "+-15%" means to the eye. Time is the frame number, so preview and export boil alike.
  */
 import * as THREE from 'three'
-import { GLOW, GRANULES, LIMB_U, type HaloShape, type Rgb } from '../lib/stars'
+import { GLOW, GRANULES, LIMB_U, SPOTS, type HaloShape, type Rgb } from '../lib/stars'
 
 const vertex = /* glsl */ `
 varying vec3 vNormal;
@@ -106,6 +106,7 @@ uniform float uTime;       // seconds, from the frame number
 uniform float uRadiusPx;   // how big the star is on screen: cells under a few px fade out
 uniform float uSeed;       // so no two stars boil alike
 uniform float uGranules;   // 0 = a smooth disc, 1 = full granulation
+uniform float uSpots;      // 1 = starspots (a cool star with the Look step's tick on), 0 = none
 uniform vec4 uCells[${N}]; // xyz = a cell centre on the unit sphere, w = its own clock (0-1)
 varying vec3 vNormal;
 varying vec3 vPos;
@@ -159,6 +160,14 @@ float granulation() {
   return clamp(g * ${num(GRANULES.spread)}, -1.0, 1.0);
 }
 
+// 0 = no spot here .. 1 = the dark middle of one. Big, few, soft-edged, drifting slowly.
+float starspot() {
+  vec3 q = normalize(vPos);
+  float drift = uTime / ${num(SPOTS.driftSeconds)};
+  float n = snoise(vec4(q * ${num(SPOTS.size)} + uSeed + 100.0, drift));
+  return smoothstep(${num(SPOTS.threshold)}, ${num(SPOTS.threshold + SPOTS.soft)}, n);
+}
+
 void main() {
   float mu = clamp(normalize(vNormal).z, 0.0, 1.0);
   float light = 1.0 - uLimb * (1.0 - mu);
@@ -166,6 +175,7 @@ void main() {
   float cells = uGranules > 0.0 ? granulation() * uGranules : 0.0;
   // Room is kept for the brightest cells: the average sits at 1 / (1 + contrast).
   screen *= ${num(GRANULES.headroom)} * (1.0 + ${num(GRANULES.contrast)} * cells);
+  if (uSpots > 0.0) screen *= 1.0 - ${num(SPOTS.darker)} * starspot();
   gl_FragColor = vec4(clamp(screen, 0.0, 1.0), 1.0);
 }
 `
@@ -184,6 +194,7 @@ export function makeStarMaterial(colour: Rgb, seed: number): THREE.ShaderMateria
       uRadiusPx: { value: 100 },
       uSeed: { value: seed },
       uGranules: { value: 1 },
+      uSpots: { value: 0 },
       uCells: { value: Array.from({ length: N }, () => new THREE.Vector4()) },
     },
     vertexShader: vertex,
@@ -249,8 +260,9 @@ export function setGlowFrame(m: THREE.ShaderMaterial, radiusPx: number, shape: H
 }
 
 /** This frame's time, size on screen and cell centres (from `granuleCentres`). */
-export function setStarFrame(m: THREE.ShaderMaterial, seconds: number, radiusPx: number, centres: Float32Array) {
+export function setStarFrame(m: THREE.ShaderMaterial, seconds: number, radiusPx: number, centres: Float32Array, spots: boolean) {
   m.uniforms.uTime.value = seconds
+  m.uniforms.uSpots.value = spots ? 1 : 0
   m.uniforms.uRadiusPx.value = radiusPx
   const cells = m.uniforms.uCells.value as THREE.Vector4[]
   for (let i = 0; i < N; i++) cells[i].fromArray(centres, i * 4)

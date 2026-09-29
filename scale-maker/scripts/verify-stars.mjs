@@ -1,6 +1,6 @@
 // npm run verify:stars - a star's colour comes from its temperature, computed (not looked up),
 // and its edge is darker than its middle by the amount the brief asks for.
-import { glowAt, glowReach, GRANULES, haloShape, kelvinToHex, kelvinToLinear, limb, linearToHex, starBackground, toSrgb } from '../src/lib/stars.ts'
+import { glowAt, glowReach, GRANULES, haloShape, hasSpots, SPOTS, kelvinToHex, kelvinToLinear, limb, linearToHex, starBackground, toSrgb } from '../src/lib/stars.ts'
 import { parseThings } from '../src/lib/parse.ts'
 import { placeRow } from '../src/lib/layout.ts'
 
@@ -53,6 +53,14 @@ check('and falls off all the way out', [0, 0.02, 0.05, 0.1, 0.2, 0.4].every((x, 
 check('it is almost nothing at its reach', glowAt(glowReach(cool), cool) < 0.001 && glowAt(glowReach(hot), hot) < 0.001)
 const giant = haloShape(12100, 34000) // Rigel just off screen, next to the Sun
 check('a giant\'s glow is capped on screen (it washed the whole frame)', giant.width * 34000 <= 240 + 1e-6 && giant.corona * 34000 <= 24 + 1e-6, giant)
+
+console.log('\nStarspots')
+check('off unless ticked, even on a cool star', !hasSpots(3500, false))
+check('ticked: a red supergiant gets them', hasSpots(3600, true))
+check('ticked: an orange giant (Arcturus, 4286K) gets them', hasSpots(4286, true))
+check('ticked: the Sun does not', !hasSpots(5778, true))
+check('ticked: a hot blue star does not', !hasSpots(12100, true))
+check('20-30% darker, as asked', SPOTS.darker >= 0.2 && SPOTS.darker <= 0.3)
 
 console.log('\nIn the layout')
 const row = placeRow(parseThings('Sun | 1391400 km | star3d | 5778K\nBetelgeuse | 1063030000 km | star3d | 3500K').things, {})

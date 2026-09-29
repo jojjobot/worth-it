@@ -18,6 +18,8 @@ export type Settings = {
   backdropBrightness: number
   /** 0 = off, 100 = brightest: a glow round the objects and the writing. */
   glow: number
+  /** A few big darker patches on the cool stars (star3d under 4500K). */
+  starspots: boolean
   /** The camera: seconds held on each object, travel speed (1 = normal), the last wide shot. */
   holdSeconds: number
   travelSpeed: number
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backdrop: 'plain',
   backdropBrightness: 35,
   glow: 0,
+  starspots: false,
   holdSeconds: 2,
   travelSpeed: 1,
   finalShot: true,

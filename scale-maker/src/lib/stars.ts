@@ -56,6 +56,19 @@ export const GRANULES = {
 }
 
 /**
+ * Starspots (step 4): a few big darker patches that drift slowly. Off unless the Look step's
+ * tick is on, and even then only on stars cooler than `maxKelvin` - right on a red supergiant,
+ * wrong on a hot blue star.
+ *  - darker: how much darker the middle of a spot is, on screen (the brief: 20-30%).
+ *  - size: noise frequency on the unit sphere - low, so the patches are large.
+ *  - threshold / soft: the noise has to rise above `threshold` to make a spot, and it darkens
+ *    fully `soft` above that - so only a few patches, with soft edges.
+ *  - driftSeconds: how long a spot takes to drift about its own width.
+ */
+export const SPOTS = { maxKelvin: 4500, darker: 0.25, size: 0.9, threshold: 0.3, soft: 0.35, driftSeconds: 40 }
+export const hasSpots = (kelvin: number, switchedOn: boolean) => switchedOn && kelvin < SPOTS.maxKelvin
+
+/**
  * The glow round a star (step 3): two layers, in units of the star's radius, measured out
  * from its edge.
  *  - corona: tight, hugging the surface - `width` is where it has fallen to 1/e.

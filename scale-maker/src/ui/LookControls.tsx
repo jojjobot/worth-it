@@ -68,6 +68,13 @@ export default function LookControls({ settings, onChange, found }: Props) {
           onChange={(e) => onChange({ glow: Number(e.target.value) })}
         />
       </label>
+      <label className="check wide">
+        <input type="checkbox" checked={settings.starspots} onChange={(e) => onChange({ starspots: e.target.checked })} />
+        <span>
+          <b>Starspots on cool stars</b> - a few big darker patches drifting slowly across stars under
+          4,500K (red and orange ones). Hot blue stars never get them. Shown in the saved video and the 3D preview.
+        </span>
+      </label>
       <div className="field wide">
         <span>Background</span>
         <div className="seg">

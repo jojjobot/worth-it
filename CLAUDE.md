@@ -558,6 +558,10 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   glow over the Sun's whole shot. Culling in ballsAt / the flat loop allows for the glow's
   reach so it does not pop in. Measured at ~436 px radius, glow down to 5%: Rigel 30%,
   Betelgeuse 35%, Sun 36% of the radius; the 10-star render 49.3 s - no measurable cost.
+  **Starspots (step 4)**: `settings.starspots` (Look step tick, OFF by default) -> `look` ->
+  Planets3D -> `hasSpots(kelvin, on)`: only under `SPOTS.maxKelvin` (4500K). One low-frequency
+  4D noise, 25% darker on screen, soft-edged; first try (size 1.6) gave cell-sized dirt, so
+  0.9 - a few big patches. 3D only: the flat preview shows no spots (like granulation).
 - `settings.attribution` ("Planet textures by Solar System Scope, CC BY 4.0") is shown with
   a Copy button for the video DESCRIPTION and is never drawn into the video.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`

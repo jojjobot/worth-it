@@ -20,6 +20,8 @@ export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number
   /** 0 = none, 100 = brightest: a soft glow round every object and every piece of writing. */
   glow?: number
+  /** Starspots on the cool stars (under 4500K). Off unless ticked. */
+  starspots?: boolean
 }
 
 export type SceneProps = {
@@ -323,12 +325,12 @@ export function ScaleScene(scene: SceneProps) {
         )
       })}
 
-      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, cam, stage)} textures={textureUrls} />}
+      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, cam, stage)} textures={textureUrls} spots={!!look.starspots} />}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
       {threeD && any3D && depth && focusLayers(drawnItems, focus, cam, stage, fx).map((layer, n) => (
-        <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
+        <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} spots={!!look.starspots} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>
       </AbsoluteFill>

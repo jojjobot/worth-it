@@ -40,6 +40,8 @@ const DEFAULTS = {
   backdropBrightness: 35,
   /** 0 = off, 100 = brightest: a glow round the objects and the writing, to catch the eye. */
   glow: 0,
+  /** A few big darker patches on the cool stars (star3d under 4500K). Off by default. */
+  starspots: false,
   /** The camera: seconds on each object, travel speed, and the last wide shot. */
   holdSeconds: 2,
   travelSpeed: 1,
@@ -87,6 +89,7 @@ const RULES = {
   backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway',
   backdropBrightness: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   glow: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
+  starspots: (v) => typeof v === 'boolean',
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
   travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
   finalShot: (v) => typeof v === 'boolean',
