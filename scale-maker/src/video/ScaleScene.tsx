@@ -187,7 +187,7 @@ export function ScaleScene(scene: SceneProps) {
   const row = useMemo(() => placeRow(things, shapes, photos, textures), [things, shapes, photos, textures])
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
-    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring] : [])] : [])))],
+    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : [])] : [])))],
     [row],
   )
   // Older saved scenes lack the newer options; the defaults fill them in.

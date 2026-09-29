@@ -66,8 +66,9 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
   const lostTextures = missingTextures(things, textures)
   // A textured planet's square shows the texture's average - the colour of its flat preview.
   const swatchOf = (t: Thing) => (t.kelvin !== null ? kelvinToHex(t.kelvin) : null) ?? t.colour ?? (t.shape === 'sphere3d' ? textureFor(t, textures)?.average : null) ?? colour
-  // Saturn without rings looks wrong, so it is said out loud. Other planets never have rings.
-  const ringless = things.filter((t) => t.shape === 'sphere3d' && t.slug === 'saturn' && textureFor(t, textures) && !ringFor(t, textures))
+  // Rings asked for (a rings: field) but not found - and Saturn without rings, which looks
+  // wrong even when nobody asked. Both are said out loud, naming the files looked for.
+  const ringless = things.filter((t) => t.shape === 'sphere3d' && (t.rings || t.slug === 'saturn') && textureFor(t, textures) && !ringFor(t, textures))
 
   return (
     <div className="things">
@@ -173,8 +174,10 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
 
       {ringless.map((t) => (
         <div key={'ring' + t.line} className="note warn-text small">
-          <span className="line-tag soft">Line {t.line}</span> Saturn is drawn without rings: looked for{' '}
-          {ringCandidates(t).map((f, i) => <span key={f}>{i > 0 && ' and '}<code>{f}</code></span>)} in <code>assets/textures</code>, found neither.
+          <span className="line-tag soft">Line {t.line}</span> {t.name} is drawn without rings: looked for{' '}
+          {ringCandidates(t).map((f, i) => <span key={f}>{i > 0 && ' and '}<code>{f}</code></span>)} in <code>assets/textures</code>,
+          {' '}found {ringCandidates(t).length > 1 ? 'neither' : 'nothing'}.
+          {t.rings?.file.toLowerCase() === 'generic-ring.png' && <> <code>npm run fetch-textures</code> makes it.</>}
         </div>
       ))}
 

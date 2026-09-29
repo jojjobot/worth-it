@@ -562,6 +562,26 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   Planets3D -> `hasSpots(kelvin, on)`: only under `SPOTS.maxKelvin` (4500K). One low-frequency
   4D noise, 25% darker on screen, soft-edged; first try (size 1.6) gave cell-sized dirt, so
   0.9 - a few big patches. 3D only: the flat preview shows no spots (like granulation).
+- **Rings on any sphere3d (step 5)**: `rings:<file.png> [inner-outer] [tilt deg]` on the line
+  (`readRings` in parse.ts; a pipe line may now have 5 fields). Refused on star3d ("stars do
+  not get rings") and on circle/rect (a ring must pass BEHIND the planet; a flat CSS shape
+  cannot). `ringOf()` in layout.ts -> `RingDraw {url, inner, outer, tilt}`: a named ring
+  takes `RING_DEFAULTS` (1.2-2.3, 27deg) for what it leaves out; Saturn with NO rings: field
+  still finds saturn-ring.png itself with its measured `RING` (1.24-2.27) - old lists unchanged.
+  Layout room (`pad`) and camera depth use each planet's own `outer`. `missingRings` names the
+  file wanted in the list. **Shadow band = worked out in the shaders, not a shadow map**
+  (onBeforeCompile on three's own MeshStandardMaterial, `Globe` in Planets3D.tsx): planet
+  point -> ray to the sun -> ring plane -> the ring picture's alpha at that radius; ring point ->
+  does the sun-ray pass through the planet. A shadow map would let big planets shade their
+  NEIGHBOURS. Measured with a shadows-off render: the planet's shadow on the back of the rings
+  shows (up to 31 levels darker); the rings' shadow on the planet mostly falls BEHIND the front
+  of the rings with this light (upper left, in front) - geometry, not a bug. No measurable cost.
+- **`generic-ring.png` (step 6)** is MADE by `npm run fetch-textures` (`scripts/generic-ring.mjs`,
+  PNG written by hand with node's zlib, fixed seed = the same file every time; before any
+  download, so it is made offline too). 1024x64 strip like Saturn's: ~12 soft bands, ringlets,
+  two clear gaps, faded edges, dusty grey-brown. **Max alpha 0.35**: at 0.7 the rings read as
+  bright as Saturn's, and the real ones of Jupiter/Uranus/Neptune are faint. ATTRIBUTION.txt
+  says it needs no credit. Checks in `verify:textures` and `verify:parse`.
 - `settings.attribution` ("Planet textures by Solar System Scope, CC BY 4.0") is shown with
   a Copy button for the video DESCRIPTION and is never drawn into the video.
 - **`src/lib/layout.ts` decides every position, the camera and every label; `ScaleScene.tsx`

@@ -12,7 +12,7 @@ import { ThreeCanvas } from '@remotion/three'
 import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion'
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
-import { HEIGHT, RING, WIDTH } from '../lib/layout'
+import { HEIGHT, WIDTH, type RingDraw } from '../lib/layout'
 import { GRANULES, glowReach, granuleCentres, haloShape, hasSpots, kelvinToLinear, toSrgb, type Rgb } from '../lib/stars'
 import { makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
 
@@ -29,8 +29,8 @@ export type Ball3D = {
   r: number
   /** A planet's surface picture (null for a star). */
   texture: string | null
-  /** The ring strip, or null for no rings. */
-  ring: string | null
+  /** The rings (picture, inner/outer edge in radii, tilt), or null for none. */
+  ring: RingDraw | null
   /** A star's temperature. Drawn self-lit by the star shader, not by the lamp. */
   kelvin: number | null
 }
@@ -73,22 +73,150 @@ function StarMesh({ ball, seconds, spots }: { ball: Ball3D; seconds: number; spo
 }
 
 /**
- * A flat ring of radius 1 at the outer edge. RingGeometry's own texture mapping lays a
- * picture ACROSS the disc; the ring picture is a strip running from the inner edge (left)
- * to the outer edge (right), so every point is re-mapped by how far out it is.
+ * A flat ring of radius 1 at the outer edge, its hole `hole` of that. RingGeometry's own
+ * texture mapping lays a picture ACROSS the disc; the ring picture is a strip running from
+ * the inner edge (left) to the outer edge (right), so every point is re-mapped by how far out
+ * it is. One per hole size, made once.
  */
-function useRingGeometry() {
-  return useMemo(() => {
-    const g = new THREE.RingGeometry(RING.inner / RING.outer, 1, 256, 1)
-    const pos = g.attributes.position
-    const uv = g.attributes.uv
-    const v = new THREE.Vector3()
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i)
-      uv.setXY(i, (v.length() - RING.inner / RING.outer) / (1 - RING.inner / RING.outer), 0.5)
+const ringGeometries = new Map<number, THREE.RingGeometry>()
+function ringGeometry(hole: number) {
+  let g = ringGeometries.get(hole)
+  if (g) return g
+  g = new THREE.RingGeometry(hole, 1, 256, 1)
+  const pos = g.attributes.position
+  const uv = g.attributes.uv
+  const v = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i)
+    uv.setXY(i, (v.length() - hole) / (1 - hole), 0.5)
+  }
+  ringGeometries.set(hole, g)
+  return g
+}
+
+/** Towards the sun, in the canvas's own space (the directional light shines from LIGHT.sun). */
+const SUN_DIR = new THREE.Vector3(...LIGHT.sun).normalize()
+/** How much a fully solid bit of ring (or the planet) darkens what it shades: not quite all - the ambient remains. */
+const SHADE = 0.85
+
+/**
+ * The shadow band. Worked out, not a shadow map: a shadow map would also let a big planet
+ * throw shadows across its NEIGHBOURS, and here each object is lit as if by its own sun.
+ *  - on the PLANET: from each point, follow the line towards the sun to the ring plane; how
+ *    solid the ring picture is at that distance from the centre is how dark the point gets.
+ *  - on the RINGS: from each point, does the line towards the sun pass through the planet?
+ * Both hook into three's own material (onBeforeCompile), so the lighting is otherwise untouched.
+ */
+type ShadowUniforms = {
+  uCentre: { value: THREE.Vector3 }
+  uNormal: { value: THREE.Vector3 }
+  uSun: { value: THREE.Vector3 }
+  uRadius: { value: number }
+  uInner: { value: number }
+  uOuter: { value: number }
+  uRingMap: { value: THREE.Texture | null }
+}
+
+const worldVarying = (shader: THREE.WebGLProgramParametersWithUniforms) => {
+  shader.vertexShader = 'varying vec3 vShadowWorld;\n' + shader.vertexShader.replace(
+    '#include <project_vertex>',
+    '#include <project_vertex>\n  vShadowWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+  )
+}
+const SHADOW_HEAD = `
+varying vec3 vShadowWorld;
+uniform vec3 uCentre;
+uniform vec3 uNormal;
+uniform vec3 uSun;
+uniform float uRadius;
+uniform float uInner;
+uniform float uOuter;
+uniform sampler2D uRingMap;
+`
+
+/** The planet's material with the rings' shadow falling across it. */
+function planetMaterial(map: THREE.Texture, u: ShadowUniforms) {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u)
+    worldVarying(shader)
+    shader.fragmentShader = SHADOW_HEAD + shader.fragmentShader.replace('#include <dithering_fragment>', `
+  {
+    float facing = dot(uSun, uNormal);
+    if (abs(facing) > 1e-4) {
+      float t = dot(uCentre - vShadowWorld, uNormal) / facing;
+      if (t > 0.0) {
+        float r = length(vShadowWorld + uSun * t - uCentre) / uRadius;
+        float across = (r - uInner) / (uOuter - uInner);
+        if (across > 0.0 && across < 1.0) {
+          gl_FragColor.rgb *= 1.0 - ${SHADE.toFixed(3)} * texture2D(uRingMap, vec2(across, 0.5)).a;
+        }
+      }
     }
-    return g
-  }, [])
+  }
+  #include <dithering_fragment>`)
+  }
+  return m
+}
+
+/** The rings' material, with the planet's shadow falling across them. */
+function ringMaterial(map: THREE.Texture, u: ShadowUniforms) {
+  // The sun grazes the ring plane, which left the rings dull grey; a little of the ring's
+  // own colour as glow brings them up to the planet's brightness.
+  const m = new THREE.MeshStandardMaterial({
+    map, emissiveMap: map, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.45,
+    transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 1, metalness: 0,
+  })
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u)
+    worldVarying(shader)
+    shader.fragmentShader = SHADOW_HEAD + shader.fragmentShader.replace('#include <dithering_fragment>', `
+  {
+    vec3 toCentre = uCentre - vShadowWorld;
+    float along = dot(toCentre, uSun);
+    if (along > 0.0) {
+      float miss = length(toCentre - uSun * along) / uRadius; // how far the sun-line passes from the centre
+      gl_FragColor.rgb *= 1.0 - ${SHADE.toFixed(3)} * (1.0 - smoothstep(0.97, 1.0, miss));
+    }
+  }
+  #include <dithering_fragment>`)
+  }
+  return m
+}
+
+/** A textured planet, and its rings if it has them, each shading the other. */
+function Globe({ ball, map, ringMap, turn }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number }) {
+  const ring = ringMap ? ball.ring : null
+  const tilt = ((ring?.tilt ?? 0) * Math.PI) / 180
+  // Lying flat (edge-on) is -90 degrees about x; tipped `tilt` back towards the viewer, so the
+  // rings show as an open ellipse, the far half behind the planet.
+  const rotation = new THREE.Euler(-Math.PI / 2 + tilt, 0, 0)
+  const uniforms = useMemo<ShadowUniforms>(() => ({
+    uCentre: { value: new THREE.Vector3() }, uNormal: { value: new THREE.Vector3() }, uSun: { value: SUN_DIR.clone() },
+    uRadius: { value: 1 }, uInner: { value: 1 }, uOuter: { value: 2 }, uRingMap: { value: null },
+  }), [])
+  const planet = useMemo(() => (ring ? planetMaterial(map, uniforms) : new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })), [map, !!ring, uniforms])
+  const rings = useMemo(() => (ring && ringMap ? ringMaterial(ringMap, uniforms) : null), [ringMap, !!ring, uniforms])
+  useEffect(() => () => { planet.dispose(); rings?.dispose() }, [planet, rings])
+  const at = new THREE.Vector3(ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0)
+  if (ring) {
+    uniforms.uCentre.value.copy(at)
+    uniforms.uNormal.value.set(0, 0, 1).applyEuler(rotation)
+    uniforms.uRadius.value = ball.r
+    uniforms.uInner.value = ring.inner
+    uniforms.uOuter.value = ring.outer
+    uniforms.uRingMap.value = ringMap ?? null
+  }
+  return (
+    <group position={at}>
+      <mesh rotation={[0, turn, 0]} material={planet}>
+        <sphereGeometry args={[ball.r, 64, 64]} />
+      </mesh>
+      {ring && rings && (
+        <mesh geometry={ringGeometry(ring.inner / ring.outer)} scale={[ball.r * ring.outer, ball.r * ring.outer, 1]} rotation={rotation} material={rings} />
+      )}
+    </group>
+  )
 }
 
 /** Loaded textures (null = would not load), kept for the life of the page or render tab. */
@@ -163,9 +291,8 @@ export function Planets3D({ balls, textures, filter, spots = false }: {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const { maps, version, drawn } = useTextures(textures)
-  const ringGeometry = useRingGeometry()
-  // Deep enough for the biggest sphere on screen, so none is clipped front or back.
-  const depth = Math.max(1000, ...balls.map((b) => b.r * RING.outer)) * 2 + 10
+  // Deep enough for the biggest sphere (or ring) on screen, so none is clipped front or back.
+  const depth = Math.max(1000, ...balls.map((b) => b.r * (b.ring?.outer ?? 1))) * 2 + 10
 
   return (
     <ThreeCanvas
@@ -186,29 +313,8 @@ export function Planets3D({ balls, textures, filter, spots = false }: {
         if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} seconds={frame / fps} spots={spots} />
         const map = b.texture ? maps.get(b.texture) : undefined
         if (!map) return null
-        const ringMap = b.ring ? maps.get(b.ring) : undefined
-        return (
-          <group key={b.key} position={[b.cx - WIDTH / 2, HEIGHT / 2 - b.cy, 0]}>
-            <mesh rotation={[0, (frame / fps) * ((2 * Math.PI) / TURN_SECONDS), 0]}>
-              <sphereGeometry args={[b.r, 64, 64]} />
-              <meshStandardMaterial map={map} roughness={1} metalness={0} />
-            </mesh>
-            {ringMap && (
-              // Lying flat (edge-on) is -90 degrees about x; tipped 27 degrees back towards
-              // the viewer, so the rings show as an open ellipse, the far half behind the planet.
-              <mesh
-                geometry={ringGeometry}
-                scale={[b.r * RING.outer, b.r * RING.outer, 1]}
-                rotation={[-Math.PI / 2 + (RING.tiltDegrees * Math.PI) / 180, 0, 0]}
-              >
-                {/* The sun grazes the ring plane, which left the rings dull grey; a little of the
-                    ring's own colour as glow brings them up to the planet's brightness. */}
-                <meshStandardMaterial map={ringMap} emissiveMap={ringMap} emissive="#ffffff" emissiveIntensity={0.45}
-                  transparent side={THREE.DoubleSide} depthWrite={false} roughness={1} metalness={0} />
-              </mesh>
-            )}
-          </group>
-        )
+        const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
+        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} />
       })}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>

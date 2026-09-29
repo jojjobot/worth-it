@@ -36,7 +36,16 @@ export type Thing = {
   texture: string | null
   /** star3d only: surface temperature in kelvin - its colour and look come from this alone. */
   kelvin: number | null
+  /** sphere3d only: rings named on the line ("rings:generic-ring.png 1.2-2.3 27deg"); null = none named. */
+  rings: RingSpec | null
 }
+
+/**
+ * Rings asked for on a line. The sizes are multiples of the planet's radius; any left out
+ * (null) take the defaults in layout.ts (1.2 - 2.3, tipped 27 degrees).
+ */
+export type RingSpec = { file: string; inner: number | null; outer: number | null; tilt: number | null }
+export const RING_LIMITS = { outerMax: 5, tiltMax: 180 }
 
 export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d'
 export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d']
@@ -180,6 +189,45 @@ const SHAPE_WORDS: Record<string, ShapeKind> = {
 /** "2k_jupiter.jpg" - a texture is recognised by being a picture FILE name. */
 const TEXTURE_FILE = /^[^/\:*?"<>|]+\.(?:jpe?g|png|webp)$/i
 
+/** A field that is meant as rings, right or wrong: "rings:..." (or "ring:..."). */
+export const isRingsField = (raw: string) => /^rings?\s*:/i.test(raw.trim())
+
+/**
+ * "rings:generic-ring.png", "rings:saturn-ring.png 1.24-2.27", "rings:uranus-ring.png 1.6-2 98deg"
+ * (the degree sign, "deg" or a bare number). Anything not quite that is a sentence saying why.
+ */
+export function readRings(raw: string): { ok: true; rings: RingSpec } | { ok: false; message: string } {
+  const how = 'Write it like: rings:generic-ring.png, or with sizes and a tilt: rings:generic-ring.png 1.2-2.3 27\u00b0'
+  const m = /^rings?\s*:\s*(\S+)(.*)$/i.exec(raw.trim())
+  if (!m) return { ok: false, message: how }
+  const file = m[1]
+  if (!/\.(png|webp)$/i.test(file)) {
+    return { ok: false, message: `Rings need a PNG picture (with see-through gaps), not "${file}". ${how}` }
+  }
+  let rest = m[2].trim()
+  let inner: number | null = null
+  let outer: number | null = null
+  let tilt: number | null = null
+  const span = /^(\d+(?:[.,]\d+)?)\s*-\s*(\d+(?:[.,]\d+)?)(.*)$/.exec(rest)
+  if (span) {
+    inner = Number(span[1].replace(',', '.'))
+    outer = Number(span[2].replace(',', '.'))
+    rest = span[3].trim()
+    if (!(inner >= 1 && outer > inner && outer <= RING_LIMITS.outerMax)) {
+      return { ok: false, message: `Rings ${inner}-${outer} will not work: the inside must be at least 1 (the planet's own edge), the outside bigger than the inside and at most ${RING_LIMITS.outerMax} times the planet's radius.` }
+    }
+  }
+  if (rest) {
+    const t = /^(-?\d+(?:[.,]\d+)?)\s*(?:\u00b0|deg|degrees?)?$/i.exec(rest)
+    if (!t) return { ok: false, message: `I don't know "${rest}" after the ring picture. ${how}` }
+    tilt = Number(t[1].replace(',', '.'))
+    if (!(tilt >= 0 && tilt <= RING_LIMITS.tiltMax)) {
+      return { ok: false, message: `A ring tilt of ${tilt}\u00b0 will not work: give 0 (seen edge-on) to ${RING_LIMITS.tiltMax}.` }
+    }
+  }
+  return { ok: true, rings: { file, inner, outer, tilt } }
+}
+
 /** "3500K", "5,778 K", "12100k" -> kelvin; anything else -> null. */
 export function readKelvin(raw: string): number | null {
   const m = /^([0-9][0-9,]*(?:\.[0-9]+)?)\s*k$/i.exec(raw.trim())
@@ -229,7 +277,7 @@ export function readColour(raw: string): string | null {
   return NAMED[s.replace(/[\s_-]+/g, '')] ?? null
 }
 
-type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null } | { ok: false; message: string }
+type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null } | { ok: false; message: string }
 
 /** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
 function readExtras(parts: string[]): Extras {
@@ -237,9 +285,17 @@ function readExtras(parts: string[]): Extras {
   let colour: string | null = null
   let texture: string | null = null
   let kelvin: number | null = null
+  let rings: RingSpec | null = null
   for (const raw of parts) {
     const part = raw.trim()
     if (!part) continue // "Bus | 12 |" - an empty field is just nothing
+    if (isRingsField(part)) {
+      if (rings) return { ok: false, message: `This line has rings twice. Give it one rings: field.` }
+      const r = readRings(part)
+      if (!r.ok) return r
+      rings = r.rings
+      continue
+    }
     const s = readShape(part)
     const c = s ? null : readColour(part)
     const k = s || c ? null : readKelvin(part)
@@ -276,7 +332,13 @@ function readExtras(parts: string[]): Extras {
   if (shape === 'star3d' && colour) {
     return { ok: false, message: `A star's colour comes from its temperature, so leave the colour off (like: star3d | 3500K). For a colour of your own, use circle.` }
   }
-  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin }
+  if (rings && shape === 'star3d') {
+    return { ok: false, message: `Stars do not get rings - rings are for planets. Use sphere3d for a ringed planet.` }
+  }
+  if (rings && shape !== 'sphere3d') {
+    return { ok: false, message: `Rings only go with sphere3d: they pass BEHIND the planet, which a flat shape cannot do. Write it like: Saturn | 116460 km | sphere3d | saturn.jpg | rings:${rings.file}` }
+  }
+  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings }
 }
 
 /**
@@ -315,7 +377,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null }
+  | { ok: true; name: string; metres: number; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null }
   | { ok: false; message: string }
 
 /**
@@ -328,18 +390,18 @@ function readLine(line: string): Read {
   for (const sep of ['|', '\t']) {
     if (!text.includes(sep)) continue
     const parts = text.split(sep)
-    if (parts.length > 4) {
+    if (parts.length > 5) {
       return { ok: false, message: `This line has too many ${sep === '|' ? '|' : 'tabs'}. Write it like: Earth | 12742 km | circle | blue` }
     }
     const extras = readExtras(parts.slice(2))
     if (!extras.ok) return extras
     const r = readNameAndSize(parts[0], parts[1])
-    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin } : r
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings } : r
   }
 
   if (text.includes(',')) return commaLine(text)
   const r = readPlainLine(text)
-  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null } : r
+  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null, rings: null } : r
 }
 
 function readNameAndSize(nameText: string, sizeText: string): LineRead {
@@ -354,7 +416,7 @@ function readNameAndSize(nameText: string, sizeText: string): LineRead {
 function commaLine(text: string): Read {
   const extras: string[] = []
   let rest = text
-  while (extras.length < 2) {
+  while (extras.length < 3) {
     let cut = rest.lastIndexOf(',')
     if (cut === -1) break
     let last = rest.slice(cut + 1)
@@ -366,7 +428,7 @@ function commaLine(text: string): Read {
         last = rest.slice(cut + 1)
       }
     }
-    if (!readShape(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim())) break
+    if (!readShape(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim()) && !isRingsField(last)) break
     // Only if something with a size is still left in front of it ("Bus, red" is not a size).
     if (!rest.slice(0, cut).includes(',')) break
     extras.unshift(last)
@@ -375,7 +437,7 @@ function commaLine(text: string): Read {
   const r = readPlainLine(rest)
   if (r.ok) {
     const e = readExtras(extras)
-    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin } : e
+    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin, rings: e.rings } : e
   }
   // "Earth, 12742 km, sphre": the front reads fine, the word on the end is what is wrong.
   const cut = rest.lastIndexOf(',')
@@ -430,7 +492,7 @@ export function parseThings(paste: string): ParseResult {
     if (r.shape === 'star3d' && r.kelvin === null) {
       notes.push({ line, text: text.trim(), message: `No temperature given, so it is drawn at the Sun's ${SUN_KELVIN}K. Add one after star3d, like: star3d | 3500K` })
     }
-    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour: r.colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null })
+    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour: r.colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

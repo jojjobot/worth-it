@@ -67,7 +67,25 @@ Betelgeuse | 1063030000 km | star3d | 3500K
 ```
 
 Hot stars come out blue-white, cool ones orange - the real colours, which are paler than
-most drawings. A star shines by itself, so it has no dark side.
+most drawings. A star shines by itself, so it has no dark side. Its surface slowly boils
+(bright cells with darker lanes between them), it is a little darker towards its edge, and it
+glows - wider and softer round cool stars, tighter round hot ones. Tick **Starspots on cool
+stars** under *The look* for a few big dark patches on stars under 4,500K. The boiling and the
+spots show in the saved video and with *3D preview* ticked; the quick preview shows a plain disc.
+
+**Rings**: any `sphere3d` planet can have them. Name the ring picture after `rings:`, and if
+you like, how far in and out they reach (in planet radii) and how far they are tipped:
+
+```
+Saturn | 116460 km | sphere3d | saturn.jpg | rings:saturn-ring.png
+Uranus | 50724 km | sphere3d | uranus.jpg | rings:generic-ring.png
+Neptune | 49244 km | sphere3d | neptune.jpg | rings:generic-ring.png 1.4-2.2 40°
+```
+
+Without sizes they reach from 1.2 to 2.3 times the planet's radius, tipped 27°. The rings
+and the planet shade each other. `generic-ring.png` is a set of faint rings the app makes
+for you (see below) - no download needed. Saturn gets its own rings even without `rings:`,
+if `saturn-ring.png` is there. Stars never get rings.
 
 If a line cannot be read, the app says **which line** and **why**, marks its number in red,
 and leaves it out until you fix it. It never drops a line without telling you.
@@ -96,7 +114,8 @@ It downloads the Solar System Scope textures from Wikimedia Commons into
 `scale-maker/assets/textures` as `mercury.jpg`, `venus.jpg` (the cloudy Venus you know),
 `venus-surface.jpg`, `earth.jpg`, `mars.jpg`, `jupiter.jpg`, `saturn.jpg`, `saturn-ring.png`,
 `uranus.jpg`, `neptune.jpg`, `sun.jpg`, `moon.jpg`, `stars.jpg` and `milkyway.jpg` (the
-sharp 8k one - a background fills the whole frame). Files you already have are skipped;
+sharp 8k one - a background fills the whole frame), and MAKES `generic-ring.png` - faint
+rings for any planet, drawn by the app, nothing downloaded. Files you already have are skipped;
 add `-- --force` to download them all again. At the end it says what came down, what was
 skipped and what failed, and why. It also writes `ATTRIBUTION.txt` in that folder with the
 credit line to paste into your video description (the textures are CC BY 4.0, so the credit

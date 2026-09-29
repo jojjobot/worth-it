@@ -69,8 +69,8 @@ export type Draw =
   | { kind: 'silhouette'; url: string }
   | { kind: 'sphere' }
   | { kind: 'photo'; url: string }
-  /** A textured 3D sphere (sphere3d with its texture found), with its ring picture if it has one. */
-  | { kind: 'globe'; url: string; average: string | null; ring: string | null }
+  /** A textured 3D sphere (sphere3d with its texture found), with its rings if it has them. */
+  | { kind: 'globe'; url: string; average: string | null; ring: RingDraw | null }
   /** A star (star3d): self-lit, its colour and look from its temperature alone. */
   | { kind: 'star'; kelvin: number }
 
@@ -92,8 +92,25 @@ export type Placed = {
  */
 export const RING = { inner: 1.24, outer: 2.27, tiltDegrees: 27 }
 
-/** "saturn-ring.png" (the brief) or "2k_saturn_ring_alpha.png" (the downloaded set). */
+/**
+ * Rings named on a line ("rings:generic-ring.png") with no sizes of their own get these -
+ * the brief's defaults. Saturn found WITHOUT a rings: field keeps its measured RING above.
+ */
+export const RING_DEFAULTS = { inner: 1.2, outer: 2.3, tiltDegrees: 27 }
+
+/** Rings as drawn: the picture, and inner/outer edge in planet radii, tipped `tilt` degrees. */
+export type RingDraw = { url: string; inner: number; outer: number; tilt: number }
+
+/**
+ * The ring pictures a planet looks for: the one its line names (and that picture's other
+ * name), or else - with no rings: field - "saturn-ring.png" / "2k_saturn_ring_alpha.png".
+ */
 export function ringCandidates(thing: Thing): string[] {
+  if (thing.rings) {
+    const f = thing.rings.file.toLowerCase()
+    const other = f === 'saturn-ring.png' ? '2k_saturn_ring_alpha.png' : f === '2k_saturn_ring_alpha.png' ? 'saturn-ring.png' : null
+    return other ? [f, other] : [f]
+  }
   const u = thing.slug.replace(/-/g, '_')
   return [`${thing.slug}-ring.png`, `2k_${u}_ring_alpha.png`]
 }
@@ -104,6 +121,20 @@ export function ringFor(thing: Thing, textures: Textures): Texture | null {
     if (t) return t
   }
   return null
+}
+
+/** The rings to draw round this planet, or null: none asked for, or the picture is not there. */
+export function ringOf(thing: Thing, textures: Textures): RingDraw | null {
+  const t = ringFor(thing, textures)
+  if (!t) return null
+  const spec = thing.rings
+  const d = spec ? RING_DEFAULTS : RING
+  return { url: t.url, inner: spec?.inner ?? d.inner, outer: spec?.outer ?? d.outer, tilt: spec?.tilt ?? d.tiltDegrees }
+}
+
+/** Lines whose rings: field names a picture that is not in assets/textures. Drawn without rings. */
+export function missingRings(things: Thing[], textures: Textures): Thing[] {
+  return things.filter((t) => t.shape === 'sphere3d' && t.rings && !ringFor(t, textures))
 }
 
 /**
@@ -157,7 +188,7 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
   if (thing.shape === 'star3d') return { draw: { kind: 'star', kelvin: thing.kelvin ?? SUN_KELVIN }, aspect: 1 }
   if (thing.shape === 'sphere3d') {
     const t = textureFor(thing, textures)
-    const ring = t ? ringFor(thing, textures)?.url ?? null : null
+    const ring = t ? ringOf(thing, textures) : null
     return { draw: t ? { kind: 'globe', url: t.url, average: t.average, ring } : { kind: 'sphere' }, aspect: 1 }
   }
   const photo = thing.shape === 'image' ? photos[thing.slug] : undefined
@@ -187,7 +218,7 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
     const h = aspect > 1 ? thing.metres / aspect : thing.metres
     // Rings reach 2.27x the radius: that much room is kept clear on each side, or they would
     // cut into the neighbours. The object itself - and its label's size - stays the planet.
-    const pad = draw.kind === 'globe' && draw.ring ? (RING.outer - 1) * (w / 2) : 0
+    const pad = draw.kind === 'globe' && draw.ring ? (draw.ring.outer - 1) * (w / 2) : 0
     return { thing, w, h, pad, draw }
   })
   const items: Placed[] = []

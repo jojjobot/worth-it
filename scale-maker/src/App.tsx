@@ -162,7 +162,8 @@ export default function App() {
             <div className="pictures">
               <p className="muted small">
                 A line can say <b>circle</b> (drawn as a sphere), <b>sphere3d</b> (a textured planet from
-                {' '}<code>assets/textures</code>), <b>image</b> (a picture from
+                {' '}<code>assets/textures</code>, with <b>rings:</b> if it has them), <b>star3d</b> (a glowing star -
+                give its temperature, like <b>3500K</b>), <b>image</b> (a picture from
                 {' '}<code>assets/objects</code>, in its own colours) or nothing (a rectangle - or a silhouette
                 from <code>assets/silhouettes</code>, filled with the colour).
                 {usedPhotos > 0 && ` ${usedPhotos} ${usedPhotos === 1 ? 'object uses a picture' : 'objects use a picture'}.`}

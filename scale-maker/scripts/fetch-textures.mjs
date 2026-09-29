@@ -9,6 +9,7 @@
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { GENERIC_RING, makeGenericRing } from './generic-ring.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const API = process.env.WIKIMEDIA_API || 'https://commons.wikimedia.org/w/api.php'
@@ -136,6 +137,16 @@ async function main() {
   const done = []
   const skipped = []
   const failed = []
+  const made = []
+
+  // Made here, not downloaded - so it is there even with no connection at all.
+  if (!force && existsSync(path.join(OUT, GENERIC_RING.file))) skipped.push(GENERIC_RING.file)
+  else {
+    const png = makeGenericRing()
+    writeFileSync(path.join(OUT, GENERIC_RING.file + '.part'), png)
+    renameSync(path.join(OUT, GENERIC_RING.file + '.part'), path.join(OUT, GENERIC_RING.file))
+    made.push(`${GENERIC_RING.file} (${mb(png.length)})`)
+  }
 
   const todo = WANTED.filter(([name]) => {
     if (!force && existsSync(path.join(OUT, name))) { skipped.push(name); return false }
@@ -183,10 +194,13 @@ async function main() {
     'Files:',
     ...WANTED.map(([name, file]) => `  ${name.padEnd(18)} ${file}`),
     '',
+    `${GENERIC_RING.file} is made by this app, not taken from anywhere - it needs no credit.`,
+    '',
   ].join('\r\n'))
 
   console.log('')
   console.log(`Downloaded (${done.length})${done.length ? ': ' + done.join(', ') : ''}`)
+  if (made.length) console.log(`Made here, nothing downloaded (${made.length}): ${made.join(', ')}`)
   console.log(`Skipped, already there (${skipped.length})${skipped.length ? ': ' + skipped.join(', ') + ' - add --force to download them again' : ''}`)
   console.log(`Failed (${failed.length})`)
   for (const f of failed) console.log('  ' + f)
@@ -198,6 +212,6 @@ async function main() {
 main().catch((e) => {
   console.error('')
   console.error(e instanceof Plain ? e.message : 'The textures could not be fetched: ' + (e?.message ?? e))
-  console.error('Nothing was changed.')
+  console.error('No textures were downloaded.')
   process.exitCode = 1
 })

@@ -139,6 +139,25 @@ check('star3d: a temperature on a circle is refused', r.problems[0].line === 5 &
 check('star3d: a colour on a star is refused and says why', r.problems[1].line === 6 && r.problems[1].message.includes('comes from its temperature'), r.problems[1])
 check('star3d: out of range is refused', r.problems[2].line === 7 && r.problems[2].message.includes('1,000K to 50,000K'), r.problems[2])
 check('star3d: other shapes carry no temperature', parseThings('A | 1 | circle' + String.fromCharCode(10) + 'B | 2').things.every((t) => t.kelvin === null))
+r = parseThings([
+  'Saturn | 116460 km | sphere3d | saturn.jpg | rings:saturn-ring.png',
+  'Uranus | 50724 km | sphere3d | uranus.jpg | rings:generic-ring.png 1.6-2 98deg',
+  'Neptune, 49244 km, sphere3d, rings:generic-ring.png 1.2-2.3 27°',
+  'Sun | 1391400 km | star3d | 5778K | rings:generic-ring.png',
+  'Ball | 10 km | circle | rings:generic-ring.png',
+  'Jpeg | 10 km | sphere3d | rings:ring.jpg',
+  'Backwards | 10 km | sphere3d | rings:a.png 2-1',
+].join(String.fromCharCode(10)))
+const rg = Object.fromEntries(r.things.map((t) => [t.name, t]))
+check('rings: three read, four refused', r.things.length === 3 && r.problems.length === 4, r)
+check('rings: just a picture leaves the sizes to the defaults', rg.Saturn.rings?.file === 'saturn-ring.png' && rg.Saturn.rings.inner === null && rg.Saturn.rings.tilt === null, rg.Saturn.rings)
+check('rings: sizes and a tilt in "deg"', rg.Uranus.rings?.inner === 1.6 && rg.Uranus.rings.outer === 2 && rg.Uranus.rings.tilt === 98, rg.Uranus.rings)
+check('rings: the comma form, with a degree sign', rg.Neptune?.rings?.inner === 1.2 && rg.Neptune.rings.tilt === 27, rg.Neptune)
+check('rings: not on a star', r.problems[0].line === 4 && r.problems[0].message.includes('Stars do not get rings'), r.problems[0])
+check('rings: not on a flat circle, and it says why', r.problems[1].line === 5 && r.problems[1].message.includes('BEHIND'), r.problems[1])
+check('rings: a JPEG has no see-through gaps', r.problems[2].line === 6 && r.problems[2].message.includes('PNG'), r.problems[2])
+check('rings: inside bigger than outside is refused', r.problems[3].line === 7 && r.problems[3].message.includes('bigger than the inside'), r.problems[3])
+check('rings: other lines carry none', parseThings('A | 1 | circle').things[0].rings === null)
 check('km: labels switch to km from 10 km', formatMetres(12742000) === '12,742 km' && formatMetres(8800) === '8,800 m', [formatMetres(12742000), formatMetres(8800)])
 check('km: no pointless "km read as km" note', parseThings('A | 12742 km\nB | 5 km').notes.length === 1, parseThings('A | 12742 km\nB | 5 km').notes)
 
