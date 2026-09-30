@@ -598,10 +598,13 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   with cubic ease-in-out. During a travel the zoom moves in LOG space and the object being
   LEFT glides in a straight line on screen from where it was to where it will be - so it
   is seen to shrink and never leaves early. Travel = 0.8 s + 1.2 s per doubling, clamped
-  0.8-7 s (7, not 4: ant->Everest at 4 s was a 42%-a-frame blur), / `travelSpeed`. Of the
-  spare width on arrival 3/4 goes LEFT, where the visited ones are; two SIMILAR sizes
-  cannot both fit, so the old one slides out at the left late in the travel (measured:
-  never before 2/3 of it). Gaps are 0.35 x the SMALLER neighbour. Optional last shot
+  0.8-7 s (7, not 4: ant->Everest at 4 s was a 42%-a-frame blur), / `travelSpeed`. Alone
+  (Close-up, keep 0) an object arrives DEAD CENTRE over the caption, and `placeRow(...,
+  { opts, fontSize })` widens each gap until no neighbour is in that arrival shot
+  (`aloneScale`, +6% of the screen) - 2026-09-30: lifting the caption shrank the objects,
+  and the old 3/4-of-the-spare-to-the-left then put two planets on screen with the caption
+  between them. The one left is still seen to shrink for ~70% of the travel. Otherwise gaps
+  are 0.35 x the SMALLER neighbour. Optional last shot
   (`finalShot`): 2.2 s pull-back + 0.8 s still to the whole ROW, ALWAYS kept when ticked -
   even when the smallest shrinks under 3 px (`finalTiny`, a note on the page, never a skip:
   the user wants the viewer to SEE how big the difference is). The length is COMPUTED - no slider;
