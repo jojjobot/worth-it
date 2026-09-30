@@ -20,6 +20,8 @@ export type Settings = {
   glow: number
   /** A few big darker patches on the cool stars (star3d under 4500K). */
   starspots: boolean
+  /** The small name tags next to each object. Off: only the big caption at the bottom names it. */
+  planetLabels: boolean
   /** The camera: seconds held on each object, travel speed (1 = normal), the last wide shot. */
   holdSeconds: number
   travelSpeed: number
@@ -61,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backdropBrightness: 35,
   glow: 0,
   starspots: false,
+  planetLabels: false,
   holdSeconds: 2,
   travelSpeed: 1,
   finalShot: true,

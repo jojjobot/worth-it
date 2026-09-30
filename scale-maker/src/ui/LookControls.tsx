@@ -75,6 +75,14 @@ export default function LookControls({ settings, onChange, found }: Props) {
           4,500K (red and orange ones). Hot blue stars never get them. Shown in the saved video and the 3D preview.
         </span>
       </label>
+      <label className="check wide">
+        <input type="checkbox" checked={settings.planetLabels} onChange={(e) => onChange({ planetLabels: e.target.checked })} />
+        <span>
+          <b>Name tags next to the objects</b> - off: only the big caption at the bottom names an object,
+          and only once it is on screen. On: every object also gets a small tag, which can show up
+          before the object itself is in view.
+        </span>
+      </label>
       <div className="field wide">
         <span>Background</span>
         <div className="seg">

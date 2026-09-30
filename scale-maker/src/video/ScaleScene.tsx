@@ -22,6 +22,9 @@ export type Look = {
   glow?: number
   /** Starspots on the cool stars (under 4500K). Off unless ticked. */
   starspots?: boolean
+  /** The small name tags next to each object. Off unless ticked: they could name an object
+   *  that had not been shown yet, so the big caption at the bottom does the naming. */
+  planetLabels?: boolean
 }
 
 export type SceneProps = {
@@ -368,7 +371,7 @@ export function ScaleScene(scene: SceneProps) {
         </div>
       )}
 
-      {!opening && labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0), stage).map((label) =>
+      {!opening && look.planetLabels && labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0), stage).map((label) =>
         label.opacity <= 0.01 ? null : (
           <div
             key={'label:' + label.item.thing.line}

@@ -42,6 +42,8 @@ const DEFAULTS = {
   glow: 0,
   /** A few big darker patches on the cool stars (star3d under 4500K). Off by default. */
   starspots: false,
+  /** The small name tags next to each object - off, so a name never shows before its object does. */
+  planetLabels: false,
   /** The camera: seconds on each object, travel speed, and the last wide shot. */
   holdSeconds: 2,
   travelSpeed: 1,
@@ -90,6 +92,7 @@ const RULES = {
   backdropBrightness: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   glow: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   starspots: (v) => typeof v === 'boolean',
+  planetLabels: (v) => typeof v === 'boolean',
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
   travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
   finalShot: (v) => typeof v === 'boolean',
