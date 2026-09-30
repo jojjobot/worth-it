@@ -624,13 +624,13 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   7% of the picture. During a travel
   the OLDEST kept one may leave; `verify:camera` checks the rest stay wholly in the picture
   at every frame. **Two layouts** (`settings.layout`, Look step, 2026-09-27): `centred` (the
-  DEFAULT) puts every object's CENTRE on a line `centreLine` (25-60%, default 45%) down the
+  DEFAULT) puts every object's CENTRE on a line `centreLine` (25-60%, default 42% since 2026-09-30) down the
   frame, so a big one surrounds a small one; `grounded` is the old bottoms-on-the-ground-line
   with the ground drawn. ONE function, `topFor(height, stage)`, answers where a thing's top
   is - objects, 3D globes, glow, labels and `onScreen` all read it. The big caption is fixed
   to the SCREEN (`captionTop`) in both. Centred, an arriving object is held inside
   `centredRoom` (2 x the smaller of: centre-line-to-top, centre-line-to-caption, 40 px margins),
-  so tall things arrive at 69.4% of the height at 45% instead of 70%, and everything shrinks
+  so tall things arrive at 833 px (43% of the height) at 42%, and everything shrinks
   as the line goes lower. Labels (`labelsAt`) fade in over 0.5 s from
   the frame their object is first >= 6 px and on screen, then FOLLOW HOW BIG THE OBJECT LOOKS
   (`LABEL` in layout.ts, bigger side in px, log-scale): full strength and size from 25% of the
@@ -683,6 +683,12 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   all on) through the running engine. `npm run verify:hook` (whoosh measured: -91 / -26 / -91 dB).
 - Name tags beside the objects are OFF by default (`planetLabels`): they could name an object
   before it was on screen; the bottom caption names it.
+- **The caption keeps clear of YouTube's own writing** (2026-09-30): `GROUND_Y` moved 80% ->
+  64%, which lifts the caption (hung 34 px under it) so its last line ends ~78% down (1490 px
+  at label size 42) instead of 96% - the title/channel/music lines cover about the bottom
+  fifth. It also lifts the grounded layout's ground line. Less room under the centre line, so
+  the centre-line default went 45% -> 42% to keep the first object near 80% width (77%);
+  at 49% objects are held to 52%.
 - **Idle drift** (`tour.drift`, 0-100, default 20): each hold pushes in 0.25%/s around its
   object and slides 2 px/s (alternating sides); `tour.leaving[i]` is where hold i ended, and
   the next move starts THERE, so nothing jumps. The last still drifts too.

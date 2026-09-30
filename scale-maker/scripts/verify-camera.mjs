@@ -181,7 +181,9 @@ for (const layout of ['grounded', 'centred']) for (const [title, paste] of Objec
   }
   const small = planTour(row, { ...DEFAULT_TOUR, fill: 0.4 }, FONT)
   const w = row.items.map((it, i) => (it.w * small.cams[i].s) / WIDTH)
-  check('object size 40%: every planet after the first arrives at 40% of the width - the first, the hook, at 80%', w.slice(1).every((x) => Math.abs(x - 0.4) < 0.01) && Math.abs(w[0] - 0.8) < 0.01, w)
+  const room0 = Math.min(0.7 * HEIGHT, centredRoom({ layout: 'centred', centre: DEFAULT_TOUR.centre }, FONT)) / WIDTH
+  check(`object size 40%: every planet after the first arrives at 40% of the width - the first, the hook, as big as the room allows (${Math.round(Math.min(0.8, room0) * 100)}%)`,
+    w.slice(1).every((x) => Math.abs(x - 0.4) < 0.01) && Math.abs(w[0] - Math.min(0.8, room0)) < 0.01, w)
 }
 
 // --- the opening: the first object fades and grows in; the camera stands still ------------
@@ -204,8 +206,11 @@ for (const [title, paste] of [['planets', PLANETS], ['the brief', lists['the bri
   const land = tourCamera(row, tour, hold0.start)
   check('no jump into the first hold', Math.abs(land.s - cams[0].s) < 1e-9 && Math.abs(land.left - cams[0].left) < 1e-6)
   const box = onScreen(row.items[0], tour.cams[0])
-  check(`the first object is centred and big: ${Math.round((box.width / WIDTH) * 100)}% of the width`,
-    Math.abs(box.left + box.width / 2 - WIDTH / 2) < 1 && Math.max(box.width / WIDTH, box.height / HEIGHT) >= 0.55, box)
+  // As big as it can be: 80% of the width, or - if that would run it into the caption or off
+  // the top - the full height of the room between them.
+  const room = Math.min(0.7 * HEIGHT, centredRoom({ layout: 'centred', centre: DEFAULT_TOUR.centre }, FONT))
+  check(`the first object is centred and as big as the room allows: ${Math.round((box.width / WIDTH) * 100)}% of the width, ${Math.round(box.height)} of ${Math.round(room)} px tall`,
+    Math.abs(box.left + box.width / 2 - WIDTH / 2) < 1 && (Math.abs(box.width - 0.8 * WIDTH) < 1 || Math.abs(box.height - room) < 1), box)
   check('the other objects are hidden until the first has settled', inOpening(tour, ent.end - 0.01) && !inOpening(tour, hold0.start))
   check(`no caption until ${FIRST_CAPTION.delay}s after it settles`, captionAt(tour, hold0.start + 0.05) === null && captionAt(tour, hold0.start + FIRST_CAPTION.delay + 0.02)?.index === 0)
   const c1 = captionAt(tour, hold0.start + FIRST_CAPTION.delay + 0.02), c2 = captionAt(tour, hold0.start + FIRST_CAPTION.delay + FIRST_CAPTION.fade + 0.01)

@@ -72,7 +72,7 @@ const DEFAULTS = {
   drift: 20,
   /** 'centred' (centres on one line, for space) or 'grounded' (bottoms on the ground); where the centre line sits. */
   layout: 'centred',
-  centreLine: 0.45,
+  centreLine: 0.42,
   /** The movement effects: each { on, amount 0-100 }, and a master 0-150 that scales them all. */
   effects: {
     blur: { on: true, amount: 30 },

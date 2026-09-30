@@ -77,7 +77,7 @@ export const DEFAULT_SETTINGS: Settings = {
   whoosh: null,
   drift: 20,
   layout: 'centred',
-  centreLine: 0.45,
+  centreLine: 0.42,
   effects: DEFAULT_FX,
   cameraLooks: [],
   beats: [],

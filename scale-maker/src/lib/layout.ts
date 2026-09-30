@@ -15,8 +15,13 @@ import { SUN_KELVIN, SURFACE_FILES } from './stars.ts'
 export const WIDTH = 1080
 export const HEIGHT = 1920
 export const FPS = 30
-/** The ground line sits this far down the screen; below it is ground. */
-export const GROUND_Y = Math.round(HEIGHT * 0.8)
+/**
+ * The ground line sits this far down the screen; below it is ground - and the big caption.
+ * 64%, not the old 80%: at 80% the caption ran down to 96% of the height, under YouTube's own
+ * title, channel name and music line, which cover roughly the bottom fifth of a Short. At 64%
+ * the caption's last line ends about 78% down (1490 px at the default label size).
+ */
+export const GROUND_Y = Math.round(HEIGHT * 0.64)
 /**
  * The big caption (name, size, comparison) is fixed to the SCREEN here, whatever the layout:
  * it starts just under where the ground line is, and scales with the label size.
@@ -249,7 +254,7 @@ export type Camera = { s: number; left: number }
  * one reaches above AND below a small one - it surrounds it (planets, anything in space).
  */
 export type Stage = { layout: 'centred' | 'grounded'; centre: number }
-export const DEFAULT_STAGE: Stage = { layout: 'centred', centre: 0.45 }
+export const DEFAULT_STAGE: Stage = { layout: 'centred', centre: 0.42 }
 
 /** An older saved setting has no layout: it gets the default. */
 export const stageOf = (o: Partial<Stage>): Stage => ({
