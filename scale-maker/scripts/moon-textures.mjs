@@ -1,0 +1,265 @@
+// The moons and dwarf planets Solar System Scope has no texture for, MADE from real
+// spacecraft maps on Wikimedia Commons (NASA / USGS / LPI, and Björn Jónsson's Ganymede).
+// Real maps rather than invented ones - made-up surfaces were rejected as unnatural - but a
+// real map is never ready to wrap round a globe as it comes:
+//
+//  - parts were never photographed (Pluto's south, Triton's north) and come as flat black.
+//    Those are FILLED: the colour is carried in from the edges (a push-pull pyramid, wrapping
+//    round east-west), and the surface grain is borrowed from the mirrored latitude, so the
+//    patch has texture instead of a smooth smear. It is feathered in over a few pixels.
+//  - some come with a legend and axis labels round them (Triton) - cut off.
+//  - some are black-and-white (Europa, Callisto) - coloured from their brightness on a
+//    three-colour ramp picked from colour photos of each.
+//  - Titan's map is of the SURFACE, in infrared - but the Titan everyone knows is an orange
+//    ball of haze. Its markings are kept faint under the haze colour, as Venus is shown by
+//    its clouds.
+//
+// Everything is 2048x1024, like the rest of the set. ffmpeg decodes and encodes; the pixel
+// work is plain JS here, so there is nothing to install.
+import { spawnSync } from 'node:child_process'
+import { renameSync, rmSync } from 'node:fs'
+
+
+const W = 2048
+const H = 1024
+
+/**
+ * save -> the file on Commons and what it needs. `ramp` = dark / middle / light colour for a
+ * black-and-white map; `contrast` squeezes the brightness round the middle before the ramp.
+ * `from` = how wide to ask Commons for it (a thumbnail, not the 10 MB original).
+ */
+export const MOONS = [
+  { save: 'pluto.jpg', file: 'Pluto color mapmosaic.jpg', credit: 'NASA / JHUAPL / SwRI (New Horizons)', fill: true },
+  // Voyager's orange-green-blue filters make the map greenish; Triton itself is a pale pinkish grey.
+  { save: 'triton.jpg', file: 'PIA18668 Map of Triton.jpg', credit: 'NASA / JPL / LPI, Paul Schenk (Voyager 2)', legend: true, gridLines: true, fill: true, from: 4096,
+    ramp: [[104, 88, 84], [186, 166, 158], [242, 230, 224]] },
+  { save: 'europa.jpg', file: 'Europa Voyager GalileoSSI global mosaic.jpg', credit: 'USGS / NASA (Voyager, Galileo)', fill: true,
+    ramp: [[112, 82, 58], [196, 178, 152], [246, 241, 230]] },
+  { save: 'io.jpg', file: 'Io map projection PIA00319.jpg', credit: 'NASA / JPL / USGS (Galileo)' },
+  { save: 'callisto.jpg', file: 'Callisto USGS global small.jpg', credit: 'USGS Astrogeology (Voyager, Galileo)', fill: true,
+    ramp: [[46, 38, 31], [104, 92, 78], [214, 206, 192]] },
+  { save: 'ganymede.jpg', file: 'Map of Ganymede by Björn Jónsson.jpg', credit: 'Björn Jónsson, from NASA images - credit him', },
+  { save: 'titan.jpg', file: 'PIA22770-SaturnMoon-Titan-Surface-20181206.jpg', credit: 'NASA / JPL-Caltech / Univ. Arizona (Cassini)',
+    ramp: [[170, 112, 44], [214, 156, 72], [236, 190, 112]], contrast: 0.3 },
+]
+
+/** ffmpeg: any picture in, raw RGB out at `vf`'s size. */
+function decode(ffmpeg, file, vf) {
+  const r = spawnSync(ffmpeg, ['-v', 'error', '-i', file, '-vf', vf, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 28, windowsHide: true })
+  if (r.status !== 0) throw new Error('ffmpeg could not read the picture')
+  return r.stdout
+}
+
+function size(ffmpeg, file) {
+  const probe = ffmpeg.replace(/ffmpeg(\.exe)?$/i, (m, exe) => 'ffprobe' + (exe ?? ''))
+  const r = spawnSync(probe, ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { encoding: 'utf8', windowsHide: true })
+  const [w, h] = r.stdout.trim().split(',').map(Number)
+  if (!w || !h) throw new Error('ffprobe could not measure the picture')
+  return { w, h }
+}
+
+function encode(ffmpeg, rgb, dest) {
+  const tmp = dest + '.part.jpg'
+  const r = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-i', '-', '-q:v', '3', tmp], { input: rgb, windowsHide: true })
+  if (r.status !== 0) { rmSync(tmp, { force: true }); throw new Error('ffmpeg could not save the picture') }
+  renameSync(tmp, dest)
+}
+
+/**
+ * The map itself inside a sheet with a legend: rows and then columns that are mostly NOT
+ * white paper. The labels and scale bar are thin, so they never make a row "mostly".
+ */
+function mapBox(rgb, w, h) {
+  const ink = (x, y) => { const i = (y * w + x) * 3; return rgb[i] < 235 || rgb[i + 1] < 235 || rgb[i + 2] < 235 }
+  const rows = []
+  for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x += 2) n += ink(x, y); if (n / (w / 2) > 0.9) rows.push(y) }
+  // The biggest run of such rows.
+  let best = [0, 0], start = rows[0]
+  for (let i = 1; i <= rows.length; i++) {
+    if (i === rows.length || rows[i] !== rows[i - 1] + 1) {
+      if (rows[i - 1] - start > best[1] - best[0]) best = [start, rows[i - 1]]
+      start = rows[i]
+    }
+  }
+  const [top, bottom] = best
+  let left = 0, right = w - 1
+  const colInk = (x) => { let n = 0; for (let y = top; y <= bottom; y += 2) n += ink(x, y); return n / ((bottom - top) / 2) }
+  while (left < w / 2 && colInk(left) < 0.9) left++
+  while (right > w / 2 && colInk(right) < 0.9) right--
+  // A few pixels in, off any frame line drawn round it.
+  const inset = Math.round(w * 0.002)
+  return { x: left + inset, y: top + inset, w: right - left + 1 - 2 * inset, h: bottom - top + 1 - 2 * inset }
+}
+
+const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b
+
+/**
+ * Never-photographed = near-black AND joined to the edge of the map. A dark patch of real
+ * surface in the middle is not joined to the edge, so it is kept. Grown by a few pixels to
+ * take the JPEG fringe along the border with it.
+ */
+function unseenMask(rgb) {
+  const dark = new Uint8Array(W * H)
+  for (let p = 0; p < W * H; p++) dark[p] = Math.max(rgb[3 * p], rgb[3 * p + 1], rgb[3 * p + 2]) < 14 ? 1 : 0
+  const mask = new Uint8Array(W * H)
+  const stack = []
+  for (let x = 0; x < W; x++) { stack.push(x, (H - 1) * W + x) }
+  for (let y = 0; y < H; y++) { stack.push(y * W, y * W + W - 1) }
+  while (stack.length) {
+    const p = stack.pop()
+    if (mask[p] || !dark[p]) continue
+    mask[p] = 1
+    const x = p % W, y = (p - x) / W
+    stack.push(y * W + ((x + 1) % W), y * W + ((x + W - 1) % W))
+    if (y > 0) stack.push(p - W)
+    if (y < H - 1) stack.push(p + W)
+  }
+  // Grow by 4 px.
+  let m = mask
+  for (let k = 0; k < 4; k++) {
+    const n = m.slice()
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = y * W + x
+      if (m[p]) continue
+      if (m[y * W + ((x + 1) % W)] || m[y * W + ((x + W - 1) % W)] || (y > 0 && m[p - W]) || (y < H - 1 && m[p + W])) n[p] = 1
+    }
+    m = n
+  }
+  return m
+}
+
+/** Box blur of one float channel, wrapping east-west, clamped at the poles; run 3x ~ gaussian. */
+function blur(src, w, h, r) {
+  let a = src, b = new Float32Array(w * h)
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < h; y++) {
+      let s = 0
+      for (let k = -r; k <= r; k++) s += a[y * w + ((k % w) + w) % w]
+      for (let x = 0; x < w; x++) {
+        b[y * w + x] = s / (2 * r + 1)
+        s += a[y * w + (x + r + 1) % w] - a[y * w + ((x - r) % w + w) % w]
+      }
+    }
+    ;[a, b] = [b, new Float32Array(w * h)]
+    for (let x = 0; x < w; x++) {
+      let s = 0
+      for (let k = -r; k <= r; k++) s += a[Math.min(h - 1, Math.max(0, k)) * w + x]
+      for (let y = 0; y < h; y++) {
+        b[y * w + x] = s / (2 * r + 1)
+        s += a[Math.min(h - 1, y + r + 1) * w + x] - a[Math.max(0, y - r) * w + x]
+      }
+    }
+    ;[a, b] = [b, new Float32Array(w * h)]
+  }
+  return a
+}
+
+/** Push-pull: the missing part's colour carried in smoothly from everything around it. */
+function pushPull(ch, weight, w, h) {
+  if (w <= 2 || h <= 2) {
+    let s = 0, n = 0
+    for (let p = 0; p < w * h; p++) { s += ch[p] * weight[p]; n += weight[p] }
+    return new Float32Array(w * h).fill(n ? s / n : 0)
+  }
+  const w2 = w >> 1, h2 = h >> 1
+  const c2 = new Float32Array(w2 * h2), m2 = new Float32Array(w2 * h2)
+  for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
+    let s = 0, n = 0
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const p = (2 * y + dy) * w + 2 * x + dx; s += ch[p] * weight[p]; n += weight[p] }
+    c2[y * w2 + x] = n ? s / n : 0
+    m2[y * w2 + x] = Math.min(1, n)
+  }
+  const coarse = pushPull(c2, m2, w2, h2)
+  const out = new Float32Array(w * h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    // Bilinear from the coarse level, wrapping east-west.
+    const fx = (x - 0.5) / 2, fy = Math.min(h2 - 1, Math.max(0, (y - 0.5) / 2))
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0
+    const at = (xx, yy) => coarse[Math.min(h2 - 1, yy) * w2 + ((xx % w2) + w2) % w2]
+    const up = (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty
+    const p = y * w + x
+    out[p] = weight[p] * ch[p] + (1 - weight[p]) * up
+  }
+  return out
+}
+
+/** Fills what `mask` marks: pyramid colour + grain from the mirrored latitude, feathered in. Returns the share filled. */
+function fillUnseen(rgb) {
+  const mask = unseenMask(rgb)
+  let missing = 0
+  for (let p = 0; p < W * H; p++) missing += mask[p]
+  if (!missing) return 0
+  const known = new Float32Array(W * H)
+  for (let p = 0; p < W * H; p++) known[p] = 1 - mask[p]
+  const soft = blur(Float32Array.from(mask), W, H, 3) // 0-1, for the feather
+  for (let c = 0; c < 3; c++) {
+    const ch = new Float32Array(W * H)
+    for (let p = 0; p < W * H; p++) ch[p] = rgb[3 * p + c]
+    const base = pushPull(ch, known, W, H)
+    // Grain: the surface minus its own blur, taken from the mirrored latitude (then from the
+    // other side of the globe) wherever that was photographed.
+    const detail = new Float32Array(W * H)
+    // A wide blur, so the borrowed part carries real features (craters, streaks, plains),
+    // not just grain; only the broad colour comes from the pyramid.
+    const smooth = blur(ch, W, H, 24)
+    for (let p = 0; p < W * H; p++) detail[p] = ch[p] - smooth[p]
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = y * W + x
+      if (soft[p] <= 0 && !mask[p]) continue
+      // Turned half a globe round as well, so it never reads as a mirror image.
+      const mirror = (H - 1 - y) * W + (x + W / 2) % W, across = y * W + (x + W / 4) % W
+      const grain = !mask[mirror] ? detail[mirror] : !mask[across] ? detail[across] : 0
+      const filled = base[p] + grain
+      const a = mask[p] ? 1 : Math.min(1, soft[p] * 2)
+      rgb[3 * p + c] = Math.max(0, Math.min(255, Math.round(rgb[3 * p + c] * (1 - a) + filled * a)))
+    }
+  }
+  return missing / (W * H)
+}
+
+/** Black-and-white -> colour: brightness stretched (1st-99th percentile), squeezed by `contrast`, then the ramp. */
+function colourise(rgb, ramp, contrast = 1) {
+  const hist = new Uint32Array(256)
+  for (let p = 0; p < W * H; p++) hist[Math.round(luma(rgb[3 * p], rgb[3 * p + 1], rgb[3 * p + 2]))]++
+  const pct = (q) => { let s = 0; for (let v = 0; v < 256; v++) { s += hist[v]; if (s >= q * W * H) return v } return 255 }
+  const lo = pct(0.01), hi = Math.max(lo + 1, pct(0.99))
+  for (let p = 0; p < W * H; p++) {
+    let u = (luma(rgb[3 * p], rgb[3 * p + 1], rgb[3 * p + 2]) - lo) / (hi - lo)
+    u = Math.min(1, Math.max(0, 0.5 + (Math.min(1, Math.max(0, u)) - 0.5) * contrast))
+    const [a, b, t] = u < 0.5 ? [ramp[0], ramp[1], u * 2] : [ramp[1], ramp[2], u * 2 - 1]
+    for (let c = 0; c < 3; c++) rgb[3 * p + c] = Math.round(a[c] + (b[c] - a[c]) * t)
+  }
+}
+
+/** Makes one texture from the downloaded map at `src`. Returns notes for the summary. */
+export function makeMoon(moon, src, dest, ffmpeg) {
+  const notes = []
+  let vf = `scale=${W}:${H}:flags=lanczos,setsar=1`
+  if (moon.legend) {
+    const { w, h } = size(ffmpeg, src)
+    const box = mapBox(decode(ffmpeg, src, 'null'), w, h)
+    vf = `crop=${box.w}:${box.h}:${box.x}:${box.y},${vf}`
+    notes.push('legend cut off')
+  }
+  // The latitude/longitude lines printed across the map: thin, so a median wipes them out
+  // while every feature wider than a few pixels stays.
+  if (moon.gridLines) {
+    vf = vf.replace(/(scale=)/, 'median=radius=3,$1')
+    notes.push('grid lines removed')
+  }
+  const rgb = decode(ffmpeg, src, vf)
+  if (moon.fill) {
+    const share = fillUnseen(rgb)
+    if (share > 0.001) notes.push(`${Math.round(share * 100)}% never photographed, filled in`)
+  }
+  if (moon.ramp) {
+    colourise(rgb, moon.ramp, moon.contrast)
+    notes.push(moon.contrast ? 'haze colour' : 'coloured')
+  }
+  encode(ffmpeg, rgb, dest)
+  return notes
+}
+
+/** For the API: which widths to ask Commons for. */
+export const widthFor = (moon) => moon.from ?? W
+

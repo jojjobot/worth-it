@@ -1,7 +1,9 @@
 // npm run fetch-textures [-- --force]
 //
 // Downloads the Solar System Scope textures from Wikimedia Commons into assets/textures,
-// under the short names the app looks for, and writes ATTRIBUTION.txt beside them.
+// under the short names the app looks for, and writes ATTRIBUTION.txt beside them. Then MAKES
+// the moons and dwarf planets that set lacks (Pluto, Triton, Europa, Io, Callisto, Ganymede,
+// Titan) from real spacecraft maps - see moon-textures.mjs; that part needs ffmpeg.
 // Uses the Wikimedia API (one category listing, one request for the download links),
 // never a scraped page. Anything already there is skipped unless --force is given.
 //
@@ -10,6 +12,8 @@ import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:f
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GENERIC_RING, makeGenericRing } from './generic-ring.mjs'
+import { MOONS, makeMoon, widthFor } from './moon-textures.mjs'
+import { findFfmpeg } from '../server/ffmpeg.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const API = process.env.WIKIMEDIA_API || 'https://commons.wikimedia.org/w/api.php'
@@ -182,6 +186,40 @@ async function main() {
     }
   }
 
+  // The moons: a map downloaded (a 2048-wide copy, not the original), then made into a globe texture.
+  const moonsTodo = MOONS.filter((m) => {
+    if (!force && existsSync(path.join(OUT, m.save))) { skipped.push(m.save); return false }
+    return true
+  })
+  if (moonsTodo.length) {
+    const ff = findFfmpeg()
+    if (!ff.ok) {
+      for (const m of moonsTodo) failed.push(`${m.save}: needs ffmpeg to be made, and ffmpeg is not installed.`)
+    } else {
+      console.log(`Making ${moonsTodo.length} moon texture${moonsTodo.length === 1 ? '' : 's'} from spacecraft maps...`)
+      for (const m of moonsTodo) {
+        const src = path.join(OUT, `.map-${m.save}`)
+        process.stdout.write(`  ${m.save} ... `)
+        try {
+          const r = await ask({ action: 'query', prop: 'imageinfo', iiprop: 'url', iiurlwidth: String(widthFor(m)), titles: 'File:' + m.file })
+          const url = r.query?.pages?.[0]?.imageinfo?.[0]?.thumburl
+          if (!url) throw new Plain(`Wikimedia no longer has "${m.file}"`)
+          if (done.length || failed.length || made.length) await wait(GAP_MS)
+          await download({ url }, src)
+          const notes = makeMoon(m, src, path.join(OUT, m.save), ff.ffmpegPath)
+          console.log(notes.length ? notes.join(', ') : 'done')
+          made.push(m.save)
+        } catch (e) {
+          console.log('failed')
+          failed.push(`${m.save}: ${e instanceof Plain ? e.message : 'it could not be made (' + (e?.message ?? e) + ')'}.`)
+        } finally {
+          rmSync(src, { force: true })
+          rmSync(src + '.part', { force: true })
+        }
+      }
+    }
+  }
+
   // Always written, so the credit is there even when every file was skipped.
   writeFileSync(path.join(OUT, 'ATTRIBUTION.txt'), [
     'Paste this into the video description:',
@@ -196,11 +234,18 @@ async function main() {
     '',
     `${GENERIC_RING.file} is made by this app, not taken from anywhere - it needs no credit.`,
     '',
+    'The moons are made by this app from real spacecraft maps on Wikimedia Commons. All are',
+    'public domain except Ganymede, which asks for credit to Björn Jónsson. If you use them:',
+    '',
+    'Moon maps: NASA, JPL, USGS, LPI, JHUAPL/SwRI; Ganymede map by Björn Jónsson',
+    '',
+    ...MOONS.map((m) => `  ${m.save.padEnd(18)} ${m.file} - ${m.credit}`),
+    '',
   ].join('\r\n'))
 
   console.log('')
   console.log(`Downloaded (${done.length})${done.length ? ': ' + done.join(', ') : ''}`)
-  if (made.length) console.log(`Made here, nothing downloaded (${made.length}): ${made.join(', ')}`)
+  if (made.length) console.log(`Made here (${made.length}): ${made.join(', ')}`)
   console.log(`Skipped, already there (${skipped.length})${skipped.length ? ': ' + skipped.join(', ') + ' - add --force to download them again' : ''}`)
   console.log(`Failed (${failed.length})`)
   for (const f of failed) console.log('  ' + f)

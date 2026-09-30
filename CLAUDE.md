@@ -520,6 +520,16 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   Lookup (`textureCandidates` in layout.ts) finds a picture under EITHER naming - short or the
   set's own `2k_...` - via `SAME_PICTURE`, so hand-downloaded folders keep working.
   `npm run verify:textures`.
+- **Moon textures are MADE, not just downloaded** (`scripts/moon-textures.mjs`, run by
+  `npm run fetch-textures`, needs ffmpeg; 2026-09-30): pluto, triton, europa, io, callisto,
+  ganymede, titan .jpg (2048x1024) from real NASA/USGS/LPI maps on Commons (Ganymede = Björn
+  Jónsson, needs credit). Never-photographed black (Pluto 31% south, Triton 39% north) = black
+  joined to the map edge, filled by a push-pull pyramid + surface borrowed from the mirrored
+  latitude turned half a globe round (a 6 px grain was a visible smear; 24 px carries real
+  features). Triton: legend cropped by "mostly not white" rows/cols, printed grid removed by a
+  median before scaling, Voyager's greenish filters recoloured pinkish-grey. Europa/Callisto are
+  black-and-white maps coloured on a 3-colour ramp; Titan's infrared SURFACE map is kept faint
+  (contrast 0.3) under orange haze - the Titan people know. Pixel work is plain JS on raw RGB.
 - **`settings.backdrop`** = `plain` | `stars` | `milkyway` (`BACKDROP_FILES`) replaced the old
   `stars` tick (an old save is migrated in `loadSettings`, a ticked one at 100%). One still
   `<Img>` covering the frame - it does NOT move with the camera (stars would not).
