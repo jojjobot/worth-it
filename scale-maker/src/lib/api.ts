@@ -2,6 +2,7 @@
 import type { CameraLook } from './cameraLooks'
 import { DEFAULT_FX, type Effects } from './effects'
 import type { Backdrop } from './layout'
+import { DEFAULT_HOOK, type Hook } from './hook'
 
 export type Settings = {
   paste: string
@@ -29,10 +30,12 @@ export type Settings = {
   /** Share of the frame an object fills on arrival; how many before it stay in view (99 = all). */
   arriveFill: number
   keepInView: number
-  /** Start on an empty frame and fly the first object in from the left; seconds empty, seconds flying. */
-  opening: boolean
+  /** With Instant start off: seconds of empty sky before the first object's entrance. */
   openingHold: number
-  flyIn: number
+  /** The first seconds: seven switches and their words (src/lib/hook.ts). */
+  hook: Hook
+  /** Played at the punch-in, if one is brought in. */
+  whoosh: Sound | null
   /** The slow drift while holding on an object: 0 = still, 20 = the default. */
   drift: number
   /** Centres on one line (space) or bottoms on the ground (buildings); the centre line, share of the height down. */
@@ -69,9 +72,9 @@ export const DEFAULT_SETTINGS: Settings = {
   finalShot: true,
   arriveFill: 0.8,
   keepInView: 0,
-  opening: true,
   openingHold: 0.8,
-  flyIn: 1,
+  hook: DEFAULT_HOOK,
+  whoosh: null,
   drift: 20,
   layout: 'centred',
   centreLine: 0.45,
@@ -140,14 +143,16 @@ export const loadTextures = () => ask<TextureList>('/api/textures')
 export const textureUrl = (file: string) => `/api/textures/file/${encodeURIComponent(file)}`
 
 /** Sends a sound file to the engine as it is - no form, no re-encoding in the browser. */
-export const bringInSound = (kind: 'voice' | 'music', file: File) =>
+export type SoundKind = 'voice' | 'music' | 'whoosh'
+
+export const bringInSound = (kind: SoundKind, file: File) =>
   ask<Settings>(`/api/sound/${kind}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
     body: file,
   })
 
-export const removeSound = (kind: 'voice' | 'music') => ask<Settings>(`/api/sound/${kind}`, { method: 'DELETE' })
+export const removeSound = (kind: SoundKind) => ask<Settings>(`/api/sound/${kind}`, { method: 'DELETE' })
 
 export type Waveform = { file: string; seconds: number; peaks: number[] }
 export const loadWaveform = () => ask<Waveform>('/api/waveform')

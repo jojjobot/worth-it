@@ -51,10 +51,23 @@ const DEFAULTS = {
   /** How much of the frame an object fills on arrival, and how many before it stay in view (99 = all). */
   arriveFill: 0.8,
   keepInView: 0,
-  /** The opening: an empty frame this long, then the first object flies in over flyIn seconds. */
-  opening: true,
+  /** With the hook's Instant start off: this long of empty sky before the first object's entrance. */
   openingHold: 0.8,
-  flyIn: 1,
+  /** The first seconds - seven switches and their words. Mirrors DEFAULT_HOOK in src/lib/hook.ts. */
+  hook: {
+    instantStart: true,
+    hookText: true,
+    question: '',
+    peek: false,
+    peekText: '\u2026but let\u2019s start small',
+    counter: true,
+    sizeNumber: true,
+    punch: false,
+    tease: false,
+    teaseText: 'the last one is insane',
+  },
+  /** { file, name, seconds }: the sound at the punch-in. Set only by the upload route. */
+  whoosh: null,
   /** The slow drift while holding on an object: 0 = still, 20 = the default, 100 = the most. */
   drift: 20,
   /** 'centred' (centres on one line, for space) or 'grounded' (bottoms on the ground); where the centre line sits. */
@@ -98,9 +111,10 @@ const RULES = {
   finalShot: (v) => typeof v === 'boolean',
   arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 0.9,
   keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,
-  opening: (v) => typeof v === 'boolean',
   openingHold: (v) => Number.isFinite(v) && v >= 0 && v <= 3,
-  flyIn: (v) => Number.isFinite(v) && v >= 0.4 && v <= 2.5,
+  hook: (v) => !!v && typeof v === 'object' &&
+    ['instantStart', 'hookText', 'peek', 'counter', 'sizeNumber', 'punch', 'tease'].every((k) => typeof v[k] === 'boolean') &&
+    ['question', 'peekText', 'teaseText'].every((k) => typeof v[k] === 'string' && v[k].length <= 120),
   drift: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   layout: (v) => v === 'centred' || v === 'grounded',
   effects: (v) => !!v && typeof v === 'object' && Number.isFinite(v.master) && v.master >= 0 && v.master <= 150 &&
@@ -124,7 +138,8 @@ function loadSettings() {
       if (!('backdropBrightness' in saved) && saved.stars) saved.backdropBrightness = 100
       delete saved.stars
     }
-    return { ...DEFAULTS, ...saved }
+    // A hook saved before a newer switch existed gets that switch's default, not undefined.
+    return { ...DEFAULTS, ...saved, hook: { ...DEFAULTS.hook, ...(saved.hook ?? {}) } }
   } catch {
     return { ...DEFAULTS }
   }
@@ -208,7 +223,7 @@ app.post('/api/sound/:kind', express.raw({ type: '*/*', limit: '300mb' }), (req,
 
 app.delete('/api/sound/:kind', (req, res) => {
   const kind = req.params.kind
-  if (kind !== 'voice' && kind !== 'music') return res.status(404).json({ error: 'Unknown sound.' })
+  if (kind !== 'voice' && kind !== 'music' && kind !== 'whoosh') return res.status(404).json({ error: 'Unknown sound.' })
   const settings = loadSettings()
   forget(settings[kind])
   settings[kind] = null
@@ -222,7 +237,7 @@ app.use('/api/sound/file', express.static(AUDIO, { fallthrough: false }))
 app.post('/api/render', (req, res) => {
   try {
     const settings = loadSettings()
-    const { scene, durationInFrames } = req.body ?? {}
+    const { scene, durationInFrames, firstOnly, whooshAt } = req.body ?? {}
     // The silhouettes are fetched by the drawing browser, so they need the engine's full address.
     const addressed = (found, route) => {
       const out = {}
@@ -242,8 +257,14 @@ app.post('/api/render', (req, res) => {
     const id = startRender({
       scene: { ...scene, shapes, photos, textures, threeD: true, audio: undefined },
       durationInFrames: frames,
-      sound: { voice: settings.voice, music: settings.music },
+      // The whoosh only when the page says where the punch-in is (it is on) and one is set.
+      sound: {
+        voice: settings.voice,
+        music: settings.music,
+        whoosh: settings.whoosh && Number.isFinite(whooshAt) && whooshAt >= 0 ? { ...settings.whoosh, at: whooshAt } : null,
+      },
       musicDb: settings.musicDb,
+      firstOnly: firstOnly === true,
     })
     res.json({ id })
   } catch (e) {

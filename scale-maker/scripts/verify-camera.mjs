@@ -4,7 +4,7 @@
 // shrinking, travel time growing with the size jump, and the optional last wide shot.
 import { parseThings } from '../src/lib/parse.ts'
 import {
-  captionAt, captionTop, centredRoom, centreY, compareLine, DEFAULT_TOUR, firstSeen, FPS, framesFor, HEIGHT, inOpening, labelsAt, onScreen, placeRow, planTour,
+  captionAt, captionTop, centredRoom, centreY, compareLine, DEFAULT_TOUR, ENTRANCE, FIRST_CAPTION, firstSeen, FPS, framesFor, HEIGHT, inOpening, labelsAt, onScreen, openingAt, PEEK, placeRow, planTour, PUNCH, punchAt,
   tourCamera, travelSeconds, WIDTH,
 } from '../src/lib/layout.ts'
 
@@ -181,38 +181,55 @@ for (const layout of ['grounded', 'centred']) for (const [title, paste] of Objec
   }
   const small = planTour(row, { ...DEFAULT_TOUR, fill: 0.4 }, FONT)
   const w = row.items.map((it, i) => (it.w * small.cams[i].s) / WIDTH)
-  check('object size 40%: every planet arrives at 40% of the width', w.every((x) => Math.abs(x - 0.4) < 0.01), w)
+  check('object size 40%: every planet after the first arrives at 40% of the width - the first, the hook, at 80%', w.slice(1).every((x) => Math.abs(x - 0.4) < 0.01) && Math.abs(w[0] - 0.8) < 0.01, w)
 }
 
-// --- the opening: an empty frame, then the first object flies in from the left -------------
+// --- the opening: the first object fades and grows in; the camera stands still ------------
 for (const [title, paste] of [['planets', PLANETS], ['the brief', lists['the brief']]]) {
   console.log(`\nthe opening - ${title}`)
   const row = placeRow(parseThings(paste).things, {})
   const tour = planTour(row, DEFAULT_TOUR, FONT)
-  const [empty, fly, hold0] = tour.legs
-  check('it starts with the empty frame, then the fly-in, then the first hold', empty.kind === 'empty' && fly.kind === 'flyin' && hold0.kind === 'hold' && hold0.index === 0)
-  check('0.8 s empty, 1 s flying (the defaults)', Math.abs(empty.end - 0.8) < 1e-9 && Math.abs(fly.end - fly.start - 1) < 1e-9)
-  const at = (t) => onScreen(row.items[0], tourCamera(row, tour, t))
-  let seen = null
-  for (let f = 0; f < fly.start * FPS; f++) { const b = at(f / FPS); if (b.left + b.width + row.items[0].pad * tourCamera(row, tour, f / FPS).s > 0) { seen = f; break } }
-  check('nothing on screen during the empty frame (rings included)', seen === null, seen)
-  check('the other objects are hidden until the first has landed', inOpening(tour, fly.end - 0.01) && !inOpening(tour, hold0.start))
-  check('no caption until it has landed', captionAt(tour, fly.end - 0.01) === null && captionAt(tour, hold0.start + 0.01)?.index === 0)
-  const target = at(hold0.start).left
-  const xs = []
-  for (let f = Math.ceil(fly.start * FPS); f <= Math.floor(fly.end * FPS); f++) xs.push(at(f / FPS).left)
-  const over = Math.max(...xs) - target
-  const travel = target - at(fly.start).left
-  let turns = 0
-  for (let i = 2; i < xs.length; i++) if (Math.sign(xs[i] - xs[i - 1]) !== Math.sign(xs[i - 1] - xs[i - 2]) && Math.abs(xs[i] - xs[i - 1]) > 1e-6) turns++
-  check(`it goes past its spot by a little (${over.toFixed(0)} px, ${((over / travel) * 100).toFixed(1)}% of the way) and turns back ONCE`, over > 0 && over / travel < 0.05 && turns === 1, { over, turns })
-  const steps = xs.slice(1).map((x, i) => x - xs[i])
-  check('it decelerates: the first step is the biggest', steps[0] === Math.max(...steps), steps.slice(0, 4))
-  check('it ends exactly on its arrival shot', Math.abs(at(fly.end).left - target) < 1e-6)
-  const cap = captionAt(tour, hold0.start + 0.01)
-  check('the caption snaps in whole and a touch big, then settles', cap.opacity === 1 && cap.scale > 1 && captionAt(tour, hold0.start + 0.2).scale === 1)
-  const off = planTour(row, { ...DEFAULT_TOUR, opening: false }, FONT)
-  check('switched off, the video starts on the first object as before', off.legs[0].kind === 'hold' && Math.abs(tour.total - off.total - 1.8) < 1e-9)
+  const [ent, hold0] = tour.legs
+  check('Instant start (the default): it starts ON the entrance, then the first hold', ent.kind === 'entrance' && hold0.kind === 'hold' && hold0.index === 0)
+  check(`the entrance is ${ENTRANCE.frames} frames, of which Instant start skips ${ENTRANCE.instantSkip}`, Math.abs(ent.end * FPS - (ENTRANCE.frames - ENTRANCE.instantSkip)) < 1e-6)
+  const o0 = openingAt(row, tour, 0)
+  check(`frame 1 already shows it (${Math.round(o0.opacity * 100)}% there, at ${Math.round(o0.scale * 100)}% size)`, o0.opacity > 0.3 && o0.opacity < 0.6 && o0.scale > ENTRANCE.from)
+  const cams = []
+  const ops = []
+  for (let f = 0; f <= Math.ceil(ent.end * FPS); f++) { cams.push(tourCamera(row, tour, f / FPS)); const o = openingAt(row, tour, f / FPS); ops.push(o ? o : { opacity: 1, scale: 1 }) }
+  check('the camera does not move during the entrance', cams.slice(0, -1).every((c) => c.s === cams[0].s && c.left === cams[0].left))
+  check('it only ever grows and brightens - no bounce, never past 100%', ops.every((o, i) => o.scale <= 1 && o.opacity <= 1 && (i === 0 || (o.scale >= ops[i - 1].scale && o.opacity >= ops[i - 1].opacity))))
+  const steps = ops.slice(1).map((o, i) => o.scale - ops[i].scale)
+  check('it eases out: the biggest step comes first', steps[0] === Math.max(...steps), steps.slice(0, 3))
+  const land = tourCamera(row, tour, hold0.start)
+  check('no jump into the first hold', Math.abs(land.s - cams[0].s) < 1e-9 && Math.abs(land.left - cams[0].left) < 1e-6)
+  const box = onScreen(row.items[0], tour.cams[0])
+  check(`the first object is centred and big: ${Math.round((box.width / WIDTH) * 100)}% of the width`,
+    Math.abs(box.left + box.width / 2 - WIDTH / 2) < 1 && Math.max(box.width / WIDTH, box.height / HEIGHT) >= 0.55, box)
+  check('the other objects are hidden until the first has settled', inOpening(tour, ent.end - 0.01) && !inOpening(tour, hold0.start))
+  check(`no caption until ${FIRST_CAPTION.delay}s after it settles`, captionAt(tour, hold0.start + 0.05) === null && captionAt(tour, hold0.start + FIRST_CAPTION.delay + 0.02)?.index === 0)
+  const c1 = captionAt(tour, hold0.start + FIRST_CAPTION.delay + 0.02), c2 = captionAt(tour, hold0.start + FIRST_CAPTION.delay + FIRST_CAPTION.fade + 0.01)
+  check('the caption fades in while sliding up, then sits still', c1.opacity < 0.5 && c1.rise > 0 && c2.opacity > 0.99 && c2.rise < 0.01)
+
+  const slow = planTour(row, { ...DEFAULT_TOUR, instantStart: false }, FONT)
+  check('Instant start off: empty sky first (0.8 s), then the whole entrance', slow.legs[0].kind === 'empty' && Math.abs(slow.legs[0].end - 0.8) < 1e-9 && slow.legs[1].kind === 'entrance' && slow.legs[1].from === 0)
+  check('Instant start off: nothing shows in the empty sky', openingAt(row, slow, 0.4).opacity === 0)
+
+  const pk = planTour(row, { ...DEFAULT_TOUR, peek: true }, FONT)
+  const big = row.items.reduce((b, p, i) => (p.thing.metres > row.items[b].thing.metres ? i : b), 0)
+  check(`sneak peek: the biggest (${row.items[big].thing.name}) for ${PEEK.seconds} s, then the whole entrance`, pk.legs[0].kind === 'peek' && Math.abs(pk.legs[0].end - PEEK.seconds) < 1e-9 && pk.legs[1].kind === 'entrance' && pk.legs[1].from === 0 && pk.peek.index === big)
+  check('sneak peek: frame 1 shows it fully', openingAt(row, pk, 0).index === big && openingAt(row, pk, 0).opacity === 1)
+  check('sneak peek: it sinks away at the end, and the first begins from nothing', openingAt(row, pk, PEEK.seconds - 0.05).opacity < 0.5 && openingAt(row, pk, PEEK.seconds).index === 0 && openingAt(row, pk, PEEK.seconds).opacity === 0)
+  check('sneak peek: the peek shot shows the biggest wholly, centred-ish', (() => { const b = onScreen(row.items[big], pk.peek.cam); return b.left >= 0 && b.left + b.width <= WIDTH })())
+
+  const pu = planTour(row, { ...DEFAULT_TOUR, punch: true }, FONT)
+  const at = punchAt(pu)
+  const s0 = tourCamera(row, pu, at).s, s1 = tourCamera(row, pu, at + PUNCH.seconds).s
+  check(`punch-in: ${(PUNCH.zoom * 100).toFixed(0)}% closer within ${PUNCH.seconds}s of the first object settling`, Math.abs(s1 / s0 - 1 - PUNCH.zoom) < 0.01, s1 / s0)
+  const endHold = pu.legs.find((l) => l.kind === 'hold')
+  const before = tourCamera(row, pu, endHold.end - 1e-6), after = tourCamera(row, pu, endHold.end + 1e-6)
+  check('punch-in: the travel after it starts where it left off (no jump back)', Math.abs(before.s / after.s - 1) < 1e-3)
+  check('punch-in off: no punch time', punchAt(tour) === null)
 }
 
 // --- labels follow how big their object looks ----------------------------------------------

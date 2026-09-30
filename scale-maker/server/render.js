@@ -18,8 +18,10 @@ const FPS = 30
 
 /** Loudness both sounds are levelled to before the music is set under the voice. */
 const LEVEL = 'loudnorm=I=-16:TP=-1.5:LRA=11'
-/** The sound fades out over the last this-many seconds, so it never stops dead. */
+/** The sound fades out over the last this-many seconds (a quarter of a short test), so it never stops dead. */
 const FADE_OUT = 1.5
+/** The whoosh at the punch-in: played as it is (a short sound levels badly), this much down, on top of everything. */
+const WHOOSH_DB = -3
 
 const jobs = new Map()
 let running = null
@@ -99,18 +101,19 @@ export function jobState(id) {
  * Starts a render and returns its id at once; the page asks for progress with jobState().
  * `scene` is exactly what the preview is playing, `sound` what settings.json holds.
  */
-export function startRender({ scene, durationInFrames, sound, musicDb }) {
+export function startRender({ scene, durationInFrames, sound, musicDb, firstOnly = false }) {
   if (running) throw new Problem('BUSY')
   if (!scene?.things || scene.things.length < 2) throw new Problem('NOT_READY')
   if (sound.voice && !existsSync(pathOf(sound.voice))) throw new Problem('VOICE_MISSING')
   if (sound.music && !existsSync(pathOf(sound.music))) throw new Problem('MUSIC_MISSING')
-  if ((sound.voice || sound.music) && !findFfmpeg().ok) throw new Problem('NO_FFMPEG')
+  if (sound.whoosh && !existsSync(pathOf(sound.whoosh))) sound = { ...sound, whoosh: null } // gone: just the zoom
+  if ((sound.voice || sound.music || sound.whoosh) && !findFfmpeg().ok) throw new Problem('NO_FFMPEG')
 
   const id = randomUUID()
   const job = { id, phase: 'Getting ready', progress: 0, file: null, folder: OUTPUT, error: null, done: false, started: Date.now() }
   jobs.set(id, job)
   running = id
-  run(job, { scene, durationInFrames, sound, musicDb })
+  run(job, { scene, durationInFrames, sound, musicDb, firstOnly })
     .catch((e) => {
       console.error(e)
       job.error = explain(e, job.phase === 'Adding the sound' ? 'SOUND_FAILED' : 'DRAW_FAILED')
@@ -122,7 +125,7 @@ export function startRender({ scene, durationInFrames, sound, musicDb }) {
   return id
 }
 
-async function run(job, { scene, durationInFrames, sound, musicDb }) {
+async function run(job, { scene, durationInFrames, sound, musicDb, firstOnly }) {
   mkdirSync(WORK, { recursive: true })
   mkdirSync(OUTPUT, { recursive: true })
   const silent = path.join(WORK, `${job.id}-picture.mp4`)
@@ -130,7 +133,8 @@ async function run(job, { scene, durationInFrames, sound, musicDb }) {
 
   // 1-3. The picture: browser check, scene packaging, every frame - in draw-worker.mjs.
   await draw(job, { ...scene, still: false, durationInFrames }, silent)
-  if (job.drawStarted) {
+  // A 3-second test is not a fair sample of a whole video's speed - it would skew the estimate.
+  if (job.drawStarted && !firstOnly) {
     const kind = scene.things.some((t) => t.shape === 'sphere3d' || t.shape === 'star3d') ? 'threeD' : 'flat'
     remember(kind, {
       prep: job.downloaded ? null : (job.drawStarted - job.started) / 1000,
@@ -141,7 +145,7 @@ async function run(job, { scene, durationInFrames, sound, musicDb }) {
   // 4. The sound, with system ffmpeg. The picture is copied, never re-encoded.
   job.phase = 'Adding the sound'
   job.progress = 0.93
-  const name = uniqueName(scene.things)
+  const name = uniqueName(scene.things, firstOnly ? ' FIRST 3s' : '')
   const finished = path.join(OUTPUT, name)
   const temp = path.join(WORK, `${job.id}-final.mp4`)
   await mux({ silent, out: temp, seconds, sound, musicDb })
@@ -175,17 +179,25 @@ export function mux({ silent, out, seconds, sound, musicDb }) {
     const gain = sound.voice ? musicDb : 0
     parts.push(`[${n++}:a]${LEVEL},aresample=48000,volume=${gain}dB[music]`)
   }
-  if (!sound.voice && !sound.music) {
+  if (sound.whoosh) {
+    // Laid in at the punch-in; it neither ducks the music nor is ducked - it lands ON TOP.
+    const ms = Math.round(sound.whoosh.at * 1000)
+    args.push('-i', pathOf(sound.whoosh))
+    parts.push(`[${n++}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${WHOOSH_DB}dB,adelay=${ms}:all=1,apad[whoosh]`)
+  }
+  const layers = [sound.voice && '[voice]', sound.music && '[music]', sound.whoosh && '[whoosh]'].filter(Boolean)
+  if (!layers.length) {
     args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo')
     parts.push(`[1:a]anull[mix]`)
-  } else if (sound.voice && sound.music) {
-    // normalize=0: amix would otherwise halve both, quietly undoing the levelling.
-    parts.push('[voice][music]amix=inputs=2:normalize=0:duration=longest[mix]')
+  } else if (layers.length > 1) {
+    // normalize=0: amix would otherwise halve each, quietly undoing the levelling.
+    parts.push(`${layers.join('')}amix=inputs=${layers.length}:normalize=0:duration=longest[mix]`)
   } else {
-    parts.push(`[${sound.voice ? 'voice' : 'music'}]anull[mix]`)
+    parts.push(`${layers[0]}anull[mix]`)
   }
-  const fadeAt = Math.max(0, seconds - FADE_OUT).toFixed(3)
-  parts.push(`[mix]afade=t=out:st=${fadeAt}:d=${FADE_OUT},atrim=0:${seconds.toFixed(3)}[a]`)
+  const fade = Math.min(FADE_OUT, seconds / 4)
+  const fadeAt = Math.max(0, seconds - fade).toFixed(3)
+  parts.push(`[mix]afade=t=out:st=${fadeAt}:d=${fade.toFixed(3)},atrim=0:${seconds.toFixed(3)}[a]`)
 
   args.push(
     '-filter_complex', parts.join(';'),
@@ -209,12 +221,12 @@ export function mux({ silent, out, seconds, sound, musicDb }) {
 }
 
 /** "human-to-burj-khalifa 2026-09-26 14.05.mp4", with (2) added if that is taken. */
-function uniqueName(things) {
+function uniqueName(things, tag = '') {
   const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'object'
   const d = new Date()
   const pad = (v) => String(v).padStart(2, '0')
   const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}.${pad(d.getMinutes())}`
-  const base = `${slug(things[0].name)}-to-${slug(things[things.length - 1].name)} ${stamp}`
+  const base = `${slug(things[0].name)}-to-${slug(things[things.length - 1].name)} ${stamp}${tag}`
   let name = `${base}.mp4`
   for (let i = 2; existsSync(path.join(OUTPUT, name)); i++) name = `${base} (${i}).mp4`
   return name

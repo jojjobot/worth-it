@@ -9,7 +9,7 @@ import { Problem } from './errors.js'
 
 export const AUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'audio')
 
-const KINDS = ['voice', 'music']
+const KINDS = ['voice', 'music', 'whoosh']
 const OK_EXT = ['.mp3', '.m4a', '.wav', '.ogg', '.aac', '.flac']
 
 /** How long a sound file is, or null if it holds no sound at all. */

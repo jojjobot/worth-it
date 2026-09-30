@@ -59,27 +59,6 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
         {active ? ('about' in active ? active.about : 'One of your own styles.') : 'Your own mix - save it below to keep it.'}
       </p>
 
-      <label className="check wide">
-        <input type="checkbox" checked={settings.opening} onChange={(e) => onChange({ opening: e.target.checked })} />
-        <span>
-          <b>Start with an entrance</b> - an empty frame, then the first object flies in from the left,
-          goes a touch past its spot and settles. Off: the video starts already on it.
-        </span>
-      </label>
-      {settings.opening && (
-        <>
-          <label className="field wide">
-            <span>Empty frame first <b>{settings.openingHold.toFixed(1)} s</b></span>
-            <input type="range" min={0} max={3} step={0.1} value={settings.openingHold}
-              onChange={(e) => onChange({ openingHold: Number(e.target.value) })} />
-          </label>
-          <label className="field wide">
-            <span>Fly-in <b>{settings.flyIn.toFixed(1)} s</b></span>
-            <input type="range" min={0.4} max={2.5} step={0.1} value={settings.flyIn}
-              onChange={(e) => onChange({ flyIn: Number(e.target.value) })} />
-          </label>
-        </>
-      )}
       <label className="field wide">
         <span>Keep in view on arrival</span>
         <select value={settings.keepInView} onChange={(e) => onChange({ keepInView: Number(e.target.value) })}>

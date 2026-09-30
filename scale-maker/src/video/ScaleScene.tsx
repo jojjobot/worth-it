@@ -8,13 +8,18 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, inOpening, labelsAt, onScreen, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, tourCamera, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
 import { glowReach, haloShape, starBackground, starGlowBackground, starHex } from '../lib/stars'
 import { Planets3D, type Ball3D } from './Planets3D'
+import { hookOf, questionFor, type Hook } from '../lib/hook'
+import { HookText } from './hook/HookText'
+import { PeekText } from './hook/PeekText'
+import { ProgressCounter } from './hook/ProgressCounter'
+import { TeaseText } from './hook/TeaseText'
 
 export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number
@@ -44,6 +49,13 @@ export type SceneProps = {
   /** Hold time, travel speed and the last wide shot. The camera path itself is layout.ts's. */
   tour?: TourOptions
   look: Look
+  /** The hook's switches and words; older saved scenes have none, and get the defaults. */
+  hook?: Partial<Hook>
+  /**
+   * The whole video's length in seconds, when fewer frames than that are drawn (the "first
+   * 3 seconds" test) - so the tour is planned exactly as in the full video.
+   */
+  planSeconds?: number
   /** The movement effects; older saved scenes have none, and get the defaults. */
   fx?: Partial<Effects>
   /** true = hold the final wide shot the whole time (the still picture). */
@@ -195,11 +207,13 @@ export function ScaleScene(scene: SceneProps) {
   )
   // Older saved scenes lack the newer options; the defaults fill them in.
   const opts = { ...DEFAULT_TOUR, ...scene.tour }
+  const hook = hookOf(scene.hook)
+  const videoSeconds = scene.planSeconds ?? durationInFrames / FPS
   // The page makes the video at least as long as the tour; any extra (a longer narration)
   // is shared out over the holds by planTour.
   const tour = useMemo(
-    () => (row.items.length ? planTour(row, opts, look.fontSize, durationInFrames / FPS) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.openingHold, opts.flyIn, opts.drift, look.fontSize, durationInFrames],
+    () => (row.items.length ? planTour(row, opts, look.fontSize, videoSeconds) : null),
+    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, look.fontSize, videoSeconds],
   )
   const stage = stageOf(opts)
   // Anything for the 3D layer to draw: a textured planet or a star.
@@ -220,9 +234,12 @@ export function ScaleScene(scene: SceneProps) {
 
   const cam = still ? tour.wide : tourCamera(row, tour, frame / FPS)
   const caption = still ? null : captionAt(tour, frame / FPS)
-  // The opening: only the first object, flying in on its own, and no writing until it lands.
-  const opening = !still && inOpening(tour, frame / FPS)
-  const drawnItems = opening ? row.items.slice(0, 1) : row.items
+  // The opening: one object on its own - the biggest in the sneak peek, then the first fading
+  // and growing in - and no writing of the objects' own until it has settled.
+  const open = still ? null : openingAt(row, tour, frame / FPS, stage)
+  const opening = !!open
+  const drawnItems = open ? [row.items[open.index]] : row.items
+  const t = frame / FPS
   const k = look.fontSize / 46 // the caption scales with the label size setting
   const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
   const fx = fxOf(scene.fx)
@@ -239,7 +256,9 @@ export function ScaleScene(scene: SceneProps) {
   const shaken = shake.x !== 0 || shake.y !== 0 ? `translate(${shake.x.toFixed(2)}px, ${shake.y.toFixed(2)}px)` : undefined
   // Depth blur: 0-1 in focus per object, and whether it is on at all.
   const depth = strength(fx, 'focus') > 0
-  const focus = depth && !still ? focusAt(tour, frame / FPS, row.items.length) : row.items.map(() => 1)
+  const focusAll = depth && !still ? focusAt(tour, frame / FPS, row.items.length) : row.items.map(() => 1)
+  // Lined up with drawnItems, which in the opening is one object, not the row.
+  const focus = drawnItems.map((it) => focusAll[row.items.indexOf(it)])
 
   return (
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
@@ -287,7 +306,14 @@ export function ScaleScene(scene: SceneProps) {
           </filter>
         </svg>
       )}
-      <AbsoluteFill style={{ filter: blur > 0 ? 'url(#scale-motion-blur)' : undefined }}>
+      <AbsoluteFill style={{
+        filter: blur > 0 ? 'url(#scale-motion-blur)' : undefined,
+        // The entrance (and the peek sinking away): one fade and one scale round the object's
+        // own centre, over the flat shapes, the glow AND the 3D layer alike.
+        opacity: open && open.opacity < 1 ? open.opacity : undefined,
+        transform: open && open.scale !== 1 ? `scale(${open.scale})` : undefined,
+        transformOrigin: open ? `${open.cx}px ${open.cy}px` : undefined,
+      }}>
       {drawnItems.map((item, i) => {
         const box = onScreen(item, cam, stage)
         // Off to the side: nothing to draw (a star's glow reaches further than the star).
@@ -354,15 +380,17 @@ export function ScaleScene(scene: SceneProps) {
           style={{
             position: 'absolute', left: 40, right: 40, top: captionTop(look.fontSize), textAlign: 'center',
             color: '#fff', opacity: caption.opacity, lineHeight: 1.1,
-            transform: caption.scale !== 1 ? `scale(${caption.scale})` : undefined, transformOrigin: '50% 0',
+            transform: caption.rise ? `translateY(${caption.rise.toFixed(1)}px)` : undefined,
           }}
         >
           <div style={{ fontSize: 104 * k, fontWeight: 900, letterSpacing: -1, textShadow: textGlow('#fff', glowColour(row.items[caption.index], look.objectColor), 104 * k, g) }}>
             {row.items[caption.index].thing.name}
           </div>
-          <div style={{ fontSize: 64 * k, fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166', textShadow: textGlow('#ffd166', '#ffd166', 64 * k, g) }}>
-            {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres)}
-          </div>
+          {hook.sizeNumber && (
+            <div style={{ fontSize: 64 * k, fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166', textShadow: textGlow('#ffd166', '#ffd166', 64 * k, g) }}>
+              {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres)}
+            </div>
+          )}
           {caption.index > 0 && (
             <div style={{ fontSize: 42 * k, fontWeight: 600, marginTop: 12 * k, opacity: 0.85, textShadow: textGlow('#fff', '#fff', 42 * k, 0.6 * g) }}>
               {compareLine(row.items[caption.index].thing, row.items[caption.index - 1].thing)}
@@ -395,6 +423,16 @@ export function ScaleScene(scene: SceneProps) {
             <div style={{ fontSize: look.fontSize * label.scale * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(label.item.thing.metres)}</div>
           </div>
         ),
+      )}
+
+      {/* The hook. Each piece draws nothing when switched off, so none can shift the others. */}
+      {!still && (
+        <>
+          <PeekText hook={hook} tour={tour} t={t} fontSize={look.fontSize} />
+          <TeaseText hook={hook} t={t} videoSeconds={videoSeconds} />
+          <HookText hook={hook} text={questionFor(hook, things)} t={t} />
+          <ProgressCounter hook={hook} tour={tour} t={t} />
+        </>
       )}
     </AbsoluteFill>
   )

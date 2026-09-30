@@ -328,13 +328,21 @@ const FINAL = { move: 2.2, still: 0.8, minPx: 3 }
 /** On arrival: the caption fades in, the size counts up; leaving, it fades out. */
 export const CAPTION = { fadeIn: 0.35, count: 0.9, fadeOut: 0.3 }
 /**
- * The opening: an empty frame, then the first object FLIES IN from off the left edge.
- * `overshoot` is the ease-out-back constant: 1.0 carries it 3.7% of the way past its spot
- * before it settles back (1.70 would be 10% - a bounce, not a settle). `clear` is how far
- * past the left edge it starts, so no glow or ring tip peeks in during the empty hold.
- * `pop`: the caption snaps in at this size and shrinks to normal over `popSeconds`.
+ * The first object's ENTRANCE (replaced the fly-in from the left on 2026-09-30: the slide, its
+ * settle-back and the blur and streak it set off read as messy). The camera stands still on the
+ * first object's own shot; the object fades 0 -> 1 and grows `from` -> 100% over `frames`, with
+ * an ease-out that never goes past 100%. With Instant start the video begins `instantSkip`
+ * frames into it, so frame 1 already shows it appearing - never an empty or black frame.
  */
-const OPENING = { overshoot: 1.0, clear: 120, pop: 1.12, popSeconds: 0.15 }
+export const ENTRANCE = { frames: 14, from: 0.85, instantSkip: 2 }
+/** The first object arrives at least this big (of the width), and centred. */
+export const FIRST_FILL = 0.8
+/** The first caption waits this long after the entrance, then fades in over `fade` while rising `rise` px. */
+export const FIRST_CAPTION = { delay: 0.12, fade: 0.3, rise: 36 }
+/** The sneak peek: the biggest object, alone, for `seconds`; its last `fadeOut` sinks to the sky. */
+export const PEEK = { seconds: 0.7, fadeOut: 0.2 }
+/** The punch-in: the camera pushes in `zoom` (5%) over `seconds` as the first object settles, and stays there. */
+export const PUNCH = { zoom: 0.05, seconds: 0.12 }
 /**
  * The idle drift during a hold, at drift 20 (the default): a push-in of 0.25% a second around
  * the object and a sideways slide of 2 px a second, alternating left and right from one hold
@@ -351,25 +359,30 @@ export type TourOptions = {
   fill: number
   /** How many of the objects before it stay in the shot on arrival: 0, 1, 2 ... 99 = all. */
   keep: number
-  /** Start on an empty frame and fly the first object in; seconds empty, seconds flying. */
-  opening: boolean
+  /** Hook: the video starts ON the first object's entrance. Off: `openingHold` seconds of empty sky first. */
+  instantStart: boolean
   openingHold: number
-  flyIn: number
+  /** Hook: the biggest object for PEEK.seconds before anything else. */
+  peek: boolean
+  /** Hook: a quick 5% push-in as the first object settles. */
+  punch: boolean
   /** The slow drift during holds: 0 = still, 20 = the default, 100 = the most. */
   drift: number
 } & Stage
 export const DEFAULT_TOUR: TourOptions = {
-  hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0, opening: true, openingHold: 0.8, flyIn: 1, drift: 20, ...DEFAULT_STAGE,
+  hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0, instantStart: true, openingHold: 0.8, peek: false, punch: false, drift: 20, ...DEFAULT_STAGE,
 }
 export const KEEP_ALL = 99
 
 /**
- * The legs of the tour, back to back. An ARRIVAL is the end of a 'flyin' or a 'travel' - the
- * fly-in is an ordinary arrival, so anything that times arrivals (beats) treats it like the rest.
+ * The legs of the tour, back to back. An ARRIVAL is the end of an 'entrance' or a 'travel' -
+ * the entrance is an ordinary arrival, so anything that times arrivals (beats) treats it like
+ * the rest. `from` is how far into the entrance the leg begins (Instant start skips a little).
  */
 export type Leg =
+  | { kind: 'peek'; start: number; end: number }
   | { kind: 'empty'; start: number; end: number }
-  | { kind: 'flyin'; start: number; end: number }
+  | { kind: 'entrance'; from: number; start: number; end: number }
   | { kind: 'hold'; index: number; start: number; end: number }
   | { kind: 'travel'; from: number; to: number; start: number; end: number }
   | { kind: 'final'; start: number; end: number }
@@ -378,8 +391,10 @@ export type Tour = {
   legs: Leg[]
   /** The arrival shot on each object. */
   cams: Camera[]
-  /** The opening's empty frame: the first object's arrival shot, with it off the left edge. */
-  enter: Camera | null
+  /** The sneak peek: which object (the biggest) and the shot on it alone - or null, no peek. */
+  peek: { index: number; cam: Camera } | null
+  /** The punch-in is on. */
+  punch: boolean
   /** Where the camera has drifted to by the END of each hold - the travel after it starts there. */
   leaving: Camera[]
   /** The drift setting, carried so tourCamera can drift the holds (and the last still). */
@@ -459,37 +474,43 @@ function finalFits(row: Row, wide: Camera): boolean {
 export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchTo = 0): Tour {
   const n = row.items.length
   const cams = row.items.map((_, i) => arrivalCamera(row, i, opts, fontSize))
+  if (n) {
+    // The first shot is the hook: at least FIRST_FILL of the width, and dead centre.
+    const c = arrivalCamera(row, 0, { ...opts, keep: 0, fill: Math.max(opts.fill, FIRST_FILL) }, fontSize)
+    cams[0] = { s: c.s, left: WIDTH / 2 - centreX(row.items[0]) * c.s }
+  }
   const wide = wideCamera(row, fontSize, stageOf(opts))
   const travels = row.items.slice(1).map((b, i) => travelSeconds(row.items[i], b, opts.speed))
   const wantFinal = opts.finalShot && n > 1
   // Kept even when the smallest shrinks to nothing: that IS the point - the viewer sees how
   // big the difference is. The page only says so.
   const withFinal = wantFinal
-  const opening = opts.opening !== false && n > 0
-  const openHold = Math.max(0, opts.openingHold ?? DEFAULT_TOUR.openingHold)
-  const flyIn = Math.max(0.2, opts.flyIn ?? DEFAULT_TOUR.flyIn)
-  const natural = (opening ? openHold + flyIn : 0) + n * opts.hold + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
+  const instant = opts.instantStart !== false
+  const openHold = instant ? 0 : Math.max(0, opts.openingHold ?? DEFAULT_TOUR.openingHold)
+  // The biggest, not simply the last: a list need not be pasted smallest first.
+  const big = row.items.reduce((b, p, i) => (p.thing.metres > row.items[b].thing.metres ? i : b), 0)
+  const peek = opts.peek && n > 1 && big !== 0 ? { index: big, cam: arrivalCamera(row, big, { ...opts, keep: 0 }, fontSize) } : null
+  // After a peek the entrance plays whole: the peek, not the entrance, is what frame 1 shows.
+  const from = instant && !peek ? ENTRANCE.instantSkip / ENTRANCE.frames : 0
+  const entrance = ((1 - from) * ENTRANCE.frames) / FPS
+  const opening = openHold + (peek ? PEEK.seconds : 0) + entrance
+  const natural = opening + n * opts.hold + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
   const hold = opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n)
 
   const legs: Leg[] = []
   let t = 0
-  let enter: Camera | null = null
-  if (opening) {
-    // The first object's right edge (rings and glow included) this far past the left edge.
-    const first = row.items[0]
-    const right = cams[0].left + (first.x + first.w + first.pad) * cams[0].s
-    enter = { s: cams[0].s, left: cams[0].left - right - OPENING.clear }
-    if (openHold > 0) legs.push({ kind: 'empty', start: t, end: (t += openHold) })
-    legs.push({ kind: 'flyin', start: t, end: (t += flyIn) })
-  }
+  if (openHold > 0) legs.push({ kind: 'empty', start: t, end: (t += openHold) })
+  if (peek) legs.push({ kind: 'peek', start: t, end: (t += PEEK.seconds) })
+  legs.push({ kind: 'entrance', from, start: t, end: (t += entrance) })
   row.items.forEach((_, i) => {
     legs.push({ kind: 'hold', index: i, start: t, end: (t += hold) })
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += travels[i]) })
   })
   if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
-  const leaving = cams.map((c, i) => drifted(c, centreX(row.items[i]), hold, i, drift))
-  return { legs, cams, enter, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide) }
+  const punch = !!opts.punch
+  const leaving = cams.map((_, i) => held({ cams, drift, punch }, row, i, hold))
+  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide) }
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
@@ -521,32 +542,64 @@ function drifted(cam: Camera, anchor: number, age: number, index: number, drift:
   return { s, left: cam.left + anchor * cam.s + slide - anchor * s }
 }
 
-/** Fast in, decelerating, a little past the spot, then back onto it. */
-const easeOutBack = (u: number) => {
-  const c1 = OPENING.overshoot
-  const v = u - 1
-  return 1 + (c1 + 1) * v * v * v + c1 * v * v
+/** Fast out, easing to a stop - and never past it. */
+export const easeOut = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3)
+
+/**
+ * The shot `age` seconds into hold `i`: the drift, and on the first hold the punch-in on top.
+ * The travel after a hold starts from this at the hold's end, so neither can make it jump.
+ */
+function held(tour: Pick<Tour, 'cams' | 'drift' | 'punch'>, row: Row, i: number, age: number): Camera {
+  const cam = drifted(tour.cams[i], centreX(row.items[i]), age, i, tour.drift)
+  if (i !== 0 || !tour.punch) return cam
+  const anchor = centreX(row.items[0])
+  const s = cam.s * (1 + PUNCH.zoom * easeOut(age / PUNCH.seconds))
+  return { s, left: cam.left + anchor * cam.s - anchor * s }
+}
+
+/** When the punch-in (and its whoosh) happens: the first object settling. Null when it is off. */
+export function punchAt(tour: Tour): number | null {
+  const first = tour.legs.find((l) => l.kind === 'hold')
+  return tour.punch && first ? first.start : null
 }
 
 /**
- * The opening is on screen: before the first hold starts, only the first object may be drawn
- * - the one after it would otherwise slide across the empty frame ahead of it.
+ * The opening is on screen: before the first hold starts, only the first object (or, in the
+ * sneak peek, only the biggest) is drawn, and no caption.
  */
 export function inOpening(tour: Tour, t: number): boolean {
   const first = tour.legs.find((l) => l.kind === 'hold')
-  return !!tour.enter && !!first && t < first.start
+  return !!first && t < first.start
+}
+
+export const legAt = (tour: Tour, t: number): Leg => tour.legs.find((l) => t < l.end) ?? tour.legs[tour.legs.length - 1]
+
+/**
+ * During the opening: which object is drawn, how visible and how big (a CSS scale round its
+ * centre, cx/cy in px). The peek fades out at its end; the entrance fades and grows in.
+ * Null once the opening is over - everything is then drawn as it is.
+ */
+export function openingAt(row: Row, tour: Tour, t: number, stage: Stage = DEFAULT_STAGE): { index: number; opacity: number; scale: number; cx: number; cy: number } | null {
+  if (!inOpening(tour, t)) return null
+  const leg = legAt(tour, t)
+  const index = leg.kind === 'peek' && tour.peek ? tour.peek.index : 0
+  const box = onScreen(row.items[index], tourCamera(row, tour, t), stage)
+  const at = { index, cx: box.left + box.width / 2, cy: box.top + box.height / 2 }
+  if (leg.kind === 'peek') return { ...at, opacity: Math.min(1, (leg.end - t) / PEEK.fadeOut), scale: 1 }
+  if (leg.kind === 'empty') return { ...at, opacity: 0, scale: ENTRANCE.from }
+  if (leg.kind !== 'entrance') return null
+  const u = leg.from + (1 - leg.from) * ((t - leg.start) / Math.max(1e-9, leg.end - leg.start))
+  const e = easeOut(u)
+  return { ...at, opacity: e, scale: ENTRANCE.from + (1 - ENTRANCE.from) * e }
 }
 
 /** The camera at a moment of the tour (seconds). */
 export function tourCamera(row: Row, tour: Tour, t: number): Camera {
-  const leg = tour.legs.find((l) => t < l.end) ?? tour.legs[tour.legs.length - 1]
-  if (leg.kind === 'hold') return drifted(tour.cams[leg.index], centreX(row.items[leg.index]), t - leg.start, leg.index, tour.drift)
-  if (leg.kind === 'empty') return tour.enter ?? tour.cams[0]
-  if (leg.kind === 'flyin') {
-    const from = tour.enter ?? tour.cams[0]
-    const u = Math.min(1, Math.max(0, (t - leg.start) / (leg.end - leg.start)))
-    return { s: from.s, left: from.left + (tour.cams[0].left - from.left) * easeOutBack(u) }
-  }
+  const leg = legAt(tour, t)
+  if (leg.kind === 'hold') return held(tour, row, leg.index, t - leg.start)
+  // The entrance never moves the camera: the object grows, the shot stands still.
+  if (leg.kind === 'empty' || leg.kind === 'entrance') return tour.cams[0]
+  if (leg.kind === 'peek') return tour.peek ? drifted(tour.peek.cam, centreX(row.items[tour.peek.index]), t - leg.start, tour.peek.index, tour.drift) : tour.cams[0]
   // Each move starts where the drift of the hold before it left the camera.
   const last = tour.leaving[tour.leaving.length - 1]
   if (leg.kind === 'final') {
@@ -564,10 +617,10 @@ export function tourCamera(row: Row, tour: Tour, t: number): Camera {
  * The big caption under the ground line: which object, how visible, and how far its size
  * has counted up (0-1). It arrives with the object and leaves as the next travel starts.
  */
-export function captionAt(tour: Tour, t: number): { index: number; opacity: number; count: number; scale: number } | null {
+export function captionAt(tour: Tour, t: number): { index: number; opacity: number; count: number; rise: number } | null {
   const holds = tour.legs.filter((l): l is Extract<Leg, { kind: 'hold' }> => l.kind === 'hold')
   if (!holds.length) return null
-  // Nothing written during the opening: it snaps in once the first object has settled.
+  // Nothing written during the opening: it comes in once the first object has settled.
   if (inOpening(tour, t)) return null
   let hold = holds[0]
   for (const h of holds) if (t >= h.start) hold = h
@@ -575,11 +628,16 @@ export function captionAt(tour: Tour, t: number): { index: number; opacity: numb
   const isLast = hold.index === holds.length - 1
   // The last one stays up to the end, unless the wide shot pulls away from it.
   const leaving = isLast && !tour.legs.some((l) => l.kind === 'final') ? -1 : t - hold.end
-  const fadeIn = hold.index === 0 ? 1 : Math.min(1, since / CAPTION.fadeIn)
   const fadeOut = leaving < 0 ? 1 : Math.max(0, 1 - leaving / CAPTION.fadeOut)
-  const u = Math.min(1, since / CAPTION.count)
-  const pop = hold.index === 0 && tour.enter ? Math.max(0, 1 - since / OPENING.popSeconds) : 0
-  return { index: hold.index, opacity: fadeIn * fadeOut, count: 1 - Math.pow(1 - u, 3), scale: 1 + (OPENING.pop - 1) * pop * pop }
+  if (hold.index === 0) {
+    // The first waits for its object to settle, then fades in while sliding up into place.
+    const since0 = since - FIRST_CAPTION.delay
+    if (since0 < 0) return null
+    const e = easeOut(since0 / FIRST_CAPTION.fade)
+    return { index: 0, opacity: e * fadeOut, count: easeOut(since0 / CAPTION.count), rise: FIRST_CAPTION.rise * (1 - e) }
+  }
+  const fadeIn = Math.min(1, since / CAPTION.fadeIn)
+  return { index: hold.index, opacity: fadeIn * fadeOut, count: easeOut(since / CAPTION.count), rise: 0 }
 }
 
 /** "5% bigger than Venus", "3.9 times bigger than Earth", "29 times bigger than Mercury". */

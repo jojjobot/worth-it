@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { is3D, MIN_THINGS, parseThings } from './lib/parse'
-import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
+import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
+import { hookOf } from './lib/hook'
+import HookPanel from './ui/HookPanel'
 import TourControls from './ui/TourControls'
 import EffectsPanel from './ui/EffectsPanel'
 import BeatPanel from './ui/BeatPanel'
@@ -26,6 +28,7 @@ export default function App() {
   const [textureList, setTextureList] = useState<TextureList>({ files: {} })
   const [threeD, setThreeD] = useState(false)
   const [mode, setMode] = useState<'video' | 'still'>('video')
+  const [firstOnly, setFirstOnly] = useState(false)
 
   const lookForPictures = useCallback(() => {
     loadSilhouettes().then(setPictures, () => { /* the engine banner says why */ })
@@ -77,11 +80,12 @@ export default function App() {
     return out
   }, [objects])
 
+  const hook = useMemo(() => hookOf(settings.hook), [settings.hook])
   const tour = useMemo<TourOptions>(
     () => ({ hold: settings.holdSeconds, speed: settings.travelSpeed, finalShot: settings.finalShot, fill: settings.arriveFill, keep: settings.keepInView, layout: settings.layout, centre: settings.centreLine,
-      opening: settings.opening, openingHold: settings.openingHold, flyIn: settings.flyIn, drift: settings.drift }),
+      instantStart: hook.instantStart, openingHold: settings.openingHold, peek: hook.peek, punch: hook.punch, drift: settings.drift }),
     [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.arriveFill, settings.keepInView, settings.layout, settings.centreLine,
-      settings.opening, settings.openingHold, settings.flyIn, settings.drift],
+      hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift],
   )
 
   const scene = useMemo<SceneProps | null>(
@@ -96,6 +100,7 @@ export default function App() {
             tour,
             look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize, backdrop: settings.backdrop, backdropBrightness: settings.backdropBrightness, glow: settings.glow, starspots: settings.starspots, planetLabels: settings.planetLabels },
             fx: settings.effects,
+            hook,
             still: false,
             audio: {
               voice: settings.voice ? soundUrl(settings.voice) : null,
@@ -105,7 +110,7 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.glow, settings.starspots, settings.planetLabels, settings.effects, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.glow, settings.starspots, settings.planetLabels, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
   )
 
   // The length comes from the tour; a longer narration stretches the holds to fit it.
@@ -119,7 +124,9 @@ export default function App() {
 
   // A sound upload answers with the whole settings file, but only the sounds are taken from
   // it - anything typed in the last moment and not yet saved must not be overwritten.
-  const takeSounds = useCallback((s: Settings) => change({ voice: s.voice, music: s.music }), [change])
+  const takeSounds = useCallback((s: Settings) => change({ voice: s.voice, music: s.music, whoosh: s.whoosh }), [change])
+  // When the punch-in lands - the engine lays the whoosh there.
+  const whooshAt = tourPlan ? punchAt(tourPlan) : null
 
   const usedPictures = result.things.filter((t) => t.shape !== 'circle' && !(t.shape === 'image' && photos[t.slug]) && shapes[t.slug]).length
   const usedPhotos = result.things.filter((t) => t.shape === 'image' && photos[t.slug]).length
@@ -201,7 +208,12 @@ export default function App() {
           </section>
 
           <section className="panel">
-            <h2>4. Sound</h2>
+            <h2>4. Hook settings - the first seconds</h2>
+            <HookPanel settings={settings} onChange={change} onSettings={takeSounds} firstName={result.things[0]?.name ?? null} count={result.things.length} />
+          </section>
+
+          <section className="panel">
+            <h2>5. Sound</h2>
             <SoundPanel settings={settings} onChange={change} onSettings={takeSounds} />
             {settings.music && (
               <div className="subsection">
@@ -212,8 +224,8 @@ export default function App() {
           </section>
 
           <section className="panel">
-            <h2>5. Save the video</h2>
-            <SavePanel scene={scene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} />
+            <h2>6. Save the video</h2>
+            <SavePanel scene={scene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} whooshAt={whooshAt} />
             {result.things.some((t) => t.shape === 'sphere3d') && (
               <div className="credit">
                 <label className="field">
@@ -230,7 +242,7 @@ export default function App() {
         <div className="stick">
           <section className="panel">
             <h2>Preview</h2>
-            <Preview scene={scene} durationInFrames={durationInFrames} mode={mode} onMode={setMode} />
+            <Preview scene={scene} durationInFrames={durationInFrames} mode={mode} onMode={setMode} firstOnly={firstOnly} onFirstOnly={setFirstOnly} />
             {result.things.some(is3D) && (
               <label className="check">
                 <input type="checkbox" checked={threeD} onChange={(e) => setThreeD(e.target.checked)} />

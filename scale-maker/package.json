@@ -15,6 +15,7 @@
     "verify:effects": "node scripts/verify-effects.mjs",
     "verify:textures": "node scripts/verify-textures.mjs",
     "verify:stars": "node scripts/verify-stars.mjs",
+    "verify:hook": "node scripts/verify-hook.mjs",
     "fetch-textures": "node scripts/fetch-textures.mjs"
   },
   "dependencies": {

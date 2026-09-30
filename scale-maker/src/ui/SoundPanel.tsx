@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { bringInSound, removeSound, type Settings, type Sound } from '../lib/api'
+import { bringInSound, removeSound, type Settings, type Sound, type SoundKind } from '../lib/api'
 
 type Props = { settings: Settings; onChange: (patch: Partial<Settings>) => void; onSettings: (s: Settings) => void }
 
@@ -9,8 +9,8 @@ function seconds(s: number) {
   return m ? `${m} min ${r} s` : `${r} seconds`
 }
 
-function SoundSlot({ kind, title, hint, sound, onSettings }: {
-  kind: 'voice' | 'music'; title: string; hint: string; sound: Sound | null; onSettings: (s: Settings) => void
+export function SoundSlot({ kind, title, hint, sound, onSettings }: {
+  kind: SoundKind; title: string; hint: string; sound: Sound | null; onSettings: (s: Settings) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)

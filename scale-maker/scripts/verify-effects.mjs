@@ -39,14 +39,14 @@ const share = moving.length / total
 check(`only on frames that move (${(share * 100).toFixed(0)}% of this video)`, share > 0.05 && share < 0.5)
 const peak = Math.max(...blur)
 check(`strongest on the fastest travel, and gentle at the default: ${peak.toFixed(1)} px at most`, peak > 5 && peak < 20, peak)
-// The fly-in starts at full speed - it FLIES in - so its blur starts at full strength too; that
+// The entrance never moves the camera, so nothing is ever unseen-then-seen; kept for the checks below.
 // is allowed on the frame it first appears (it was wholly off the left edge the frame before).
-const fly = tour.legs.find((l) => l.kind === 'flyin')
+const fly = tour.legs.find((l) => l.kind === 'entrance')
 const unseen = (i) => { const b = onScreen(row.items[0], tourCamera(row, tour, (i - 1) / FPS)); return frames[i].leg === fly && b.left + b.width < 0 }
 let jump = 0, at = 0
 for (let i = 1; i < total; i++) if (!unseen(i) && Math.abs(blur[i] - blur[i - 1]) > jump) { jump = Math.abs(blur[i] - blur[i - 1]); at = i }
 check(`it fades in and out where it can be seen: biggest change in one frame ${jump.toFixed(1)} px (frame ${at})`, jump < 4, jump)
-const landing = tour.legs.filter((l) => l.kind === 'travel' || l.kind === 'flyin').map((l) => blur[Math.min(total - 1, Math.round(l.end * FPS) - 1)])
+const landing = tour.legs.filter((l) => l.kind === 'travel' || l.kind === 'entrance').map((l) => blur[Math.min(total - 1, Math.round(l.end * FPS) - 1)])
 check('it has all but gone by the moment of each arrival', landing.every((b) => b < 2), landing.map((b) => +b.toFixed(1)))
 check('switched off, there is none at all', frames.every((x) => blurAt(fxOf({ blur: { on: false, amount: 30 } }), x.m) === 0))
 
@@ -76,7 +76,7 @@ check(`they fade in and out: opacity changes by ${lj.toFixed(2)} at most in a fr
 check('the same frame always draws the same lines (preview == export)', JSON.stringify(speedLinesAt(ALL_ON, frames[300].m, 300)) === JSON.stringify(lineSets[300]))
 
 console.log('\ncamera shake')
-const landings = tour.legs.filter((l) => l.kind === 'flyin' || l.kind === 'travel').map((l) => l.end)
+const landings = tour.legs.filter((l) => l.kind === 'entrance' || l.kind === 'travel').map((l) => l.end)
 const shakes = frames.map((x) => shakeAt(ALL_ON, tour, x.t))
 check('off by default', frames.every((x) => { const s = shakeAt(DEFAULT_FX, tour, x.t); return s.x === 0 && s.y === 0 }))
 check('only in the 0.18 s after a landing', frames.every((x, i) => (shakes[i].x === 0 && shakes[i].y === 0) || landings.some((a) => x.t >= a && x.t < a + 0.18)))

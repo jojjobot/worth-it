@@ -648,13 +648,31 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   music band -35 dB, last 0.2 s -41 dB; a 12 s video renders in ~19 s after the one-time
   Chrome Headless Shell download. Output is `yuvj420p` (Remotion's) - the colours were
   measured exact (#3ec5ff in, 62/197/255 out), so the range flag is consistent.
-- **The opening** (2026-09-27): two legs before the first hold, `empty` (0.8 s) and
-  `flyin` (1 s) - the camera starts at `tour.enter` (the first arrival shot with the object
-  120 px past the left edge) and eases in with ease-out-back 1.0 (3.7% past, then back).
-  **The fly-in is an ORDINARY ARRIVAL** (an arrival = the end of a `flyin` or `travel` leg):
+- **The opening** (rebuilt 2026-09-30; the fly-in from the left is GONE - its slide,
+  settle-back and the blur/streak it set off read as messy): legs `empty` (only with Instant
+  start off, `openingHold` s), `peek` (optional) and `entrance`. The entrance never moves the
+  camera: the first object fades 0->1 and grows 85%->100% over 14 frames, ease-out, never past
+  100% (`openingAt()`, drawn as ONE opacity+scale on the objects layer so flat, glow and 3D
+  all follow). Instant start begins 2 frames into it so frame 1 is never empty. **The
+  entrance is an ORDINARY ARRIVAL** (an arrival = the end of an `entrance` or `travel` leg):
   beat-sync stage 3 must snap it like any other - the user refused a special timing path.
-  `inOpening()` hides every other object, the labels and the caption until it lands; the
-  caption then pops (1.12 -> 1 over 0.15 s). Settings `opening`/`openingHold`/`flyIn`.
+  The first object arrives at >= 80% width (`FIRST_FILL`) and dead centre whatever the size
+  slider says. Its caption waits 0.12 s, then fades in rising 36 px. `motionAt` is zero in the
+  opening, so the peek->entrance cut does not smear the sky.
+- **The hook** (`src/lib/hook.ts` + `src/video/hook/*`, `HookPanel.tsx`, `settings.hook`,
+  2026-09-30): seven switches - instant start, hook text (upper third, 2.5 s, empty = "How
+  small is <first> really?"), sneak peek (the BIGGEST object 0.7 s, then the entrance), "n / N"
+  counter (top-left, goes up on each arrival, hidden in the peek), size number (the caption's
+  count-up), punch-in (5% in 0.12 s at the first hold, kept - `held()` so the travel after
+  starts from it; whoosh = `settings.whoosh`, laid in by `mux` at `whooshAt` with adelay, -3 dB,
+  no levelling) and tease (1.5 s at halfway, never over the hook text). Camera switches live
+  in the tour; writing switches only draw. Writing stays below YouTube's top bar (`safe.ts`).
+  "Test the first 3 seconds" renders 90 frames with `scene.planSeconds` = the whole length so
+  the tour plans as in the full video; the preview can loop 0-89 with Player in/outFrame.
+  `node scripts/render-hook-tests.mjs [--first]` renders the saved list twice (default hook /
+  all on) through the running engine. `npm run verify:hook` (whoosh measured: -91 / -26 / -91 dB).
+- Name tags beside the objects are OFF by default (`planetLabels`): they could name an object
+  before it was on screen; the bottom caption names it.
 - **Idle drift** (`tour.drift`, 0-100, default 20): each hold pushes in 0.25%/s around its
   object and slides 2 px/s (alternating sides); `tour.leaving[i]` is where hold i ended, and
   the next move starts THERE, so nothing jumps. The last still drifts too.

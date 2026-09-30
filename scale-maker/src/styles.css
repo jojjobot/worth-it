@@ -230,3 +230,7 @@ h3 { margin: 0 0 6px; font-size: 16px; }
 .effect { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; gap: 4px; }
 .effect .check { margin-top: 0; }
 .effect input[type="range"]:disabled { opacity: 0.35; cursor: default; }
+
+/* The hook panel: what a switch needs (its words, a sound) sits indented under it. */
+.hook-extra { margin: 10px 0 4px 30px; }
+.hook-extra input[type="text"] { min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; }

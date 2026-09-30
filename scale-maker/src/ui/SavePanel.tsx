@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react'
 import { is3D } from '../lib/parse'
 import { loadTimings, renderState, showInFolder, startRender, type RenderState, type Timings } from '../lib/api'
 import type { SceneProps } from '../video/ScaleScene'
+import { FIRST_SECONDS } from '../lib/hook'
+import { FPS } from '../lib/layout'
 
-type Props = { scene: SceneProps | null; durationInFrames: number; hasSound: boolean }
+type Props = {
+  scene: SceneProps | null
+  durationInFrames: number
+  hasSound: boolean
+  /** Seconds into the video of the punch-in, where the whoosh goes; null = no punch-in. */
+  whooshAt: number | null
+}
 
 /** "about 40 seconds" / "about 2 minutes". Rounded, because it is an estimate. */
 function roughly(seconds: number): string {
@@ -16,7 +24,7 @@ function roughly(seconds: number): string {
  * The render button, the progress bar, and - once it is done - the file: where it is, a
  * button that opens that folder, and the video itself to play right here.
  */
-export default function SavePanel({ scene, durationInFrames, hasSound }: Props) {
+export default function SavePanel({ scene, durationInFrames, hasSound, whooshAt }: Props) {
   const [jobId, setJobId] = useState<string | null>(null)
   const [state, setState] = useState<RenderState | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -49,14 +57,19 @@ export default function SavePanel({ scene, durationInFrames, hasSound }: Props) 
   const t = timings ? (threeD ? timings.threeD : timings.flat) : null
   const estimate = t ? t.prep + t.perFrame * durationInFrames + (hasSound ? 3 : 1) : null
 
-  const go = async () => {
+  const firstFrames = Math.min(durationInFrames, FIRST_SECONDS * FPS)
+
+  /** The whole video, or (`first`) only its first 3 seconds - drawn exactly as in the whole one. */
+  const go = async (first: boolean) => {
     if (!scene) return
     setError(null)
     setState(null)
     try {
       // The preview's own sound is left behind: the engine mixes the real files itself.
       const { audio: _preview, ...drawn } = scene
-      const { id } = await startRender({ scene: drawn, durationInFrames })
+      const { id } = await startRender(first
+        ? { scene: { ...drawn, planSeconds: durationInFrames / FPS }, durationInFrames: firstFrames, firstOnly: true, whooshAt }
+        : { scene: drawn, durationInFrames, whooshAt })
       setJobId(id)
     } catch (e) {
       setError((e as Error).message)
@@ -65,9 +78,15 @@ export default function SavePanel({ scene, durationInFrames, hasSound }: Props) 
 
   return (
     <div className="save">
-      <button className="btn big" disabled={!scene || working} onClick={go}>
-        {working ? 'Making the video...' : 'Make the video'}
-      </button>
+      <div className="row tight">
+        <button className="btn big" disabled={!scene || working} onClick={() => go(false)}>
+          {working ? 'Making the video...' : 'Make the video'}
+        </button>
+        <button className="btn ghost" disabled={!scene || working} onClick={() => go(true)}
+          title="A real 3-second video with the real 3D planets - quick, for checking the hook">
+          Test the first 3 seconds
+        </button>
+      </div>
       {scene && estimate !== null && !working && (
         <p className="muted small">
           This one takes {roughly(estimate)} to make{threeD ? ' - the 3D planets are drawn frame by frame, which is the slow part' : ''}.

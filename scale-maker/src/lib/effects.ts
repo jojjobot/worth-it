@@ -3,7 +3,7 @@
  * layout.ts - this file decides, the scene only draws - so the preview and the export are
  * the same numbers. Everything here comes from the CAMERA PATH, so nothing can drift from it.
  */
-import { ease, FPS, HEIGHT, tourCamera, WIDTH, type Row, type Tour } from './layout.ts'
+import { ease, FPS, HEIGHT, inOpening, tourCamera, WIDTH, type Row, type Tour } from './layout.ts'
 
 /** One effect: switched on or not, and how strong (0-100). */
 export type Effect = { on: boolean; amount: number }
@@ -54,6 +54,9 @@ export function strength(fx: Effects, k: EffectName): number {
  */
 export function motionAt(row: Row, tour: Tour, t: number): { pan: number; zoom: number } {
   if (t <= 0) return { pan: 0, zoom: 0 }
+  // The opening never moves: the entrance stands still, and the cut from the sneak peek to
+  // the first object is a cut, not a move - read as one it would smear the whole sky.
+  if (inOpening(tour, t) || inOpening(tour, t - 1 / FPS)) return { pan: 0, zoom: 0 }
   const now = tourCamera(row, tour, t)
   const before = tourCamera(row, tour, t - 1 / FPS)
   const mid = WIDTH / 2
@@ -130,7 +133,7 @@ export function speedLinesAt(fx: Effects, motion: { pan: number; zoom: number },
 }
 
 /**
- * Camera shake: a small wobble when the camera lands (the end of the fly-in and of each
+ * Camera shake: a small wobble when the camera lands (the end of the entrance and of each
  * travel), dying away within SHAKE.seconds. At full strength it starts at SHAKE.px; the
  * default (25) is a quarter of that - felt more than seen. Worked out from the time since the
  * landing, so it is the same wobble in the preview and the export.
@@ -139,7 +142,7 @@ export const SHAKE = { px: 16, seconds: 0.18 }
 export function shakeAt(fx: Effects, tour: Tour, t: number): { x: number; y: number } {
   const amp = strength(fx, 'shake') * SHAKE.px
   if (amp <= 0) return { x: 0, y: 0 }
-  const landing = tour.legs.find((l) => (l.kind === 'flyin' || l.kind === 'travel') && t >= l.end && t < l.end + SHAKE.seconds)
+  const landing = tour.legs.find((l) => (l.kind === 'entrance' || l.kind === 'travel') && t >= l.end && t < l.end + SHAKE.seconds)
   if (!landing) return { x: 0, y: 0 }
   const age = t - landing.end
   const fall = Math.exp(-age * 25)
@@ -157,7 +160,8 @@ export function focusAt(tour: Tour, t: number, n: number): number[] {
   const leg = tour.legs.find((l) => t < l.end) ?? tour.legs[tour.legs.length - 1]
   const out = Array.from({ length: n }, () => 0)
   const u = Math.min(1, Math.max(0, (t - leg.start) / Math.max(1e-9, leg.end - leg.start)))
-  if (leg.kind === 'empty' || leg.kind === 'flyin') out[0] = 1
+  if (leg.kind === 'peek') out[tour.peek?.index ?? 0] = 1
+  else if (leg.kind === 'empty' || leg.kind === 'entrance') out[0] = 1
   else if (leg.kind === 'hold') out[leg.index] = 1
   else if (leg.kind === 'travel') { out[leg.from] = 1 - ease(u); out[leg.to] = ease(u) }
   else {
