@@ -23,7 +23,7 @@ for (const [name, hook] of Object.entries(versions)) {
     ...DEFAULT_TOUR, hold: s.holdSeconds, speed: s.travelSpeed, finalShot: s.finalShot, fill: s.arriveFill, keep: s.keepInView,
     layout: s.layout, centre: s.centreLine, instantStart: hook.instantStart, openingHold: s.openingHold, peek: hook.peek, punch: hook.punch, drift: s.drift,
   }
-  const plan = planTour(placeRow(things, {}), tour, s.fontSize)
+  const plan = planTour(placeRow(things, {}, {}, {}, { opts: tour, fontSize: s.fontSize }), tour, s.fontSize)
   const whole = framesFor(Math.max(plan.total, s.voice?.seconds ?? 0))
   const scene = {
     things, shapes: {}, photos: {}, textures: {}, threeD: true, tour, hook, still: false, fx: s.effects,

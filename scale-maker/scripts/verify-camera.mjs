@@ -31,8 +31,8 @@ for (const layout of ['grounded', 'centred']) for (const [title, paste] of Objec
   console.log(`\n${title} - ${layout}`)
   const { things, problems } = parseThings(paste)
   check('reads cleanly', problems.length === 0, problems)
-  const row = placeRow(things, {})
   const opts = { ...DEFAULT_TOUR, layout }
+  const row = placeRow(things, {}, {}, {}, { opts, fontSize: FONT })
   const stage = { layout, centre: opts.centre }
   const onScreen = (item, cam) => onScreenAt(item, cam, stage)
   const tour = planTour(row, opts, FONT)
@@ -98,11 +98,18 @@ for (const layout of ['grounded', 'centred']) for (const [title, paste] of Objec
     return { name: from.thing.name, shrinks, inView, stillThere: visible(landing), endPx: Math.round(landing.width) }
   })
   check('the object being left always shrinks, never grows back', leaving.every((l) => l.shrinks), leaving.filter((l) => !l.shrinks))
-  // Where it still fits beside the next it must never leave the frame. Where it cannot (two
-  // similar sizes, the new one 80% of the width) it slides out at the left - but only late.
-  check('the object being left stays in view the whole way, wherever it fits beside the next', leaving.every((l) => !l.stillThere || l.inView > 0.999), leaving.filter((l) => l.stillThere && l.inView <= 0.999))
-  check('where it cannot fit, it stays in view for at least the first 2/3 of the travel', leaving.every((l) => l.stillThere || l.inView >= 0.66), leaving.filter((l) => !l.stillThere && l.inView < 0.66))
-  console.log('       still in frame on arrival at the next: ' + leaving.map((l) => `${l.name} ${l.stillThere ? l.endPx + 'px' : 'gone'}`).join(', '))
+  // Close-up (the default) shows ONE object: on arrival nothing else is in the picture, and it
+  // is dead centre, over the caption. On the way it is seen to shrink before it goes.
+  const alone = holds.map((h) => {
+    const cam = tourCamera(row, tour, h.start)
+    const others = row.items.filter((it, i) => i !== h.index && visible(onScreen(it, cam))).map((it) => it.thing.name)
+    const b = onScreen(row.items[h.index], cam)
+    return { name: row.items[h.index].thing.name, others, offCentre: Math.abs(b.left + b.width / 2 - WIDTH / 2) }
+  })
+  check('close-up: on every arrival no other object is in the picture', alone.every((a) => a.others.length === 0), alone.filter((a) => a.others.length))
+  check('close-up: every arrival is dead centre', alone.every((a) => a.offCentre < 1), alone.filter((a) => a.offCentre >= 1))
+  check('the object being left is in view for at least the first third of the travel', leaving.every((l) => l.inView >= 0.33), leaving.map((l) => [l.name, +l.inView.toFixed(2)]))
+  console.log('       share of each travel the one left is still in view: ' + leaving.map((l) => `${l.name} ${Math.round(l.inView * 100)}%`).join(', '))
   let maxStep = 0
   for (let f = 1; f < total; f++) maxStep = Math.max(maxStep, Math.abs(Math.log(cams[f].s / cams[f - 1].s)))
   check(`smooth: the biggest one-frame zoom step is ${((Math.exp(maxStep) - 1) * 100).toFixed(1)}%`, Math.exp(maxStep) - 1 < 0.25)

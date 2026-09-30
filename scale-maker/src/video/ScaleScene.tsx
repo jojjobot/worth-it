@@ -199,14 +199,17 @@ export function ScaleScene(scene: SceneProps) {
   const { durationInFrames } = useVideoConfig()
   useSilhouettesLoaded(shapes)
 
-  const row = useMemo(() => placeRow(things, shapes, photos, textures), [things, shapes, photos, textures])
+  // Older saved scenes lack the newer options; the defaults fill them in.
+  const opts = { ...DEFAULT_TOUR, ...scene.tour }
+  const row = useMemo(
+    () => placeRow(things, shapes, photos, textures, { opts, fontSize: look.fontSize }),
+    [things, shapes, photos, textures, opts.fill, opts.keep, opts.layout, opts.centre, look.fontSize],
+  )
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
     () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : [])] : p.draw.kind === 'star' && p.draw.surface ? [p.draw.surface] : [])))],
     [row],
   )
-  // Older saved scenes lack the newer options; the defaults fill them in.
-  const opts = { ...DEFAULT_TOUR, ...scene.tour }
   const hook = hookOf(scene.hook)
   const videoSeconds = scene.planSeconds ?? durationInFrames / FPS
   // The page makes the video at least as long as the tour; any extra (a longer narration)

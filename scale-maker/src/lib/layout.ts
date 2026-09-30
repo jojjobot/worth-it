@@ -224,7 +224,7 @@ export type Row = { items: Placed[]; width: number; tallest: number }
  * (a whale, a bus) takes it as its length and lies flat; everything else stands up to it.
  * A sphere is as wide as it is tall, so its diameter is the number.
  */
-export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}): Row {
+export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing): Row {
   const sized = things.map((thing) => {
     const { draw, aspect } = drawFor(thing, shapes, photos, textures)
     const w = aspect > 1 ? thing.metres : thing.metres * aspect
@@ -234,11 +234,23 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
     const pad = draw.kind === 'globe' && draw.ring ? (draw.ring.outer - 1) * (w / 2) : 0
     return { thing, w, h, pad, draw }
   })
+  // Close-up shows ONE object: the gap is widened wherever the neighbour would otherwise
+  // still be in the arrival shot of either of the two.
+  const closeUp = camera && Math.round(camera.opts.keep) === 0
+  const clear = (s: (typeof sized)[number], i: number) => {
+    if (!closeUp) return 0
+    const fill = i === 0 ? Math.max(camera.opts.fill, FIRST_FILL) : camera.opts.fill
+    const scale = aloneScale(s, { ...camera.opts, fill }, camera.fontSize)
+    const framed = framedPad(s)
+    // From its framed edge to the screen's edge, less the ring it already keeps clear; a
+    // little over, so nothing - a star's glow, a ring tip - shows at the very edge.
+    return (WIDTH / scale - (s.w + 2 * framed)) / 2 - (s.pad - framed) + CLOSE_UP_CLEAR * WIDTH / scale
+  }
   const items: Placed[] = []
   let x = 0
   sized.forEach((s, i) => {
     const prev = sized[i - 1]
-    if (prev) x += GAP * Math.min(prev.w + 2 * prev.pad, s.w + 2 * s.pad)
+    if (prev) x += Math.max(GAP * Math.min(prev.w + 2 * prev.pad, s.w + 2 * s.pad), clear(prev, i - 1), clear(s, i))
     x += s.pad
     items.push({ ...s, x })
     x += s.w + s.pad
@@ -247,6 +259,26 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
 }
 
 export type Camera = { s: number; left: number }
+
+/** What placeRow needs to space a Close-up so no neighbour shows: the camera's size settings. */
+export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep'> & Partial<Stage>; fontSize: number }
+/** How far past the screen edge a Close-up neighbour is kept, as a share of the screen width. */
+const CLOSE_UP_CLEAR = 0.06
+
+/** A ringed planet is framed as if its rings reached RING_FRAMED radii - see arrivalCamera. */
+const framedPad = (p: { w: number; pad: number }) => Math.min(p.pad, ((RING_FRAMED - 1) * p.w) / 2)
+
+/** The zoom that shows `item` on its own: `fill` of the width, or all the room there is. */
+export function aloneScale(
+  item: { w: number; h: number; pad: number }, opts: Pick<TourOptions, 'fill'> & Partial<Stage>, fontSize = 46,
+): number {
+  const outer = item.w + 2 * framedPad(item)
+  const fillH = Math.min(MAX_HEIGHT_FILL, opts.fill * HEIGHT_PER_FILL) * HEIGHT
+  // Centred, a tall one also has to stay clear of the top of the frame and of the caption.
+  const stage = stageOf(opts)
+  const roomH = stage.layout === 'centred' ? Math.min(fillH, centredRoom(stage, fontSize)) : fillH
+  return Math.min(roomH / item.h, (opts.fill * WIDTH) / outer)
+}
 
 /**
  * Where the objects stand. 'grounded': bottoms on the ground line (buildings, people,
@@ -298,13 +330,10 @@ export function wideCamera(row: Row, fontSize: number, stage: Stage = DEFAULT_ST
 /**
  * Arriving, an object fills `fill` of the screen WIDTH (0.8 by default) or 7/8 of that of
  * the height (70%), whichever it hits first - a vertical frame is only 1080 px across, so
- * a planet is width-limited and a tower height-limited. Of the width left over, three
- * quarters goes on the LEFT, where the objects already visited are - but only of the width
- * the default size leaves; any more that a smaller `fill` frees is split evenly.
+ * a planet is width-limited and a tower height-limited. On its own it sits dead centre.
  */
 const HEIGHT_PER_FILL = 0.875
 const MAX_HEIGHT_FILL = 0.75
-const LEFT_SHARE = 0.75
 /** With objects kept in view, the kept span may use this much of the width. */
 const SPAN_FILL = 0.94
 /**
@@ -420,27 +449,13 @@ export function arrivalCamera(
   row: Row, i: number, opts: Pick<TourOptions, 'fill' | 'keep'> & Partial<Stage> = DEFAULT_TOUR, fontSize = 46,
 ): Camera {
   const item = row.items[i]
-  const framedPad = (p: Placed) => Math.min(p.pad, ((RING_FRAMED - 1) * p.w) / 2)
-  const outer = item.w + 2 * framedPad(item)
-  const fillH = Math.min(MAX_HEIGHT_FILL, opts.fill * HEIGHT_PER_FILL) * HEIGHT
-  // Centred, a tall one also has to stay clear of the top of the frame and of the caption.
-  const stage = stageOf(opts)
-  const roomH = stage.layout === 'centred' ? Math.min(fillH, centredRoom(stage, fontSize)) : fillH
-  const sizeAt = (fill: number) => {
-    const fH = Math.min(MAX_HEIGHT_FILL, fill * HEIGHT_PER_FILL) * HEIGHT
-    const rH = stage.layout === 'centred' ? Math.min(fH, centredRoom(stage, fontSize)) : fH
-    return Math.min(rH / item.h, (fill * WIDTH) / outer)
-  }
-  const alone = Math.min(roomH / item.h, (opts.fill * WIDTH) / outer)
+  const alone = aloneScale(item, opts, fontSize)
   const keep = Math.max(0, Math.round(opts.keep))
   const first = row.items[Math.max(0, i - keep)]
   if (first === item) {
-    const spare = WIDTH - outer * alone
-    // Only the spare width the DEFAULT size would leave is shared out unevenly; the extra a
-    // smaller size frees goes half each side - at 55% the planet sat 120 px right of centre.
-    const uneven = Math.min(spare, Math.max(0, WIDTH - outer * sizeAt(DEFAULT_TOUR.fill)))
-    const leftGap = spare / 2 + uneven * (LEFT_SHARE - 0.5)
-    return { s: alone, left: leftGap - (item.x - framedPad(item)) * alone }
+    // On its own it is dead centre, right over the caption (2026-09-30: the old 3/4-of-the-
+    // spare-to-the-left put it off to one side, with the one before showing beside it).
+    return { s: alone, left: WIDTH / 2 - (item.x + item.w / 2) * alone }
   }
   const from = first.x - framedPad(first)
   const right = item.x + item.w + framedPad(item)

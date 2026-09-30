@@ -116,7 +116,7 @@ export default function App() {
   // The length comes from the tour; a longer narration stretches the holds to fit it.
   const tourPlan = useMemo(() => {
     if (!ready) return null
-    const row = placeRow(result.things, shapes, photos, textures)
+    const row = placeRow(result.things, shapes, photos, textures, { opts: tour, fontSize: settings.fontSize })
     return planTour(row, tour, settings.fontSize)
   }, [ready, result.things, shapes, photos, textures, tour, settings.fontSize])
   const videoSeconds = tourPlan ? Math.max(tourPlan.total, settings.voice?.seconds ?? 0) : null
