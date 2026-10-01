@@ -3,10 +3,22 @@ import { missingTextures, ringCandidates, ringFor, starsWithoutSurface, textureC
 import { sphereBackground } from '../lib/sphere'
 import { starBackground, starHex } from '../lib/stars'
 import type { Thing } from '../lib/parse'
+import { holeLook } from '../lib/blackholes'
+
+/** A black hole's disc colour, as the video will have it (the k-th in the list takes the k-th palette). */
+function holeColour(thing: Thing, all: Thing[]): string {
+  const k = all.filter((t) => t.shape === 'blackhole').indexOf(thing)
+  const c = holeLook(Math.max(0, k), thing.name, thing.colour).mid
+  return `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`
+}
 
 /** A small picture of what will be drawn: the colour, in the shape. */
-function ShapeIcon({ thing, colour, textures }: { thing: Thing; colour: string; textures: Textures }) {
+function ShapeIcon({ thing, colour, textures, all }: { thing: Thing; colour: string; textures: Textures; all: Thing[] }) {
   const c = thing.colour ?? colour
+  if (thing.shape === 'blackhole') {
+    // Black in the middle, its disc's own colour glowing round it.
+    return <span className="icon icon-circle" style={{ background: `radial-gradient(circle, #000 0 42%, ${holeColour(thing, all)} 55%, transparent 75%)` }} title="Black hole" />
+  }
   if (thing.shape === 'sphere3d') {
     const t = textureFor(thing, textures)
     // The texture itself, round, with the sphere shading laid over it.
@@ -110,7 +122,7 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
               <li key={t.line + ':' + t.name} className="thing">
                 <span className="thing-num">{i + 1}</span>
                 <span className="swatch" style={{ background: swatchOf(t) }} title={swatchOf(t)} />
-                <ShapeIcon thing={t} colour={colour} textures={textures} />
+                <ShapeIcon thing={t} colour={colour} textures={textures} all={things} />
                 <div className="thing-body">
                   <div className="thing-top">
                     <span className="thing-name">{t.name}</span>
@@ -124,6 +136,8 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
                         : <span className="warn-text">texture not found, so a flat circle for now</span>
                       : t.shape === 'star3d'
                       ? <>star, {t.kelvin?.toLocaleString('en-US')}K</>
+                      : t.shape === 'blackhole'
+                      ? <span className="good-text">black hole, glowing disc</span>
                       : t.shape === 'circle'
                       ? <>sphere</>
                       : t.shape === 'image' && photos[t.slug]

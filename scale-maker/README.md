@@ -142,7 +142,7 @@ Your choices are remembered.
 under it to move through - and **See the whole line-up** shows the last, widest shot, to
 check everything is the right size.
 
-How the video moves: the smallest object slides in from the left, braking smoothly into place
+How the video moves: the smallest object slides in from the right, braking smoothly into place
 over about 2 seconds (never going past it), and its name comes up. The camera then visits
 each object in turn, smallest to biggest, and can end on the whole line-up. While it rests on
 an object it drifts very slowly, so the picture never looks frozen. **The camera** step sets

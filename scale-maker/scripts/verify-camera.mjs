@@ -193,7 +193,7 @@ for (const layout of ['grounded', 'centred']) for (const [title, paste] of Objec
     w.slice(1).every((x) => Math.abs(x - 0.4) < 0.01) && Math.abs(w[0] - Math.min(0.8, room0)) < 0.01, w)
 }
 
-// --- the opening: the first object slides in from the left over 2 s ------------------------
+// --- the opening: the first object slides in from the right over 2 s -----------------------
 for (const [title, paste] of [['planets', PLANETS], ['the brief', lists['the brief']]]) {
   console.log(`
 the opening - ${title}`)
@@ -205,14 +205,14 @@ the opening - ${title}`)
   const home = onScreen(row.items[0], tour.cams[0])
   const boxes = []
   for (let f = 0; f <= Math.ceil(ent.end * FPS); f++) boxes.push(onScreen(row.items[0], tourCamera(row, tour, f / FPS)))
-  check(`frame 1 already shows it coming on from the left (right edge at ${Math.round(boxes[0].left + boxes[0].width)} px)`, boxes[0].left + boxes[0].width > 0 && boxes[0].left < home.left - 50)
+  check(`frame 1 already shows it coming on from the right (left edge at ${Math.round(boxes[0].left)} px)`, boxes[0].left < WIDTH && boxes[0].left > home.left + 50)
   check('frame 1 is drawn whole and full size', openingAt(row, tour, 0).opacity === 1 && openingAt(row, tour, 0).scale === 1)
-  const steps = boxes.slice(1).map((b, i) => b.left - boxes[i].left)
-  check('it only ever moves right, and never past its place', steps.every((d) => d >= -1e-9) && boxes.every((b) => b.left <= home.left + 1e-6))
+  const steps = boxes.slice(1).map((b, i) => boxes[i].left - b.left)
+  check('it only ever moves left, and never past its place', steps.every((d) => d >= -1e-9) && boxes.every((b) => b.left >= home.left - 1e-6))
   check('it brakes all the way: every step no bigger than the one before', steps.every((d, i) => i === 0 || d <= steps[i - 1] + 1e-9), steps.slice(0, 4).map(Math.round))
   check('the size never changes during the entrance', boxes.every((b) => Math.abs(b.width - home.width) < 1e-6))
   const late = onScreen(row.items[0], tourCamera(row, tour, ent.end - 0.5))
-  check('half a second before the end it is still gliding in (within 2% of the width)', late.left < home.left && home.left - late.left < 0.02 * WIDTH, home.left - late.left)
+  check('half a second before the end it is still gliding in (within 2% of the width)', late.left > home.left && late.left - home.left < 0.02 * WIDTH, late.left - home.left)
   const land = tourCamera(row, tour, hold0.start)
   check('no jump into the first hold: it lands exactly on its shot', Math.abs(land.s - tour.cams[0].s) < 1e-9 && Math.abs(land.left - tour.cams[0].left) < 1e-6)
   const box = home
@@ -228,13 +228,13 @@ the opening - ${title}`)
 
   const slow = planTour(row, { ...DEFAULT_TOUR, instantStart: false }, FONT)
   check('Instant start off: empty sky first (0.8 s), then the whole entrance', slow.legs[0].kind === 'empty' && Math.abs(slow.legs[0].end - 0.8) < 1e-9 && slow.legs[1].kind === 'entrance' && slow.legs[1].from === 0)
-  check('Instant start off: in the empty sky it waits wholly off the left edge', (() => { const b = onScreen(row.items[0], tourCamera(row, slow, 0.4)); return b.left + b.width + row.items[0].pad * b.width / row.items[0].w < 0 })())
+  check('Instant start off: in the empty sky it waits wholly off the right edge', (() => { const b = onScreen(row.items[0], tourCamera(row, slow, 0.4)); return b.left - row.items[0].pad * b.width / row.items[0].w > WIDTH })())
 
   const pk = planTour(row, { ...DEFAULT_TOUR, peek: true }, FONT)
   const big = row.items.reduce((b, p, i) => (p.thing.metres > row.items[b].thing.metres ? i : b), 0)
   check(`sneak peek: the biggest (${row.items[big].thing.name}) for ${PEEK.seconds} s, then the whole entrance`, pk.legs[0].kind === 'peek' && Math.abs(pk.legs[0].end - PEEK.seconds) < 1e-9 && pk.legs[1].kind === 'entrance' && pk.legs[1].from === 0 && pk.peek.index === big)
   check('sneak peek: frame 1 shows it fully', openingAt(row, pk, 0).index === big && openingAt(row, pk, 0).opacity === 1)
-  check('sneak peek: it sinks away at the end, and the first begins off the left edge', openingAt(row, pk, PEEK.seconds - 0.05).opacity < 0.5 && openingAt(row, pk, PEEK.seconds).index === 0 && onScreen(row.items[0], tourCamera(row, pk, PEEK.seconds)).left + onScreen(row.items[0], tourCamera(row, pk, PEEK.seconds)).width < 0)
+  check('sneak peek: it sinks away at the end, and the first begins off the right edge', openingAt(row, pk, PEEK.seconds - 0.05).opacity < 0.5 && openingAt(row, pk, PEEK.seconds).index === 0 && onScreen(row.items[0], tourCamera(row, pk, PEEK.seconds)).left > WIDTH)
   check('sneak peek: the peek shot shows the biggest wholly, centred-ish', (() => { const b = onScreen(row.items[big], pk.peek.cam); return b.left >= 0 && b.left + b.width <= WIDTH })())
 
   const pu = planTour(row, { ...DEFAULT_TOUR, punch: true }, FONT)

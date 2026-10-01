@@ -371,7 +371,8 @@ const FINAL = { move: 2.2, still: 0.8, minPx: 3 }
 /** On arrival: the caption fades in, the size counts up; leaving, it fades out. */
 export const CAPTION = { fadeIn: 0.35, count: 0.9, fadeOut: 0.3 }
 /**
- * The first object's ENTRANCE. 2026-10-01, the user's call: it SLIDES IN FROM THE LEFT and takes
+ * The first object's ENTRANCE. 2026-10-01, the user's call: it SLIDES IN FROM THE RIGHT (first
+ * built from the left, then turned round the same day) and takes
  * about 2 s to settle - fast off the edge, braking all the way (ease-out, power `power`), never
  * past its place. (Before: a fade-and-grow on the spot, which read as "appearing from the back";
  * before that, a quick fly-in from the left whose overshoot and settle-back, and the blur and
@@ -644,16 +645,16 @@ export function openingAt(row: Row, tour: Tour, t: number, stage: Stage = DEFAUL
 }
 
 /**
- * The first object's shot partway (u, 0-1) into its slide in from the left: its own arrival shot,
- * moved so the object starts wholly off the LEFT edge (rings and a star's glow too) and brakes
- * into place.
+ * The first object's shot partway (u, 0-1) into its slide in from the right: its own arrival
+ * shot, moved so the object starts wholly off the RIGHT edge (rings and a star's glow too) and
+ * brakes into place.
  */
 function enteringCam(row: Row, tour: Tour, u: number): Camera {
   const cam = tour.cams[0]
   const it = row.items[0]
-  const away = cam.left + (it.x + it.w + it.pad) * cam.s + (it.draw.kind === 'star' ? 260 : 24)
+  const away = WIDTH - (cam.left + (it.x - it.pad) * cam.s) + (it.draw.kind === 'star' ? 260 : 24)
   const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), ENTRANCE.power)
-  return { s: cam.s, left: cam.left - away * (1 - e) }
+  return { s: cam.s, left: cam.left + away * (1 - e) }
 }
 
 /** The camera at a moment of the tour (seconds). */
@@ -662,7 +663,7 @@ export function tourCamera(row: Row, tour: Tour, t: number): Camera {
   if (tour.style === 'slide') return slideCameras(row, tour, t)[leadAt(tour, t)]
   const leg = legAt(tour, t)
   if (leg.kind === 'hold') return held(tour, row, leg.index, t - leg.start)
-  // The entrance: the first object slides in from the left onto its own shot (in the opening
+  // The entrance: the first object slides in from the right onto its own shot (in the opening
   // nothing else is drawn, so moving its shot moves only it).
   if (leg.kind === 'empty') return enteringCam(row, tour, 0)
   if (leg.kind === 'entrance') return enteringCam(row, tour, leg.from + (1 - leg.from) * ((t - leg.start) / Math.max(1e-9, leg.end - leg.start)))
