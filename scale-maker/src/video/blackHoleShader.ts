@@ -1,0 +1,185 @@
+/**
+ * A black hole, traced pixel by pixel. Each pixel of a camera-facing square is a ray of light
+ * coming from far away; it is stepped towards the hole and bent by its gravity (the photon
+ * equation for a Schwarzschild hole, a = -1.5 h^2 r / |r|^5 in horizon radii). Wherever it
+ * crosses the disc's plane between the inner edge and the outer edge it picks up the disc's
+ * light; if it falls inside the horizon it is black. Nothing about the famous look is painted
+ * on - it falls out of the bending:
+ *  - the SHADOW, 2.6x the horizon, where light falls in;
+ *  - the disc's FAR side, lifted over the top and under the bottom of the shadow;
+ *  - the thin PHOTON RING hugging the shadow, from light that went round the hole first;
+ *  - one side BRIGHTER: the disc turning towards you beams its light forward (Doppler);
+ *  - the inner disc dimmed by its own gravity (redshift).
+ * The disc's swirl is noise wound by how fast each radius turns (inner faster), so it shears
+ * into streaks while the video plays. Jets are a faint glow along the poles, gathered on the way.
+ *
+ * Written straight to the screen as premultiplied sRGB, like the star shader (the canvas is
+ * `flat`). Everything that moves comes from the time, so the preview and the export match.
+ */
+import * as THREE from 'three'
+import { DISC_INNER, SHADOW, type HoleLook } from '../lib/blackholes'
+import { simplex4 } from './starShader'
+
+const num = (x: number) => x.toFixed(5)
+const STEPS = 320
+/** Jets reach this many disc radii from the centre (in horizon radii, x the disc's size), then stop. */
+export const JET_REACH = 2.2
+
+const vertex = /* glsl */ `
+varying vec2 vXY;
+void main() {
+  vXY = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`
+
+const fragment = /* glsl */ `
+uniform float uTime;
+uniform float uShadowPx;
+uniform float uHalfPx;
+uniform float uTilt;
+uniform float uRoll;
+uniform float uDisc;
+uniform float uDoppler;
+uniform float uBright;
+uniform float uSpin;
+uniform float uJets;
+uniform float uSeed;
+uniform vec3 uInner;
+uniform vec3 uMid;
+uniform vec3 uOuter;
+varying vec2 vXY;
+${simplex4}
+
+vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 toSrgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
+float fbm(vec4 p) { return 0.6 * snoise(p) + 0.3 * snoise(p * 2.03 + 7.1) + 0.1 * snoise(p * 4.1 + 3.3); }
+
+void main() {
+  const float SHADOW = ${num(SHADOW)};
+  const float INNER = ${num(DISC_INNER)};
+  const float JET_REACH = ${num(JET_REACH)};
+  // This pixel, in horizon radii from the centre, turned by the roll.
+  vec2 q = vXY / uShadowPx * SHADOW;
+  float cr = cos(uRoll), sr = sin(uRoll);
+  q = vec2(cr * q.x - sr * q.y, sr * q.x + cr * q.y);
+  float b = length(q);
+  // Too far out to touch the disc (bending only pulls light IN) or the jets: nothing here.
+  if (b > (uJets > 0.0 ? JET_REACH * uDisc : uDisc * 1.15 + 2.0)) discard;
+
+  // The disc's plane: tilted uTilt from face-on, seen from -z.
+  vec3 N = vec3(0.0, sin(uTilt), -cos(uTilt));
+  vec3 T = vec3(1.0, 0.0, 0.0);
+  vec3 B = normalize(cross(N, T));
+  float D = max(30.0, uDisc * 2.5);
+  vec3 pos = vec3(q, -D);
+  vec3 vel = vec3(0.0, 0.0, 1.0);
+  float h2 = dot(q, q);
+  vec3 ini = toLinear(uInner), mid = toLinear(uMid), outc = toLinear(uOuter);
+  vec3 jetColour = mix(toLinear(vec3(0.62, 0.78, 1.0)), mid, 0.25);
+
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+  for (int i = 0; i < ${STEPS}; i++) {
+    float r = length(pos);
+    if (r < 1.0) { alpha = 1.0; break; } // fell in: the rest of this pixel is black
+    float dt = clamp(0.06 * r, 0.012, 2.0);
+    vec3 nv = vel - 1.5 * h2 * pos / pow(r, 5.0) * dt;
+    vec3 np = pos + nv * dt;
+
+    // Crossing the disc's plane: pick up its light where it is.
+    float d0 = dot(pos, N), d1 = dot(np, N);
+    if (d0 * d1 < 0.0) {
+      vec3 hit = mix(pos, np, d0 / (d0 - d1));
+      float rr = length(hit);
+      if (rr > INNER * 0.85 && rr < uDisc) {
+        float phi = atan(dot(hit, B), dot(hit, T));
+        // Inner radii turn faster (Kepler): the pattern winds into streaks as time goes on.
+        float a = phi - uSpin * uTime * 2.4 * pow(rr, -1.5);
+        float n = fbm(vec4(cos(a) * 1.6, sin(a) * 1.6, log(rr) * 5.0, uSeed)) * 0.5 + 0.5;
+        float streak = fbm(vec4(cos(a) * 0.8, sin(a) * 0.8, log(rr) * 16.0, uSeed + 3.7)) * 0.5 + 0.5;
+        float t = clamp((rr - INNER) / (uDisc - INNER), 0.0, 1.0);
+        vec3 base = mix(ini, mid, smoothstep(0.0, 0.3, t));
+        base = mix(base, outc, smoothstep(0.3, 1.0, t));
+        // Brightest at the inner edge, falling away outwards; a soft inner edge.
+        float profile = pow(INNER / rr, 2.2) * smoothstep(INNER * 0.85, INNER * 1.12, rr);
+        // The side turning towards you is beamed brighter, the other dimmer.
+        vec3 along = normalize(cross(N, hit)) * uSpin;
+        float beta = sqrt(0.5 / rr);
+        float gamma = 1.0 / sqrt(1.0 - beta * beta);
+        float delta = 1.0 / (gamma * (1.0 - beta * dot(along, -normalize(nv))));
+        float beam = mix(1.0, pow(delta, 3.0), uDoppler);
+        float redshift = sqrt(max(0.0, 1.0 - 1.0 / rr));
+        vec3 light = base * profile * beam * redshift * (0.35 + 1.1 * n * streak) * uBright * 3.2;
+        // Towards you the colour runs hotter (whiter), away from you deeper.
+        light = mix(light, vec3(dot(light, vec3(0.3333))), clamp((delta - 1.0) * 0.5, 0.0, 0.45));
+        float density = clamp((0.3 + 0.9 * n) * (1.0 - smoothstep(0.7, 1.0, t)) * smoothstep(INNER * 0.85, INNER * 1.05, rr), 0.0, 1.0);
+        col += (1.0 - alpha) * light * density;
+        alpha += (1.0 - alpha) * density;
+      }
+    }
+
+    // Jets: a faint glow along both poles, gathered as the light passes through them.
+    if (uJets > 0.0) {
+      float up = dot(np, N);
+      float far = abs(up);
+      float off = length(np - N * up);
+      // Narrow, widening slowly, and gone well before JET_REACH - a jet that never ends would
+      // haze the whole picture whenever the hole is big on screen.
+      float width = 0.3 + 0.06 * far;
+      float flicker = 0.7 + 0.3 * snoise(vec4(far * 0.35 - uTime * 1.5, off * 0.5, uSeed, 1.0));
+      float j = exp(-pow(off / width, 2.0)) * exp(-far / (uDisc * 1.1)) * smoothstep(1.5, 4.0, far)
+        * (1.0 - smoothstep(0.6, 0.95, far / (JET_REACH * uDisc))) * flicker;
+      col += (1.0 - alpha) * jetColour * j * uJets * dt * 0.3;
+    }
+
+    pos = np;
+    vel = nv;
+    if (r > D * 1.05 && dot(pos, vel) > 0.0) break; // got away
+    if (alpha > 0.995) break;
+  }
+  // Light too faint to see counts as nothing (sRGB would lift it into a haze), and the square's
+  // own edge is feathered so nothing ever ends in a straight line.
+  col = max(col - 0.002, vec3(0.0));
+  float edge = 1.0 - smoothstep(0.88, 1.0, max(abs(vXY.x), abs(vXY.y)) / uHalfPx);
+  col *= edge;
+  alpha *= edge;
+  col = 1.0 - exp(-col * 1.5); // never clips flat white
+  gl_FragColor = vec4(toSrgb(col), alpha);
+}
+`
+
+export function makeHoleMaterial(look: HoleLook): THREE.ShaderMaterial {
+  const rad = Math.PI / 180
+  return new THREE.ShaderMaterial({
+    vertexShader: vertex,
+    fragmentShader: fragment,
+    uniforms: {
+      uTime: { value: 0 },
+      uShadowPx: { value: 1 },
+      uHalfPx: { value: 1 },
+      uTilt: { value: look.tilt * rad },
+      uRoll: { value: look.roll * rad },
+      uDisc: { value: look.disc },
+      uDoppler: { value: look.doppler },
+      uBright: { value: look.bright },
+      uSpin: { value: look.spin },
+      uJets: { value: look.jets },
+      uSeed: { value: look.seed / 37 },
+      uInner: { value: new THREE.Vector3(...look.inner) },
+      uMid: { value: new THREE.Vector3(...look.mid) },
+      uOuter: { value: new THREE.Vector3(...look.outer) },
+    },
+    transparent: true,
+    premultipliedAlpha: true,
+    depthWrite: false,
+    depthTest: false,
+  })
+}
+
+/** Each frame: the time, and how big the shadow is on screen. */
+export function setHoleFrame(m: THREE.ShaderMaterial, seconds: number, shadowPx: number, halfPx: number) {
+  m.uniforms.uTime.value = seconds
+  m.uniforms.uShadowPx.value = shadowPx
+  m.uniforms.uHalfPx.value = halfPx
+}

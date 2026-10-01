@@ -15,6 +15,8 @@ import { useThree } from '@react-three/fiber'
 import { HEIGHT, WIDTH, type RingDraw } from '../lib/layout'
 import { glowReach, haloShape, hasSpots, starColour, starLook, starVariety } from '../lib/stars'
 import { makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
+import { makeHoleMaterial, setHoleFrame } from './blackHoleShader'
+import type { HoleLook } from '../lib/blackholes'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
@@ -33,6 +35,22 @@ export type Ball3D = {
   ring: RingDraw | null
   /** A star's temperature. Drawn self-lit by the star shader, not by the lamp. */
   kelvin: number | null
+  /** A black hole: its look, and how far (px) its square reaches each way from the centre. `r` is the shadow's radius. */
+  hole?: { look: HoleLook; half: number }
+}
+
+/** A black hole: one camera-facing square, every pixel of it traced by the black hole shader. */
+function HoleMesh({ ball, seconds }: { ball: Ball3D; seconds: number }) {
+  const look = ball.hole!.look
+  const material = useMemo(() => makeHoleMaterial(look), [look])
+  useEffect(() => () => material.dispose(), [material])
+  setHoleFrame(material, seconds, ball.r, ball.hole!.half)
+  const side = 2 * ball.hole!.half
+  return (
+    <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
+      <planeGeometry args={[side, side]} />
+    </mesh>
+  )
 }
 
 /** A steady number from a star's key, so its face of the texture is the same in every frame and render. */
@@ -309,6 +327,7 @@ export function Planets3D({ balls, textures, filter, spots = false }: {
       <ambientLight intensity={LIGHT.ambient} />
       <directionalLight position={LIGHT.sun} intensity={LIGHT.strength} />
       {balls.map((b) => {
+        if (b.hole) return <HoleMesh key={b.key} ball={b} seconds={frame / fps} />
         // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
         if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />
         const map = b.texture ? maps.get(b.texture) : undefined

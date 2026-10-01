@@ -148,6 +148,14 @@ each object in turn, smallest to biggest, and can end on the whole line-up. Whil
 an object it drifts very slowly, so the picture never looks frozen. **The camera** step sets
 all of this - switch the entrance off to start straight on the first object.
 
+**Black holes**: `Sagittarius A* | 23600000 km | blackhole`. The size is the event horizon
+and stays what the label says; the black middle you see is its shadow, 2.6 times wider - that
+is what a black hole really looks like - with a glowing, turning disc whose far side bends over
+the top and under the bottom. Each black hole in a list gets its own colours (gold, ember,
+blue-white, violet, rose, in turn), its own tilt and disc size, and some get jets, so no two
+look the same. A colour on the line tints the disc (one too dark to glow is left off).
+Without "3D preview" the preview shows a rough sketch; the video always has the real thing.
+
 **Slide in from the right** (the second button at the top of **The camera**) is the other way of
 moving: 0.2 s of empty sky, then each object shoots in from the right and brakes to a stop in
 the middle while the one before slides out to the left. The zoom keeps pulling back so each new

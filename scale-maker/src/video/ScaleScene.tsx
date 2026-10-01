@@ -15,6 +15,8 @@ import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, st
 import { sphereBackground } from '../lib/sphere'
 import { glowReach, haloShape, starBackground, starGlowBackground, starHex } from '../lib/stars'
 import { Planets3D, type Ball3D } from './Planets3D'
+import { SHADOW, type HoleLook } from '../lib/blackholes'
+import { JET_REACH } from './blackHoleShader'
 import { hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
 import { PeekText } from './hook/PeekText'
@@ -118,6 +120,29 @@ function drawn(item: Placed, fallback: string, width: number, height: number): R
   }
 }
 
+const css = (c: [number, number, number]) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`
+
+/**
+ * The flat stand-in for a black hole while scrubbing without "3D preview": the disc as a
+ * flattened glowing ellipse behind, a black shadow with a thin bright ring, and the disc's
+ * far side as an arc over the top. Only a sketch - the export always traces the real thing.
+ */
+function FlatHole({ look, box, pad }: { look: HoleLook; box: { left: number; top: number; width: number; height: number }; pad: number }) {
+  const r = box.width / 2
+  const cx = box.left + r
+  const cy = box.top + box.height / 2
+  const discW = 2 * (r + pad)
+  const flat = Math.max(0.08, Math.cos((look.tilt * Math.PI) / 180))
+  const glow = `radial-gradient(closest-side, ${css(look.inner)} 0%, ${css(look.mid)} 45%, ${css(look.outer)} 75%, transparent 100%)`
+  return (
+    <div style={{ position: 'absolute', left: cx, top: cy, width: 0, height: 0, transform: `rotate(${look.roll}deg)` }}>
+      <div style={{ position: 'absolute', left: -discW / 2, top: -discW * flat / 2, width: discW, height: discW * flat, borderRadius: '50%', background: glow, opacity: 0.9 }} />
+      <div style={{ position: 'absolute', left: -r * 1.25, top: -r * 1.25, width: 2.5 * r, height: 2.5 * r, borderRadius: '50%', border: `${Math.max(1, r * 0.18)}px solid ${css(look.mid)}`, filter: `blur(${Math.max(0.5, r * 0.06)}px)`, opacity: 0.85 }} />
+      <div style={{ position: 'absolute', left: -r, top: -r, width: 2 * r, height: 2 * r, borderRadius: '50%', background: '#000', boxShadow: `0 0 ${Math.max(1, r * 0.06)}px ${Math.max(1, r * 0.03)}px ${css(look.inner)}` }} />
+    </div>
+  )
+}
+
 /** `colour` at `share` (0-1) of full strength. Works for #hex AND colour names from the paste. */
 const fade = (colour: string, share: number) => `color-mix(in srgb, ${colour} ${Math.round(Math.min(1, share) * 100)}%, transparent)`
 
@@ -151,6 +176,21 @@ function glowColour(item: Placed, fallback: string): string {
 function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage): Ball3D[] {
   const out: Ball3D[] = []
   for (const item of items) {
+    if (item.draw.kind === 'hole') {
+      // Its square reaches the disc's edge sideways and the bent light up and down.
+      const cam = camFor(item)
+      const box = onScreen(item, cam, stage)
+      // Jets reach JET_REACH disc radii; one horizon radius is the shadow's radius / SHADOW.
+      const jets = item.draw.look.jets > 0 ? (JET_REACH * item.draw.look.disc * item.w) / 2 / SHADOW : 0
+      const half = Math.max(item.w / 2 + item.pad, item.h / 2, jets) * cam.s * 1.12
+      const cx = box.left + box.width / 2
+      // Culled by its DISC, not its square: one still waiting off the edge at a huge zoom
+      // would otherwise lay the faint rim of its disc across the whole picture.
+      const disc = (item.w / 2 + item.pad) * cam.s
+      if (cx - disc > WIDTH || cx + disc < 0 || box.width < 0.5) continue
+      out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: box.top + box.height / 2, r: box.width / 2, texture: null, ring: null, kelvin: null, hole: { look: item.draw.look, half } })
+      continue
+    }
     if (item.draw.kind !== 'globe' && item.draw.kind !== 'star') continue
     const cam = camFor(item)
     const box = onScreen(item, cam)
@@ -222,7 +262,7 @@ export function ScaleScene(scene: SceneProps) {
   )
   const stage = stageOf(opts)
   // Anything for the 3D layer to draw: a textured planet or a star.
-  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star')
+  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole')
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
     () => (tour && !still ? firstSeen(row, (f) => camerasAt(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
@@ -324,7 +364,8 @@ export function ScaleScene(scene: SceneProps) {
       {drawnItems.map((item, i) => {
         const box = onScreen(item, camFor(item), stage)
         // Off to the side: nothing to draw (a star's glow reaches further than the star).
-        const reach = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2 : 0
+        const reach = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2
+          : item.draw.kind === 'hole' ? item.pad * camFor(item).s : 0
         if (box.left - reach > WIDTH || box.left + box.width + reach < 0) return null
         const width = Math.max(box.width, 1.5)
         const height = Math.max(box.height, 1.5)
@@ -335,6 +376,8 @@ export function ScaleScene(scene: SceneProps) {
         const soft = depth ? depthBlurAt(fx, focus[i], size) : 0
         const filters = [...(glow ?? []).map((s) => `drop-shadow(${s})`), ...(soft > 0 ? [`blur(${soft.toFixed(2)}px)`] : [])]
         const key = item.thing.line + ':' + item.thing.name
+        // A black hole: the 3D layer traces it; without 3D, a quick flat stand-in.
+        if (item.draw.kind === 'hole') return threeD ? null : <FlatHole key={key} look={item.draw.look} box={box} pad={item.pad * camFor(item).s} />
         if ((item.draw.kind === 'globe' || item.draw.kind === 'star') && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (

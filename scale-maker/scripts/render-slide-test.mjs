@@ -12,7 +12,10 @@ const ENGINE = 'http://127.0.0.1:5193'
 const s = JSON.parse(readFileSync(new URL('../data/settings.json', import.meta.url), 'utf8'))
 const PLANETS = ['Mercury | 4,879', 'Venus | 12,104', 'Earth | 12,742', 'Mars | 6,779', 'Jupiter | 139,820', 'Saturn | 116,460', 'Uranus | 50,724', 'Neptune | 49,244']
   .map((l) => l + ' km | sphere3d').join('\n')
-const things = parseThings(process.argv.includes('--planets') ? PLANETS : s.paste).things
+// --holes = five black holes, Sagittarius A* to the Phoenix A cluster.
+const HOLES = ['Sagittarius A* | 23600000', 'Messier 87* | 38000000000', 'Phoenix A | 118000000000', 'TON 618 | 390000000000', 'Phoenix A Cluster | 590000000000']
+  .map((l) => l + ' km | blackhole').join('\n')
+const things = parseThings(process.argv.includes('--planets') ? PLANETS : process.argv.includes('--holes') ? HOLES : s.paste).things
 if (things.length < 2) throw new Error('The saved list has fewer than two objects.')
 // --title "Biggest black holes" = try the title box with these words.
 const titleAt = process.argv.indexOf('--title')

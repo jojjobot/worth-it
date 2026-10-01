@@ -701,6 +701,19 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   The refactor was proved by a 11,619-frame travelling-camera snapshot diffing byte-identical.
   `npm run verify:slide` (also runs your own saved list); `node scripts/render-slide-test.mjs
   [--planets] [--leave]` renders through the running engine. **Beat sync (stage 5) NOT built yet.**
+- **`blackhole` shape** (2026-10-01; `src/lib/blackholes.ts`, `src/video/blackHoleShader.ts`): the
+  size = EVENT HORIZON diameter (label); footprint w = SHADOW (2.598) x that, h = TALL (1.75) x w for
+  the bent light, pad = disc edge. Drawn by a fragment shader on a camera-facing square that RAY
+  TRACES every pixel (a = -1.5 h^2 r/|r|^5, horizon radii, 320 steps): shadow, lifted far-side disc,
+  photon ring, Doppler beaming, redshift, Kepler-wound noise streaks, optional jets - all from the
+  bending, nothing painted. Variety: k-th hole in the list = k-th of 5 PALETTES and TILTS/DISCS, the
+  rest jittered from its name. A dark colour (luma < 0.2, e.g. #1a1a1a) is dropped with a note.
+  Traps found by rendering: a hole waiting off-screen at a huge zoom laid the rim of its disc over the
+  whole picture (cull by DISC, not by the square), never-ending jets hazed everything (fade by
+  JET_REACH, feather the square, floor faint light at 0.002 before sRGB). A 1,610x jump (Sgr A* ->
+  M87*) floods the screen with the incoming disc for ~0.2 s in slide mode - the shared scale, left
+  as is. In the slide, a hole beside a neighbour only keeps its FRAMED room. `npm run verify:holes`;
+  `render-slide-test.mjs --holes`. The flat (no 3D preview) stand-in `FlatHole` is a CSS sketch.
 - **Title box** (hook switch `titleBox` + `titleText`, 2026-10-01): a small white box, dark 64 px
   writing, hanging 200 px down; drops in from above over 0.45 s with a back-out bounce, still 2 s,
   lifts out on an ease-in over 0.4 s (`TITLE_BOX`, `titleBoxAt` in hook.ts, drawn by

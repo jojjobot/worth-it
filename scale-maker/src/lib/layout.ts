@@ -11,6 +11,7 @@
  */
 import type { Thing } from './parse'
 import { SUN_KELVIN, SURFACE_FILES } from './stars.ts'
+import { holeBox, holeLook, type HoleLook } from './blackholes.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -78,6 +79,8 @@ export type Draw =
   | { kind: 'globe'; url: string; average: string | null; ring: RingDraw | null }
   /** A star (star3d): self-lit, wearing the Sun's texture recoloured by its temperature (`surface`, null = not found). */
   | { kind: 'star'; kelvin: number; surface: string | null }
+  /** A black hole (blackhole): shadow, bent light and a glowing disc, drawn by its own shader. */
+  | { kind: 'hole'; look: HoleLook }
 
 export type Placed = {
   thing: Thing
@@ -193,8 +196,9 @@ export function missingTextures(things: Thing[], textures: Textures): Thing[] {
   return things.filter((t) => t.shape === 'sphere3d' && !textureFor(t, textures))
 }
 
-function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures): { draw: Draw; aspect: number } {
+function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
+  if (thing.shape === 'blackhole') return { draw: { kind: 'hole', look: holeLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
   if (thing.shape === 'star3d') {
     const surface = SURFACE_FILES.map((f) => textures[f]).find(Boolean)?.url ?? null
     return { draw: { kind: 'star', kelvin: thing.kelvin ?? SUN_KELVIN, surface }, aspect: 1 }
@@ -225,8 +229,12 @@ export type Row = { items: Placed[]; width: number; tallest: number }
  * A sphere is as wide as it is tall, so its diameter is the number.
  */
 export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing): Row {
+  let holes = 0
   const sized = things.map((thing) => {
-    const { draw, aspect } = drawFor(thing, shapes, photos, textures)
+    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : 0)
+    // A black hole's room is its shadow (2.6x the horizon), the bent light above and below,
+    // and its disc out to the sides - the label still says the horizon's size.
+    if (draw.kind === 'hole') return { thing, ...holeBox(thing.metres, draw.look), draw }
     const w = aspect > 1 ? thing.metres : thing.metres * aspect
     const h = aspect > 1 ? thing.metres / aspect : thing.metres
     // Rings reach 2.27x the radius: that much room is kept clear on each side, or they would
@@ -954,10 +962,13 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
   const s = Math.exp(slideZoom(tour, t))
   const C = WIDTH / 2
   // Half its width, rings included; a star's glow reaches up to 240 px further (stars.ts maxPx).
-  const half = (j: number) => (items[j].w / 2 + items[j].pad) * s
+  // A black hole's disc reaches far past the next one - side by side they would never both
+  // show - so beside a neighbour only its framed room counts and the discs pass behind.
+  const half = (j: number) => (items[j].w / 2 + (items[j].draw.kind === 'hole' ? framedPad(items[j]) : items[j].pad)) * s
+  const whole = (j: number) => (items[j].w / 2 + items[j].pad) * s
   const reach = (j: number) => (items[j].draw.kind === 'star' ? 260 : 4)
-  const right = (j: number) => WIDTH + half(j) + reach(j)
-  const left = (j: number) => -half(j) - reach(j)
+  const right = (j: number) => WIDTH + whole(j) + reach(j)
+  const left = (j: number) => -whole(j) - reach(j)
   const park = (j: number, k: number, at: number) => at - half(k) - SLIDE.gap - half(j)
 
   const leg = legAt(tour, t)

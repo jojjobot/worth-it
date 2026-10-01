@@ -13,6 +13,7 @@
  * Plain TypeScript with no enums, so `node` can run it directly (scripts/verify-parse.mjs).
  */
 
+import { hexRgb, lumaOf, TOO_DARK } from './blackholes.ts'
 import { KELVIN_RANGE, SUN_KELVIN } from './stars.ts'
 
 export const MIN_THINGS = 2
@@ -47,10 +48,10 @@ export type Thing = {
 export type RingSpec = { file: string; inner: number | null; outer: number | null; tilt: number | null }
 export const RING_LIMITS = { outerMax: 5, tiltMax: 180 }
 
-export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d'
-export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d']
+export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole'
+export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole']
 /** Drawn by the 3D layer in the export (and in the preview with "3D preview" ticked). */
-export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d'
+export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole'
 
 export type Problem = {
   /** 1-based line number; 0 means the paste as a whole. */
@@ -184,6 +185,7 @@ const SHAPE_WORDS: Record<string, ShapeKind> = {
   image: 'image', picture: 'image', photo: 'image',
   sphere3d: 'sphere3d', globe: 'sphere3d', '3d': 'sphere3d',
   star3d: 'star3d', star: 'star3d',
+  blackhole: 'blackhole', 'black-hole': 'blackhole', 'black hole': 'blackhole', hole: 'blackhole',
 }
 
 /** "2k_jupiter.jpg" - a texture is recognised by being a picture FILE name. */
@@ -319,7 +321,7 @@ function readExtras(parts: string[]): Extras {
     } else {
       return {
         ok: false,
-        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d or star3d) and a colour (like blue or #4a90d9).`,
+        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d or blackhole) and a colour (like blue or #4a90d9).`,
       }
     }
   }
@@ -331,6 +333,9 @@ function readExtras(parts: string[]): Extras {
   }
   if (shape === 'star3d' && colour) {
     return { ok: false, message: `A star's colour comes from its temperature, so leave the colour off (like: star3d | 3500K). For a colour of your own, use circle.` }
+  }
+  if (rings && shape === 'blackhole') {
+    return { ok: false, message: `A black hole's glowing disc is drawn for it - leave the rings: field off.` }
   }
   if (rings && shape === 'star3d') {
     return { ok: false, message: `Stars do not get rings - rings are for planets. Use sphere3d for a ringed planet.` }
@@ -492,7 +497,19 @@ export function parseThings(paste: string): ParseResult {
     if (r.shape === 'star3d' && r.kelvin === null) {
       notes.push({ line, text: text.trim(), message: `No temperature given, so it is drawn at the Sun's ${SUN_KELVIN}K. Add one after star3d, like: star3d | 3500K` })
     }
-    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour: r.colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings })
+    let colour = r.colour
+    if (r.shape === 'blackhole' && colour) {
+      // On a black hole a colour tints its glowing disc - so it has to be one that can glow.
+      const rgb = hexRgb(colour)
+      if (!rgb) {
+        notes.push({ line, text: text.trim(), message: `A black hole's colour tints its glowing disc and has to be written like #ff8800 - "${colour}" is left off, so it gets its own colours.` })
+        colour = null
+      } else if (lumaOf(rgb) < TOO_DARK) {
+        notes.push({ line, text: text.trim(), message: `${colour} is too dark to glow, so this black hole gets its own colours. (The black middle is drawn for you; a colour here tints the glowing disc round it.)` })
+        colour = null
+      }
+    }
+    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.
