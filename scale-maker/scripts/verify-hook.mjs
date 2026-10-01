@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parseThings } from '../src/lib/parse.ts'
 import { DEFAULT_TOUR, FPS, placeRow, planTour, punchAt } from '../src/lib/layout.ts'
-import { belowTitleBox, counterAt, DEFAULT_HOOK, HOOK_TEXT, hookOf, hookTextAt, TITLE_BOX, titleBoxAt, titleBoxHeight, peekTextAt, questionFor, TEASE, teaseAt, teaseStart } from '../src/lib/hook.ts'
+import { counterAt, hookBoxTop, DEFAULT_HOOK, HOOK_TEXT, hookOf, hookTextAt, TITLE_BOX, titleBoxAt, titleBoxHeight, peekTextAt, questionFor, TEASE, teaseAt, teaseStart } from '../src/lib/hook.ts'
 
 let failed = 0
 const check = (what, ok, got) => {
@@ -30,9 +30,15 @@ check('a save missing one switch gets that switch\'s default', hookOf({ peek: tr
 console.log('\nhook text')
 check(`an empty question becomes "${questionFor(DEFAULT_HOOK, things)}"`, questionFor(DEFAULT_HOOK, things) === 'How small is Mercury really?')
 check('a typed question is used as it is', questionFor({ ...DEFAULT_HOOK, question: ' Is Earth tiny? ' }, things) === 'Is Earth tiny?')
-check('on screen, whole, on frame 1', hookTextAt(DEFAULT_HOOK, 0)?.opacity === 1)
-check(`fading by ${HOOK_TEXT.seconds - HOOK_TEXT.fadeOut}s, gone at ${HOOK_TEXT.seconds}s`, hookTextAt(DEFAULT_HOOK, HOOK_TEXT.seconds - 0.1).opacity < 1 && hookTextAt(DEFAULT_HOOK, HOOK_TEXT.seconds) === null)
-check('never frozen: it grows a touch all along', hookTextAt(DEFAULT_HOOK, 1).scale > hookTextAt(DEFAULT_HOOK, 0).scale)
+{
+  const q = 'How small is Mercury really?'
+  const ys = Array.from({ length: Math.round(HOOK_TEXT.drop * 30) }, (_, f) => hookTextAt(DEFAULT_HOOK, f / 30, q).y)
+  check('frame 1: it starts above the picture and falls in', ys[0] >= hookBoxTop(DEFAULT_HOOK) && ys[ys.length - 1] < ys[0] / 4, ys.map(Math.round))
+  check('it lands with a little bounce and then sits still at the top', ys.some((y) => y < -1) && hookTextAt(DEFAULT_HOOK, 1.2, q).y === 0 && hookBoxTop(DEFAULT_HOOK) === TITLE_BOX.top)
+  const up = [0.25, 0.5, 0.75].map((k) => hookTextAt(DEFAULT_HOOK, HOOK_TEXT.seconds - HOOK_TEXT.rise * (1 - k), q).y)
+  check(`lifts back out over the last ${HOOK_TEXT.rise} s, speeding up, gone at ${HOOK_TEXT.seconds} s`, up[0] < up[1] - up[0] && up[1] - up[0] < up[2] - up[1] && hookTextAt(DEFAULT_HOOK, HOOK_TEXT.seconds, q) === null, up)
+  check('smaller writing than the title box', HOOK_TEXT.fontSize < TITLE_BOX.fontSize)
+}
 check('switched off: nothing', hookTextAt({ ...DEFAULT_HOOK, hookText: false }, 0) === null)
 
 console.log('\nsneak peek')
@@ -107,7 +113,7 @@ console.log('\nthe title box')
 {
   const box = { ...DEFAULT_HOOK, titleText: 'Biggest black holes' }
   const { drop, stay, rise } = TITLE_BOX
-  check('no words, no box (the default)', titleBoxAt(DEFAULT_HOOK, 1) === null && belowTitleBox(DEFAULT_HOOK) === 0)
+  check('no words, no box (the default)', titleBoxAt(DEFAULT_HOOK, 1) === null)
   check('switched off: no box', titleBoxAt({ ...box, titleBox: false }, 1) === null)
   check('frame 1: wholly above the picture', titleBoxAt(box, 0).y >= TITLE_BOX.top + titleBoxHeight('Biggest black holes'))
   const ys = Array.from({ length: Math.round(drop * 30) }, (_, f) => titleBoxAt(box, f / 30).y)
@@ -116,7 +122,7 @@ console.log('\nthe title box')
   const up = [0.25, 0.5, 0.75].map((k) => titleBoxAt(box, drop + stay + k * rise).y)
   check('leaves upwards, speeding up', up[0] < up[1] - up[0] && up[1] - up[0] < up[2] - up[1], up)
   check('gone once it is out', titleBoxAt(box, drop + stay + rise) === null)
-  check('the hook text moves down under it', belowTitleBox(box) > 0 && 250 + belowTitleBox(box) >= TITLE_BOX.top + titleBoxHeight('Biggest black holes'))
+  check('the hook question hangs under it', hookBoxTop(box) >= TITLE_BOX.top + titleBoxHeight('Biggest black holes'))
 }
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll hook checks passed.')

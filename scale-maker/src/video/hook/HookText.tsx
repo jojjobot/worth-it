@@ -1,22 +1,23 @@
-import { belowTitleBox, hookTextAt, type Hook } from '../../lib/hook'
+import { HOOK_TEXT, hookBoxTop, hookTextAt, TITLE_BOX, type Hook } from '../../lib/hook'
 import { WIDTH } from '../../lib/layout'
-import { OUTLINE, SAFE } from './safe'
+import { HOOK_FONT } from './safe'
 
-/** Bigger for a short question, smaller for a long one - so it stays on two or three lines. */
-const sizeFor = (text: string) => Math.round(Math.min(92, Math.max(62, 92 - (text.length - 24) * 1.1)))
-
-/** Hook option 2: the big question, upper third, from frame 1 for about 2.5 seconds. */
+/**
+ * Hook option 2: the question in a small white box at the top. It falls in from above on frame 1,
+ * stays, and lifts back out - gone after 2.5 s. Hangs under the title box when that shows.
+ */
 export function HookText({ hook, text, t }: { hook: Hook; text: string; t: number }) {
-  const at = hookTextAt(hook, t)
+  const at = hookTextAt(hook, t, text)
   if (!at || !text) return null
-  const size = sizeFor(text)
   return (
-    <div style={{
-      position: 'absolute', left: SAFE.side, width: WIDTH - 2 * SAFE.side, top: SAFE.upperThird + Math.max(0, belowTitleBox(hook)),
-      textAlign: 'center', color: '#fff', fontSize: size, fontWeight: 900, lineHeight: 1.08, letterSpacing: -0.5,
-      textShadow: OUTLINE, opacity: at.opacity, transform: `scale(${at.scale})`, transformOrigin: '50% 0',
-    }}>
-      {text}
+    <div style={{ position: 'absolute', left: 0, width: WIDTH, top: hookBoxTop(hook), display: 'flex', justifyContent: 'center', transform: `translateY(${(-at.y).toFixed(1)}px)` }}>
+      <div style={{
+        maxWidth: TITLE_BOX.maxWidth, padding: `${HOOK_TEXT.padY}px ${HOOK_TEXT.padX}px`, background: '#fff', color: '#0b0d12',
+        borderRadius: 16, boxShadow: '0 10px 30px rgba(0,0,0,0.45)', textAlign: 'center',
+        fontFamily: HOOK_FONT, fontSize: HOOK_TEXT.fontSize, fontWeight: 800, lineHeight: 1.1, letterSpacing: -0.3,
+      }}>
+        {text}
+      </div>
     </div>
   )
 }

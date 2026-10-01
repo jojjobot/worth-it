@@ -51,8 +51,12 @@ export const DEFAULT_HOOK: Hook = {
 /** An older save, or a missing field, falls back to the default for that one switch. */
 export const hookOf = (h?: Partial<Hook> | null): Hook => ({ ...DEFAULT_HOOK, ...(h ?? {}) })
 
-/** On screen from frame 1 for `seconds`, the last `fadeOut` fading; it grows a touch all along so it is never frozen. */
-export const HOOK_TEXT = { seconds: 2.5, fadeOut: 0.3, grow: 0.04 }
+/**
+ * The hook question (2026-10-01, the user's call): a small WHITE BOX at the top, like the title
+ * box, that falls in from above on frame 1 (`drop`, with a little bounce), stays, and lifts back
+ * out over the last `rise` - gone at `seconds`. Smaller writing than the title box.
+ */
+export const HOOK_TEXT = { seconds: 2.5, drop: 0.45, rise: 0.4, fontSize: 46, padX: 34, padY: 20 }
 /** Around the halfway point, for `seconds`, fading in and out over `fade`. */
 export const TEASE = { seconds: 1.5, fade: 0.25 }
 /** The counter's number pops this much bigger when it changes, settling over `seconds`. */
@@ -65,11 +69,45 @@ export function questionFor(hook: Hook, things: Thing[]): string {
   return things.length ? `How small is ${things[0].name} really?` : 'How small is it really?'
 }
 
-/** The hook text's strength (0-1) and scale at `t` seconds, or null when it is not on screen. */
-export function hookTextAt(hook: Hook, t: number): { opacity: number; scale: number } | null {
-  if (!hook.hookText || t >= HOOK_TEXT.seconds) return null
-  const opacity = Math.min(1, (HOOK_TEXT.seconds - t) / HOOK_TEXT.fadeOut)
-  return { opacity, scale: 1 + HOOK_TEXT.grow * (t / HOOK_TEXT.seconds) }
+/**
+ * A box falling in from above and lifting back out: how far ABOVE its resting place it is (px,
+ * 0 = resting) `t` seconds in, or null once it has gone. Falling it speeds up and lands with a
+ * small bounce (back-out); leaving it speeds up as it goes (ease-in). `away` = far enough up to
+ * be wholly out of the picture. Shared by the title box and the hook question.
+ */
+export function droppedAt(t: number, drop: number, total: number, rise: number, away: number): number | null {
+  if (t < 0 || t >= total) return null
+  if (t < drop) {
+    const u = t / drop
+    const c = 1.4 // how far the bounce goes past
+    const e = 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2)
+    return away * (1 - e)
+  }
+  const leaving = t - (total - rise)
+  if (leaving <= 0) return 0
+  const u = leaving / rise
+  return away * u * u * u
+}
+
+/** Roughly how tall a white box of `text` is, wrapped to `maxWidth` (bold runs ~0.58 of its size a letter). */
+export function boxHeight(text: string, fontSize: number, padX: number, padY: number, maxWidth = TITLE_BOX.maxWidth): number {
+  if (!text) return 0
+  const perLine = Math.max(1, Math.floor((maxWidth - 2 * padX) / (fontSize * 0.58)))
+  return Math.ceil(text.length / perLine) * fontSize * 1.1 + 2 * padY
+}
+
+/** Where the hook question's box hangs from: the top, or just under the title box when that shows. */
+export const hookBoxTop = (hook: Hook) => {
+  const title = titleFor(hook)
+  return title ? TITLE_BOX.top + titleBoxHeight(title) + TITLE_BOX.gap : TITLE_BOX.top
+}
+
+/** The hook question's box at `t` seconds: `y` px above its place, or null when it is not on screen. */
+export function hookTextAt(hook: Hook, t: number, text = 'x'): { y: number } | null {
+  if (!hook.hookText || !text) return null
+  const { seconds, drop, rise, fontSize, padX, padY } = HOOK_TEXT
+  const y = droppedAt(t, drop, seconds, rise, hookBoxTop(hook) + boxHeight(text, fontSize, padX, padY) + 40)
+  return y === null ? null : { y }
 }
 
 /** The small line under the sneak peek, while the peek is on screen (it sinks with it). */
@@ -128,12 +166,7 @@ export const TITLE_BOX = { drop: 0.45, stay: 2, rise: 0.4, top: 200, fontSize: 6
 export const titleFor = (hook: Hook) => (hook.titleBox ? hook.titleText.trim() : '')
 
 /** Roughly how tall the box is: bold 64 px runs ~0.58 of its size a letter, wrapped to the box's width. */
-export function titleBoxHeight(text: string): number {
-  if (!text) return 0
-  const perLine = Math.max(1, Math.floor((TITLE_BOX.maxWidth - 2 * TITLE_BOX.padX) / (TITLE_BOX.fontSize * 0.58)))
-  const lines = Math.ceil(text.length / perLine)
-  return lines * TITLE_BOX.fontSize * 1.1 + 2 * TITLE_BOX.padY
-}
+export const titleBoxHeight = (text: string) => boxHeight(text, TITLE_BOX.fontSize, TITLE_BOX.padX, TITLE_BOX.padY)
 
 /**
  * Where the box is at `t` seconds: `y` = how far ABOVE its resting place (px, 0 = resting), or
@@ -144,23 +177,8 @@ export function titleBoxAt(hook: Hook, t: number): { y: number } | null {
   const text = titleFor(hook)
   if (!text) return null
   const { drop, stay, rise, top } = TITLE_BOX
-  const away = top + titleBoxHeight(text) + 40 // far enough up to be wholly off the top
-  if (t < 0 || t >= drop + stay + rise) return null
-  if (t < drop) {
-    const u = t / drop
-    const c = 1.4 // how far the bounce goes past (back-out)
-    const e = 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2)
-    return { y: away * (1 - e) }
-  }
-  if (t < drop + stay) return { y: 0 }
-  const u = (t - drop - stay) / rise
-  return { y: away * u * u * u }
-}
-
-/** How far the hook question moves down so it sits under the title box (0 with no box). */
-export const belowTitleBox = (hook: Hook) => {
-  const text = titleFor(hook)
-  return text ? TITLE_BOX.top + titleBoxHeight(text) + TITLE_BOX.gap - 250 : 0
+  const y = droppedAt(t, drop, drop + stay + rise, rise, top + titleBoxHeight(text) + 40)
+  return y === null ? null : { y }
 }
 
 /** Frames in the "first 3 seconds" test. */

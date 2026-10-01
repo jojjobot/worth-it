@@ -75,7 +75,7 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
         )}
       >
         a small white box that drops in from the top at the start, stays 2 seconds, then flies back up.
-        The hook text moves down under it.
+        The hook question hangs under it.
       </Switch>
 
       <Switch
@@ -88,7 +88,7 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
           </label>
         )}
       >
-        a big question at the top from the first frame, gone after about 2.5 seconds.
+        the question in a small white box that drops in at the top on the first frame and flies back up after 2.5 seconds.
       </Switch>
 
       <Switch
