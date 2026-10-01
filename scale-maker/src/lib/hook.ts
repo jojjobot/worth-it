@@ -27,6 +27,10 @@ export type Hook = {
   /** "the last one is insane" around the halfway point. */
   tease: boolean
   teaseText: string
+  /** A small white box with a title ("Biggest black holes") that drops in from above at the start. */
+  titleBox: boolean
+  /** Its words. Empty = no box at all. */
+  titleText: string
 }
 
 export const DEFAULT_HOOK: Hook = {
@@ -40,6 +44,8 @@ export const DEFAULT_HOOK: Hook = {
   punch: false,
   tease: false,
   teaseText: 'the last one is insane',
+  titleBox: true,
+  titleText: '',
 }
 
 /** An older save, or a missing field, falls back to the default for that one switch. */
@@ -109,6 +115,52 @@ export function teaseAt(hook: Hook, t: number, videoSeconds: number): { opacity:
   const into = t - start
   if (into < 0 || into >= TEASE.seconds) return null
   return { opacity: Math.min(1, into / TEASE.fade, (TEASE.seconds - into) / TEASE.fade) }
+}
+
+/**
+ * The title box: drops in from above the frame over `drop` seconds (landing with a little
+ * bounce), stays still for `stay`, then lifts back up out of the picture over `rise`. It hangs
+ * from `top` px down (below YouTube's top bar).
+ */
+export const TITLE_BOX = { drop: 0.45, stay: 2, rise: 0.4, top: 200, fontSize: 64, padX: 44, padY: 26, gap: 36, maxWidth: 860 }
+
+/** The words in the box as they will be shown, or '' when there is no box. */
+export const titleFor = (hook: Hook) => (hook.titleBox ? hook.titleText.trim() : '')
+
+/** Roughly how tall the box is: bold 64 px runs ~0.58 of its size a letter, wrapped to the box's width. */
+export function titleBoxHeight(text: string): number {
+  if (!text) return 0
+  const perLine = Math.max(1, Math.floor((TITLE_BOX.maxWidth - 2 * TITLE_BOX.padX) / (TITLE_BOX.fontSize * 0.58)))
+  const lines = Math.ceil(text.length / perLine)
+  return lines * TITLE_BOX.fontSize * 1.1 + 2 * TITLE_BOX.padY
+}
+
+/**
+ * Where the box is at `t` seconds: `y` = how far ABOVE its resting place (px, 0 = resting), or
+ * null when it is not on screen. Falling it speeds up then lands with a small bounce (back-out);
+ * leaving it speeds up as it goes (ease-in), the mirror of the fall.
+ */
+export function titleBoxAt(hook: Hook, t: number): { y: number } | null {
+  const text = titleFor(hook)
+  if (!text) return null
+  const { drop, stay, rise, top } = TITLE_BOX
+  const away = top + titleBoxHeight(text) + 40 // far enough up to be wholly off the top
+  if (t < 0 || t >= drop + stay + rise) return null
+  if (t < drop) {
+    const u = t / drop
+    const c = 1.4 // how far the bounce goes past (back-out)
+    const e = 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2)
+    return { y: away * (1 - e) }
+  }
+  if (t < drop + stay) return { y: 0 }
+  const u = (t - drop - stay) / rise
+  return { y: away * u * u * u }
+}
+
+/** How far the hook question moves down so it sits under the title box (0 with no box). */
+export const belowTitleBox = (hook: Hook) => {
+  const text = titleFor(hook)
+  return text ? TITLE_BOX.top + titleBoxHeight(text) + TITLE_BOX.gap - 250 : 0
 }
 
 /** Frames in the "first 3 seconds" test. */

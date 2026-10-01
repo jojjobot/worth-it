@@ -1,4 +1,4 @@
-import { hookTextAt, type Hook } from '../../lib/hook'
+import { belowTitleBox, hookTextAt, type Hook } from '../../lib/hook'
 import { WIDTH } from '../../lib/layout'
 import { OUTLINE, SAFE } from './safe'
 
@@ -12,7 +12,7 @@ export function HookText({ hook, text, t }: { hook: Hook; text: string; t: numbe
   const size = sizeFor(text)
   return (
     <div style={{
-      position: 'absolute', left: SAFE.side, width: WIDTH - 2 * SAFE.side, top: SAFE.upperThird,
+      position: 'absolute', left: SAFE.side, width: WIDTH - 2 * SAFE.side, top: SAFE.upperThird + Math.max(0, belowTitleBox(hook)),
       textAlign: 'center', color: '#fff', fontSize: size, fontWeight: 900, lineHeight: 1.08, letterSpacing: -0.5,
       textShadow: OUTLINE, opacity: at.opacity, transform: `scale(${at.scale})`, transformOrigin: '50% 0',
     }}>

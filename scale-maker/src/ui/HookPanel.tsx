@@ -65,6 +65,20 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
       </Switch>
 
       <Switch
+        on={hook.titleBox} onToggle={(v) => set({ titleBox: v })} title="Title box"
+        extra={hook.titleBox && (
+          <label className="field">
+            <span>The title <span className="muted">- leave empty for no box</span></span>
+            <input type="text" maxLength={60} value={hook.titleText} placeholder="e.g. Biggest black holes"
+              onChange={(e) => set({ titleText: e.target.value })} />
+          </label>
+        )}
+      >
+        a small white box that drops in from the top at the start, stays 2 seconds, then flies back up.
+        The hook text moves down under it.
+      </Switch>
+
+      <Switch
         on={hook.hookText} onToggle={(v) => set({ hookText: v })} title="Hook text"
         extra={hook.hookText && (
           <label className="field">

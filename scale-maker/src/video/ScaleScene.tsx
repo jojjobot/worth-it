@@ -20,6 +20,7 @@ import { HookText } from './hook/HookText'
 import { PeekText } from './hook/PeekText'
 import { ProgressCounter } from './hook/ProgressCounter'
 import { TeaseText } from './hook/TeaseText'
+import { TitleBox } from './hook/TitleBox'
 
 export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number
@@ -438,6 +439,7 @@ export function ScaleScene(scene: SceneProps) {
           <TeaseText hook={hook} t={t} videoSeconds={videoSeconds} />
           <HookText hook={hook} text={questionFor(hook, things)} t={t} />
           <ProgressCounter hook={hook} tour={tour} t={t} />
+          <TitleBox hook={hook} t={t} />
         </>
       )}
     </AbsoluteFill>

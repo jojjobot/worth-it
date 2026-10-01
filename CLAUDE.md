@@ -701,6 +701,12 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   The refactor was proved by a 11,619-frame travelling-camera snapshot diffing byte-identical.
   `npm run verify:slide` (also runs your own saved list); `node scripts/render-slide-test.mjs
   [--planets] [--leave]` renders through the running engine. **Beat sync (stage 5) NOT built yet.**
+- **Title box** (hook switch `titleBox` + `titleText`, 2026-10-01): a small white box, dark 64 px
+  writing, hanging 200 px down; drops in from above over 0.45 s with a back-out bounce, still 2 s,
+  lifts out on an ease-in over 0.4 s (`TITLE_BOX`, `titleBoxAt` in hook.ts, drawn by
+  `video/hook/TitleBox.tsx`). Switch ON by default but EMPTY text = no box, so old videos are
+  unchanged. With words in it the hook question moves down under it (`belowTitleBox`, height
+  estimated from the character count). `render-slide-test.mjs --title "..."` tries it.
 - Name tags beside the objects are OFF by default (`planetLabels`): they could name an object
   before it was on screen; the bottom caption names it.
 - **The caption keeps clear of YouTube's own writing** (2026-09-30): `GROUND_Y` moved 80% ->

@@ -14,7 +14,9 @@ const PLANETS = ['Mercury | 4,879', 'Venus | 12,104', 'Earth | 12,742', 'Mars | 
   .map((l) => l + ' km | sphere3d').join('\n')
 const things = parseThings(process.argv.includes('--planets') ? PLANETS : s.paste).things
 if (things.length < 2) throw new Error('The saved list has fewer than two objects.')
-const hook = hookOf(s.hook)
+// --title "Biggest black holes" = try the title box with these words.
+const titleAt = process.argv.indexOf('--title')
+const hook = hookOf(titleAt > 0 ? { ...s.hook, titleBox: true, titleText: process.argv[titleAt + 1] ?? '' } : s.hook)
 const tour = {
   ...DEFAULT_TOUR, hold: s.holdSeconds, speed: s.travelSpeed, finalShot: s.finalShot, fill: s.arriveFill, keep: s.keepInView,
   layout: s.layout, centre: s.centreLine, instantStart: hook.instantStart, openingHold: s.openingHold, peek: hook.peek, punch: hook.punch, drift: s.drift,

@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parseThings } from '../src/lib/parse.ts'
 import { DEFAULT_TOUR, FPS, placeRow, planTour, punchAt } from '../src/lib/layout.ts'
-import { counterAt, DEFAULT_HOOK, HOOK_TEXT, hookOf, hookTextAt, peekTextAt, questionFor, TEASE, teaseAt, teaseStart } from '../src/lib/hook.ts'
+import { belowTitleBox, counterAt, DEFAULT_HOOK, HOOK_TEXT, hookOf, hookTextAt, TITLE_BOX, titleBoxAt, titleBoxHeight, peekTextAt, questionFor, TEASE, teaseAt, teaseStart } from '../src/lib/hook.ts'
 
 let failed = 0
 const check = (what, ok, got) => {
@@ -101,6 +101,22 @@ if (!ff.ok) {
   check('no whoosh set: the video still gets its (silent) sound track', level(0, 2.9) < -80)
   rmSync(path.join(AUDIO, whooshFile), { force: true })
   rmSync(work, { recursive: true, force: true })
+}
+
+console.log('\nthe title box')
+{
+  const box = { ...DEFAULT_HOOK, titleText: 'Biggest black holes' }
+  const { drop, stay, rise } = TITLE_BOX
+  check('no words, no box (the default)', titleBoxAt(DEFAULT_HOOK, 1) === null && belowTitleBox(DEFAULT_HOOK) === 0)
+  check('switched off: no box', titleBoxAt({ ...box, titleBox: false }, 1) === null)
+  check('frame 1: wholly above the picture', titleBoxAt(box, 0).y >= TITLE_BOX.top + titleBoxHeight('Biggest black holes'))
+  const ys = Array.from({ length: Math.round(drop * 30) }, (_, f) => titleBoxAt(box, f / 30).y)
+  check('falls in, going a little past its place and settling back (the bounce)', ys.some((y) => y < -1) && Math.abs(titleBoxAt(box, drop).y) < 1e-9, ys.map(Math.round))
+  check(`still for ${stay} s`, titleBoxAt(box, drop + 0.01).y === 0 && titleBoxAt(box, drop + stay - 0.01).y === 0)
+  const up = [0.25, 0.5, 0.75].map((k) => titleBoxAt(box, drop + stay + k * rise).y)
+  check('leaves upwards, speeding up', up[0] < up[1] - up[0] && up[1] - up[0] < up[2] - up[1], up)
+  check('gone once it is out', titleBoxAt(box, drop + stay + rise) === null)
+  check('the hook text moves down under it', belowTitleBox(box) > 0 && 250 + belowTitleBox(box) >= TITLE_BOX.top + titleBoxHeight('Biggest black holes'))
 }
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll hook checks passed.')
