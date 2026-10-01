@@ -10,10 +10,10 @@ export function HookText({ hook, text, t }: { hook: Hook; text: string; t: numbe
   const at = hookTextAt(hook, t, text)
   if (!at || !text) return null
   return (
-    <div style={{ position: 'absolute', left: 0, width: WIDTH, top: hookBoxTop(hook), display: 'flex', justifyContent: 'center', transform: `translateY(${(-at.y).toFixed(1)}px)` }}>
+    <div style={{ position: 'absolute', left: 0, width: WIDTH, top: hookBoxTop(hook), transform: `translateY(${(-at.y).toFixed(1)}px)` }}>
       <div style={{
-        maxWidth: TITLE_BOX.maxWidth, padding: `${HOOK_TEXT.padY}px ${HOOK_TEXT.padX}px`, background: '#fff', color: '#0b0d12',
-        borderRadius: 16, boxShadow: '0 10px 30px rgba(0,0,0,0.45)', textAlign: 'center',
+        width: WIDTH, boxSizing: 'border-box', padding: `${HOOK_TEXT.padY}px ${HOOK_TEXT.padX}px`, background: '#fff', color: '#0b0d12',
+        boxShadow: '0 -160px 0 0 #fff, 0 10px 30px rgba(0,0,0,0.45)', textAlign: 'center',
         fontFamily: HOOK_FONT, fontSize: HOOK_TEXT.fontSize, fontWeight: 800, lineHeight: 1.1, letterSpacing: -0.3,
       }}>
         {text}

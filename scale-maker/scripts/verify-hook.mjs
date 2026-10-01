@@ -34,7 +34,7 @@ check('a typed question is used as it is', questionFor({ ...DEFAULT_HOOK, questi
   const q = 'How small is Mercury really?'
   const ys = Array.from({ length: Math.round(HOOK_TEXT.drop * 30) }, (_, f) => hookTextAt(DEFAULT_HOOK, f / 30, q).y)
   check('frame 1: it starts above the picture and falls in', ys[0] >= hookBoxTop(DEFAULT_HOOK) && ys[ys.length - 1] < ys[0] / 4, ys.map(Math.round))
-  check('it lands with a little bounce and then sits still at the top', ys.some((y) => y < -1) && hookTextAt(DEFAULT_HOOK, 1.2, q).y === 0 && hookBoxTop(DEFAULT_HOOK) === TITLE_BOX.top)
+  check('it lands with a little bounce and then sits still at the top', ys.some((y) => y < -1) && hookTextAt(DEFAULT_HOOK, HOOK_TEXT.drop + 0.1, q).y === 0 && hookBoxTop(DEFAULT_HOOK) === TITLE_BOX.top)
   const up = [0.25, 0.5, 0.75].map((k) => hookTextAt(DEFAULT_HOOK, HOOK_TEXT.seconds - HOOK_TEXT.rise * (1 - k), q).y)
   check(`lifts back out over the last ${HOOK_TEXT.rise} s, speeding up, gone at ${HOOK_TEXT.seconds} s`, up[0] < up[1] - up[0] && up[1] - up[0] < up[2] - up[1] && hookTextAt(DEFAULT_HOOK, HOOK_TEXT.seconds, q) === null, up)
   check('smaller writing than the title box', HOOK_TEXT.fontSize < TITLE_BOX.fontSize)

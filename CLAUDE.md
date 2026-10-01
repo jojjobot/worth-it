@@ -719,9 +719,10 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   as is. In the slide, a hole beside a neighbour only keeps its FRAMED room. `npm run verify:holes`;
   `render-slide-test.mjs --holes`. The flat (no 3D preview) stand-in `FlatHole` is a CSS sketch.
 - **The hook QUESTION is a white box too** (2026-10-01): smaller (46 px) than the title box,
-  hanging right at the very TOP, 30 px down (under the title box when that has words -
-  `hookBoxTop`), dropping in over 0.8 s from frame 1, leaving at 2.5 s over 0.7 s (`HOOK_TEXT`).
-  The title box got the same slower drop/rise and the same 30 px top. Both boxes share
+  a FULL-WIDTH square-cornered white bar flush with the top edge (the title box too, the
+  question's bar stacked straight under it - `hookBoxTop`), dropping in over 1.3 s from frame 1,
+  leaving at 2.5 s over 1.1 s (`HOOK_TEXT`, `TITLE_BOX`). The bounce would pull the bar below the
+  top edge for a moment, so a white `box-shadow` reaches 160 px ABOVE it to fill that. Both boxes share
   `droppedAt` / `boxHeight` in hook.ts. The old big outlined text that grew and faded is gone.
 - **Title box** (hook switch `titleBox` + `titleText`, 2026-10-01): a small white box, dark 64 px
   writing, hanging 200 px down; drops in from above over 0.45 s with a back-out bounce, still 2 s,
