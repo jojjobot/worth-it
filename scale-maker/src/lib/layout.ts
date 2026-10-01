@@ -371,13 +371,15 @@ const FINAL = { move: 2.2, still: 0.8, minPx: 3 }
 /** On arrival: the caption fades in, the size counts up; leaving, it fades out. */
 export const CAPTION = { fadeIn: 0.35, count: 0.9, fadeOut: 0.3 }
 /**
- * The first object's ENTRANCE (replaced the fly-in from the left on 2026-09-30: the slide, its
- * settle-back and the blur and streak it set off read as messy). The camera stands still on the
- * first object's own shot; the object fades 0 -> 1 and grows `from` -> 100% over `frames`, with
- * an ease-out that never goes past 100%. With Instant start the video begins `instantSkip`
- * frames into it, so frame 1 already shows it appearing - never an empty or black frame.
+ * The first object's ENTRANCE. 2026-10-01, the user's call: it SLIDES IN FROM THE LEFT and takes
+ * about 2 s to settle - fast off the edge, braking all the way (ease-out, power `power`), never
+ * past its place. (Before: a fade-and-grow on the spot, which read as "appearing from the back";
+ * before that, a quick fly-in from the left whose overshoot and settle-back, and the blur and
+ * streak it set off, read as messy - so this one has no overshoot and sets off no effects.)
+ * Only the object moves into its own arrival shot; the sky stays still. With Instant start the
+ * video begins `instantSkip` frames in, so frame 1 already shows it coming on - never empty.
  */
-export const ENTRANCE = { frames: 14, from: 0.85, instantSkip: 2 }
+export const ENTRANCE = { frames: 60, power: 4, instantSkip: 2 }
 /** The first object arrives at least this big (of the width), and centred. */
 export const FIRST_FILL = 0.8
 /** The first caption waits this long after the entrance, then fades in over `fade` while rising `rise` px. */
@@ -636,11 +638,22 @@ export function openingAt(row: Row, tour: Tour, t: number, stage: Stage = DEFAUL
   const box = onScreen(row.items[index], tourCamera(row, tour, t), stage)
   const at = { index, cx: box.left + box.width / 2, cy: box.top + box.height / 2 }
   if (leg.kind === 'peek') return { ...at, opacity: Math.min(1, (leg.end - t) / PEEK.fadeOut), scale: 1 }
-  if (leg.kind === 'empty') return { ...at, opacity: 0, scale: ENTRANCE.from }
-  if (leg.kind !== 'entrance') return null
-  const u = leg.from + (1 - leg.from) * ((t - leg.start) / Math.max(1e-9, leg.end - leg.start))
-  const e = easeOut(u)
-  return { ...at, opacity: e, scale: ENTRANCE.from + (1 - ENTRANCE.from) * e }
+  // The slide in does it all - waiting off the left edge, then sliding on: never faded or shrunk.
+  if (leg.kind === 'empty' || leg.kind === 'entrance') return { ...at, opacity: 1, scale: 1 }
+  return null
+}
+
+/**
+ * The first object's shot partway (u, 0-1) into its slide in from the left: its own arrival shot,
+ * moved so the object starts wholly off the LEFT edge (rings and a star's glow too) and brakes
+ * into place.
+ */
+function enteringCam(row: Row, tour: Tour, u: number): Camera {
+  const cam = tour.cams[0]
+  const it = row.items[0]
+  const away = cam.left + (it.x + it.w + it.pad) * cam.s + (it.draw.kind === 'star' ? 260 : 24)
+  const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), ENTRANCE.power)
+  return { s: cam.s, left: cam.left - away * (1 - e) }
 }
 
 /** The camera at a moment of the tour (seconds). */
@@ -649,8 +662,10 @@ export function tourCamera(row: Row, tour: Tour, t: number): Camera {
   if (tour.style === 'slide') return slideCameras(row, tour, t)[leadAt(tour, t)]
   const leg = legAt(tour, t)
   if (leg.kind === 'hold') return held(tour, row, leg.index, t - leg.start)
-  // The entrance never moves the camera: the object grows, the shot stands still.
-  if (leg.kind === 'empty' || leg.kind === 'entrance') return tour.cams[0]
+  // The entrance: the first object slides in from the left onto its own shot (in the opening
+  // nothing else is drawn, so moving its shot moves only it).
+  if (leg.kind === 'empty') return enteringCam(row, tour, 0)
+  if (leg.kind === 'entrance') return enteringCam(row, tour, leg.from + (1 - leg.from) * ((t - leg.start) / Math.max(1e-9, leg.end - leg.start)))
   if (leg.kind === 'peek') return tour.peek ? drifted(tour.peek.cam, centreX(row.items[tour.peek.index]), t - leg.start, tour.peek.index, tour.drift) : tour.cams[0]
   // Each move starts where the drift of the hold before it left the camera.
   const last = tour.leaving[tour.leaving.length - 1]

@@ -661,6 +661,11 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   music band -35 dB, last 0.2 s -41 dB; a 12 s video renders in ~19 s after the one-time
   Chrome Headless Shell download. Output is `yuvj420p` (Remotion's) - the colours were
   measured exact (#3ec5ff in, 62/197/255 out), so the range flag is consistent.
+- **The first object SLIDES IN FROM THE LEFT over 2 s** (2026-10-01, the user's call - the
+  fade-and-grow read as "appearing from the back"): `ENTRANCE = { frames: 60, power: 4 }`, its own
+  shot moved from wholly off the left edge (`enteringCam`), quartic ease-out, never past its place,
+  no effects set off (motionAt stays 0 in the opening). Travel style only; the slide style's first
+  object still comes from the right. The opening notes below describe the old fade-and-grow.
 - **The opening** (rebuilt 2026-09-30; the fly-in from the left is GONE - its slide,
   settle-back and the blur/streak it set off read as messy): legs `empty` (only with Instant
   start off, `openingHold` s), `peek` (optional) and `entrance`. The entrance never moves the
