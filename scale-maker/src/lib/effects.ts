@@ -3,7 +3,7 @@
  * layout.ts - this file decides, the scene only draws - so the preview and the export are
  * the same numbers. Everything here comes from the CAMERA PATH, so nothing can drift from it.
  */
-import { ease, FPS, HEIGHT, inOpening, tourCamera, WIDTH, type Row, type Tour } from './layout.ts'
+import { ease, FPS, HEIGHT, inOpening, slideMotion, tourCamera, WIDTH, type Row, type Tour } from './layout.ts'
 
 /** One effect: switched on or not, and how strong (0-100). */
 export type Effect = { on: boolean; amount: number }
@@ -54,6 +54,8 @@ export function strength(fx: Effects, k: EffectName): number {
  */
 export function motionAt(row: Row, tour: Tour, t: number): { pan: number; zoom: number } {
   if (t <= 0) return { pan: 0, zoom: 0 }
+  // Sliding, the objects move, not the camera - and the first slide in IS a move.
+  if (tour.style === 'slide') return slideMotion(row, tour, t)
   // The opening never moves: the entrance stands still, and the cut from the sneak peek to
   // the first object is a cut, not a move - read as one it would smear the whole sky.
   if (inOpening(tour, t) || inOpening(tour, t - 1 / FPS)) return { pan: 0, zoom: 0 }

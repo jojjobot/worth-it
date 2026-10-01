@@ -32,6 +32,13 @@ export type Settings = {
   keepInView: number
   /** With Instant start off: seconds of empty sky before the first object's entrance. */
   openingHold: number
+  /** 'travel' = the camera moves along the row; 'slide' = each object slides in from the right. */
+  moveStyle: 'travel' | 'slide'
+  /** Slide: seconds per slide, seconds held once settled, how hard it brakes (2-6), the one before stays at the left edge. */
+  slideSeconds: number
+  slideHold: number
+  slideEase: number
+  keepPrevious: boolean
   /** The first seconds: seven switches and their words (src/lib/hook.ts). */
   hook: Hook
   /** Played at the punch-in, if one is brought in. */
@@ -73,6 +80,11 @@ export const DEFAULT_SETTINGS: Settings = {
   arriveFill: 0.8,
   keepInView: 0,
   openingHold: 0.8,
+  moveStyle: 'travel',
+  slideSeconds: 1,
+  slideHold: 1.5,
+  slideEase: 4,
+  keepPrevious: true,
   hook: DEFAULT_HOOK,
   whoosh: null,
   drift: 20,

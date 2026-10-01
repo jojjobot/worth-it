@@ -44,6 +44,12 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
         The first 1-3 seconds decide whether people keep watching. Tick "Loop the first 3 seconds" under the
         preview to watch just this part over and over.
       </p>
+      {settings.moveStyle === 'slide' && (
+        <p className="wide small">
+          <b>Sliding in:</b> the video always opens on 0.2 s of empty sky and then the first object slides in, so
+          <i> Instant start</i> and <i>Sneak peek</i> do nothing here. Everything else works the same.
+        </p>
+      )}
 
       <Switch
         on={hook.instantStart} onToggle={(v) => set({ instantStart: v })} title="Instant start"

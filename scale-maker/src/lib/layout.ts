@@ -236,7 +236,8 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
   })
   // Close-up shows ONE object: the gap is widened wherever the neighbour would otherwise
   // still be in the arrival shot of either of the two.
-  const closeUp = camera && Math.round(camera.opts.keep) === 0
+  // Sliding never looks along the row - it only lines up for the last shot, at normal spacing.
+  const closeUp = camera && Math.round(camera.opts.keep) === 0 && camera.opts.style !== 'slide'
   const clear = (s: (typeof sized)[number], i: number) => {
     if (!closeUp) return 0
     const fill = i === 0 ? Math.max(camera.opts.fill, FIRST_FILL) : camera.opts.fill
@@ -261,7 +262,7 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
 export type Camera = { s: number; left: number }
 
 /** What placeRow needs to space a Close-up so no neighbour shows: the camera's size settings. */
-export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep'> & Partial<Stage>; fontSize: number }
+export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep' | 'style'> & Partial<Stage>; fontSize: number }
 /** How far past the screen edge a Close-up neighbour is kept, as a share of the screen width. */
 const CLOSE_UP_CLEAR = 0.06
 
@@ -402,9 +403,24 @@ export type TourOptions = {
   punch: boolean
   /** The slow drift during holds: 0 = still, 20 = the default, 100 = the most. */
   drift: number
+  /**
+   * HOW the objects come on: 'travel' = the camera moves along the laid-out row (the original);
+   * 'slide' = each object slides in from the right and stops dead centre, the one before sliding
+   * out to the left (see "The slide" below). Older settings have none: 'travel'.
+   */
+  style?: MoveStyle
+  /** Slide: seconds a slide takes, seconds held once settled. */
+  slideSeconds?: number
+  slideHold?: number
+  /** Slide: the ease-out's power - 2 gentle, 4 (quartic) the default, 6 the hardest stop. */
+  slideEase?: number
+  /** Slide: the one before stays parked at the left edge (on), or leaves completely (off). */
+  keepPrevious?: boolean
 } & Stage
+export type MoveStyle = 'travel' | 'slide'
 export const DEFAULT_TOUR: TourOptions = {
   hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0, instantStart: true, openingHold: 0.8, peek: false, punch: false, drift: 20, ...DEFAULT_STAGE,
+  style: 'travel', slideSeconds: 1, slideHold: 1.5, slideEase: 4, keepPrevious: true,
 }
 export const KEEP_ALL = 99
 
@@ -438,6 +454,9 @@ export type Tour = {
   total: number
   /** The last wide shot is in, but the smallest is under FINAL.minPx there - too small to see. */
   finalTiny: boolean
+  /** 'travel', or 'slide' with what the slide needs (see "The slide"). */
+  style: MoveStyle
+  slide: SlidePlan | null
 }
 
 /**
@@ -492,6 +511,7 @@ function finalFits(row: Row, wide: Camera): boolean {
  * hold an equal share of the extra - so a narration longer than the tour is never cut off.
  */
 export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchTo = 0): Tour {
+  if (opts.style === 'slide') return planSlide(row, opts, fontSize, stretchTo)
   const n = row.items.length
   const cams = row.items.map((_, i) => arrivalCamera(row, i, opts, fontSize))
   if (n) {
@@ -530,7 +550,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch
   const leaving = cams.map((_, i) => held({ cams, drift, punch }, row, i, hold))
-  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide) }
+  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null }
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
@@ -601,6 +621,8 @@ export const legAt = (tour: Tour, t: number): Leg => tour.legs.find((l) => t < l
  */
 export function openingAt(row: Row, tour: Tour, t: number, stage: Stage = DEFAULT_STAGE): { index: number; opacity: number; scale: number; cx: number; cy: number } | null {
   if (!inOpening(tour, t)) return null
+  // Sliding in IS the entrance: nothing fades or grows, the slide itself brings it on.
+  if (tour.style === 'slide') return { index: 0, opacity: 1, scale: 1, cx: WIDTH / 2, cy: HEIGHT / 2 }
   const leg = legAt(tour, t)
   const index = leg.kind === 'peek' && tour.peek ? tour.peek.index : 0
   const box = onScreen(row.items[index], tourCamera(row, tour, t), stage)
@@ -615,6 +637,8 @@ export function openingAt(row: Row, tour: Tour, t: number, stage: Stage = DEFAUL
 
 /** The camera at a moment of the tour (seconds). */
 export function tourCamera(row: Row, tour: Tour, t: number): Camera {
+  // Sliding, every object has its own camera; "the" camera is the one on the object in front.
+  if (tour.style === 'slide') return slideCameras(row, tour, t)[leadAt(tour, t)]
   const leg = legAt(tour, t)
   if (leg.kind === 'hold') return held(tour, row, leg.index, t - leg.start)
   // The entrance never moves the camera: the object grows, the shot stands still.
@@ -676,6 +700,16 @@ export function onScreen(item: Placed, cam: Camera, stage: Stage = DEFAULT_STAGE
   return { left: cam.left + item.x * cam.s, width: item.w * cam.s, top: topFor(height, stage), height }
 }
 
+/** One camera for every object (the travelling camera), or one each (sliding): object i's. */
+export const camOf = (cam: Camera | Camera[], i: number): Camera => (Array.isArray(cam) ? cam[i] : cam)
+
+/** Every object's camera at a moment: the same one for all while travelling, one each while sliding. */
+export function camerasAt(row: Row, tour: Tour, t: number): Camera[] {
+  if (tour.style === 'slide') return slideCameras(row, tour, t)
+  const cam = tourCamera(row, tour, t)
+  return row.items.map(() => cam)
+}
+
 export function framesFor(seconds: number): number {
   return Math.max(Math.round(seconds * FPS), 3 * FPS)
 }
@@ -713,11 +747,11 @@ function labelSize(item: Placed, fontSize: number, scale = 1) {
 }
 
 /** The first frame each object is in view - where its label starts to fade in. */
-export function firstSeen(row: Row, camAt: (frame: number) => Camera, totalFrames: number): number[] {
+export function firstSeen(row: Row, camAt: (frame: number) => Camera | Camera[], totalFrames: number): number[] {
   const cams = Array.from({ length: totalFrames }, (_, f) => camAt(f))
-  return row.items.map((item) => {
+  return row.items.map((item, i) => {
     for (let f = 0; f < totalFrames; f++) {
-      const b = onScreen(item, cams[f])
+      const b = onScreen(item, camOf(cams[f], i))
       if (b.left < WIDTH && b.left + b.width > 0 && b.height >= SEEN_PX) return f
     }
     return totalFrames
@@ -738,7 +772,7 @@ const smooth = (a: number, b: number, v: number) => {
  *  - it gives way to a BIGGER object's label it would sit on top of.
  */
 export function labelsAt(
-  row: Row, cam: Camera, frame: number, seen: number[], fontSize: number,
+  row: Row, cam: Camera | Camera[], frame: number, seen: number[], fontSize: number,
   /** 0-1 per object: how much the big caption has taken over its small label. */
   captioned: (i: number) => number = () => 0,
   stage: Stage = DEFAULT_STAGE,
@@ -746,7 +780,7 @@ export function labelsAt(
   const faint = Math.log(LABEL.FAINT_PX * fontSize)
   const full = Math.log(LABEL.FULL_PX)
   const boxes: LabelBox[] = row.items.map((item, i) => {
-    const b = onScreen(item, cam, stage)
+    const b = onScreen(item, camOf(cam, i), stage)
     const px = Math.max(b.width, b.height)
     const presence = smooth(faint, full, Math.log(Math.max(px, 1e-9)))
     const scale = LABEL.SMALL + (1 - LABEL.SMALL) * presence
@@ -777,4 +811,206 @@ export function labelsAt(
     if (me.opacity > 0.01) shown.push(me)
   }
   return boxes
+}
+
+// ---------------------------------------------------------------------------------------
+// The slide: each object slides in from the right and stops dead centre (2026-10-01)
+// ---------------------------------------------------------------------------------------
+
+/**
+ * The other way of moving (`style: 'slide'`). No camera travels along a row: each object slides
+ * in from off the RIGHT, fast and slowing all the way (ease-out, power `slideEase`), and stops
+ * dead centre at its arrival size; the one before goes out to the LEFT on the same clock - either
+ * parked at the left edge beside the new one (`keepPrevious`), or speeding up and leaving
+ * altogether. One zoom for everything carries the scale: it eases from one arrival size to the
+ * next, mostly during the slide (so the one leaving is seen to shrink as the new one comes in)
+ * and a little during the hold (`SLIDE.holdShare`), so it never stops between objects.
+ *
+ * The legs are the SAME kinds as the travelling camera's - 'empty', then 'entrance' (the first
+ * slide), 'hold', 'travel' (every slide after), 'final' - so the caption, the counter, the shake,
+ * the punch-in and the beats treat an arrival here exactly like one there.
+ *
+ * Every object gets its OWN camera { s, left } (`slideCameras`): the same zoom, a different
+ * place. onScreen() then works unchanged, and so does everything that draws.
+ */
+export const SLIDE = {
+  /** Empty sky before the first object slides in (the user's call: 0.2 s, not 0.5). */
+  empty: 0.2,
+  /** Of the zoom from one arrival size to the next, this share happens during the hold before... */
+  holdShare: 0.2,
+  /** ...but never more than this much shrinking (or growing) in one hold, so it stays "a little". */
+  holdMost: 1.25,
+  /** Px between a parked object (rings and all) and the one beside it. */
+  gap: 32,
+}
+
+export type SlidePlan = {
+  /** The zoom on arriving at each object, as a log. */
+  arrive: number[]
+  /** How far the zoom moves (log) during each hold: the slow shrink towards the next. */
+  holdBy: number[]
+  /** The final shot's zoom (log). */
+  wide: number
+  ease: number
+  keepPrevious: boolean
+}
+
+const clampTo = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+/** Fast, slowing all the way to a dead stop. `p` = 3 cubic, 4 quartic... */
+export const slideOut = (u: number, p: number) => 1 - Math.pow(1 - clampTo(u, 0, 1), p)
+/** Its mirror: still at first, speeding up to the end. */
+export const slideIn = (u: number, p: number) => Math.pow(clampTo(u, 0, 1), p)
+
+function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: number): Tour {
+  const n = row.items.length
+  const stage = stageOf(opts)
+  // Every arrival is the object ALONE, dead centre; the first at least FIRST_FILL, as in the tour.
+  const cams = row.items.map((item, i) => {
+    const s = aloneScale(item, { ...opts, fill: i === 0 ? Math.max(opts.fill, FIRST_FILL) : opts.fill }, fontSize)
+    return { s, left: WIDTH / 2 - centreX(item) * s }
+  })
+  const wide = wideCamera(row, fontSize, stage)
+  const withFinal = !!opts.finalShot && n > 1
+  const slide = clampTo(opts.slideSeconds ?? DEFAULT_TOUR.slideSeconds!, 0.3, 3)
+  const baseHold = clampTo(opts.slideHold ?? DEFAULT_TOUR.slideHold!, 0.3, 6)
+  const natural = SLIDE.empty + n * (slide + baseHold) + (withFinal ? FINAL.move + FINAL.still : 0)
+  const hold = baseHold + Math.max(0, stretchTo - natural) / Math.max(1, n)
+
+  const legs: Leg[] = []
+  let t = 0
+  legs.push({ kind: 'empty', start: t, end: (t += SLIDE.empty) })
+  legs.push({ kind: 'entrance', from: 0, start: t, end: (t += slide) })
+  row.items.forEach((_, i) => {
+    legs.push({ kind: 'hold', index: i, start: t, end: (t += hold) })
+    if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += slide) })
+  })
+  if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
+
+  const arrive = cams.map((c) => Math.log(c.s))
+  const most = Math.log(SLIDE.holdMost)
+  const holdBy = arrive.map((a, i) => {
+    const next = i < n - 1 ? arrive[i + 1] : withFinal ? Math.log(wide.s) : a
+    const d = next - a
+    return Math.sign(d) * Math.min(Math.abs(d) * SLIDE.holdShare, most)
+  })
+  const plan: SlidePlan = {
+    arrive, holdBy, wide: Math.log(wide.s),
+    ease: clampTo(opts.slideEase ?? DEFAULT_TOUR.slideEase!, 1.5, 8),
+    keepPrevious: opts.keepPrevious !== false,
+  }
+  return {
+    legs, cams, peek: null, punch: !!opts.punch, leaving: cams, drift: 0, wide, total: t,
+    finalTiny: withFinal && !finalFits(row, wide), style: 'slide', slide: plan,
+  }
+}
+
+/** The object in front: the one sliding in, or the one held. */
+export function leadAt(tour: Tour, t: number): number {
+  const leg = legAt(tour, t)
+  if (leg.kind === 'hold') return leg.index
+  if (leg.kind === 'travel') return leg.to
+  if (leg.kind === 'final') return tour.cams.length - 1
+  return 0
+}
+
+const punchLog = (tour: Tour, i: number, age: number) =>
+  i === 0 && tour.punch ? Math.log(1 + PUNCH.zoom * easeOut(age / PUNCH.seconds)) : 0
+
+/** The zoom (log) at the END of hold i - where the slide after it starts from. */
+function slideHoldEnd(tour: Tour, i: number): number {
+  const p = tour.slide!
+  return p.arrive[i] + p.holdBy[i] + punchLog(tour, i, Infinity)
+}
+
+/**
+ * The one zoom at a moment, as a log. Held at the first arrival size through the opening; in a
+ * hold it starts still and gathers pace (u squared) towards the next size; in a slide it eases
+ * out to the next arrival size on the slide's own curve, so the new one lands AT its size.
+ */
+export function slideZoom(tour: Tour, t: number): number {
+  const p = tour.slide!
+  const leg = legAt(tour, t)
+  const u = clampTo((t - leg.start) / Math.max(1e-9, leg.end - leg.start), 0, 1)
+  if (leg.kind === 'hold') return p.arrive[leg.index] + p.holdBy[leg.index] * u * u + punchLog(tour, leg.index, t - leg.start)
+  if (leg.kind === 'travel') {
+    const a = slideHoldEnd(tour, leg.from)
+    return a + (p.arrive[leg.to] - a) * slideOut(u, p.ease)
+  }
+  if (leg.kind === 'final') {
+    const a = slideHoldEnd(tour, tour.cams.length - 1)
+    return a + (p.wide - a) * ease(Math.min(1, (t - leg.start) / FINAL.move))
+  }
+  return p.arrive[0]
+}
+
+/**
+ * Every object's own camera at a moment. Objects still to come wait just off the right edge,
+ * ones gone wait just off the left; a parked one sits SLIDE.gap left of the one beside it.
+ */
+export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
+  const p = tour.slide!
+  const items = row.items
+  const n = items.length
+  const s = Math.exp(slideZoom(tour, t))
+  const C = WIDTH / 2
+  // Half its width, rings included; a star's glow reaches up to 240 px further (stars.ts maxPx).
+  const half = (j: number) => (items[j].w / 2 + items[j].pad) * s
+  const reach = (j: number) => (items[j].draw.kind === 'star' ? 260 : 4)
+  const right = (j: number) => WIDTH + half(j) + reach(j)
+  const left = (j: number) => -half(j) - reach(j)
+  const park = (j: number, k: number, at: number) => at - half(k) - SLIDE.gap - half(j)
+
+  const leg = legAt(tour, t)
+  const u = clampTo((t - leg.start) / Math.max(1e-9, leg.end - leg.start), 0, 1)
+  const out = slideOut(u, p.ease)
+  const into = slideIn(u, p.ease)
+  const lerp = (a: number, b: number, e: number) => a + (b - a) * e
+  const cx = items.map((_, j) => right(j))
+  const lead = leadAt(tour, t)
+  for (let j = 0; j < lead; j++) cx[j] = left(j)
+
+  if (leg.kind === 'entrance') cx[0] = lerp(right(0), C, out)
+  else if (leg.kind === 'hold') {
+    const i = leg.index
+    cx[i] = C
+    if (p.keepPrevious && i > 0) cx[i - 1] = park(i - 1, i, C)
+  } else if (leg.kind === 'travel') {
+    const i = leg.from
+    cx[i + 1] = lerp(right(i + 1), C, out)
+    // Kept, it sweeps left on the SAME curve as the new one and settles at the edge (speeding
+    // up into a dead stop would look like hitting a wall); not kept, it speeds up and is gone.
+    cx[i] = p.keepPrevious ? lerp(C, park(i, i + 1, C), out) : lerp(C, left(i), into)
+    if (p.keepPrevious && i > 0) cx[i - 1] = lerp(park(i - 1, i, C), left(i - 1), into)
+  } else if (leg.kind === 'final') {
+    // Everything slides to its place in the whole line-up while the zoom pulls back to it -
+    // the ones already gone come back in from the left, the side they left by.
+    const last = n - 1
+    const mid = row.width / 2
+    const e = ease(Math.min(1, (t - leg.start) / FINAL.move))
+    // Where each starts from: queued off the left in order, never all on one spot - two
+    // lined-up states have nothing on top of each other, so nothing is in between either.
+    const from = items.map(() => C)
+    for (let j = last - 1; j >= 0; j--) {
+      const behind = from[j + 1] - half(j + 1) - SLIDE.gap - half(j)
+      from[j] = p.keepPrevious && j === last - 1 ? behind : Math.min(left(j), behind)
+    }
+    for (let j = 0; j < n; j++) cx[j] = lerp(from[j], C + (centreX(items[j]) - mid) * s, e)
+  }
+  // Never on top of each other: anything the next one catches up with is pushed along ahead of
+  // it. (Not in the final shot: between two lined-up states nothing overlaps, and the row's own
+  // gaps there can be narrower than SLIDE.gap.)
+  if (leg.kind !== 'final') {
+    for (let j = Math.min(lead, n - 1) - 1; j >= 0; j--) cx[j] = Math.min(cx[j], cx[j + 1] - half(j + 1) - SLIDE.gap - half(j))
+  }
+  return items.map((item, j) => ({ s, left: cx[j] - centreX(item) * s }))
+}
+
+/** How fast the picture moves while sliding (motionAt's units): the object in front's slide, and the zoom. */
+export function slideMotion(row: Row, tour: Tour, t: number): { pan: number; zoom: number } {
+  if (t <= 0) return { pan: 0, zoom: 0 }
+  const lead = leadAt(tour, t)
+  const now = slideCameras(row, tour, t)[lead]
+  const before = slideCameras(row, tour, t - 1 / FPS)[lead]
+  const x = centreX(row.items[lead])
+  return { pan: now.left + x * now.s - (before.left + x * before.s), zoom: Math.abs(Math.log(now.s / before.s)) * (WIDTH / 2) }
 }

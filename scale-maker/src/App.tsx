@@ -83,9 +83,11 @@ export default function App() {
   const hook = useMemo(() => hookOf(settings.hook), [settings.hook])
   const tour = useMemo<TourOptions>(
     () => ({ hold: settings.holdSeconds, speed: settings.travelSpeed, finalShot: settings.finalShot, fill: settings.arriveFill, keep: settings.keepInView, layout: settings.layout, centre: settings.centreLine,
-      instantStart: hook.instantStart, openingHold: settings.openingHold, peek: hook.peek, punch: hook.punch, drift: settings.drift }),
+      instantStart: hook.instantStart, openingHold: settings.openingHold, peek: hook.peek, punch: hook.punch, drift: settings.drift,
+      style: settings.moveStyle, slideSeconds: settings.slideSeconds, slideHold: settings.slideHold, slideEase: settings.slideEase, keepPrevious: settings.keepPrevious }),
     [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.arriveFill, settings.keepInView, settings.layout, settings.centreLine,
-      hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift],
+      hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift,
+      settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious],
   )
 
   const scene = useMemo<SceneProps | null>(

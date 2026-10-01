@@ -53,6 +53,13 @@ const DEFAULTS = {
   keepInView: 0,
   /** With the hook's Instant start off: this long of empty sky before the first object's entrance. */
   openingHold: 0.8,
+  /** 'travel' (the camera moves along the row) or 'slide' (each object slides in from the right). */
+  moveStyle: 'travel',
+  /** Slide: seconds per slide, seconds held once settled, ease-out power (2-6), the one before parked at the left edge. */
+  slideSeconds: 1,
+  slideHold: 1.5,
+  slideEase: 4,
+  keepPrevious: true,
   /** The first seconds - seven switches and their words. Mirrors DEFAULT_HOOK in src/lib/hook.ts. */
   hook: {
     instantStart: true,
@@ -112,6 +119,11 @@ const RULES = {
   arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 0.9,
   keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,
   openingHold: (v) => Number.isFinite(v) && v >= 0 && v <= 3,
+  moveStyle: (v) => v === 'travel' || v === 'slide',
+  slideSeconds: (v) => Number.isFinite(v) && v >= 0.3 && v <= 3,
+  slideHold: (v) => Number.isFinite(v) && v >= 0.3 && v <= 6,
+  slideEase: (v) => Number.isFinite(v) && v >= 2 && v <= 6,
+  keepPrevious: (v) => typeof v === 'boolean',
   hook: (v) => !!v && typeof v === 'object' &&
     ['instantStart', 'hookText', 'peek', 'counter', 'sizeNumber', 'punch', 'tease'].every((k) => typeof v[k] === 'boolean') &&
     ['question', 'peekText', 'teaseText'].every((k) => typeof v[k] === 'string' && v[k].length <= 120),

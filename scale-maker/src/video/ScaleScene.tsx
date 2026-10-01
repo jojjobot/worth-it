@@ -8,8 +8,8 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
-  topFor, tourCamera, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
+  camerasAt, captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
@@ -147,10 +147,11 @@ function glowColour(item: Placed, fallback: string): string {
 }
 
 /** The textured spheres on screen at this frame, in pixels. */
-function ballsAt(items: Placed[], cam: Camera, stage: Stage): Ball3D[] {
+function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage): Ball3D[] {
   const out: Ball3D[] = []
   for (const item of items) {
     if (item.draw.kind !== 'globe' && item.draw.kind !== 'star') continue
+    const cam = camFor(item)
     const box = onScreen(item, cam)
     // Rings reach out past the planet and a star's glow past the star: still drawn while
     // either shows, or it would pop in at the edge of the frame.
@@ -170,8 +171,8 @@ function ballsAt(items: Placed[], cam: Camera, stage: Stage): Ball3D[] {
  * biggest of them allows), the one being left (going soft) and the one in focus (sharp, or
  * sharpening). Worked out from the same focus numbers as the flat objects.
  */
-function focusLayers(items: Placed[], focus: number[], cam: Camera, stage: Stage, fx: Effects): { balls: Ball3D[]; blur: number }[] {
-  const all = ballsAt(items, cam, stage)
+function focusLayers(items: Placed[], focus: number[], camFor: (item: Placed) => Camera, stage: Stage, fx: Effects): { balls: Ball3D[]; blur: number }[] {
+  const all = ballsAt(items, camFor, stage)
   const byKey = new Map(items.map((it, i) => [it.thing.line + ':' + it.thing.name, i]))
   const sizeOf = (b: Ball3D) => b.r * 2
   const ranked = items.map((_, i) => i).sort((a, b) => focus[b] - focus[a])
@@ -203,7 +204,7 @@ export function ScaleScene(scene: SceneProps) {
   const opts = { ...DEFAULT_TOUR, ...scene.tour }
   const row = useMemo(
     () => placeRow(things, shapes, photos, textures, { opts, fontSize: look.fontSize }),
-    [things, shapes, photos, textures, opts.fill, opts.keep, opts.layout, opts.centre, look.fontSize],
+    [things, shapes, photos, textures, opts.fill, opts.keep, opts.layout, opts.centre, opts.style, look.fontSize],
   )
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
@@ -216,14 +217,14 @@ export function ScaleScene(scene: SceneProps) {
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, videoSeconds) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, look.fontSize, videoSeconds],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, look.fontSize, videoSeconds],
   )
   const stage = stageOf(opts)
   // Anything for the 3D layer to draw: a textured planet or a star.
   const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star')
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
-    () => (tour && !still ? firstSeen(row, (f) => tourCamera(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
+    () => (tour && !still ? firstSeen(row, (f) => camerasAt(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
     [row, tour, still, durationInFrames],
   )
 
@@ -235,7 +236,9 @@ export function ScaleScene(scene: SceneProps) {
     )
   }
 
-  const cam = still ? tour.wide : tourCamera(row, tour, frame / FPS)
+  // One camera per object: all the same while travelling, each its own while sliding.
+  const cams = still ? row.items.map(() => tour.wide) : camerasAt(row, tour, frame / FPS)
+  const camFor = (item: Placed) => cams[row.items.indexOf(item)]
   const caption = still ? null : captionAt(tour, frame / FPS)
   // The opening: one object on its own - the biggest in the sneak peek, then the first fading
   // and growing in - and no writing of the objects' own until it has settled.
@@ -318,7 +321,7 @@ export function ScaleScene(scene: SceneProps) {
         transformOrigin: open ? `${open.cx}px ${open.cy}px` : undefined,
       }}>
       {drawnItems.map((item, i) => {
-        const box = onScreen(item, cam, stage)
+        const box = onScreen(item, camFor(item), stage)
         // Off to the side: nothing to draw (a star's glow reaches further than the star).
         const reach = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2 : 0
         if (box.left - reach > WIDTH || box.left + box.width + reach < 0) return null
@@ -357,11 +360,11 @@ export function ScaleScene(scene: SceneProps) {
         )
       })}
 
-      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, cam, stage)} textures={textureUrls} spots={!!look.starspots} />}
+      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, camFor, stage)} textures={textureUrls} spots={!!look.starspots} />}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
-      {threeD && any3D && depth && focusLayers(drawnItems, focus, cam, stage, fx).map((layer, n) => (
+      {threeD && any3D && depth && focusLayers(drawnItems, focus, camFor, stage, fx).map((layer, n) => (
         <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} spots={!!look.starspots} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>
@@ -402,7 +405,7 @@ export function ScaleScene(scene: SceneProps) {
         </div>
       )}
 
-      {!opening && look.planetLabels && labelsAt(row, cam, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0), stage).map((label) =>
+      {!opening && look.planetLabels && labelsAt(row, cams, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0), stage).map((label) =>
         label.opacity <= 0.01 ? null : (
           <div
             key={'label:' + label.item.thing.line}

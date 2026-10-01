@@ -36,8 +36,65 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
     setName('')
   }
 
+  const slide = settings.moveStyle === 'slide'
+  const brakes = ['', '', 'gentle', 'soft', 'strong', 'hard', 'very hard']
+
   return (
     <div className="controls">
+      <div className="looks wide">
+        {([['travel', 'Camera travels along the row'], ['slide', 'Slide in from the right']] as const).map(([v, label]) => (
+          <div key={v} className={'look' + (settings.moveStyle === v ? ' on' : '')}>
+            <button className="look-pick" onClick={() => onChange({ moveStyle: v })}>
+              {label}{v === 'travel' && <span className="muted"> (the original)</span>}
+            </button>
+          </div>
+        ))}
+      </div>
+      <p className="wide muted small">
+        {slide
+          ? 'Each object shoots in from the right and brakes to a stop in the middle; the one before slides out to the left. The zoom keeps pulling back so each new one lands big - and the one leaving shrinks next to it.'
+          : 'The camera moves along all the objects lined up side by side.'}
+      </p>
+
+      {slide && (
+        <>
+          <label className="field wide">
+            <span>Object size on arrival <b>{Math.round(settings.arriveFill * 100)}%</b> of the frame <span className="muted">- never over the caption</span></span>
+            <input type="range" min={0.3} max={0.9} step={0.05} value={settings.arriveFill}
+              onChange={(e) => onChange({ arriveFill: Number(e.target.value) })} />
+          </label>
+          <label className="field wide">
+            <span>Slide time <b>{settings.slideSeconds.toFixed(1)} s</b></span>
+            <input type="range" min={0.3} max={3} step={0.1} value={settings.slideSeconds}
+              onChange={(e) => onChange({ slideSeconds: Number(e.target.value) })} />
+          </label>
+          <label className="field wide">
+            <span>Time on each object <b>{settings.slideHold.toFixed(1)} s</b> <span className="muted">once it has stopped</span></span>
+            <input type="range" min={0.3} max={6} step={0.1} value={settings.slideHold}
+              onChange={(e) => onChange({ slideHold: Number(e.target.value) })} />
+          </label>
+          <label className="field wide">
+            <span>Braking <b>{brakes[Math.round(settings.slideEase)]}</b> <span className="muted">- harder = faster at the edge, longer gliding to a stop</span></span>
+            <input type="range" min={2} max={6} step={0.5} value={settings.slideEase}
+              onChange={(e) => onChange({ slideEase: Number(e.target.value) })} />
+          </label>
+          <label className="check wide">
+            <input type="checkbox" checked={settings.keepPrevious} onChange={(e) => onChange({ keepPrevious: e.target.checked })} />
+            <span>
+              <b>Keep the one before at the left edge</b> - so the two can be compared. Off: it speeds up and leaves the picture.
+            </span>
+          </label>
+          <label className="check wide">
+            <input type="checkbox" checked={settings.finalShot} onChange={(e) => onChange({ finalShot: e.target.checked })} />
+            <span>
+              <b>End on everything together</b> - all of them slide back into one line-up while the zoom pulls back.
+              {finalTiny && <span className="muted"> For this list the smallest shrinks to nothing in that last shot - which shows just how much bigger the biggest is.</span>}
+            </span>
+          </label>
+        </>
+      )}
+
+      {!slide && <>
       <div className="looks wide">
         {[...BUILT_IN, ...mine].map((l) => {
           const own = !BUILT_IN.includes(l as (typeof BUILT_IN)[number])
@@ -118,6 +175,7 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
           {taken && !BUILT_IN.some((l) => l.name.toLowerCase() === name.trim().toLowerCase()) ? 'Replace my style' : 'Save as my own style'}
         </button>
       </div>
+      </>}
 
       {tourSeconds !== null && videoSeconds !== null && (
         <p className="wide small">

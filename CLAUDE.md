@@ -684,6 +684,23 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   the tour plans as in the full video; the preview can loop 0-89 with Player in/outFrame.
   `node scripts/render-hook-tests.mjs [--first]` renders the saved list twice (default hook /
   all on) through the running engine. `npm run verify:hook` (whoosh measured: -91 / -26 / -91 dB).
+- **Slide style** (`tour.style: 'slide'`, settings `moveStyle`/`slideSeconds`/`slideHold`/
+  `slideEase`/`keepPrevious`, 2026-10-01; the travelling camera stays the DEFAULT): 0.2 s empty
+  (`SLIDE.empty`), each object slides in from off the RIGHT on `1-(1-u)^p` (p = slideEase, 4) and
+  stops dead centre at its alone-arrival size; the one before goes LEFT on the same clock - parked
+  `SLIDE.gap` px left of the new one on the SAME ease-out (an ease-in into a dead stop reads as
+  hitting a wall), or, untick, gone on the mirror ease-in (in practice the new one catches it within
+  a frame and pushes it - `slideCameras` never lets two overlap). ONE zoom for all (`slideZoom`, log):
+  20% of each arrival-to-arrival change during the hold (u^2, capped at 25%), the rest on the slide's
+  own ease-out, so a big next object enters OVERSIZED and shrinks into place - accepted. Final shot =
+  everyone slides back into the row (gone ones from the left, queued in order) to `wideCamera`.
+  **Every object has its OWN camera** (`camerasAt`, `camOf`): travelling = one camera repeated, so
+  onScreen/labels/3D/glow are unchanged; legs are the ordinary kinds (empty/entrance/hold/travel/
+  final) so captions, counter, shake, punch and beat-sync see slide arrivals as arrivals. placeRow
+  skips Close-up spacing when sliding. Motion blur/streak read the sliding object (`slideMotion`).
+  The refactor was proved by a 11,619-frame travelling-camera snapshot diffing byte-identical.
+  `npm run verify:slide` (also runs your own saved list); `node scripts/render-slide-test.mjs
+  [--planets] [--leave]` renders through the running engine. **Beat sync (stage 5) NOT built yet.**
 - Name tags beside the objects are OFF by default (`planetLabels`): they could name an object
   before it was on screen; the bottom caption names it.
 - **The caption keeps clear of YouTube's own writing** (2026-09-30): `GROUND_Y` moved 80% ->

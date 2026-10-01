@@ -148,6 +148,17 @@ each object in turn, smallest to biggest, and can end on the whole line-up. Whil
 an object it drifts very slowly, so the picture never looks frozen. **The camera** step sets
 all of this - switch the entrance off to start straight on the first object.
 
+**Slide in from the right** (the second button at the top of **The camera**) is the other way of
+moving: 0.2 s of empty sky, then each object shoots in from the right and brakes to a stop in
+the middle while the one before slides out to the left. The zoom keeps pulling back so each new
+one lands big - and the one leaving is seen to shrink beside it. Its own sliders: slide time
+(1 s), time on each object (1.5 s) and *Braking* (how hard it slows down). *Keep the one before
+at the left edge* leaves it parked there to compare; untick it and it leaves the picture.
+*End on everything together* slides them all back into one line-up. The camera styles, keep
+in view, travel speed and drift only belong to the travelling camera, so they are hidden;
+the hook's Instant start and Sneak peek do nothing here. To watch it without touching your
+settings: `node scripts/render-slide-test.mjs` (`--planets`, `--leave`) with the app running.
+
 **Movement effects** (under the camera): motion blur, star streak, speed lines, camera shake
 and depth blur, each with its own switch and strength, and one **Intensity** slider that
 turns them all up or down together. Motion blur and star streak start on and low; the rest
