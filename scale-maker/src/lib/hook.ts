@@ -54,9 +54,10 @@ export const hookOf = (h?: Partial<Hook> | null): Hook => ({ ...DEFAULT_HOOK, ..
 /**
  * The hook question (2026-10-01, the user's call): a small WHITE BOX at the top, like the title
  * box, that falls in from above on frame 1 (`drop`, with a little bounce), stays, and lifts back
- * out over the last `rise` - gone at `seconds`. Smaller writing than the title box.
+ * out over the last `rise` - gone at `seconds`. Smaller writing than the title box. Slowed down
+ * the same day (0.8 s in, 0.7 s out; it starts leaving at 2.5 s).
  */
-export const HOOK_TEXT = { seconds: 2.5, drop: 0.45, rise: 0.4, fontSize: 46, padX: 34, padY: 20 }
+export const HOOK_TEXT = { seconds: 3.2, drop: 0.8, rise: 0.7, fontSize: 46, padX: 34, padY: 20 }
 /** Around the halfway point, for `seconds`, fading in and out over `fade`. */
 export const TEASE = { seconds: 1.5, fade: 0.25 }
 /** The counter's number pops this much bigger when it changes, settling over `seconds`. */
@@ -158,9 +159,9 @@ export function teaseAt(hook: Hook, t: number, videoSeconds: number): { opacity:
 /**
  * The title box: drops in from above the frame over `drop` seconds (landing with a little
  * bounce), stays still for `stay`, then lifts back up out of the picture over `rise`. It hangs
- * from `top` px down (below YouTube's top bar).
+ * from `top` px down - right at the very top, the user's call (YouTube's top bar can cover part of it).
  */
-export const TITLE_BOX = { drop: 0.45, stay: 2, rise: 0.4, top: 200, fontSize: 64, padX: 44, padY: 26, gap: 36, maxWidth: 860 }
+export const TITLE_BOX = { drop: 0.8, stay: 2, rise: 0.7, top: 30, fontSize: 64, padX: 44, padY: 26, gap: 24, maxWidth: 860 }
 
 /** The words in the box as they will be shown, or '' when there is no box. */
 export const titleFor = (hook: Hook) => (hook.titleBox ? hook.titleText.trim() : '')
