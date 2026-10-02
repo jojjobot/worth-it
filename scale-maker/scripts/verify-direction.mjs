@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { parseThings, formatMetres } from '../src/lib/parse.ts'
 import {
   aloneScale, camerasAt, captionAt, compareLine, DEFAULT_TOUR, FIRST_FILL, FPS, framesFor, leadAt, onScreen, placeRow, planTour,
-  stageOf, travelSeconds, WIDTH, HEIGHT,
+  stageOf, travelSeconds, WIDTH, HEIGHT, DOWN_DARK,
 } from '../src/lib/layout.ts'
 
 let failed = 0
@@ -105,7 +105,19 @@ for (const style of ['travel', 'slide']) for (const keep of style === 'slide' ? 
   const upR = placeRow(things, {}, {}, {}, { opts: upO, fontSize: FONT })
   const emptyDown = emptyOf(row, tour), emptyUp = emptyOf(upR, planTour(upR, upO, FONT))
   console.log(`  info frames in moves with nothing 6 px+ on screen: ${emptyDown} (the same list going up: ${emptyUp})`)
-  check('no more empty-sky frames than going up' + (style === 'slide' ? ' (+0.5 s)' : ''), emptyDown <= emptyUp + (style === 'slide' ? 15 : 0), [emptyDown, emptyUp])
+  if (style === 'travel') check('no more empty-sky frames than going up', emptyDown <= emptyUp, [emptyDown, emptyUp])
+  else {
+    // The user's cap (2026-10-02): no slide down may show nothing for more than 0.15 s in a row.
+    let run = 0, longest = 0
+    for (const l of travels) for (let f = Math.ceil(l.start * FPS); f <= Math.floor(l.end * FPS); f++) {
+      const cams = camerasAt(row, tour, f / FPS)
+      const seen = row.items.some((p, j) => { const b = onScreen(p, cams[j], stage); return b.width >= 6 && b.left < WIDTH && b.left + b.width > 0 })
+      run = seen ? 0 : run + 1
+      longest = Math.max(longest, run)
+    }
+    check(`no slide shows nothing for longer than ${DOWN_DARK.most} s in a row`, longest / FPS <= DOWN_DARK.most + 1e-9, `${longest} frames`)
+    if (tour.slide.dark.some(Boolean)) console.log(`  info rushed through the too-small-to-see stretch on ${tour.slide.dark.filter(Boolean).length} slide(s)`)
+  }
 
   // 5. During the holds, nothing bigger sits over the held one's half of the picture.
   let crowd = null
@@ -138,7 +150,8 @@ for (const style of ['travel', 'slide']) for (const keep of style === 'slide' ? 
   const upStep = stepOf(upRow, planTour(upRow, upOpts, FONT))
   const pct = (m) => ((Math.exp(m) - 1) * 100).toFixed(0) + '%'
   console.log(`  info biggest zoom change in one frame: ${pct(maxStep)} (the same list going up: ${pct(upStep)})`)
-  check('the zoom never jumps more in a frame than the same list going up does (+10%)', maxStep <= upStep * 1.1 + 1e-9, [pct(maxStep), pct(upStep)])
+  // A slide rushed through its too-small stretch jumps on purpose (the user chose abrupt over empty).
+  if (style === 'travel' || !tour.slide.dark.some(Boolean)) check('the zoom never jumps more in a frame than the same list going up does (+10%)', maxStep <= upStep * 1.1 + 1e-9, [pct(maxStep), pct(upStep)])
 
   // 7. Slides: in from the right, dead centre, the one before gone.
   if (style === 'slide') {

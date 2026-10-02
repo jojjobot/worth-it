@@ -138,8 +138,11 @@ camera gets there; the smallness comes from how far it went. Going down:
 
 - the caption says "71 times smaller than Grain of sand";
 - a move takes as long as the same jump going up;
-- *Keep in view* has no effect (the ones before are the bigger ones - kept beside the new one
-  they covered most of the picture);
+- *Keep in view* is greyed out, and so are the camera styles that use it (the ones before are
+  the bigger ones - kept beside the new one they covered most of the picture);
+- on a huge jump (an ant from Everest) the slide never shows nothing for more than 0.15 s: the
+  push-in rushes through the stretch where the new one is too small to see, so it lands with a
+  quick grow rather than after a pause;
 - sliding, the bigger one leaves first, then the zoom pushes in, and it is never parked at the
   edge;
 - *End on everything together* has its own tick, OFF to start with, so the video ends on the

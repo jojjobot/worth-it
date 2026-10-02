@@ -674,6 +674,12 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   leaves first (`DOWN_LEAVE` 0.35, never parked), then a SMOOTHSTEP push-in (the ease-out jumped
   11x/frame). compareLine says "smaller". Peek = smallest. `finalShotDown` (default OFF) is going
   down's own wide-shot tick. Ascending is byte-identical (`scripts/snapshot-tour.mjs`).
+  Keep-in-view (and camera styles with keep > 0) are DISABLED on the page going down, not silent
+  (the user's call). Slides going down cap the empty-sky run at `DOWN_DARK.most` 0.15 s: `darkRush`
+  works out exactly when the leaving one's BODY is gone (`leftAt` - a black hole's left at 29%,
+  not 35%) and rushes the zoom to 7 px in 0.1 s, then a speed-matched ease-out (power 1.5-12).
+  Ant from Everest: 3 empty frames instead of 13, but the ant grows to near size in ~0.15 s -
+  abrupt, accepted by the user over an empty frame.
   `npm run verify:direction`.
 - **The first object SLIDES IN FROM THE RIGHT over 2 s** (first built from the left, turned round the same day at the user's request) (2026-10-01, the user's call - the
   fade-and-grow read as "appearing from the back"): `ENTRANCE = { frames: 60, power: 4 }`, its own

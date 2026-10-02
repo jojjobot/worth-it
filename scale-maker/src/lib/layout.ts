@@ -931,7 +931,19 @@ export type SlidePlan = {
   keepPrevious: boolean
   /** Descending: the one leaving GROWS, so it goes first and the zoom waits for it (see DOWN_LEAVE). */
   down: boolean
+  /** Descending, per slide (by the index arrived at): the rushed stretch while the new one is too small to see, or null. */
+  dark: (DarkRush | null)[]
 }
+
+/**
+ * Going down, a huge jump left ~0.4 s with the one before gone and the new one under a few px:
+ * dead air (the user's call, 2026-10-02: "speed the camera through that stretch rather than
+ * extending the slide"). So when the push-in would spend longer than DOWN_DARK.most there, the
+ * zoom gets there in DOWN_DARK.rush instead (ease-in from the hold), then eases out the rest of
+ * the way at a matching speed (power `p`), landing at the size as before.
+ */
+type DarkRush = { start: number; at: number; z: number; p: number }
+export const DOWN_DARK = { px: 7, most: 0.15, rush: 0.1 }
 
 const clampTo = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 /** Fast, slowing all the way to a dead stop. `p` = 3 cubic, 4 quartic... */
@@ -951,6 +963,39 @@ const leavingFirst = (u: number) => clampTo(u / DOWN_LEAVE, 0, 1)
 const afterLeaving = (u: number) => clampTo((u - DOWN_LEAVE) / (1 - DOWN_LEAVE), 0, 1)
 /** Smoothstep: eases in and out at half the top speed of `ease`, so the push-in never lurches. */
 const smooth01 = (u: number) => u * u * (3 - 2 * u)
+
+/**
+ * Where in a slide down (0-1) the one leaving has left the picture - its BODY, which is what can
+ * be seen: a black hole's disc or a star's glow lets the body go well before DOWN_LEAVE (a black
+ * hole was gone at 29%, leaving five empty frames before any push-in began). The zoom is still
+ * `from` then, and it leaves on slideIn(., 2), so this is exact.
+ */
+function leftAt(leaving: Placed, from: number): number {
+  const S = Math.exp(from)
+  const C = WIDTH / 2
+  const reach = leaving.draw.kind === 'star' ? 260 : 4
+  const k = (C + (leaving.w / 2) * S) / (C + (leaving.w / 2 + leaving.pad) * S + reach)
+  return DOWN_LEAVE * Math.sqrt(clampTo(k, 0, 1))
+}
+
+/** The rushed stretch for one slide going down, or null when the new one shows soon enough anyway. */
+function darkRush(from: number, to: number, leaving: Placed, item: Placed, slide: number): DarkRush | null {
+  const z = Math.log(DOWN_DARK.px / Math.max(item.w, 1e-300))
+  if (z <= from || z >= to) return null
+  // When the smoothstep would get it to DOWN_DARK.px: v where smooth01(v) = share (it rises, so halve).
+  const share = (z - from) / (to - from)
+  let lo = 0, hi = 1
+  for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (smooth01(m) < share) lo = m; else hi = m }
+  const start = Math.min(DOWN_LEAVE, leftAt(leaving, from))
+  // Dark from the moment the one before has gone until the new one reaches DOWN_DARK.px.
+  if ((DOWN_LEAVE - start + hi * (1 - DOWN_LEAVE)) * slide <= DOWN_DARK.most) return null
+  const d = Math.min(DOWN_DARK.rush / slide, (1 - start) / 2)
+  const at = start + d
+  // The ease-in ends at speed 2(z - from)/d; the ease-out 1-(1-x)^p starts at p(to - z)/(1 - at).
+  // (The rush can start a little before DOWN_LEAVE: the body is gone, only its disc or glow swells.)
+  const p = clampTo((2 * (z - from) * (1 - at)) / (d * (to - z)), 1.5, 12)
+  return { start, at, z, p }
+}
 
 function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: number): Tour {
   const n = row.items.length
@@ -984,12 +1029,15 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     const d = next - a
     return Math.sign(d) * Math.min(Math.abs(d) * SLIDE.holdShare, most)
   })
+  const down = isDescending(opts)
+  const startPunch = opts.punch ? Math.log(1 + PUNCH.zoom) : 0
+  const dark = row.items.map((item, i) => (down && i > 0 ? darkRush(arrive[i - 1] + holdBy[i - 1] + (i === 1 ? startPunch : 0), arrive[i], row.items[i - 1], item, slide) : null))
   const plan: SlidePlan = {
-    arrive, holdBy, wide: Math.log(wide.s),
+    arrive, holdBy, wide: Math.log(wide.s), dark,
     ease: clampTo(opts.slideEase ?? DEFAULT_TOUR.slideEase!, 1.5, 8),
     // Parked beside the new one, a bigger one leaving would cover everything left of it.
     keepPrevious: opts.keepPrevious !== false && !isDescending(opts),
-    down: isDescending(opts),
+    down,
   }
   return {
     legs, cams, peek: null, punch: !!opts.punch, leaving: cams, drift: 0, wide, total: t,
@@ -1030,7 +1078,13 @@ export function slideZoom(tour: Tour, t: number): number {
     // Going down the push-in waits for the one leaving, then eases in AND out (smoothstep):
     // squeezed into the rest of the slide on the ease-out it jumped up to 11x in a frame, on
     // the cubic in-out still 1.2x what going up does; this never jumps more (verify:direction).
-    return a + (p.arrive[leg.to] - a) * (p.down ? smooth01(afterLeaving(u)) : slideOut(u, p.ease))
+    const b = p.arrive[leg.to]
+    const r = p.dark[leg.to]
+    if (r && u > r.start) {
+      if (u <= r.at) { const x = (u - r.start) / (r.at - r.start); return a + (r.z - a) * x * x }
+      return r.z + (b - r.z) * slideOut((u - r.at) / (1 - r.at), r.p)
+    }
+    return a + (b - a) * (p.down ? smooth01(afterLeaving(u)) : slideOut(u, p.ease))
   }
   if (leg.kind === 'final') {
     const a = slideHoldEnd(tour, tour.cams.length - 1)

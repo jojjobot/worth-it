@@ -1,4 +1,4 @@
-// node scripts/render-direction-test.mjs [--slide] [--planets] [--final] - renders a BIGGEST TO
+// node scripts/render-direction-test.mjs [--slide] [--planets] [--final] [--paste "A | 1; B | 2"] - renders a BIGGEST TO
 // SMALLEST video with your saved look, so the push-in can be watched before switching the page
 // over. Default list: grain of sand down to a hydrogen atom (the brief). --planets = the eight
 // planets, textured; --slide = the slide style; --final = with the wide shot at the end.
@@ -14,7 +14,9 @@ const has = (f) => process.argv.includes(f)
 const PLANETS = ['Mercury | 4,879', 'Venus | 12,104', 'Earth | 12,742', 'Mars | 6,779', 'Jupiter | 139,820', 'Saturn | 116,460', 'Uranus | 50,724', 'Neptune | 49,244']
   .map((l) => l + ' km | sphere3d').join('\n')
 const SMALL = 'Grain of sand | 500 µm | circle\nRed blood cell | 7 µm | circle\nInfluenza virus | 100 nm | circle\nDNA strand | 2.5 nm\nHydrogen atom | 0.1 nm | circle'
-const things = parseThings(has('--planets') ? PLANETS : SMALL).things
+// --paste "Ant | 0.005; Everest | 8849" = any list, lines split by ";".
+const pasteAt = process.argv.indexOf('--paste')
+const things = parseThings(pasteAt > 0 ? process.argv[pasteAt + 1].split(';').join('\n') : has('--planets') ? PLANETS : SMALL).things
 
 const list = await (await fetch(`${ENGINE}/api/textures`)).json()
 const textures = {}

@@ -234,3 +234,9 @@ h3 { margin: 0 0 6px; font-size: 16px; }
 /* The hook panel: what a switch needs (its words, a sound) sits indented under it. */
 .hook-extra { margin: 10px 0 4px 30px; }
 .hook-extra input[type="text"] { min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; }
+
+/* A setting that does not apply right now (going biggest to smallest): greyed, with its reason left readable. */
+.field.off > span:first-child, .field.off select { opacity: 0.4; }
+.field.off select { cursor: not-allowed; }
+.check:has(input:disabled) b { opacity: 0.4; }
+.look-pick:disabled { opacity: 0.4; cursor: not-allowed; }

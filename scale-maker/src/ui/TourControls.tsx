@@ -122,7 +122,8 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
           const own = !BUILT_IN.includes(l as (typeof BUILT_IN)[number])
           return (
             <div key={(own ? 'mine:' : '') + l.name} className={'look' + (sameLook(l, now) ? ' on' : '')}>
-              <button className="look-pick" onClick={() => pick(l)} title={'about' in l ? String(l.about) : 'One of your own'}>
+              <button className="look-pick" onClick={() => pick(l)} disabled={down && l.keep > 0}
+                title={down && l.keep > 0 ? 'Keeps the ones before in view - which does not apply going biggest to smallest' : 'about' in l ? String(l.about) : 'One of your own'}>
                 {l.name}
                 {!own && l.name === BUILT_IN[0].name && <span className="muted"> (default)</span>}
               </button>
@@ -136,16 +137,17 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
       </div>
       <p className="wide muted small">
         {active ? ('about' in active ? active.about : 'One of your own styles.') : 'Your own mix - save it below to keep it.'}
+        {down && ' Styles that keep the ones before in view are greyed out: that does not apply going biggest to smallest.'}
       </p>
 
-      <label className="field wide">
+      <label className={'field wide' + (down ? ' off' : '')}>
         <span>Keep in view on arrival</span>
-        <select value={settings.keepInView} onChange={(e) => onChange({ keepInView: Number(e.target.value) })}>
+        <select value={down ? 0 : settings.keepInView} disabled={down} onChange={(e) => onChange({ keepInView: Number(e.target.value) })}>
           {KEEP_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
         <span className="muted small">
           {down
-            ? 'Going down, the ones before are the BIGGER ones: the new one still arrives big, and only the edge of the one before shows at the left (all of them only when they really fit).'
+            ? 'Does not apply going biggest to smallest: the ones before are the bigger ones, and keeping them in view while the camera pushes in to a smaller one cannot work. Each one arrives on its own.'
             : 'Keeping the smaller ones in the picture keeps the comparison on screen - but the new one then comes out smaller whenever they would not all fit.'}
         </span>
       </label>
