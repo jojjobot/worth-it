@@ -55,6 +55,10 @@ const DEFAULTS = {
   openingHold: 0.8,
   /** 'travel' (the camera moves along the row) or 'slide' (each object slides in from the right). */
   moveStyle: 'travel',
+  /** 'ascending' (smallest first, pull back) or 'descending' (biggest first, push in). */
+  direction: 'ascending',
+  /** The last wide shot when going DOWN: its own tick, off - a video going down ends on the smallest. */
+  finalShotDown: false,
   /** Slide: seconds per slide, seconds held once settled, ease-out power (2-6), the one before parked at the left edge. */
   slideSeconds: 1,
   slideHold: 1.5,
@@ -122,6 +126,8 @@ const RULES = {
   keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,
   openingHold: (v) => Number.isFinite(v) && v >= 0 && v <= 3,
   moveStyle: (v) => v === 'travel' || v === 'slide',
+  direction: (v) => v === 'ascending' || v === 'descending',
+  finalShotDown: (v) => typeof v === 'boolean',
   slideSeconds: (v) => Number.isFinite(v) && v >= 0.3 && v <= 3,
   slideHold: (v) => Number.isFinite(v) && v >= 0.3 && v <= 6,
   slideEase: (v) => Number.isFinite(v) && v >= 2 && v <= 6,

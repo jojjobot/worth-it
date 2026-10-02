@@ -34,6 +34,10 @@ export type Settings = {
   openingHold: number
   /** 'travel' = the camera moves along the row; 'slide' = each object slides in from the right. */
   moveStyle: 'travel' | 'slide'
+  /** 'ascending' = smallest first, the camera pulls back; 'descending' = biggest first, it pushes in. */
+  direction: 'ascending' | 'descending'
+  /** "End on everything together" when going DOWN - its own tick, off by default (finalShot is going up's). */
+  finalShotDown: boolean
   /** Slide: seconds per slide, seconds held once settled, how hard it brakes (2-6), the one before stays at the left edge. */
   slideSeconds: number
   slideHold: number
@@ -81,6 +85,8 @@ export const DEFAULT_SETTINGS: Settings = {
   keepInView: 0,
   openingHold: 0.8,
   moveStyle: 'travel',
+  direction: 'ascending',
+  finalShotDown: false,
   slideSeconds: 1,
   slideHold: 1.5,
   slideEase: 4,

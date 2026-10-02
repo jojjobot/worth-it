@@ -37,10 +37,28 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
   }
 
   const slide = settings.moveStyle === 'slide'
+  const down = settings.direction === 'descending'
+  // Going up and going down each keep their own "end on everything" tick.
+  const final = down ? settings.finalShotDown : settings.finalShot
+  const setFinal = (on: boolean) => onChange(down ? { finalShotDown: on } : { finalShot: on })
   const brakes = ['', '', 'gentle', 'soft', 'strong', 'hard', 'very hard']
 
   return (
     <div className="controls">
+      <div className="looks wide">
+        {([['ascending', 'Smallest to biggest'], ['descending', 'Biggest to smallest']] as const).map(([v, label]) => (
+          <div key={v} className={'look' + (settings.direction === v ? ' on' : '')}>
+            <button className="look-pick" onClick={() => onChange({ direction: v })}>
+              {label}{v === 'ascending' && <span className="muted"> (the original)</span>}
+            </button>
+          </div>
+        ))}
+      </div>
+      <p className="wide muted small">
+        {down
+          ? 'Starts on the biggest and pushes IN to each smaller one - each still fills the picture when the camera gets there, so the last, tiniest one is as big on screen as the first.'
+          : 'Starts on the smallest and pulls back to each bigger one.'}
+      </p>
       <div className="looks wide">
         {([['travel', 'Camera travels along the row'], ['slide', 'Slide in from the right']] as const).map(([v, label]) => (
           <div key={v} className={'look' + (settings.moveStyle === v ? ' on' : '')}>
@@ -52,7 +70,9 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
       </div>
       <p className="wide muted small">
         {slide
-          ? 'Each object shoots in from the right and brakes to a stop in the middle; the one before slides out to the left. The zoom keeps pulling back so each new one lands big - and the one leaving shrinks next to it.'
+          ? down
+            ? 'Each object shoots in from the right and brakes to a stop in the middle. The bigger one before leaves to the left first, then the zoom pushes in so the new one lands big.'
+            : 'Each object shoots in from the right and brakes to a stop in the middle; the one before slides out to the left. The zoom keeps pulling back so each new one lands big - and the one leaving shrinks next to it.'
           : 'The camera moves along all the objects lined up side by side.'}
       </p>
 
@@ -79,15 +99,17 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
               onChange={(e) => onChange({ slideEase: Number(e.target.value) })} />
           </label>
           <label className="check wide">
-            <input type="checkbox" checked={settings.keepPrevious} onChange={(e) => onChange({ keepPrevious: e.target.checked })} />
+            <input type="checkbox" checked={settings.keepPrevious && !down} disabled={down} onChange={(e) => onChange({ keepPrevious: e.target.checked })} />
             <span>
               <b>Keep the one before at the left edge</b> - so the two can be compared. Off: it speeds up and leaves the picture.
+              {down && <span className="muted"> Not when going biggest to smallest: the one before is the bigger one, and parked beside the new one it would cover the picture.</span>}
             </span>
           </label>
           <label className="check wide">
-            <input type="checkbox" checked={settings.finalShot} onChange={(e) => onChange({ finalShot: e.target.checked })} />
+            <input type="checkbox" checked={final} onChange={(e) => setFinal(e.target.checked)} />
             <span>
               <b>End on everything together</b> - all of them slide back into one line-up while the zoom pulls back.
+              {down && <span className="muted"> Off by default going down: the video ends on the smallest.</span>}
               {finalTiny && <span className="muted"> For this list the smallest shrinks to nothing in that last shot - which shows just how much bigger the biggest is.</span>}
             </span>
           </label>
@@ -122,8 +144,9 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
           {KEEP_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
         <span className="muted small">
-          Keeping the smaller ones in the picture keeps the comparison on screen - but the new one then comes out
-          smaller whenever they would not all fit.
+          {down
+            ? 'Going down, the ones before are the BIGGER ones: the new one still arrives big, and only the edge of the one before shows at the left (all of them only when they really fit).'
+            : 'Keeping the smaller ones in the picture keeps the comparison on screen - but the new one then comes out smaller whenever they would not all fit.'}
         </span>
       </label>
       <label className="field wide">
@@ -159,9 +182,10 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
           onChange={(e) => onChange({ drift: Number(e.target.value) })} />
       </label>
       <label className="check wide">
-        <input type="checkbox" checked={settings.finalShot} onChange={(e) => onChange({ finalShot: e.target.checked })} />
+        <input type="checkbox" checked={final} onChange={(e) => setFinal(e.target.checked)} />
         <span>
-          <b>End on everything together</b> - a 3-second pull-back to the whole line-up after the biggest.
+          <b>End on everything together</b> - a 3-second pull-back to the whole line-up after the {down ? 'smallest' : 'biggest'}.
+          {down && <span className="muted"> Off by default going down: the video ends on the smallest.</span>}
           {finalTiny && <span className="muted"> For this list the smallest shrinks to nothing in that last shot - which shows just how much bigger the biggest is.</span>}
         </span>
       </label>

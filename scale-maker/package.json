@@ -18,6 +18,7 @@
     "verify:textures": "node scripts/verify-textures.mjs",
     "verify:stars": "node scripts/verify-stars.mjs",
     "verify:hook": "node scripts/verify-hook.mjs",
+    "verify:direction": "node scripts/verify-direction.mjs",
     "fetch-textures": "node scripts/fetch-textures.mjs"
   },
   "dependencies": {

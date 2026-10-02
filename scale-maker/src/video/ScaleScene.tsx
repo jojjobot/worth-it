@@ -245,7 +245,7 @@ export function ScaleScene(scene: SceneProps) {
   const opts = { ...DEFAULT_TOUR, ...scene.tour }
   const row = useMemo(
     () => placeRow(things, shapes, photos, textures, { opts, fontSize: look.fontSize }),
-    [things, shapes, photos, textures, opts.fill, opts.keep, opts.layout, opts.centre, opts.style, look.fontSize],
+    [things, shapes, photos, textures, opts.fill, opts.keep, opts.layout, opts.centre, opts.style, opts.direction, look.fontSize],
   )
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
@@ -258,7 +258,7 @@ export function ScaleScene(scene: SceneProps) {
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, videoSeconds) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.fill, opts.keep, opts.layout, opts.centre, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, look.fontSize, videoSeconds],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.fill, opts.keep, opts.layout, opts.centre, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, look.fontSize, videoSeconds],
   )
   const stage = stageOf(opts)
   // Anything for the 3D layer to draw: a textured planet or a star.

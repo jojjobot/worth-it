@@ -6,7 +6,7 @@
  * draws. The live preview and the rendered MP4 are the SAME React scene reading these
  * numbers, so the two cannot disagree about where a thing is or when a label appears.
  *
- * World units are metres, x runs left to right from the smallest object's left edge.
+ * World units are metres, x runs left to right; the smallest object is always next to x = 0.
  * The camera is { s: pixels per metre, left: the screen x of world x = 0 }.
  */
 import type { Thing } from './parse'
@@ -221,7 +221,8 @@ export function missingPhotos(things: Thing[], photos: Shapes): Thing[] {
   return things.filter((t) => t.shape === 'image' && !photos[t.slug])
 }
 
-export type Row = { items: Placed[]; width: number; tallest: number }
+/** `start` = world x of the row's left edge: 0 going up; going down the SMALLEST sits at 0 (see placeRow). */
+export type Row = { items: Placed[]; width: number; start: number; tallest: number }
 
 /**
  * The number typed in is the object's BIGGEST measurement. A picture wider than it is tall
@@ -230,7 +231,10 @@ export type Row = { items: Placed[]; width: number; tallest: number }
  */
 export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing): Row {
   let holes = 0
-  const sized = things.map((thing) => {
+  // Descending: biggest first, so everything that walks the row by index (the camera, the
+  // slides, captions, counter, beats) goes from the biggest down without knowing it.
+  const ordered = isDescending(camera?.opts) ? [...things].sort((a, b) => b.metres - a.metres || a.order - b.order) : things
+  const sized = ordered.map((thing) => {
     const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : 0)
     // A black hole's room is its shadow (2.6x the horizon), the bent light above and below,
     // and its disc out to the sides - the label still says the horizon's size.
@@ -245,7 +249,7 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
   // Close-up shows ONE object: the gap is widened wherever the neighbour would otherwise
   // still be in the arrival shot of either of the two.
   // Sliding never looks along the row - it only lines up for the last shot, at normal spacing.
-  const closeUp = camera && Math.round(camera.opts.keep) === 0 && camera.opts.style !== 'slide'
+  const closeUp = camera && keptInView(camera.opts) === 0 && camera.opts.style !== 'slide'
   const clear = (s: (typeof sized)[number], i: number) => {
     if (!closeUp) return 0
     const fill = i === 0 ? Math.max(camera.opts.fill, FIRST_FILL) : camera.opts.fill
@@ -255,22 +259,37 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
     // little over, so nothing - a star's glow, a ring tip - shows at the very edge.
     return (WIDTH / scale - (s.w + 2 * framed)) / 2 - (s.pad - framed) + CLOSE_UP_CLEAR * WIDTH / scale
   }
+  const gap = (i: number) => Math.max(GAP * Math.min(sized[i - 1].w + 2 * sized[i - 1].pad, sized[i].w + 2 * sized[i].pad), clear(sized[i - 1], i - 1), clear(sized[i], i))
+  const tallest = Math.max(0, ...sized.map((p) => p.h))
+  if (isDescending(camera?.opts)) {
+    // Laid out from the RIGHT, the smallest ending at 0: every gap is then added at the size of
+    // the small things beside it. Built from the left, an atom after a grain of sand sat 5e-4 m
+    // out and shimmered 0.4 px at a 10^12 jump; at 10^14 it was drawn in the wrong place.
+    const xs: number[] = []
+    let r = 0
+    for (let i = sized.length - 1; i >= 0; i--) {
+      r -= sized[i].pad + sized[i].w
+      xs[i] = r
+      r -= sized[i].pad
+      if (i > 0) r -= gap(i)
+    }
+    return { items: sized.map((s, i) => ({ ...s, x: xs[i] })), width: -r, start: r, tallest }
+  }
   const items: Placed[] = []
   let x = 0
   sized.forEach((s, i) => {
-    const prev = sized[i - 1]
-    if (prev) x += Math.max(GAP * Math.min(prev.w + 2 * prev.pad, s.w + 2 * s.pad), clear(prev, i - 1), clear(s, i))
+    if (i > 0) x += gap(i)
     x += s.pad
     items.push({ ...s, x })
     x += s.w + s.pad
   })
-  return { items, width: x, tallest: Math.max(0, ...items.map((p) => p.h)) }
+  return { items, width: x, start: 0, tallest }
 }
 
 export type Camera = { s: number; left: number }
 
 /** What placeRow needs to space a Close-up so no neighbour shows: the camera's size settings. */
-export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep' | 'style'> & Partial<Stage>; fontSize: number }
+export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep' | 'style' | 'direction'> & Partial<Stage>; fontSize: number }
 /** How far past the screen edge a Close-up neighbour is kept, as a share of the screen width. */
 const CLOSE_UP_CLEAR = 0.06
 
@@ -329,7 +348,7 @@ export function roomAbove(fontSize: number, stage: Stage = DEFAULT_STAGE): numbe
 export function wideCamera(row: Row, fontSize: number, stage: Stage = DEFAULT_STAGE): Camera {
   const room = roomAbove(fontSize, stage)
   const s = Math.min((END_FILL * room) / row.tallest, (END_WIDE * WIDTH) / row.width)
-  return { s, left: WIDTH / 2 - (row.width / 2) * s }
+  return { s, left: WIDTH / 2 - (row.start + row.width / 2) * s }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -427,8 +446,21 @@ export type TourOptions = {
   slideEase?: number
   /** Slide: the one before stays parked at the left edge (on), or leaves completely (off). */
   keepPrevious?: boolean
+  /**
+   * 'ascending' (smallest first, the camera pulls back - the original) or 'descending' (biggest
+   * first, the camera pushes in to ever smaller things). Older settings have none: ascending.
+   */
+  direction?: Direction
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
+export type Direction = 'ascending' | 'descending'
+export const isDescending = (o?: { direction?: Direction }) => o?.direction === 'descending'
+/**
+ * How many before stay in view. Going DOWN always none (Close-up): the ones before are the
+ * bigger ones, and kept beside the new one - measured - Everest covered 75% of the picture
+ * next to the ant, and fitting them all in would leave the new one a dot.
+ */
+export const keptInView = (o: Pick<TourOptions, 'keep' | 'direction'>) => (isDescending(o) ? 0 : Math.max(0, Math.round(o.keep)))
 export const DEFAULT_TOUR: TourOptions = {
   hold: 2, speed: 1, finalShot: true, fill: 0.8, keep: 0, instantStart: true, openingHold: 0.8, peek: false, punch: false, drift: 20, ...DEFAULT_STAGE,
   style: 'travel', slideSeconds: 1, slideHold: 1.5, slideEase: 4, keepPrevious: true,
@@ -476,11 +508,11 @@ export type Tour = {
  * means the new one comes out SMALLER than `fill` whenever they would not all fit.
  */
 export function arrivalCamera(
-  row: Row, i: number, opts: Pick<TourOptions, 'fill' | 'keep'> & Partial<Stage> = DEFAULT_TOUR, fontSize = 46,
+  row: Row, i: number, opts: Pick<TourOptions, 'fill' | 'keep' | 'direction'> & Partial<Stage> = DEFAULT_TOUR, fontSize = 46,
 ): Camera {
   const item = row.items[i]
   const alone = aloneScale(item, opts, fontSize)
-  const keep = Math.max(0, Math.round(opts.keep))
+  const keep = keptInView(opts)
   const first = row.items[Math.max(0, i - keep)]
   if (first === item) {
     // On its own it is dead centre, right over the caption (2026-09-30: the old 3/4-of-the-
@@ -501,9 +533,12 @@ export function arrivalCamera(
   return { s, left: WIDTH * (1 + SPAN_FILL) / 2 - right * s }
 }
 
-/** Longer for a bigger jump, on a log scale so the biggest do not run absurdly long. */
+/**
+ * Longer for a bigger jump, on a log scale so the biggest do not run absurdly long. The size
+ * of the jump either way: ten times smaller takes as long as ten times bigger.
+ */
 export function travelSeconds(a: Placed, b: Placed, speed: number): number {
-  const doublings = Math.log2(Math.max(1, b.thing.metres / a.thing.metres))
+  const doublings = Math.abs(Math.log2(b.thing.metres / a.thing.metres))
   const t = Math.min(TRAVEL.max, Math.max(TRAVEL.min, TRAVEL.base + TRAVEL.perDoubling * doublings))
   return t / Math.max(0.25, speed)
 }
@@ -513,7 +548,8 @@ export function travelSeconds(a: Placed, b: Placed, speed: number): number {
  * a person 3 px tall is still a person, even though they are under a pixel wide.
  */
 function finalFits(row: Row, wide: Camera): boolean {
-  const small = row.items[0]
+  // The smallest - first going up, last going down.
+  const small = row.items.reduce((a, p) => (p.thing.metres < a.thing.metres ? p : a), row.items[0])
   return Math.max(small.w, small.h) * wide.s >= FINAL.minPx
 }
 
@@ -538,8 +574,10 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const withFinal = wantFinal
   const instant = opts.instantStart !== false
   const openHold = instant ? 0 : Math.max(0, opts.openingHold ?? DEFAULT_TOUR.openingHold)
-  // The biggest, not simply the last: a list need not be pasted smallest first.
-  const big = row.items.reduce((b, p, i) => (p.thing.metres > row.items[b].thing.metres ? i : b), 0)
+  // Where the video is going: the biggest going up, the smallest going down (found by size,
+  // not simply taken as the last).
+  const down = isDescending(opts)
+  const big = row.items.reduce((b, p, i) => ((down ? p.thing.metres < row.items[b].thing.metres : p.thing.metres > row.items[b].thing.metres) ? i : b), 0)
   const peek = opts.peek && n > 1 && big !== 0 ? { index: big, cam: arrivalCamera(row, big, { ...opts, keep: 0 }, fontSize) } : null
   // After a peek the entrance plays whole: the peek, not the entrance, is what frame 1 shows.
   const from = instant && !peek ? ENTRANCE.instantSkip / ENTRANCE.frames : 0
@@ -708,13 +746,20 @@ export function captionAt(tour: Tour, t: number): { index: number; opacity: numb
   return { index: hold.index, opacity: fadeIn * fadeOut, count: easeOut(since / CAPTION.count), rise: 0 }
 }
 
-/** "5% bigger than Venus", "3.9 times bigger than Earth", "29 times bigger than Mercury". */
-export function compareLine(big: Thing, small: Thing): string {
-  const r = big.metres / small.metres
-  if (r < 1.005) return `the same size as ${small.name}`
-  if (r < 1.5) return `${Math.round((r - 1) * 100)}% bigger than ${small.name}`
-  if (r < 10) return `${r.toFixed(1).replace(/\.0$/, '')} times bigger than ${small.name}`
-  return `${Math.round(r).toLocaleString('en-US')} times bigger than ${small.name}`
+/**
+ * `now` against the one `before` it: "5% bigger than Venus", "3.9 times bigger than Earth",
+ * "29 times bigger than Mercury" - or, going down, "5% smaller than Earth", "1,000 times
+ * smaller than Grain of sand". Either way the number is the bigger over the smaller.
+ */
+export function compareLine(now: Thing, before: Thing): string {
+  const smaller = now.metres < before.metres
+  const r = smaller ? before.metres / now.metres : now.metres / before.metres
+  const word = smaller ? 'smaller' : 'bigger'
+  if (r < 1.005) return `the same size as ${before.name}`
+  // Under 1.5x it is a share of the one before: half the size is "50% smaller", not "100%".
+  if (r < 1.5) return `${Math.round((smaller ? 1 - 1 / r : r - 1) * 100)}% ${word} than ${before.name}`
+  if (r < 10) return `${r.toFixed(1).replace(/\.0$/, '')} times ${word} than ${before.name}`
+  return `${Math.round(r).toLocaleString('en-US')} times ${word} than ${before.name}`
 }
 
 export type OnScreen = { left: number; width: number; top: number; height: number }
@@ -877,6 +922,8 @@ export type SlidePlan = {
   wide: number
   ease: number
   keepPrevious: boolean
+  /** Descending: the one leaving GROWS, so it goes first and the zoom waits for it (see DOWN_LEAVE). */
+  down: boolean
 }
 
 const clampTo = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -884,6 +931,19 @@ const clampTo = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo,
 export const slideOut = (u: number, p: number) => 1 - Math.pow(1 - clampTo(u, 0, 1), p)
 /** Its mirror: still at first, speeding up to the end. */
 export const slideIn = (u: number, p: number) => Math.pow(clampTo(u, 0, 1), p)
+
+/**
+ * Descending slides. Going down, the one leaving GROWS with the zoom - by the full jump, a
+ * thousand times for sand to a cell - and anywhere on screen it would cover the picture. So it
+ * leaves FIRST, speeding up and gone within this share of the slide, with the zoom still where
+ * the hold left it; the zoom then pushes in over the rest (ease in and out), so the new one -
+ * which by then has nearly braked to the middle - grows into its place.
+ */
+export const DOWN_LEAVE = 0.35
+const leavingFirst = (u: number) => clampTo(u / DOWN_LEAVE, 0, 1)
+const afterLeaving = (u: number) => clampTo((u - DOWN_LEAVE) / (1 - DOWN_LEAVE), 0, 1)
+/** Smoothstep: eases in and out at half the top speed of `ease`, so the push-in never lurches. */
+const smooth01 = (u: number) => u * u * (3 - 2 * u)
 
 function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: number): Tour {
   const n = row.items.length
@@ -920,7 +980,9 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   const plan: SlidePlan = {
     arrive, holdBy, wide: Math.log(wide.s),
     ease: clampTo(opts.slideEase ?? DEFAULT_TOUR.slideEase!, 1.5, 8),
-    keepPrevious: opts.keepPrevious !== false,
+    // Parked beside the new one, a bigger one leaving would cover everything left of it.
+    keepPrevious: opts.keepPrevious !== false && !isDescending(opts),
+    down: isDescending(opts),
   }
   return {
     legs, cams, peek: null, punch: !!opts.punch, leaving: cams, drift: 0, wide, total: t,
@@ -958,7 +1020,10 @@ export function slideZoom(tour: Tour, t: number): number {
   if (leg.kind === 'hold') return p.arrive[leg.index] + p.holdBy[leg.index] * u * u + punchLog(tour, leg.index, t - leg.start)
   if (leg.kind === 'travel') {
     const a = slideHoldEnd(tour, leg.from)
-    return a + (p.arrive[leg.to] - a) * slideOut(u, p.ease)
+    // Going down the push-in waits for the one leaving, then eases in AND out (smoothstep):
+    // squeezed into the rest of the slide on the ease-out it jumped up to 11x in a frame, on
+    // the cubic in-out still 1.2x what going up does; this never jumps more (verify:direction).
+    return a + (p.arrive[leg.to] - a) * (p.down ? smooth01(afterLeaving(u)) : slideOut(u, p.ease))
   }
   if (leg.kind === 'final') {
     const a = slideHoldEnd(tour, tour.cams.length - 1)
@@ -1006,13 +1071,14 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
     cx[i + 1] = lerp(right(i + 1), C, out)
     // Kept, it sweeps left on the SAME curve as the new one and settles at the edge (speeding
     // up into a dead stop would look like hitting a wall); not kept, it speeds up and is gone.
-    cx[i] = p.keepPrevious ? lerp(C, park(i, i + 1, C), out) : lerp(C, left(i), into)
+    cx[i] = p.down ? lerp(C, left(i), slideIn(leavingFirst(u), 2))
+      : p.keepPrevious ? lerp(C, park(i, i + 1, C), out) : lerp(C, left(i), into)
     if (p.keepPrevious && i > 0) cx[i - 1] = lerp(park(i - 1, i, C), left(i - 1), into)
   } else if (leg.kind === 'final') {
     // Everything slides to its place in the whole line-up while the zoom pulls back to it -
     // the ones already gone come back in from the left, the side they left by.
     const last = n - 1
-    const mid = row.width / 2
+    const mid = row.start + row.width / 2
     const e = ease(Math.min(1, (t - leg.start) / FINAL.move))
     // Where each starts from: queued off the left in order, never all on one spot - two
     // lined-up states have nothing on top of each other, so nothing is in between either.
