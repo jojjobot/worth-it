@@ -438,7 +438,7 @@ export function ScaleScene(scene: SceneProps) {
           </div>
           {hook.sizeNumber && (
             <div style={{ fontSize: 64 * k, fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166', textShadow: textGlow('#ffd166', '#ffd166', 64 * k, g) }}>
-              {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres)}
+              {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres, row.items[caption.index].thing.unit)}
             </div>
           )}
           {caption.index > 0 && (
@@ -470,7 +470,7 @@ export function ScaleScene(scene: SceneProps) {
             }}
           >
             <div style={{ fontSize: look.fontSize * label.scale, fontWeight: 800, textShadow: textGlow('#fff', glowColour(label.item, look.objectColor), look.fontSize * label.scale, g) }}>{label.item.thing.name}</div>
-            <div style={{ fontSize: look.fontSize * label.scale * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(label.item.thing.metres)}</div>
+            <div style={{ fontSize: look.fontSize * label.scale * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(label.item.thing.metres, label.item.thing.unit)}</div>
           </div>
         ),
       )}

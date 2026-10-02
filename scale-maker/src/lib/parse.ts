@@ -23,6 +23,8 @@ export type Thing = {
   name: string
   /** Real size in metres, after any unit was converted. */
   metres: number
+  /** The unit it was typed in, which its label is written in ("nm"); null = metres or none, auto-formatted. */
+  unit: string | null
   /** 1-based line in the paste, for pointing back at it. */
   line: number
   /** Where it came in the paste, before sorting. Breaks ties between equal sizes. */
@@ -72,25 +74,32 @@ export type ParseResult = {
 
 // Every unit is turned into metres. Anything not on this list is a problem, not a guess:
 // stripping "km" off "8.8 km" and calling it 8.8 metres would be wrong by a thousand times.
-const UNITS: Record<string, number> = {}
-function unit(factor: number, ...names: string[]) {
-  for (const n of names) UNITS[n] = factor
+// Each also has the short name a label writes it in: a size is SHOWN in the unit it was
+// typed in ("100 nm", never "0.0000001 m") - except plain metres, which are auto-formatted.
+const UNITS: Record<string, { factor: number; short: string }> = {}
+function unit(factor: number, short: string, ...names: string[]) {
+  for (const n of names) UNITS[n] = { factor, short }
 }
-unit(1, 'm', 'metre', 'metres', 'meter', 'meters', 'mtr', 'mtrs')
-unit(1000, 'km', 'kilometre', 'kilometres', 'kilometer', 'kilometers')
-unit(0.01, 'cm', 'centimetre', 'centimetres', 'centimeter', 'centimeters')
-unit(0.001, 'mm', 'millimetre', 'millimetres', 'millimeter', 'millimeters')
-unit(0.3048, 'ft', 'foot', 'feet', "'")
-unit(0.0254, 'in', 'inch', 'inches', '"')
-unit(1609.344, 'mi', 'mile', 'miles')
+unit(1, 'm', 'm', 'metre', 'metres', 'meter', 'meters', 'mtr', 'mtrs')
+unit(1000, 'km', 'km', 'kilometre', 'kilometres', 'kilometer', 'kilometers')
+unit(0.01, 'cm', 'cm', 'centimetre', 'centimetres', 'centimeter', 'centimeters')
+unit(0.001, 'mm', 'mm', 'millimetre', 'millimetres', 'millimeter', 'millimeters')
+// The micro sign (U+00B5) and the Greek mu (U+03BC) look the same and both get typed.
+unit(1e-6, 'µm', 'µm', 'μm', 'um', 'micron', 'microns', 'micrometre', 'micrometres', 'micrometer', 'micrometers')
+unit(1e-9, 'nm', 'nm', 'nanometre', 'nanometres', 'nanometer', 'nanometers')
+unit(1e-12, 'pm', 'pm', 'picometre', 'picometres', 'picometer', 'picometers')
+unit(0.3048, 'ft', 'ft', 'foot', 'feet', "'")
+unit(0.0254, 'in', 'in', 'inch', 'inches', '"')
+unit(1609.344, 'mi', 'mi', 'mile', 'miles')
 
-const UNIT_SHORT: Record<number, string> = { 1000: 'km', 0.01: 'cm', 0.001: 'mm', 0.3048: 'feet', 0.0254: 'inches', 1609.344: 'miles' }
+/** Every short unit a label can be written in, and how many metres one of it is. */
+const FACTOR: Record<string, number> = Object.fromEntries(Object.values(UNITS).map((u) => [u.short, u.factor]))
 
 // Words people write around a size that change nothing about it.
 const BEFORE = /^(?:~|≈|about|around|roughly|approx\.?|approximately|ca\.?|c\.|circa)\s*/
 const AFTER = /\s*(?:tall|long|high|wide|deep|across|in height|in length|high\.?)\.?$/
 
-type SizeRead = { ok: true; metres: number; note?: string } | { ok: false; message: string }
+type SizeRead = { ok: true; metres: number; unit: string | null; note?: string } | { ok: false; message: string }
 
 /** "30", "30m", "30 metres", "8,849 m", "1,8", "8.8 km" -> metres. */
 export function readSize(raw: string): SizeRead {
@@ -113,25 +122,25 @@ export function readSize(raw: string): SizeRead {
   if (!number.ok) return number
 
   let factor = 1
+  let shown: string | null = null
   if (unitText) {
     const u = unitText.replace(/\.$/, '')
     if (!(u in UNITS)) {
       return {
         ok: false,
-        message: `I don't know the unit "${unitText}". Write the size in metres, like 30 or 30 m (km, cm and feet also work).`,
+        message: `I don't know the unit "${unitText}". Write the size in metres, like 30 or 30 m (km, cm, mm, µm, nm, pm and feet also work).`,
       }
     }
-    factor = UNITS[u]
+    factor = UNITS[u].factor
+    // Plain metres are auto-formatted, as they always were ("12742000 m" says 12,742 km).
+    shown = UNITS[u].short === 'm' ? null : UNITS[u].short
   }
 
   const metres = number.value * factor
   if (!(metres > 0)) return { ok: false, message: 'A size has to be more than 0.' }
 
-  const notes: string[] = []
-  if (number.note) notes.push(number.note)
-  // "12,742 km read as 12,742 km" says nothing, so a km size that stays in km is not noted.
-  if (factor !== 1 && !(factor === 1000 && metres >= 10000)) notes.push(`${numText} ${UNIT_SHORT[factor]} read as ${formatMetres(metres)}`)
-  return { ok: true, metres, note: notes.length ? notes.join('; ') : undefined }
+  // No "8.8 km read as 8,800 m" any more: the label now SAYS 8.8 km, so there is nothing to explain.
+  return { ok: true, metres, unit: shown, note: number.note }
 }
 
 type NumberRead = { ok: true; value: number; note?: string } | { ok: false; message: string }
@@ -347,32 +356,48 @@ function readExtras(parts: string[]): Extras {
 }
 
 /**
+ * The unit a size is written in on screen: the one it was typed in, or - for plain metres or
+ * no unit - whichever gives a readable figure: km from 10 km up, m down to 10 cm, then cm, mm,
+ * µm, nm and pm. "0.0000001 m" is never written.
+ */
+export function unitFor(metres: number, typed: string | null = null): string {
+  if (typed && typed in FACTOR) return typed
+  if (metres >= 10000) return 'km'
+  if (metres >= 0.1) return 'm'
+  if (metres >= 0.01) return 'cm'
+  if (metres >= 1e-3) return 'mm'
+  if (metres >= 1e-6) return 'µm'
+  if (metres >= 1e-9) return 'nm'
+  return 'pm'
+}
+
+const digitsFor = (v: number) => (v >= 100 ? 0 : v >= 10 ? 1 : v >= 1 ? 2 : 4)
+
+/**
  * A size partway through counting up to `final`, written in FINAL's unit and decimals - so
  * a count to "12,742 km" never starts out in metres and jumps unit halfway.
  */
-export function formatLike(value: number, final: number): string {
-  if (final >= 10000) {
+export function formatLike(value: number, final: number, typed: string | null = null): string {
+  const u = unitFor(final, typed)
+  const f = FACTOR[u]
+  if (u === 'km' && !typed) {
     const d = final / 1000 >= 100 ? 0 : 1
     return `${Number((value / 1000).toFixed(d)).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })} km`
   }
-  const digits = final >= 100 ? 0 : final >= 10 ? 1 : final >= 1 ? 2 : 4
-  return `${Number(value.toFixed(digits)).toLocaleString('en-US', { maximumFractionDigits: digits })} m`
+  const digits = digitsFor(final / f)
+  return `${Number((value / f).toFixed(digits)).toLocaleString('en-US', { maximumFractionDigits: digits })} ${u}`
 }
 
-/** 1.8 -> "1.8 m", 8849 -> "8,849 m", 0.004 -> "0.004 m", 12742000 -> "12,742 km". */
-export function formatMetres(m: number): string {
+/** 1.8 -> "1.8 m", 8849 -> "8,849 m", 0.004 -> "4 mm", 12742000 -> "12,742 km"; 1e-7 typed in nm -> "100 nm". */
+export function formatMetres(m: number, typed: string | null = null): string {
+  const u = unitFor(m, typed)
+  const v = m / FACTOR[u]
   // A planet in metres is a wall of digits; from 10 km up it is said in km.
-  if (m >= 10000) {
-    const km = m / 1000
-    const d = km >= 100 ? 0 : 1
-    return `${Number(km.toFixed(d)).toLocaleString('en-US', { maximumFractionDigits: d })} km`
-  }
-  const digits = m >= 100 ? 0 : m >= 10 ? 1 : m >= 1 ? 2 : 4
-  const rounded = Number(m.toFixed(digits))
-  return `${rounded.toLocaleString('en-US', { maximumFractionDigits: digits })} m`
+  const digits = u === 'km' && !typed ? (v >= 100 ? 0 : 1) : digitsFor(v)
+  return `${Number(v.toFixed(digits)).toLocaleString('en-US', { maximumFractionDigits: digits })} ${u}`
 }
 
-type LineRead = { ok: true; name: string; metres: number; note?: string } | { ok: false; message: string }
+type LineRead = { ok: true; name: string; metres: number; unit: string | null; note?: string } | { ok: false; message: string }
 
 function readName(raw: string): { ok: true; name: string } | { ok: false; message: string } {
   // A pasted list often comes with bullets. Numbers are left alone ("Boeing 747").
@@ -382,7 +407,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null }
+  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null }
   | { ok: false; message: string }
 
 /**
@@ -414,7 +439,7 @@ function readNameAndSize(nameText: string, sizeText: string): LineRead {
   if (!name.ok) return name
   const size = readSize(sizeText)
   if (!size.ok) return size
-  return { ok: true, name: name.name, metres: size.metres, note: size.note }
+  return { ok: true, name: name.name, metres: size.metres, unit: size.unit, note: size.note }
 }
 
 /** "Earth, 12742 km, circle, blue": a trailing field is taken as a shape or colour only if it IS one. */
@@ -509,7 +534,7 @@ export function parseThings(paste: string): ParseResult {
         colour = null
       }
     }
-    read.push({ name: r.name, metres: r.metres, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings })
+    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

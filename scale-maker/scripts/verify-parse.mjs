@@ -1,6 +1,6 @@
 // npm run verify:parse - every way a line can be written, and every way it can go wrong.
 // Node 22.6+ runs the .ts file directly (types are stripped), so this tests the real parser.
-import { formatMetres, parseThings, readSize } from '../src/lib/parse.ts'
+import { formatLike, formatMetres, parseThings, readSize } from '../src/lib/parse.ts'
 
 let failed = 0
 const check = (what, ok, got) => {
@@ -74,7 +74,7 @@ check('an empty box is not an error', parseThings('   \n\n').problems.length ===
 
 // --- notes -------------------------------------------------------------------------------
 r = parseThings('Human | 1,8\nMountain | 8.8 km\nHuman | 2')
-check('notes: decimal comma and km conversion are said out loud', r.notes.length === 3, r.notes)
+check('notes: the decimal comma is said out loud; km is not (the label says 8.8 km itself)', r.notes.length === 2 && r.things.find((t) => t.name === 'Mountain').unit === 'km', r.notes)
 
 // --- shape and colour ------------------------------------------------------------------
 r = parseThings(`Jupiter | 139,820 km | circle | #d8a47f
@@ -159,7 +159,21 @@ check('rings: a JPEG has no see-through gaps', r.problems[2].line === 6 && r.pro
 check('rings: inside bigger than outside is refused', r.problems[3].line === 7 && r.problems[3].message.includes('bigger than the inside'), r.problems[3])
 check('rings: other lines carry none', parseThings('A | 1 | circle').things[0].rings === null)
 check('km: labels switch to km from 10 km', formatMetres(12742000) === '12,742 km' && formatMetres(8800) === '8,800 m', [formatMetres(12742000), formatMetres(8800)])
-check('km: no pointless "km read as km" note', parseThings('A | 12742 km\nB | 5 km').notes.length === 1, parseThings('A | 12742 km\nB | 5 km').notes)
+check('km: no unit-conversion notes at all - every label says the unit typed', parseThings('A | 12742 km\nB | 5 km').notes.length === 0, parseThings('A | 12742 km\nB | 5 km').notes)
+
+// --- small units (2026-10-02) ----------------------------------------------------------------
+r = parseThings('Grain of sand | 500 µm\nRed blood cell | 7 μm\nInfluenza virus | 100 nm\nDNA strand | 2.5 nm\nHydrogen atom | 0.1 nm\nBacterium | 2 um\nPollen | 30 microns\nHelium atom | 62 pm')
+const near = (a, b) => Math.abs(a / b - 1) < 1e-9
+const sm = Object.fromEntries(r.things.map((t) => [t.name, t]))
+check('small units: all eight read', r.things.length === 8 && r.problems.length === 0, r.problems)
+check('small units: normalised to metres', near(sm['Grain of sand'].metres, 5e-4) && near(sm['Influenza virus'].metres, 1e-7) && near(sm['Hydrogen atom'].metres, 1e-10) && near(sm['Helium atom'].metres, 6.2e-11) && near(sm.Pollen.metres, 3e-5), r.things.map((t) => t.metres))
+const lab = (t) => formatMetres(t.metres, t.unit)
+check('small units: labels say the unit typed', lab(sm['Grain of sand']) === '500 µm' && lab(sm['Red blood cell']) === '7 µm' && lab(sm['Influenza virus']) === '100 nm' && lab(sm['DNA strand']) === '2.5 nm' && lab(sm['Hydrogen atom']) === '0.1 nm' && lab(sm.Bacterium) === '2 µm' && lab(sm['Helium atom']) === '62 pm', r.things.map(lab))
+check('small units: smallest first', r.things[0].name === 'Helium atom' && r.things[7].name === 'Grain of sand', r.things.map((t) => t.name))
+check('auto format: never "0.0000001 m"', formatMetres(1e-7) === '100 nm' && formatMetres(0.004) === '4 mm' && formatMetres(0.05) === '5 cm' && formatMetres(0.25) === '0.25 m' && formatMetres(7e-6) === '7 µm' && formatMetres(5e-11) === '50 pm', [formatMetres(1e-7), formatMetres(0.004), formatMetres(0.05), formatMetres(0.25), formatMetres(7e-6), formatMetres(5e-11)])
+check('typed km under 10 km stays km', formatMetres(8800, 'km') === '8.8 km', formatMetres(8800, 'km'))
+check('the count-up stays in the typed unit', formatLike(5e-8, 1e-7, 'nm') === '50 nm' && formatLike(2.5e-4, 5e-4, 'µm') === '250 µm', [formatLike(5e-8, 1e-7, 'nm'), formatLike(2.5e-4, 5e-4, 'µm')])
+check('an unknown unit still says which ones work', parseThings('A | 3 furlongs\nB | 2').problems[0]?.message.includes('nm'), parseThings('A | 3 furlongs\nB | 2').problems)
 
 console.log(failed ?`\n${failed} check(s) FAILED` : '\nAll parse checks passed.')
 process.exit(failed ? 1 : 0)

@@ -126,7 +126,7 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
                 <div className="thing-body">
                   <div className="thing-top">
                     <span className="thing-name">{t.name}</span>
-                    <span className="thing-size">{formatMetres(t.metres)}</span>
+                    <span className="thing-size">{formatMetres(t.metres, t.unit)}</span>
                   </div>
                   <div className="bar"><div style={{ width: `max(3px, ${share * 100}%)` }} /></div>
                   <div className="muted small">
