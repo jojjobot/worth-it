@@ -49,11 +49,15 @@ Eiffel Tower | 330
 Burj Khalifa | 828
 ```
 
-- The order does not matter. The app sorts them smallest first.
+- The order does not matter. The app sorts them smallest first - or biggest first, see
+  *Biggest to smallest* below.
 - A comma works instead of `|` (`Bus, 12`), and so does pasting two columns from a spreadsheet.
 - `30`, `30m`, `30 m` and `30 metres` all mean the same. `8,849` is eight thousand
   eight hundred and forty-nine. `1,8` is read as 1.8, and the app tells you it did that.
-- Other units are converted, not ignored: `8.8 km`, `180 cm` and `6 ft` all work.
+- Other units are converted, not ignored: `8.8 km`, `180 cm` and `6 ft` all work, and so do
+  the very small ones: `mm`, `µm` (or `um`, `micron`), `nm` and `pm`. The label says the size
+  in the unit you typed (`100 nm`, never `0.0000001 m`); a size typed in plain metres is said
+  in whichever unit reads best (`0.004` becomes `4 mm`). One list can mix an atom and a star.
 - The size is the object's **biggest** measurement: a person's height, a whale's length.
 - Between 2 and 12 objects.
 
@@ -124,6 +128,26 @@ is required). Then press **Look for new pictures** in the app.
 
 Textures you downloaded by hand under the set's own names (`2k_jupiter.jpg`,
 `2k_venus_atmosphere.jpg`...) still work - either name is found.
+
+## Biggest to smallest
+
+At the top of the camera settings: **Smallest to biggest** (the original - the camera pulls
+back to each bigger thing) or **Biggest to smallest** - it starts on the biggest and pushes IN
+to each smaller one, a grain of sand down to an atom. Each one still fills the picture when the
+camera gets there; the smallness comes from how far it went. Going down:
+
+- the caption says "71 times smaller than Grain of sand";
+- a move takes as long as the same jump going up;
+- *Keep in view* has no effect (the ones before are the bigger ones - kept beside the new one
+  they covered most of the picture);
+- sliding, the bigger one leaves first, then the zoom pushes in, and it is never parked at the
+  edge;
+- *End on everything together* has its own tick, OFF to start with, so the video ends on the
+  smallest. Ticked, it works: the line-up, biggest on the left, the smallest ones too small to see.
+- the sneak peek shows the smallest - where the video is going.
+
+`node scripts/render-direction-test.mjs [--planets] [--slide] [--final]` renders one through the
+running engine.
 
 ## The look, the preview
 
@@ -200,6 +224,7 @@ frames (about 100 MB, once). After that a 25-second video takes about half a min
   engine (port 5193) and the page (port 5194).
 - `npm run verify:parse` checks the paste-box reader against every kind of line.
 - `npm run verify:camera` checks the camera move and the labels frame by frame.
+- `npm run verify:direction` checks biggest-to-smallest frame by frame against the same list going up.
 - `src/lib/parse.ts` is the ONLY place pasted text is read; `src/lib/layout.ts` the ONLY
   place positions, the camera and the labels are worked out. `src/video/ScaleScene.tsx`
   draws them, both in the page (Remotion Player) and in the export.

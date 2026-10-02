@@ -661,6 +661,20 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   music band -35 dB, last 0.2 s -41 dB; a 12 s video renders in ~19 s after the one-time
   Chrome Headless Shell download. Output is `yuvj420p` (Remotion's) - the colours were
   measured exact (#3ec5ff in, 62/197/255 out), so the range flag is consistent.
+- **Small units + labels in the unit TYPED** (2026-10-02): mm, µm (um, micron), nm, pm; `Thing.unit`
+  carries the typed short unit and `formatMetres(m, unit)` / `formatLike(v, final, unit)` write it;
+  plain metres auto-pick km/m/cm/mm/µm/nm/pm. The "8.8 km read as 8,800 m" notes are gone.
+- **Biggest to smallest** (`settings.direction`, `TourOptions.direction`, 2026-10-02): placeRow
+  sorts biggest first, so everything indexed by row order follows. It lays the row out from the
+  RIGHT with the smallest at x = 0 (`Row.start`, no longer assumed 0): built from the left an atom
+  after sand shimmered at 10^12 and was misplaced at 10^14; now exact to 10^19. travelSeconds uses
+  the ABS log. The travel ANCHORS THE ONE ARRIVED AT (going up: the one left) - otherwise seconds
+  of empty sky per move; now the same "nothing over 6 px" frames as going up, frame for frame.
+  `keptInView()` = 0 going down (kept, Everest covered 75% beside the ant). Slides: the bigger one
+  leaves first (`DOWN_LEAVE` 0.35, never parked), then a SMOOTHSTEP push-in (the ease-out jumped
+  11x/frame). compareLine says "smaller". Peek = smallest. `finalShotDown` (default OFF) is going
+  down's own wide-shot tick. Ascending is byte-identical (`scripts/snapshot-tour.mjs`).
+  `npm run verify:direction`.
 - **The first object SLIDES IN FROM THE RIGHT over 2 s** (first built from the left, turned round the same day at the user's request) (2026-10-01, the user's call - the
   fade-and-grow read as "appearing from the back"): `ENTRANCE = { frames: 60, power: 4 }`, its own
   shot moved from wholly off the right edge (`enteringCam`), quartic ease-out, never past its place,
