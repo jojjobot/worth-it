@@ -499,6 +499,8 @@ export type Tour = {
   finalTiny: boolean
   /** 'travel', or 'slide' with what the slide needs (see "The slide"). */
   style: MoveStyle
+  /** Biggest to smallest: a travel keeps the one it is GOING TO in view, not the one it leaves. */
+  down?: boolean
   slide: SlidePlan | null
 }
 
@@ -599,7 +601,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch
   const leaving = cams.map((_, i) => held({ cams, drift, punch }, row, i, hold))
-  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null }
+  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts) }
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
@@ -608,7 +610,8 @@ export const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * 
 /**
  * Between two shots. The zoom moves in LOG space (every doubling gets its share of the
  * time) and the object being LEFT glides in a straight line across the screen from where it
- * was to where it will be - so it never leaves the frame early and is seen to shrink.
+ * was to where it will be - so it never leaves the frame early and is seen to shrink. (Going
+ * down, tourCamera anchors the one being ARRIVED at instead: it is seen to grow.)
  */
 function between(a: Camera, b: Camera, anchorX: number, e: number): Camera {
   const s = Math.exp(Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * e)
@@ -716,7 +719,11 @@ export function tourCamera(row: Row, tour: Tour, t: number): Camera {
     return drifted(tour.wide, middle, t - leg.start - FINAL.move, row.items.length, tour.drift)
   }
   const u = Math.min(1, Math.max(0, (t - leg.start) / (leg.end - leg.start)))
-  return between(tour.leaving[leg.from], tour.cams[leg.to], centreX(row.items[leg.from]), ease(u))
+  // Going up, the one being LEFT glides across the screen and is seen to shrink. Going down
+  // that one leaves at once and the next is under a pixel until the end - measured: seconds of
+  // empty sky in every 7 s move - so the mirror: the one being ARRIVED at glides in from the
+  // edge and is seen to grow from a dot.
+  return between(tour.leaving[leg.from], tour.cams[leg.to], centreX(row.items[tour.down ? leg.to : leg.from]), ease(u))
 }
 
 /**

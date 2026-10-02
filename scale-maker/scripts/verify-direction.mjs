@@ -83,11 +83,29 @@ for (const style of ['travel', 'slide']) for (const keep of style === 'slide' ? 
         if (j === l.to) continue
         const c = covered(onScreen(row.items[j], cams[j], stage))
         worst = Math.max(worst, c / SCREEN)
-        if (c > start + 0.05 * SCREEN && !flood) flood = { frame: f, leaving: row.items[l.from].thing.name, obj: row.items[j].thing.name, share: +(c / SCREEN).toFixed(2), atStart: +(start / SCREEN).toFixed(2) }
+        if (c > Math.max(0.6 * SCREEN, start) && !flood) flood = { frame: f, leaving: row.items[l.from].thing.name, obj: row.items[j].thing.name, share: +(c / SCREEN).toFixed(2), atStart: +(start / SCREEN).toFixed(2) }
       }
     }
   }
-  check('the one being left never covers more of the picture than when the move began (5% leeway)', !flood, flood)
+  check('nothing but the arriving one ever covers over 60% of the picture (the one left swells a little, then goes)', !flood, flood)
+  console.log(`  info the most of the screen anything but the arriving one covers during a move: ${Math.round(worst * 100)}%`)
+
+  // 4b. Never empty sky in a move: something at least 6 px across is on screen in every frame.
+  //     A jump of a million times leaves everything under 6 px for a while going UP as well, so
+  //     the bar is the same list going up: travelling exactly that, sliding at most 0.5 s more.
+  const emptyOf = (r, tr) => {
+    let empty = 0
+    for (const l of tr.legs.filter((x) => x.kind === 'travel')) for (let f = Math.ceil(l.start * FPS); f <= Math.floor(l.end * FPS); f++) {
+      const cams = camerasAt(r, tr, f / FPS)
+      if (!r.items.some((p, j) => { const b = onScreen(p, cams[j], stage); return b.width >= 6 && b.left < WIDTH && b.left + b.width > 0 })) empty++
+    }
+    return empty
+  }
+  const upO = { ...opts, direction: 'ascending', keep: 0 }
+  const upR = placeRow(things, {}, {}, {}, { opts: upO, fontSize: FONT })
+  const emptyDown = emptyOf(row, tour), emptyUp = emptyOf(upR, planTour(upR, upO, FONT))
+  console.log(`  info frames in moves with nothing 6 px+ on screen: ${emptyDown} (the same list going up: ${emptyUp})`)
+  check('no more empty-sky frames than going up' + (style === 'slide' ? ' (+0.5 s)' : ''), emptyDown <= emptyUp + (style === 'slide' ? 15 : 0), [emptyDown, emptyUp])
 
   // 5. During the holds, nothing bigger sits over the held one's half of the picture.
   let crowd = null

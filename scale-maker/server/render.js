@@ -145,7 +145,9 @@ async function run(job, { scene, durationInFrames, sound, musicDb, firstOnly }) 
   // 4. The sound, with system ffmpeg. The picture is copied, never re-encoded.
   job.phase = 'Adding the sound'
   job.progress = 0.93
-  const name = uniqueName(scene.things, firstOnly ? ' FIRST 3s' : '')
+  // Named in the order the video plays: going down, "jupiter-to-mercury".
+  const order = scene.tour?.direction === 'descending' ? [...scene.things].reverse() : scene.things
+  const name = uniqueName(order, firstOnly ? ' FIRST 3s' : '')
   const finished = path.join(OUTPUT, name)
   const temp = path.join(WORK, `${job.id}-final.mp4`)
   await mux({ silent, out: temp, seconds, sound, musicDb })
