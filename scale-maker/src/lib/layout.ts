@@ -12,6 +12,7 @@
 import type { Thing } from './parse'
 import { SUN_KELVIN, SURFACE_FILES } from './stars.ts'
 import { holeBox, holeLook, type HoleLook } from './blackholes.ts'
+import { MICRO_ASPECT, microLook, type MicroLook } from './micro.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -81,6 +82,8 @@ export type Draw =
   | { kind: 'star'; kelvin: number; surface: string | null }
   /** A black hole (blackhole): shadow, bent light and a glowing disc, drawn by its own shader. */
   | { kind: 'hole'; look: HoleLook }
+  /** Something microscopic (micro): a cell, bacterium, virus, helix, atom or mineral, drawn by its own shader. */
+  | { kind: 'micro'; look: MicroLook }
 
 export type Placed = {
   thing: Thing
@@ -199,6 +202,10 @@ export function missingTextures(things: Thing[], textures: Textures): Thing[] {
 function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
   if (thing.shape === 'blackhole') return { draw: { kind: 'hole', look: holeLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
+  if (thing.shape === 'micro') {
+    const kind = thing.micro ?? 'cell'
+    return { draw: { kind: 'micro', look: microLook(kind, thing.name, thing.colour) }, aspect: MICRO_ASPECT[kind] }
+  }
   if (thing.shape === 'star3d') {
     const surface = SURFACE_FILES.map((f) => textures[f]).find(Boolean)?.url ?? null
     return { draw: { kind: 'star', kelvin: thing.kelvin ?? SUN_KELVIN, surface }, aspect: 1 }
@@ -1043,6 +1050,25 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     legs, cams, peek: null, punch: !!opts.punch, leaving: cams, drift: 0, wide, total: t,
     finalTiny: withFinal && !finalFits(row, wide), style: 'slide', slide: plan,
   }
+}
+
+/**
+ * How much of what is on screen is microscopic, 0-1: 1 while a micro object is held, 0 while
+ * anything else is, sliding between the two over a travel - so the microscope grid fades in and
+ * out with them instead of popping.
+ */
+export function microShare(row: Row, tour: Tour, t: number): number {
+  const m = (i: number) => (row.items[i]?.draw.kind === 'micro' ? 1 : 0)
+  const leg = legAt(tour, t)
+  const u = Math.min(1, Math.max(0, (t - leg.start) / Math.max(1e-9, leg.end - leg.start)))
+  if (leg.kind === 'hold') return m(leg.index)
+  if (leg.kind === 'travel') return m(leg.from) + (m(leg.to) - m(leg.from)) * ease(u)
+  if (leg.kind === 'peek') return m(tour.peek?.index ?? 0)
+  if (leg.kind === 'final') {
+    const all = row.items.reduce((a, _, i) => a + m(i), 0) / Math.max(1, row.items.length)
+    return m(row.items.length - 1) + (all - m(row.items.length - 1)) * ease(u)
+  }
+  return m(0)
 }
 
 /** The object in front: the one sliding in, or the one held. */

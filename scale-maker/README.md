@@ -183,6 +183,35 @@ blue-white, violet, rose, in turn), its own tilt and disc size, and some get jet
 look the same. A colour on the line tints the disc (one too dark to glow is left off).
 Without "3D preview" the preview shows a rough sketch; the video always has the real thing.
 
+**Microscopic things**: `micro`, then what kind, then a colour (both optional, either order):
+
+```
+Red blood cell | 7 µm | micro | cell | #c0392b
+Bacterium | 2 µm | micro | bacterium | #7fb069
+Influenza virus | 100 nm | micro | virus | #9b59b6
+DNA strand | 2.5 nm | micro | helix | #3498db
+Hydrogen atom | 0.1 nm | micro | atom | #ecf0f1
+Grain of sand | 500 µm | micro | mineral | #d9c7a0
+```
+
+Each kind is drawn for you (there are no photos of these to use): a **cell** is a soft disc with
+a darker membrane round its edge and a wobbling outline - a red blood cell (by its name) gets the
+dimple in the middle; a **bacterium** is a rod with two waving flagella, tumbling; a **virus** is a
+20-sided shell covered in spikes, turning; a **helix** is DNA - two strands and coloured rungs,
+turning on its long axis; an **atom** is a bright nucleus in a cloud of where its electron might
+be (no little balls on orbits); a **mineral** is a tumbling chunk with flat facets, a new shape for
+every name. All of them move slowly, catch the light from the upper left and glow very faintly.
+The kind on its own is enough (`Phage | 50 nm | virus`); with no kind it is guessed from the name
+and the list says so. Without "3D preview" the preview shows a rough sketch.
+
+Measured (180 frames, the object filling the frame; plain circles 9.5 s): atom 18 s, cell 21 s,
+helix 30 s, bacterium 34 s, virus 41 s, mineral 42 s. So a video full of viruses or minerals takes
+about twice as long to save as one of cells.
+
+**Microscope grid** (The look, off to start with): a faint grid behind micro objects and a scale
+bar above the caption that measures the picture as the camera moves (50 pm, 1 nm, 200 µm...).
+It fades in and out with the micro objects and never shows for anything else.
+
 **Slide in from the right** (the second button at the top of **The camera**) is the other way of
 moving: 0.2 s of empty sky, then each object shoots in from the right and brakes to a stop in
 the middle while the one before slides out to the left. The zoom keeps pulling back so each new
@@ -227,6 +256,7 @@ frames (about 100 MB, once). After that a 25-second video takes about half a min
   engine (port 5193) and the page (port 5194).
 - `npm run verify:parse` checks the paste-box reader against every kind of line.
 - `npm run verify:camera` checks the camera move and the labels frame by frame.
+- `npm run verify:micro` checks the micro lines, their boxes, the mineral shapes and the scale bar; `node scripts/render-micro-test.mjs [--brief] [--grid]` renders all six.
 - `npm run verify:direction` checks biggest-to-smallest frame by frame against the same list going up.
 - `src/lib/parse.ts` is the ONLY place pasted text is read; `src/lib/layout.ts` the ONLY
   place positions, the camera and the labels are worked out. `src/video/ScaleScene.tsx`

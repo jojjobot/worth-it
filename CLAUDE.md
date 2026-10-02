@@ -681,6 +681,24 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   Ant from Everest: 3 empty frames instead of 13, but the ant grows to near size in ~0.15 s -
   abrupt, accepted by the user over an empty frame.
   `npm run verify:direction`.
+- **`micro` shape** (2026-10-02; `src/lib/micro.ts`, `src/video/microShader.ts`): `Name | size | micro |
+  <kind> | <colour>`, kinds cell / bacterium / virus / helix / atom / mineral (a kind alone means micro;
+  none = guessed from the name + a note; `Thing.micro`). ONE camera-facing square per object like
+  the black hole, one ShaderMaterial per object with `#define KIND` so each program holds only its
+  kind. cell + atom are 2D; bacterium (capsule), virus (icosahedron as max |dot| over 10 face
+  normals + ~100 spikes on latitude bands), helix (approx. helix SDF, step 0.6, rungs in 4 colours)
+  are RAY-MARCHED from where the ray enters the radius-1 bounding sphere; the mineral is solved
+  EXACTLY (ray vs 18 half-spaces) - marched it took 77 s / 180 frames. Box = MICRO_ASPECT (bacterium
+  1.8 lying, helix 0.36 standing); square = MICRO_SQUARE x half the bigger side (room for the glow
+  and flagella; not counted in spacing). Traps found by rendering: GLSL vec4(vec3, a, b) is a
+  COMPILE ERROR that just draws nothing; the tumble rotation must be built ONCE per pixel (global
+  R), not in map() (4x slower); a hit pixel is fully covered (graded by distance it left rings);
+  the glow distance must be one measure everywhere - `map(q, 0)` - or it jumps (a dark disc).
+  `mineralPlanes` scales every chunk to reach MINERAL_REACH 0.96 (sampled in 2000 directions).
+  Measured per 180 frames: circle 9.5 s, atom 18, cell 21, helix 30, bacterium 34, virus 41,
+  mineral 42. **Microscope grid** (`settings.microGrid`, off): screen-fixed grid + live scale bar
+  (`scaleBar`, 1/2/5 x 10^n, 88-220 px) faded by `microShare()` (layout.ts). `npm run verify:micro`;
+  `node scripts/render-micro-test.mjs [--brief] [--grid] [--down]`.
 - **The first object SLIDES IN FROM THE RIGHT over 2 s** (first built from the left, turned round the same day at the user's request) (2026-10-01, the user's call - the
   fade-and-grow read as "appearing from the back"): `ENTRANCE = { frames: 60, power: 4 }`, its own
   shot moved from wholly off the right edge (`enteringCam`), quartic ease-out, never past its place,

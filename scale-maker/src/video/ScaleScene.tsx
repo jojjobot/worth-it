@@ -8,7 +8,7 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  camerasAt, captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -17,6 +17,7 @@ import { glowReach, haloShape, starBackground, starGlowBackground, starHex } fro
 import { Planets3D, type Ball3D } from './Planets3D'
 import { SHADOW, type HoleLook } from '../lib/blackholes'
 import { JET_REACH } from './blackHoleShader'
+import { MICRO_GRID, MICRO_SQUARE, scaleBar, type MicroLook } from '../lib/micro'
 import { hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
 import { PeekText } from './hook/PeekText'
@@ -33,6 +34,8 @@ export type Look = {
   /** The small name tags next to each object. Off unless ticked: they could name an object
    *  that had not been shown yet, so the big caption at the bottom does the naming. */
   planetLabels?: boolean
+  /** The microscope grid and scale bar behind micro objects. Off unless ticked. */
+  microGrid?: boolean
 }
 
 export type SceneProps = {
@@ -143,6 +146,37 @@ function FlatHole({ look, box, pad }: { look: HoleLook; box: { left: number; top
   )
 }
 
+/**
+ * The flat stand-in for something microscopic while scrubbing without "3D preview": a quick CSS
+ * sketch of each kind in its colour. Only a sketch - the export always draws the real thing.
+ */
+function FlatMicro({ look, box }: { look: MicroLook; box: { left: number; top: number; width: number; height: number } }) {
+  const c = css(look.colour)
+  const light = `color-mix(in srgb, ${c} 55%, white)`
+  const dark = `color-mix(in srgb, ${c} 55%, black)`
+  const at = { position: 'absolute' as const, left: box.left, top: box.top, width: box.width, height: box.height }
+  // A 7-sided chunk for the mineral, its corners from the seed.
+  const chunk = Array.from({ length: 7 }, (_, i) => {
+    const a = (i / 7) * 2 * Math.PI + look.seed * 6
+    const r = 42 + 8 * Math.sin(look.seed * 97 + i * 2.3)
+    return `${50 + r * Math.cos(a)}% ${50 + r * Math.sin(a)}%`
+  }).join(', ')
+  switch (look.kind) {
+    case 'cell':
+      return <div style={{ ...at, borderRadius: '50%', background: `radial-gradient(circle, ${look.dimple ? dark : light} 0%, ${c} 45%, ${c} 78%, ${dark} 93%, transparent 100%)` }} />
+    case 'bacterium':
+      return <div style={{ ...at, top: box.top + box.height * 0.2, height: box.height * 0.6, borderRadius: 9999, background: `linear-gradient(to bottom, ${light}, ${c} 45%, ${dark})` }} />
+    case 'virus':
+      return <div style={{ ...at, clipPath: 'polygon(50% 2%, 92% 26%, 92% 74%, 50% 98%, 8% 74%, 8% 26%)', background: `radial-gradient(circle at 35% 30%, ${light}, ${c} 55%, ${dark})` }} />
+    case 'helix':
+      return <div style={{ ...at, borderRadius: box.width / 3, background: `repeating-linear-gradient(160deg, ${c} 0 4%, transparent 4% 8%, ${light} 8% 10%, transparent 10% 16.5%)` }} />
+    case 'atom':
+      return <div style={{ ...at, borderRadius: '50%', background: `radial-gradient(circle, #fff 0 3%, ${light} 5%, color-mix(in srgb, ${c} 55%, transparent) 25%, color-mix(in srgb, ${c} 15%, transparent) 55%, transparent 72%)` }} />
+    case 'mineral':
+      return <div style={{ ...at, clipPath: `polygon(${chunk})`, background: `linear-gradient(135deg, ${light}, ${c} 50%, ${dark})` }} />
+  }
+}
+
 /** `colour` at `share` (0-1) of full strength. Works for #hex AND colour names from the paste. */
 const fade = (colour: string, share: number) => `color-mix(in srgb, ${colour} ${Math.round(Math.min(1, share) * 100)}%, transparent)`
 
@@ -189,6 +223,15 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
       const disc = (item.w / 2 + item.pad) * cam.s
       if (cx - disc > WIDTH || cx + disc < 0 || box.width < 0.5) continue
       out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: box.top + box.height / 2, r: box.width / 2, texture: null, ring: null, kelvin: null, hole: { look: item.draw.look, half } })
+      continue
+    }
+    if (item.draw.kind === 'micro') {
+      const box = onScreen(item, camFor(item), stage)
+      const body = Math.max(box.width, box.height) / 2
+      const half = body * MICRO_SQUARE[item.draw.look.kind]
+      const cx = box.left + box.width / 2
+      if (cx - half > WIDTH || cx + half < 0 || body < 0.4) continue
+      out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: box.top + box.height / 2, r: body, texture: null, ring: null, kelvin: null, micro: { look: item.draw.look, body, half } })
       continue
     }
     if (item.draw.kind !== 'globe' && item.draw.kind !== 'star') continue
@@ -262,7 +305,7 @@ export function ScaleScene(scene: SceneProps) {
   )
   const stage = stageOf(opts)
   // Anything for the 3D layer to draw: a textured planet or a star.
-  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole')
+  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole' || p.draw.kind === 'micro')
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
     () => (tour && !still ? firstSeen(row, (f) => camerasAt(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
@@ -290,6 +333,8 @@ export function ScaleScene(scene: SceneProps) {
   const k = look.fontSize / 46 // the caption scales with the label size setting
   const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
   const fx = fxOf(scene.fx)
+  // How strongly the microscope grid shows: only with the tick, and only as much as micro objects are on screen.
+  const grid = look.microGrid ? (still ? microShare(row, tour, tour.total) : microShare(row, tour, frame / FPS)) : 0
   const motion = still ? { pan: 0, zoom: 0 } : motionAt(row, tour, frame / FPS)
   const blur = blurAt(fx, motion)
   const stars = backdropIn(textures, look.backdrop ?? 'plain')
@@ -335,6 +380,26 @@ export function ScaleScene(scene: SceneProps) {
         </>
       )}
       {stars && dim > 0 && <div style={{ position: 'absolute', inset: 0, background: '#000', opacity: dim }} />}
+      {/* The microscope grid: fixed to the screen like an eyepiece's, under the objects. */}
+      {grid > 0 && (
+        <div style={{
+          position: 'absolute', inset: 0, opacity: grid,
+          backgroundImage: [0, 90].map((deg) => `repeating-linear-gradient(${deg}deg, rgba(255,255,255,${MICRO_GRID.alpha}) 0 1.5px, transparent 1.5px ${MICRO_GRID.spacing}px)`).join(', '),
+          backgroundPosition: `${(WIDTH / 2) % MICRO_GRID.spacing}px ${(HEIGHT / 2) % MICRO_GRID.spacing}px`,
+        }} />
+      )}
+      {/* ...and its scale bar: the longest round length that fits, measured off the camera now. */}
+      {grid > 0 && (() => {
+        const bar = scaleBar(still ? tour.wide.s : cams[leadAt(tour, t)].s)
+        const right = 64
+        const y = captionTop(look.fontSize) - 30 * k
+        return (
+          <div style={{ position: 'absolute', left: WIDTH - right - bar.px, top: y - 40 * k, width: bar.px, opacity: grid, color: '#fff', fontFamily: FONT, textAlign: 'center' }}>
+            <div style={{ fontSize: 26 * k, fontWeight: 700, marginBottom: 6 * k, textShadow: '0 1px 6px #000' }}>{formatMetres(bar.metres)}</div>
+            <div style={{ height: 5 * k, background: '#fff', boxShadow: '0 0 6px #000' }} />
+          </div>
+        )
+      })()}
       <AbsoluteFill style={{ transform: shaken }}>
       {/* the ground - only when things stand on it; centred, they float in space */}
       {stage.layout === 'grounded' && (
@@ -365,7 +430,8 @@ export function ScaleScene(scene: SceneProps) {
         const box = onScreen(item, camFor(item), stage)
         // Off to the side: nothing to draw (a star's glow reaches further than the star).
         const reach = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2
-          : item.draw.kind === 'hole' ? item.pad * camFor(item).s : 0
+          : item.draw.kind === 'hole' ? item.pad * camFor(item).s
+          : item.draw.kind === 'micro' ? Math.max(box.width, box.height) / 2 * (MICRO_SQUARE[item.draw.look.kind] - 1) : 0
         if (box.left - reach > WIDTH || box.left + box.width + reach < 0) return null
         const width = Math.max(box.width, 1.5)
         const height = Math.max(box.height, 1.5)
@@ -378,6 +444,8 @@ export function ScaleScene(scene: SceneProps) {
         const key = item.thing.line + ':' + item.thing.name
         // A black hole: the 3D layer traces it; without 3D, a quick flat stand-in.
         if (item.draw.kind === 'hole') return threeD ? null : <FlatHole key={key} look={item.draw.look} box={box} pad={item.pad * camFor(item).s} />
+        // Microscopic: drawn by the 3D layer with its own faint glow; without 3D, a flat sketch.
+        if (item.draw.kind === 'micro') return threeD ? null : <FlatMicro key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, stage) }} />
         if ((item.draw.kind === 'globe' || item.draw.kind === 'star') && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (

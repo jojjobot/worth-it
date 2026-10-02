@@ -17,6 +17,8 @@ import { glowReach, haloShape, hasSpots, starColour, starLook, starVariety } fro
 import { makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
 import { makeHoleMaterial, setHoleFrame } from './blackHoleShader'
 import type { HoleLook } from '../lib/blackholes'
+import { makeMicroMaterial, setMicroFrame } from './microShader'
+import type { MicroLook } from '../lib/micro'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
@@ -37,6 +39,22 @@ export type Ball3D = {
   kelvin: number | null
   /** A black hole: its look, and how far (px) its square reaches each way from the centre. `r` is the shadow's radius. */
   hole?: { look: HoleLook; half: number }
+  /** Something microscopic: its look, half its body's bigger side (px) and half its square (px). */
+  micro?: { look: MicroLook; body: number; half: number }
+}
+
+/** A microscopic thing: one camera-facing square, drawn by the micro shader. */
+function MicroMesh({ ball, seconds }: { ball: Ball3D; seconds: number }) {
+  const look = ball.micro!.look
+  const material = useMemo(() => makeMicroMaterial(look), [look])
+  useEffect(() => () => material.dispose(), [material])
+  setMicroFrame(material, seconds, ball.micro!.body, ball.micro!.half)
+  const side = 2 * ball.micro!.half
+  return (
+    <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
+      <planeGeometry args={[side, side]} />
+    </mesh>
+  )
 }
 
 /** A black hole: one camera-facing square, every pixel of it traced by the black hole shader. */
@@ -328,6 +346,7 @@ export function Planets3D({ balls, textures, filter, spots = false }: {
       <directionalLight position={LIGHT.sun} intensity={LIGHT.strength} />
       {balls.map((b) => {
         if (b.hole) return <HoleMesh key={b.key} ball={b} seconds={frame / fps} />
+        if (b.micro) return <MicroMesh key={b.key} ball={b} seconds={frame / fps} />
         // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
         if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />
         const map = b.texture ? maps.get(b.texture) : undefined

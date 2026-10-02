@@ -44,6 +44,8 @@ const DEFAULTS = {
   starspots: false,
   /** The small name tags next to each object - off, so a name never shows before its object does. */
   planetLabels: false,
+  /** A faint microscope grid and a live scale bar behind micro objects - off unless ticked. */
+  microGrid: false,
   /** The camera: seconds on each object, travel speed, and the last wide shot. */
   holdSeconds: 2,
   travelSpeed: 1,
@@ -119,6 +121,7 @@ const RULES = {
   glow: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   starspots: (v) => typeof v === 'boolean',
   planetLabels: (v) => typeof v === 'boolean',
+  microGrid: (v) => typeof v === 'boolean',
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
   travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
   finalShot: (v) => typeof v === 'boolean',

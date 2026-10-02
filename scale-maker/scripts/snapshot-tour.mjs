@@ -25,7 +25,7 @@ for (const paste of lists) { h = createHash("sha256"); for (const v of variants)
   h.update(JSON.stringify(row.items.slice(1).map((p, i) => compareLine(p.thing, row.items[i].thing))))
   for (let f = 0; f < framesFor(tour.total); f++) {
     const t = f / FPS
-    h.update(JSON.stringify([camerasAt(row, tour, t), captionAt(tour, t), labelsAt(row, tour, t, FONT)], (k, v) => (k === 'unit' ? undefined : v)))
+    h.update(JSON.stringify([camerasAt(row, tour, t), captionAt(tour, t), labelsAt(row, tour, t, FONT)], (k, v) => (k === 'unit' || k === 'micro' ? undefined : v)))
     frames++
   }
 }

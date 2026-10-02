@@ -23,6 +23,8 @@ export type Settings = {
   starspots: boolean
   /** The small name tags next to each object. Off: only the big caption at the bottom names it. */
   planetLabels: boolean
+  /** A faint microscope grid and a scale bar while micro objects are on screen. Off by default. */
+  microGrid: boolean
   /** The camera: seconds held on each object, travel speed (1 = normal), the last wide shot. */
   holdSeconds: number
   travelSpeed: number
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   glow: 0,
   starspots: false,
   planetLabels: false,
+  microGrid: false,
   holdSeconds: 2,
   travelSpeed: 1,
   finalShot: true,

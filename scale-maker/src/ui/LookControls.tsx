@@ -76,6 +76,14 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.microGrid} onChange={(e) => onChange({ microGrid: e.target.checked })} />
+        <span>
+          <b>Microscope grid</b> - a faint grid behind micro objects (cells, viruses, atoms...) and a
+          scale bar that measures the picture as the camera moves, like a microscope image. Fades
+          in and out with them; nothing for anything else.
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.planetLabels} onChange={(e) => onChange({ planetLabels: e.target.checked })} />
         <span>
           <b>Name tags next to the objects</b> - off: only the big caption at the bottom names an object,

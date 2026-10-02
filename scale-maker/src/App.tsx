@@ -100,7 +100,7 @@ export default function App() {
             textures,
             threeD,
             tour,
-            look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize, backdrop: settings.backdrop, backdropBrightness: settings.backdropBrightness, glow: settings.glow, starspots: settings.starspots, planetLabels: settings.planetLabels },
+            look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize, backdrop: settings.backdrop, backdropBrightness: settings.backdropBrightness, glow: settings.glow, starspots: settings.starspots, planetLabels: settings.planetLabels, microGrid: settings.microGrid },
             fx: settings.effects,
             hook,
             still: false,
@@ -112,7 +112,7 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.glow, settings.starspots, settings.planetLabels, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.glow, settings.starspots, settings.planetLabels, settings.microGrid, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
   )
 
   // The length comes from the tour; a longer narration stretches the holds to fit it.

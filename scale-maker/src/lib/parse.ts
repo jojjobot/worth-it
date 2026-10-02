@@ -14,6 +14,7 @@
  */
 
 import { hexRgb, lumaOf, TOO_DARK } from './blackholes.ts'
+import { guessMicroKind, MICRO_KINDS, readMicroKind, type MicroKind } from './micro.ts'
 import { KELVIN_RANGE, SUN_KELVIN } from './stars.ts'
 
 export const MIN_THINGS = 2
@@ -41,6 +42,8 @@ export type Thing = {
   kelvin: number | null
   /** sphere3d only: rings named on the line ("rings:generic-ring.png 1.2-2.3 27deg"); null = none named. */
   rings: RingSpec | null
+  /** micro only: which kind of microscopic thing (cell, bacterium, virus, helix, atom, mineral). */
+  micro: MicroKind | null
 }
 
 /**
@@ -50,10 +53,10 @@ export type Thing = {
 export type RingSpec = { file: string; inner: number | null; outer: number | null; tilt: number | null }
 export const RING_LIMITS = { outerMax: 5, tiltMax: 180 }
 
-export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole'
-export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole']
+export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole' | 'micro'
+export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole', 'micro']
 /** Drawn by the 3D layer in the export (and in the preview with "3D preview" ticked). */
-export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole'
+export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'micro'
 
 export type Problem = {
   /** 1-based line number; 0 means the paste as a whole. */
@@ -195,6 +198,7 @@ const SHAPE_WORDS: Record<string, ShapeKind> = {
   sphere3d: 'sphere3d', globe: 'sphere3d', '3d': 'sphere3d',
   star3d: 'star3d', star: 'star3d',
   blackhole: 'blackhole', 'black-hole': 'blackhole', 'black hole': 'blackhole', hole: 'blackhole',
+  micro: 'micro', microscopic: 'micro',
 }
 
 /** "2k_jupiter.jpg" - a texture is recognised by being a picture FILE name. */
@@ -288,7 +292,7 @@ export function readColour(raw: string): string | null {
   return NAMED[s.replace(/[\s_-]+/g, '')] ?? null
 }
 
-type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null } | { ok: false; message: string }
+type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null } | { ok: false; message: string }
 
 /** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
 function readExtras(parts: string[]): Extras {
@@ -297,6 +301,7 @@ function readExtras(parts: string[]): Extras {
   let texture: string | null = null
   let kelvin: number | null = null
   let rings: RingSpec | null = null
+  let micro: MicroKind | null = null
   for (const raw of parts) {
     const part = raw.trim()
     if (!part) continue // "Bus | 12 |" - an empty field is just nothing
@@ -308,9 +313,13 @@ function readExtras(parts: string[]): Extras {
       continue
     }
     const s = readShape(part)
-    const c = s ? null : readColour(part)
-    const k = s || c ? null : readKelvin(part)
-    if (s) {
+    const mk = s ? null : readMicroKind(part)
+    const c = s || mk ? null : readColour(part)
+    const k = s || mk || c ? null : readKelvin(part)
+    if (mk) {
+      if (micro) return { ok: false, message: `This line has two kinds ("${micro}" and "${part}"). Give it one: ${MICRO_KINDS.join(', ')}.` }
+      micro = mk
+    } else if (s) {
       if (shape) return { ok: false, message: `This line has two shapes ("${shape}" and "${part}"). Give it one: rect, circle or image.` }
       shape = s
     } else if (c) {
@@ -330,9 +339,14 @@ function readExtras(parts: string[]): Extras {
     } else {
       return {
         ok: false,
-        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d or blackhole) and a colour (like blue or #4a90d9).`,
+        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d, blackhole or micro) and a colour (like blue or #4a90d9). After micro: ${MICRO_KINDS.join(', ')}.`,
       }
     }
+  }
+  // "Virus | 100 nm | virus": a kind on its own is enough to mean micro.
+  if (micro && !shape) shape = 'micro'
+  if (micro && shape !== 'micro') {
+    return { ok: false, message: `"${micro}" is a kind of microscopic thing and goes with micro, not ${shape}. Write it like: Influenza virus | 100 nm | micro | virus | #9b59b6` }
   }
   if (texture && shape !== 'sphere3d') {
     return { ok: false, message: `A texture file only goes with sphere3d. Write it like: Jupiter | 139820 km | sphere3d | ${texture}` }
@@ -352,7 +366,7 @@ function readExtras(parts: string[]): Extras {
   if (rings && shape !== 'sphere3d') {
     return { ok: false, message: `Rings only go with sphere3d: they pass BEHIND the planet, which a flat shape cannot do. Write it like: Saturn | 116460 km | sphere3d | saturn.jpg | rings:${rings.file}` }
   }
-  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings }
+  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro }
 }
 
 /**
@@ -407,7 +421,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null }
+  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null }
   | { ok: false; message: string }
 
 /**
@@ -426,12 +440,12 @@ function readLine(line: string): Read {
     const extras = readExtras(parts.slice(2))
     if (!extras.ok) return extras
     const r = readNameAndSize(parts[0], parts[1])
-    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings } : r
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro } : r
   }
 
   if (text.includes(',')) return commaLine(text)
   const r = readPlainLine(text)
-  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null, rings: null } : r
+  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null, rings: null, micro: null } : r
 }
 
 function readNameAndSize(nameText: string, sizeText: string): LineRead {
@@ -458,7 +472,7 @@ function commaLine(text: string): Read {
         last = rest.slice(cut + 1)
       }
     }
-    if (!readShape(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim()) && !isRingsField(last)) break
+    if (!readShape(last) && !readMicroKind(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim()) && !isRingsField(last)) break
     // Only if something with a size is still left in front of it ("Bus, red" is not a size).
     if (!rest.slice(0, cut).includes(',')) break
     extras.unshift(last)
@@ -467,7 +481,7 @@ function commaLine(text: string): Read {
   const r = readPlainLine(rest)
   if (r.ok) {
     const e = readExtras(extras)
-    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin, rings: e.rings } : e
+    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin, rings: e.rings, micro: e.micro } : e
   }
   // "Earth, 12742 km, sphre": the front reads fine, the word on the end is what is wrong.
   const cut = rest.lastIndexOf(',')
@@ -522,6 +536,11 @@ export function parseThings(paste: string): ParseResult {
     if (r.shape === 'star3d' && r.kelvin === null) {
       notes.push({ line, text: text.trim(), message: `No temperature given, so it is drawn at the Sun's ${SUN_KELVIN}K. Add one after star3d, like: star3d | 3500K` })
     }
+    let micro = r.micro
+    if (r.shape === 'micro' && !micro) {
+      micro = guessMicroKind(r.name)
+      notes.push({ line, text: text.trim(), message: `No kind given after micro, so it is drawn as a ${micro} (from its name). Add one: ${MICRO_KINDS.join(', ')}.` })
+    }
     let colour = r.colour
     if (r.shape === 'blackhole' && colour) {
       // On a black hole a colour tints its glowing disc - so it has to be one that can glow.
@@ -534,7 +553,7 @@ export function parseThings(paste: string): ParseResult {
         colour = null
       }
     }
-    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings })
+    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.
