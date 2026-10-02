@@ -530,6 +530,12 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   median before scaling, Voyager's greenish filters recoloured pinkish-grey. Europa/Callisto are
   black-and-white maps coloured on a 3-colour ramp; Titan's infrared SURFACE map is kept faint
   (contrast 0.3) under orange haze - the Titan people know. Pixel work is plain JS on raw RGB.
+  2026-10-02: + rhea (Cassini's ENHANCED colour map put through a grey ramp), oberon, titania
+  (Voyager 2 saw only their south: ~63% filled). Past half missing, the mirrored latitude is
+  missing too, so `search` SUMS every photographed candidate (uneven turns per row, / sqrt n) -
+  taking the first found copied one crater in a lattice. The grain's blur now runs over the
+  FILLED picture (blurring the black in gave a bright halo), `grow` eats the ragged terminator,
+  `cropRight` drops the USGS maps' dark last column (a seam where the globe wraps).
 - **`settings.backdrop`** = `plain` | `stars` | `milkyway` (`BACKDROP_FILES`) replaced the old
   `stars` tick (an old save is migrated in `loadSettings`, a ticked one at 100%). One still
   `<Img>` covering the frame - it does NOT move with the camera (stars would not).

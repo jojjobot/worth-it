@@ -41,6 +41,16 @@ export const MOONS = [
   { save: 'ganymede.jpg', file: 'Map of Ganymede by Björn Jónsson.jpg', credit: 'Björn Jónsson, from NASA images - credit him', },
   { save: 'titan.jpg', file: 'PIA22770-SaturnMoon-Titan-Surface-20181206.jpg', credit: 'NASA / JPL-Caltech / Univ. Arizona (Cassini)',
     ramp: [[170, 112, 44], [214, 156, 72], [236, 190, 112]], contrast: 0.3 },
+  // Cassini's colour map is ENHANCED (infrared-green-ultraviolet: olive and lilac patches);
+  // Rhea itself is a bright, nearly neutral grey, so it goes through a grey ramp.
+  { save: 'rhea.jpg', file: 'Rhea Color Map.jpg', credit: 'NASA / JPL / Space Science Institute, Lunar and Planetary Institute (Cassini)',
+    ramp: [[118, 114, 109], [192, 188, 182], [244, 242, 238]] },
+  // Uranus' moons were seen ONCE, by Voyager 2 in 1986, with their south poles to the Sun:
+  // over half of each is black. Oberon is a darker, slightly reddish grey; Titania a lighter grey.
+  { save: 'oberon.jpg', file: 'Oberon map JPL USGS.jpg', credit: 'NASA / JPL / USGS (Voyager 2)', fill: true, search: true, grow: 14, cropRight: 1,
+    ramp: [[62, 55, 50], [139, 129, 120], [206, 198, 190]] },
+  { save: 'titania.jpg', file: 'Titania map JPL USGS.jpg', credit: 'NASA / JPL / USGS (Voyager 2)', fill: true, search: true, grow: 14, cropRight: 1,
+    ramp: [[78, 74, 70], [163, 157, 150], [226, 222, 216]] },
 ]
 
 /** ffmpeg: any picture in, raw RGB out at `vf`'s size. */
@@ -98,7 +108,7 @@ const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b
  * surface in the middle is not joined to the edge, so it is kept. Grown by a few pixels to
  * take the JPEG fringe along the border with it.
  */
-function unseenMask(rgb) {
+function unseenMask(rgb, grow = 4) {
   const dark = new Uint8Array(W * H)
   for (let p = 0; p < W * H; p++) dark[p] = Math.max(rgb[3 * p], rgb[3 * p + 1], rgb[3 * p + 2]) < 14 ? 1 : 0
   const mask = new Uint8Array(W * H)
@@ -114,9 +124,9 @@ function unseenMask(rgb) {
     if (y > 0) stack.push(p - W)
     if (y < H - 1) stack.push(p + W)
   }
-  // Grow by 4 px.
+  // Grown, to take the JPEG fringe (or a ragged, over-bright terminator) along with it.
   let m = mask
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < grow; k++) {
     const n = m.slice()
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const p = y * W + x
@@ -183,9 +193,35 @@ function pushPull(ch, weight, w, h) {
   return out
 }
 
+/**
+ * Grain for a missing pixel when MORE than half the globe is missing (Uranus' moons): the
+ * mirrored latitude is often missing too, and taking whichever longitude happens to be
+ * photographed copies one crater over and over, with a seam wherever the pick changes. So
+ * EVERY photographed candidate (other longitudes, rows further south) is summed and divided
+ * by the root of how many there were - independent surfaces laid over each other keep the
+ * contrast of one, no single feature stands out, and a candidate dropping out is a soft change.
+ */
+// Uneven on purpose, and different for each row: evenly spaced turns (k/12) add up to a
+// pattern that repeats every twelfth of the way round.
+const TURNS = [
+  [0.5, 0.137, 0.861, 0.318, 0.709, 0.053, 0.941, 0.412, 0.583],
+  [0.271, 0.644, 0.902, 0.176, 0.463, 0.788, 0.029],
+  [0.381, 0.817, 0.094, 0.552, 0.226, 0.687],
+]
+function blendedGrain(detail, mask, x, y) {
+  const m = H - 1 - y
+  let sum = 0, n = 0
+  for (const [i, row] of [m, m + 0.11 * H, m + 0.23 * H].entries()) {
+    const r = Math.round(row)
+    if (r < 0 || r >= H * 0.88) continue // the last eighth is the smeared south pole
+    for (const t of TURNS[i]) { const q = r * W + (x + Math.round(t * W)) % W; if (!mask[q]) { sum += detail[q]; n++ } }
+  }
+  return n ? sum / Math.sqrt(n) : null
+}
+
 /** Fills what `mask` marks: pyramid colour + grain from the mirrored latitude, feathered in. Returns the share filled. */
-function fillUnseen(rgb) {
-  const mask = unseenMask(rgb)
+function fillUnseen(rgb, { search = false, grow = 4 } = {}) {
+  const mask = unseenMask(rgb, grow)
   let missing = 0
   for (let p = 0; p < W * H; p++) missing += mask[p]
   if (!missing) return 0
@@ -201,14 +237,18 @@ function fillUnseen(rgb) {
     const detail = new Float32Array(W * H)
     // A wide blur, so the borrowed part carries real features (craters, streaks, plains),
     // not just grain; only the broad colour comes from the pyramid.
-    const smooth = blur(ch, W, H, 24)
+    // Blurred over the FILLED picture: blurring the black in would make every photographed
+    // pixel near the edge read as "brighter than its surroundings" and borrow a bright halo.
+    const smooth = blur(ch.map((v, p) => (mask[p] ? base[p] : v)), W, H, 24)
     for (let p = 0; p < W * H; p++) detail[p] = ch[p] - smooth[p]
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const p = y * W + x
       if (soft[p] <= 0 && !mask[p]) continue
       // Turned half a globe round as well, so it never reads as a mirror image.
       const mirror = (H - 1 - y) * W + (x + W / 2) % W, across = y * W + (x + W / 4) % W
-      const grain = !mask[mirror] ? detail[mirror] : !mask[across] ? detail[across] : 0
+      const blended = search && mask[p] ? blendedGrain(detail, mask, x, y) : null
+      const grain = blended !== null ? blended
+        : !mask[mirror] ? detail[mirror] : !mask[across] ? detail[across] : 0
       const filled = base[p] + grain
       const a = mask[p] ? 1 : Math.min(1, soft[p] * 2)
       rgb[3 * p + c] = Math.max(0, Math.min(255, Math.round(rgb[3 * p + c] * (1 - a) + filled * a)))
@@ -235,6 +275,8 @@ function colourise(rgb, ramp, contrast = 1) {
 export function makeMoon(moon, src, dest, ffmpeg) {
   const notes = []
   let vf = `scale=${W}:${H}:flags=lanczos,setsar=1`
+  // A dark last column (the USGS Voyager maps) would be a dark line where the globe wraps.
+  if (moon.cropRight) vf = `crop=iw-${moon.cropRight}:ih:0:0,${vf}`
   if (moon.legend) {
     const { w, h } = size(ffmpeg, src)
     const box = mapBox(decode(ffmpeg, src, 'null'), w, h)
@@ -249,7 +291,7 @@ export function makeMoon(moon, src, dest, ffmpeg) {
   }
   const rgb = decode(ffmpeg, src, vf)
   if (moon.fill) {
-    const share = fillUnseen(rgb)
+    const share = fillUnseen(rgb, moon)
     if (share > 0.001) notes.push(`${Math.round(share * 100)}% never photographed, filled in`)
   }
   if (moon.ramp) {
