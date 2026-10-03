@@ -2,8 +2,8 @@
 //
 // Downloads the Solar System Scope textures from Wikimedia Commons into assets/textures,
 // under the short names the app looks for, and writes ATTRIBUTION.txt beside them. Then MAKES
-// the moons and dwarf planets that set lacks (Pluto, Triton, Europa, Io, Callisto, Ganymede,
-// Titan) from real spacecraft maps - see moon-textures.mjs; that part needs ffmpeg.
+// the moons, dwarf planets and asteroids that set lacks (Pluto, Triton, Europa, Io, Callisto, Ganymede,
+// Titan, Vesta, Ceres, Bennu...) from real spacecraft maps - see moon-textures.mjs; that part needs ffmpeg.
 // Uses the Wikimedia API (one category listing, one request for the download links),
 // never a scraped page. Anything already there is skipped unless --force is given.
 //
@@ -234,10 +234,12 @@ async function main() {
     '',
     `${GENERIC_RING.file} is made by this app, not taken from anywhere - it needs no credit.`,
     '',
-    'The moons are made by this app from real spacecraft maps on Wikimedia Commons. All are',
-    'public domain except Ganymede, which asks for credit to Björn Jónsson. If you use them:',
+    'The moons and asteroids are made by this app from real spacecraft maps on Wikimedia Commons.',
+    'Most are public domain. Ganymede asks for credit to Björn Jónsson; Eros, Ryugu and Apophis',
+    '(which borrows Eros) are CC BY-SA 3.0 maps by Askaniy Anpilogov. If you use them:',
     '',
-    'Moon maps: NASA, JPL, USGS, LPI, JHUAPL/SwRI; Ganymede map by Björn Jónsson',
+    'Moon and asteroid maps: NASA, JPL, USGS, LPI, JHUAPL/SwRI, JAXA; Ganymede map by Björn Jónsson;',
+    'Eros and Ryugu maps by Askaniy Anpilogov (CC BY-SA 3.0)',
     '',
     ...MOONS.map((m) => `  ${m.save.padEnd(18)} ${m.file} - ${m.credit}`),
     '',

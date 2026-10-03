@@ -13,6 +13,13 @@
 //  - Titan's map is of the SURFACE, in infrared - but the Titan everyone knows is an orange
 //    ball of haze. Its markings are kept faint under the haze colour, as Venus is shown by
 //    its clouds.
+//  - asteroid maps are mosaics of photos lit from one side, so they darken towards the poles
+//    (Vesta's north was in polar night). Rows too dark to hold anything are filled like the
+//    unseen parts, then every row is evened out to the same brightness (`flatten`): the app
+//    lights the globe itself, and a lit map would be lit twice.
+//  - Apophis and the Chicxulub impactor were never photographed close up at all. They BORROW
+//    the surface of a real asteroid of the same kind, flipped and turned (`borrow`), so they
+//    can sit in one video beside the one they came from without matching it.
 //
 // Everything is 2048x1024, like the rest of the set. ffmpeg decodes and encodes; the pixel
 // work is plain JS here, so there is nothing to install.
@@ -51,6 +58,30 @@ export const MOONS = [
     ramp: [[62, 55, 50], [139, 129, 120], [206, 198, 190]] },
   { save: 'titania.jpg', file: 'Titania map JPL USGS.jpg', credit: 'NASA / JPL / USGS (Voyager 2)', fill: true, search: true, grow: 14, cropRight: 1,
     ramp: [[78, 74, 70], [163, 157, 150], [226, 222, 216]] },
+
+  // Asteroids and Ceres (2026-10-03). Every map is black-and-white or false colour, so all go
+  // through a ramp; the middle colour of each is the one the user gave that object.
+  { save: 'vesta.jpg', file: 'Vesta map for GeoHack.png', credit: 'NASA / JPL-Caltech / UCLA / MPS / DLR / IDA (Dawn)', fill: true, darkRows: 0.5, inward: 0.2, flatten: true,
+    ramp: [[82, 76, 67], [181, 168, 148], [232, 224, 210]] },
+  // A colourised map: the green and yellow at the poles is where Dawn had no colour, so it is
+  // treated as unseen and filled - and the real part goes through a ramp like the rest.
+  { save: 'ceres.jpg', file: 'PIA20354-Ceres-DwarfPlanet-MercatorMap-HAMO-20160322-0DegreeLongitude.jpg', credit: 'NASA / JPL-Caltech / UCLA / MPS / DLR / IDA (Dawn)',
+    fill: true, colourful: 30, darkRows: 0.5, inward: 0.25, flatten: true,
+    ramp: [[60, 57, 54], [142, 136, 128], [212, 208, 202]] },
+  { save: 'phobos.jpg', file: 'Phobos Viking Mosaic DLRcontrol 7200.jpg', credit: 'NASA / PDS, mosaic by Phil Stooke (Viking)', fill: true, flatten: true,
+    ramp: [[46, 42, 37], [110, 102, 92], [190, 182, 172]] },
+  { save: 'eros.jpg', file: 'Eros map by Askaniy.png', credit: 'Askaniy Anpilogov, Phil Stooke, from NASA NEAR images - CC BY-SA 3.0, credit them', flatten: true,
+    ramp: [[72, 62, 50], [156, 138, 114], [222, 210, 192]] },
+  { save: 'bennu.jpg', file: 'Bennu global mosaic reduced size.png', credit: 'NASA / Goddard / University of Arizona (OSIRIS-REx)', fill: true, darkRows: 0.55, inward: 0.12, flatten: true,
+    ramp: [[40, 37, 33], [107, 99, 88], [178, 172, 162]] },
+  { save: 'ryugu.jpg', file: 'Ryugu albedo map by Askaniy (enhanced).png', credit: 'Askaniy Anpilogov, from JAXA Hayabusa2 data (Yokota et al.) - CC BY-SA 3.0, credit them', flatten: true,
+    ramp: [[34, 32, 30], [90, 85, 80], [160, 155, 150]] },
+  // Never photographed: Apophis is a stony (S-type) asteroid like Eros; the impactor that ended
+  // the dinosaurs was most likely carbon-rich, like Bennu.
+  { save: 'apophis.jpg', file: 'Eros map by Askaniy.png', credit: 'Eros map by Askaniy Anpilogov, Phil Stooke (NASA NEAR) - CC BY-SA 3.0 - borrowed, Apophis has no map', flatten: true,
+    borrow: { flip: true, turn: 0.5 }, ramp: [[64, 57, 48], [138, 125, 107], [214, 204, 188]] },
+  { save: 'chicxulub.jpg', file: 'Bennu global mosaic reduced size.png', credit: 'NASA / Goddard / University of Arizona (OSIRIS-REx) - borrowed from Bennu, the impactor has no map',
+    fill: true, darkRows: 0.55, inward: 0.12, flatten: true, borrow: { flip: true, turn: 0.37 }, ramp: [[50, 42, 32], [122, 106, 85], [196, 184, 166]] },
 ]
 
 /** ffmpeg: any picture in, raw RGB out at `vf`'s size. */
@@ -108,9 +139,26 @@ const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b
  * surface in the middle is not joined to the edge, so it is kept. Grown by a few pixels to
  * take the JPEG fringe along the border with it.
  */
-function unseenMask(rgb, grow = 4) {
+function unseenMask(rgb, grow = 4, { colourful = 0, darkRows = 0 } = {}) {
   const dark = new Uint8Array(W * H)
-  for (let p = 0; p < W * H; p++) dark[p] = Math.max(rgb[3 * p], rgb[3 * p + 1], rgb[3 * p + 2]) < 14 ? 1 : 0
+  for (let p = 0; p < W * H; p++) {
+    const hi = Math.max(rgb[3 * p], rgb[3 * p + 1], rgb[3 * p + 2]), lo = Math.min(rgb[3 * p], rgb[3 * p + 1], rgb[3 * p + 2])
+    // `colourful`: false colour standing in for "no data" (Ceres' green and yellow poles).
+    dark[p] = hi < 14 || (colourful && hi - lo > colourful) ? 1 : 0
+  }
+  // `darkRows`: rows from the top or bottom edge too dark to hold anything (polar night) -
+  // under that share of the map's middle row brightness - are unseen as a whole.
+  // With `colourful`, so is a row from the edge whose AVERAGE is false colour: grey islands
+  // inside the no-data band are not joined to the edge and would otherwise be kept as streaks.
+  if (darkRows || colourful) {
+    const means = rowMeans(rgb)
+    const sat = rowSaturation(rgb)
+    const mid = [...means].sort((a, b) => a - b)[H >> 1]
+    const unseenRow = (y) => means[y] < darkRows * mid || (colourful && sat[y] > colourful / 4)
+    for (const [from, step] of [[0, 1], [H - 1, -1]]) {
+      for (let y = from; y >= 0 && y < H && unseenRow(y); y += step) dark.fill(1, y * W, y * W + W)
+    }
+  }
   const mask = new Uint8Array(W * H)
   const stack = []
   for (let x = 0; x < W; x++) { stack.push(x, (H - 1) * W + x) }
@@ -136,6 +184,53 @@ function unseenMask(rgb, grow = 4) {
     m = n
   }
   return m
+}
+
+function rowMeans(rgb) {
+  const means = new Float32Array(H)
+  for (let y = 0; y < H; y++) {
+    let sum = 0
+    for (let x = 0; x < W; x++) { const i = 3 * (y * W + x); sum += luma(rgb[i], rgb[i + 1], rgb[i + 2]) }
+    means[y] = sum / W
+  }
+  return means
+}
+
+function rowSaturation(rgb) {
+  const sat = new Float32Array(H)
+  for (let y = 0; y < H; y++) {
+    let sum = 0
+    for (let x = 0; x < W; x++) { const i = 3 * (y * W + x); sum += Math.max(rgb[i], rgb[i + 1], rgb[i + 2]) - Math.min(rgb[i], rgb[i + 1], rgb[i + 2]) }
+    sat[y] = sum / W
+  }
+  return sat
+}
+
+/**
+ * Every row brought to the same average brightness, so the light the photos were taken in
+ * (darker towards the terminator and the poles) is not painted onto the globe. The gain is
+ * smoothed over neighbouring rows so it makes no band of its own.
+ */
+function flattenRows(rgb) {
+  const means = rowMeans(rgb)
+  const mid = [...means].sort((a, b) => a - b)[H >> 1]
+  const R = 12
+  for (let y = 0; y < H; y++) {
+    let sum = 0, n = 0
+    for (let k = -R; k <= R; k++) { const yy = y + k; if (yy >= 0 && yy < H) { sum += means[yy]; n++ } }
+    const gain = Math.min(3, Math.max(0.4, mid / Math.max(1, sum / n)))
+    for (let i = 3 * y * W; i < 3 * (y + 1) * W; i++) rgb[i] = Math.min(255, Math.round(rgb[i] * gain))
+  }
+}
+
+/** Another asteroid's surface, flipped north-south and turned `turn` of the way round. */
+function borrowSurface(rgb, { flip = false, turn = 0 }) {
+  const src = Buffer.from(rgb)
+  const shift = Math.round(turn * W)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const from = 3 * ((flip ? H - 1 - y : y) * W + (x + shift) % W), to = 3 * (y * W + x)
+    rgb[to] = src[from]; rgb[to + 1] = src[from + 1]; rgb[to + 2] = src[from + 2]
+  }
 }
 
 /** Box blur of one float channel, wrapping east-west, clamped at the poles; run 3x ~ gaussian. */
@@ -220,8 +315,8 @@ function blendedGrain(detail, mask, x, y) {
 }
 
 /** Fills what `mask` marks: pyramid colour + grain from the mirrored latitude, feathered in. Returns the share filled. */
-function fillUnseen(rgb, { search = false, grow = 4 } = {}) {
-  const mask = unseenMask(rgb, grow)
+function fillUnseen(rgb, { search = false, grow = 4, colourful = 0, darkRows = 0, inward = 0 } = {}) {
+  const mask = unseenMask(rgb, grow, { colourful, darkRows })
   let missing = 0
   for (let p = 0; p < W * H; p++) missing += mask[p]
   if (!missing) return 0
@@ -247,8 +342,12 @@ function fillUnseen(rgb, { search = false, grow = 4 } = {}) {
       // Turned half a globe round as well, so it never reads as a mirror image.
       const mirror = (H - 1 - y) * W + (x + W / 2) % W, across = y * W + (x + W / 4) % W
       const blended = search && mask[p] ? blendedGrain(detail, mask, x, y) : null
+      // `inward`: both poles unseen (Ceres, Bennu) leave a cap with no mirror to borrow from -
+      // so a band nearer the equator, a third of the way round.
+      const step = Math.round(inward * H) * (y < H / 2 ? 1 : -1)
+      const nearer = inward ? Math.min(H - 1, Math.max(0, y + step)) * W + (x + Math.round(W / 3)) % W : -1
       const grain = blended !== null ? blended
-        : !mask[mirror] ? detail[mirror] : !mask[across] ? detail[across] : 0
+        : !mask[mirror] ? detail[mirror] : !mask[across] ? detail[across] : nearer >= 0 && !mask[nearer] ? detail[nearer] : 0
       const filled = base[p] + grain
       const a = mask[p] ? 1 : Math.min(1, soft[p] * 2)
       rgb[3 * p + c] = Math.max(0, Math.min(255, Math.round(rgb[3 * p + c] * (1 - a) + filled * a)))
@@ -294,6 +393,8 @@ export function makeMoon(moon, src, dest, ffmpeg) {
     const share = fillUnseen(rgb, moon)
     if (share > 0.001) notes.push(`${Math.round(share * 100)}% never photographed, filled in`)
   }
+  if (moon.flatten) { flattenRows(rgb); notes.push('lighting evened out') }
+  if (moon.borrow) { borrowSurface(rgb, moon.borrow); notes.push('surface borrowed, flipped and turned') }
   if (moon.ramp) {
     colourise(rgb, moon.ramp, moon.contrast)
     notes.push(moon.contrast ? 'haze colour' : 'coloured')

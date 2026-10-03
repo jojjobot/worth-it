@@ -536,6 +536,15 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   taking the first found copied one crater in a lattice. The grain's blur now runs over the
   FILLED picture (blurring the black in gave a bright halo), `grow` eats the ragged terminator,
   `cropRight` drops the USGS maps' dark last column (a seam where the globe wraps).
+  2026-10-03: + ASTEROIDS vesta, ceres, phobos, eros, bennu, ryugu (same MOONS list; ramps
+  centred on the user's own colours). Their maps are lit photo mosaics darker at the poles, so
+  `darkRows` treats edge rows under a share of the middle brightness as unseen and `flatten`
+  evens every row's brightness (the app lights the globe; a lit map is lit twice). Ceres' map
+  is colourised with false green/yellow where Dawn had no colour: `colourful` masks it, whole
+  rows too (grey islands inside left streaks). `inward` borrows cap grain from nearer the
+  equator when BOTH poles are missing. apophis.jpg + chicxulub.jpg were never photographed:
+  `borrow` = Eros' / Bennu's surface flipped and turned. Eros and Ryugu maps are Askaniy's,
+  CC BY-SA 3.0 (credit). Known flaw: a faint starburst at Vesta's filled north pole.
 - **`settings.backdrop`** = `plain` | `stars` | `milkyway` (`BACKDROP_FILES`) replaced the old
   `stars` tick (an old save is migrated in `loadSettings`, a ticked one at 100%). One still
   `<Img>` covering the frame - it does NOT move with the camera (stars would not).
