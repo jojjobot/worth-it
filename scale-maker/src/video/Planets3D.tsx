@@ -19,6 +19,8 @@ import { makeHoleMaterial, setHoleFrame } from './blackHoleShader'
 import type { HoleLook } from '../lib/blackholes'
 import { makeMicroMaterial, setMicroFrame } from './microShader'
 import type { MicroLook } from '../lib/micro'
+import { makeStormMaterial, setStormFrame } from './stormShader'
+import type { StormLook } from '../lib/storm'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
@@ -41,6 +43,21 @@ export type Ball3D = {
   hole?: { look: HoleLook; half: number }
   /** Something microscopic: its look, half its body's bigger side (px) and half its square (px). */
   micro?: { look: MicroLook; body: number; half: number }
+  /** A storm: its look, half its box on screen (px) and half the rectangle drawn (px). */
+  storm?: { look: StormLook; half: { x: number; y: number }; rect: { x: number; y: number } }
+}
+
+/** A storm: one camera-facing rectangle, drawn - and kept turning - by the storm shader. */
+function StormMesh({ ball, seconds }: { ball: Ball3D; seconds: number }) {
+  const look = ball.storm!.look
+  const material = useMemo(() => makeStormMaterial(look), [look])
+  useEffect(() => () => material.dispose(), [material])
+  setStormFrame(material, seconds, ball.storm!.half, ball.storm!.rect)
+  return (
+    <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
+      <planeGeometry args={[2 * ball.storm!.rect.x, 2 * ball.storm!.rect.y]} />
+    </mesh>
+  )
 }
 
 /** A microscopic thing: one camera-facing square, drawn by the micro shader. */
@@ -347,6 +364,7 @@ export function Planets3D({ balls, textures, filter, spots = false }: {
       {balls.map((b) => {
         if (b.hole) return <HoleMesh key={b.key} ball={b} seconds={frame / fps} />
         if (b.micro) return <MicroMesh key={b.key} ball={b} seconds={frame / fps} />
+        if (b.storm) return <StormMesh key={b.key} ball={b} seconds={frame / fps} />
         // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
         if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />
         const map = b.texture ? maps.get(b.texture) : undefined

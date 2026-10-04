@@ -4,6 +4,7 @@ import { sphereBackground } from '../lib/sphere'
 import { starBackground, starHex } from '../lib/stars'
 import type { Thing } from '../lib/parse'
 import { holeLook } from '../lib/blackholes'
+import { STORM_COLOURS } from '../lib/storm'
 
 /** A black hole's disc colour, as the video will have it (the k-th in the list takes the k-th palette). */
 function holeColour(thing: Thing, all: Thing[]): string {
@@ -25,6 +26,10 @@ function ShapeIcon({ thing, colour, textures, all }: { thing: Thing; colour: str
     return t
       ? <span className="icon icon-circle" style={{ background: `radial-gradient(circle at 34% 30%, rgba(255,255,255,0.25), rgba(0,0,0,0) 40%, rgba(0,0,0,0.6) 85%), url("${t.url}") center / cover` }} title="3D planet" />
       : <span className="icon icon-circle" style={{ background: sphereBackground(c) }} title="3D planet - texture not found" />
+  }
+  if (thing.shape === 'storm') {
+    const sc = thing.colour ?? STORM_COLOURS[thing.storm ?? 'hurricane']
+    return <span className="icon icon-circle" style={{ background: `radial-gradient(circle, #111 0 12%, color-mix(in srgb, ${sc} 50%, white) 18%, ${sc} 45%, transparent 72%)` }} title="Storm" />
   }
   if (thing.shape === 'star3d') return <span className="icon icon-circle" style={{ background: starBackground(thing.kelvin ?? 5778) }} title="Star" />
   if (thing.shape === 'circle') return <span className="icon icon-circle" style={{ background: sphereBackground(c) }} title="Circle (drawn as a sphere)" />
@@ -138,6 +143,8 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
                       ? <>star, {t.kelvin?.toLocaleString('en-US')}K</>
                       : t.shape === 'blackhole'
                       ? <span className="good-text">black hole, glowing disc</span>
+                      : t.shape === 'storm'
+                      ? <span className="good-text">storm, {t.storm}{t.bands ? ' with cloud bands' : ''}{t.storm === 'funnel' ? ' (the size is its width)' : ''}</span>
                       : t.shape === 'circle'
                       ? <>sphere</>
                       : t.shape === 'image' && photos[t.slug]

@@ -18,6 +18,7 @@ import { Planets3D, type Ball3D } from './Planets3D'
 import { SHADOW, type HoleLook } from '../lib/blackholes'
 import { JET_REACH } from './blackHoleShader'
 import { MICRO_GRID, MICRO_SQUARE, scaleBar, type MicroLook } from '../lib/micro'
+import { stormRect, type StormLook } from '../lib/storm'
 import { hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
 import { PeekText } from './hook/PeekText'
@@ -177,6 +178,33 @@ function FlatMicro({ look, box }: { look: MicroLook; box: { left: number; top: n
   }
 }
 
+/**
+ * The flat stand-in for a storm while scrubbing without "3D preview": a still CSS sketch of each
+ * kind. Only a sketch - the 3D preview and the export draw the real, turning thing.
+ */
+function FlatStorm({ look, box }: { look: StormLook; box: { left: number; top: number; width: number; height: number } }) {
+  const c = css(look.colour)
+  const light = `color-mix(in srgb, ${c} 45%, white)`
+  const dark = `color-mix(in srgb, ${c} 30%, black)`
+  const at = { position: 'absolute' as const, left: box.left, top: box.top, width: box.width, height: box.height }
+  const fadeOut = 'radial-gradient(closest-side, #000 75%, transparent 100%)'
+  switch (look.kind) {
+    case 'hurricane':
+      return <div style={{ ...at, borderRadius: '50%', background: `radial-gradient(circle, ${dark} 0 6%, ${light} 9%, transparent 70%), conic-gradient(from ${look.seed * 360}deg, ${light}, ${c} 12%, transparent 22%, ${light} 34%, ${c} 45%, transparent 56%, ${light} 67%, ${c} 78%, transparent 89%, ${light})`, maskImage: fadeOut, WebkitMaskImage: fadeOut }} />
+    case 'oval':
+      return (
+        <>
+          {look.bands && <div style={{ ...at, top: box.top - box.height * 0.55, height: box.height * 2.1, background: `repeating-linear-gradient(180deg, ${light} 0 9%, ${dark} 9% 17%)`, maskImage: fadeOut, WebkitMaskImage: fadeOut, opacity: 0.8 }} />}
+          <div style={{ ...at, borderRadius: '50%', background: `radial-gradient(closest-side, ${dark} 0%, ${c} 45%, ${c} 78%, ${light} 90%, transparent 100%)` }} />
+        </>
+      )
+    case 'hexagon':
+      return <div style={{ ...at, clipPath: 'polygon(2% 50%, 26% 8%, 74% 8%, 98% 50%, 74% 92%, 26% 92%)', background: `radial-gradient(circle, ${dark} 0 8%, ${c} 18%, ${c} 70%, ${light} 82%, ${c} 90%)` }} />
+    case 'funnel':
+      return <div style={{ ...at, clipPath: 'polygon(0% 0%, 100% 0%, 100% 6%, 72% 12%, 56% 60%, 50% 100%, 43% 100%, 40% 60%, 28% 12%, 0% 6%)', background: `linear-gradient(90deg, ${light}, ${c} 50%, ${dark})` }} />
+  }
+}
+
 /** `colour` at `share` (0-1) of full strength. Works for #hex AND colour names from the paste. */
 const fade = (colour: string, share: number) => `color-mix(in srgb, ${colour} ${Math.round(Math.min(1, share) * 100)}%, transparent)`
 
@@ -232,6 +260,15 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
       const cx = box.left + box.width / 2
       if (cx - half > WIDTH || cx + half < 0 || body < 0.4) continue
       out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: box.top + box.height / 2, r: body, texture: null, ring: null, kelvin: null, micro: { look: item.draw.look, body, half } })
+      continue
+    }
+    if (item.draw.kind === 'storm') {
+      const box = onScreen(item, camFor(item), stage)
+      const half = { x: box.width / 2, y: box.height / 2 }
+      const rect = stormRect(item.draw.look, half.x, half.y)
+      const cx = box.left + box.width / 2
+      if (cx - rect.x > WIDTH || cx + rect.x < 0 || Math.max(half.x, half.y) < 0.4) continue
+      out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: topFor(box.height, stage) + half.y, r: Math.max(half.x, half.y), texture: null, ring: null, kelvin: null, storm: { look: item.draw.look, half, rect } })
       continue
     }
     if (item.draw.kind !== 'globe' && item.draw.kind !== 'star') continue
@@ -305,7 +342,7 @@ export function ScaleScene(scene: SceneProps) {
   )
   const stage = stageOf(opts)
   // Anything for the 3D layer to draw: a textured planet or a star.
-  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole' || p.draw.kind === 'micro')
+  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole' || p.draw.kind === 'micro' || p.draw.kind === 'storm')
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
     () => (tour && !still ? firstSeen(row, (f) => camerasAt(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
@@ -431,7 +468,8 @@ export function ScaleScene(scene: SceneProps) {
         // Off to the side: nothing to draw (a star's glow reaches further than the star).
         const reach = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2
           : item.draw.kind === 'hole' ? item.pad * camFor(item).s
-          : item.draw.kind === 'micro' ? Math.max(box.width, box.height) / 2 * (MICRO_SQUARE[item.draw.look.kind] - 1) : 0
+          : item.draw.kind === 'micro' ? Math.max(box.width, box.height) / 2 * (MICRO_SQUARE[item.draw.look.kind] - 1)
+          : item.draw.kind === 'storm' ? stormRect(item.draw.look, box.width / 2, box.height / 2).x - box.width / 2 : 0
         if (box.left - reach > WIDTH || box.left + box.width + reach < 0) return null
         const width = Math.max(box.width, 1.5)
         const height = Math.max(box.height, 1.5)
@@ -446,6 +484,8 @@ export function ScaleScene(scene: SceneProps) {
         if (item.draw.kind === 'hole') return threeD ? null : <FlatHole key={key} look={item.draw.look} box={box} pad={item.pad * camFor(item).s} />
         // Microscopic: drawn by the 3D layer with its own faint glow; without 3D, a flat sketch.
         if (item.draw.kind === 'micro') return threeD ? null : <FlatMicro key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, stage) }} />
+        // A storm: drawn (and kept turning) by the 3D layer; without 3D, a flat sketch.
+        if (item.draw.kind === 'storm') return threeD ? null : <FlatStorm key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, stage) }} />
         if ((item.draw.kind === 'globe' || item.draw.kind === 'star') && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (

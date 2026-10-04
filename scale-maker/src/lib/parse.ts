@@ -16,6 +16,7 @@
 import { hexRgb, lumaOf, TOO_DARK } from './blackholes.ts'
 import { guessMicroKind, MICRO_KINDS, readMicroKind, type MicroKind } from './micro.ts'
 import { KELVIN_RANGE, SUN_KELVIN } from './stars.ts'
+import { guessStormKind, isBandsFlag, readStormKind, STORM_KINDS, type StormKind } from './storm.ts'
 
 export const MIN_THINGS = 2
 export const MAX_THINGS = 12
@@ -44,6 +45,10 @@ export type Thing = {
   rings: RingSpec | null
   /** micro only: which kind of microscopic thing (cell, bacterium, virus, helix, atom, mineral). */
   micro: MicroKind | null
+  /** storm only: which kind of storm (hurricane, oval, hexagon, funnel). */
+  storm: StormKind | null
+  /** storm oval only: the planet's cloud bands drawn behind it (`| bands` on the line). */
+  bands: boolean
 }
 
 /**
@@ -53,10 +58,10 @@ export type Thing = {
 export type RingSpec = { file: string; inner: number | null; outer: number | null; tilt: number | null }
 export const RING_LIMITS = { outerMax: 5, tiltMax: 180 }
 
-export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole' | 'micro'
-export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole', 'micro']
+export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole' | 'micro' | 'storm'
+export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole', 'micro', 'storm']
 /** Drawn by the 3D layer in the export (and in the preview with "3D preview" ticked). */
-export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'micro'
+export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'micro' || t.shape === 'storm'
 
 export type Problem = {
   /** 1-based line number; 0 means the paste as a whole. */
@@ -199,6 +204,7 @@ const SHAPE_WORDS: Record<string, ShapeKind> = {
   star3d: 'star3d', star: 'star3d',
   blackhole: 'blackhole', 'black-hole': 'blackhole', 'black hole': 'blackhole', hole: 'blackhole',
   micro: 'micro', microscopic: 'micro',
+  storm: 'storm',
 }
 
 /** "2k_jupiter.jpg" - a texture is recognised by being a picture FILE name. */
@@ -292,7 +298,7 @@ export function readColour(raw: string): string | null {
   return NAMED[s.replace(/[\s_-]+/g, '')] ?? null
 }
 
-type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null } | { ok: false; message: string }
+type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean } | { ok: false; message: string }
 
 /** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
 function readExtras(parts: string[]): Extras {
@@ -302,9 +308,15 @@ function readExtras(parts: string[]): Extras {
   let kelvin: number | null = null
   let rings: RingSpec | null = null
   let micro: MicroKind | null = null
+  let storm: StormKind | null = null
+  let bands = false
   for (const raw of parts) {
     const part = raw.trim()
     if (!part) continue // "Bus | 12 |" - an empty field is just nothing
+    if (isBandsFlag(part)) {
+      bands = true
+      continue
+    }
     if (isRingsField(part)) {
       if (rings) return { ok: false, message: `This line has rings twice. Give it one rings: field.` }
       const r = readRings(part)
@@ -314,9 +326,13 @@ function readExtras(parts: string[]): Extras {
     }
     const s = readShape(part)
     const mk = s ? null : readMicroKind(part)
-    const c = s || mk ? null : readColour(part)
-    const k = s || mk || c ? null : readKelvin(part)
-    if (mk) {
+    const sk = s || mk ? null : readStormKind(part)
+    const c = s || mk || sk ? null : readColour(part)
+    const k = s || mk || sk || c ? null : readKelvin(part)
+    if (sk) {
+      if (storm) return { ok: false, message: `This line has two kinds of storm ("${storm}" and "${part}"). Give it one: ${STORM_KINDS.join(', ')}.` }
+      storm = sk
+    } else if (mk) {
       if (micro) return { ok: false, message: `This line has two kinds ("${micro}" and "${part}"). Give it one: ${MICRO_KINDS.join(', ')}.` }
       micro = mk
     } else if (s) {
@@ -339,12 +355,23 @@ function readExtras(parts: string[]): Extras {
     } else {
       return {
         ok: false,
-        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d, blackhole or micro) and a colour (like blue or #4a90d9). After micro: ${MICRO_KINDS.join(', ')}.`,
+        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d, blackhole, micro or storm) and a colour (like blue or #4a90d9). After micro: ${MICRO_KINDS.join(', ')}. After storm: ${STORM_KINDS.join(', ')}.`,
       }
     }
   }
   // "Virus | 100 nm | virus": a kind on its own is enough to mean micro.
   if (micro && !shape) shape = 'micro'
+  // "Tornado | 4.2 km | funnel": a storm's kind on its own is enough to mean storm.
+  if (storm && !shape) shape = 'storm'
+  if (storm && shape !== 'storm') {
+    return { ok: false, message: `"${storm}" is a kind of storm and goes with storm, not ${shape}. Write it like: Hurricane Katrina | 640 km | storm | hurricane | #7d8fa3` }
+  }
+  if (bands && !(shape === 'storm' && storm === 'oval')) {
+    return { ok: false, message: `bands only goes with an oval storm - it puts the planet's cloud bands behind the spot. Write it like: Jupiter's Great Red Spot | 16350 km | storm | oval | #c1502e | bands` }
+  }
+  if (shape === 'storm' && (micro || kelvin !== null || rings || texture)) {
+    return { ok: false, message: `A storm is drawn for you from its kind and colour - leave the ${micro ? 'micro kind' : kelvin !== null ? 'temperature' : rings ? 'rings' : 'texture file'} off. Write it like: Hurricane Katrina | 640 km | storm | hurricane | #7d8fa3` }
+  }
   if (micro && shape !== 'micro') {
     return { ok: false, message: `"${micro}" is a kind of microscopic thing and goes with micro, not ${shape}. Write it like: Influenza virus | 100 nm | micro | virus | #9b59b6` }
   }
@@ -366,7 +393,7 @@ function readExtras(parts: string[]): Extras {
   if (rings && shape !== 'sphere3d') {
     return { ok: false, message: `Rings only go with sphere3d: they pass BEHIND the planet, which a flat shape cannot do. Write it like: Saturn | 116460 km | sphere3d | saturn.jpg | rings:${rings.file}` }
   }
-  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro }
+  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro, storm, bands }
 }
 
 /**
@@ -421,7 +448,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null }
+  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean }
   | { ok: false; message: string }
 
 /**
@@ -434,18 +461,19 @@ function readLine(line: string): Read {
   for (const sep of ['|', '\t']) {
     if (!text.includes(sep)) continue
     const parts = text.split(sep)
-    if (parts.length > 5) {
+    // name | size | shape | kind | colour | bands - six at most.
+    if (parts.length > 6) {
       return { ok: false, message: `This line has too many ${sep === '|' ? '|' : 'tabs'}. Write it like: Earth | 12742 km | circle | blue` }
     }
     const extras = readExtras(parts.slice(2))
     if (!extras.ok) return extras
     const r = readNameAndSize(parts[0], parts[1])
-    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro } : r
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro, storm: extras.storm, bands: extras.bands } : r
   }
 
   if (text.includes(',')) return commaLine(text)
   const r = readPlainLine(text)
-  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null, rings: null, micro: null } : r
+  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false } : r
 }
 
 function readNameAndSize(nameText: string, sizeText: string): LineRead {
@@ -460,7 +488,7 @@ function readNameAndSize(nameText: string, sizeText: string): LineRead {
 function commaLine(text: string): Read {
   const extras: string[] = []
   let rest = text
-  while (extras.length < 3) {
+  while (extras.length < 4) {
     let cut = rest.lastIndexOf(',')
     if (cut === -1) break
     let last = rest.slice(cut + 1)
@@ -472,7 +500,7 @@ function commaLine(text: string): Read {
         last = rest.slice(cut + 1)
       }
     }
-    if (!readShape(last) && !readMicroKind(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim()) && !isRingsField(last)) break
+    if (!readShape(last) && !readMicroKind(last) && !readStormKind(last) && !isBandsFlag(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim()) && !isRingsField(last)) break
     // Only if something with a size is still left in front of it ("Bus, red" is not a size).
     if (!rest.slice(0, cut).includes(',')) break
     extras.unshift(last)
@@ -481,7 +509,7 @@ function commaLine(text: string): Read {
   const r = readPlainLine(rest)
   if (r.ok) {
     const e = readExtras(extras)
-    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin, rings: e.rings, micro: e.micro } : e
+    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin, rings: e.rings, micro: e.micro, storm: e.storm, bands: e.bands } : e
   }
   // "Earth, 12742 km, sphre": the front reads fine, the word on the end is what is wrong.
   const cut = rest.lastIndexOf(',')
@@ -541,6 +569,11 @@ export function parseThings(paste: string): ParseResult {
       micro = guessMicroKind(r.name)
       notes.push({ line, text: text.trim(), message: `No kind given after micro, so it is drawn as a ${micro} (from its name). Add one: ${MICRO_KINDS.join(', ')}.` })
     }
+    let storm = r.storm
+    if (r.shape === 'storm' && !storm) {
+      storm = guessStormKind(r.name)
+      notes.push({ line, text: text.trim(), message: `No kind given after storm, so it is drawn as a ${storm} (from its name). Add one: ${STORM_KINDS.join(', ')}.` })
+    }
     let colour = r.colour
     if (r.shape === 'blackhole' && colour) {
       // On a black hole a colour tints its glowing disc - so it has to be one that can glow.
@@ -553,7 +586,7 @@ export function parseThings(paste: string): ParseResult {
         colour = null
       }
     }
-    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro })
+    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval' })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

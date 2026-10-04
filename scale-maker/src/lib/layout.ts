@@ -13,6 +13,7 @@ import type { Thing } from './parse'
 import { SUN_KELVIN, SURFACE_FILES } from './stars.ts'
 import { holeBox, holeLook, type HoleLook } from './blackholes.ts'
 import { MICRO_ASPECT, microLook, type MicroLook } from './micro.ts'
+import { STORM_ASPECT, stormLook, type StormLook } from './storm.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -84,6 +85,8 @@ export type Draw =
   | { kind: 'hole'; look: HoleLook }
   /** Something microscopic (micro): a cell, bacterium, virus, helix, atom or mineral, drawn by its own shader. */
   | { kind: 'micro'; look: MicroLook }
+  /** A storm (storm): hurricane, oval, hexagon or funnel, drawn - and kept moving - by its own shader. */
+  | { kind: 'storm'; look: StormLook }
 
 export type Placed = {
   thing: Thing
@@ -206,6 +209,10 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
     const kind = thing.micro ?? 'cell'
     return { draw: { kind: 'micro', look: microLook(kind, thing.name, thing.colour) }, aspect: MICRO_ASPECT[kind] }
   }
+  if (thing.shape === 'storm') {
+    const kind = thing.storm ?? 'hurricane'
+    return { draw: { kind: 'storm', look: stormLook(kind, thing.name, thing.colour, thing.bands) }, aspect: STORM_ASPECT[kind] }
+  }
   if (thing.shape === 'star3d') {
     const surface = SURFACE_FILES.map((f) => textures[f]).find(Boolean)?.url ?? null
     return { draw: { kind: 'star', kelvin: thing.kelvin ?? SUN_KELVIN, surface }, aspect: 1 }
@@ -246,8 +253,10 @@ export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, t
     // A black hole's room is its shadow (2.6x the horizon), the bent light above and below,
     // and its disc out to the sides - the label still says the horizon's size.
     if (draw.kind === 'hole') return { thing, ...holeBox(thing.metres, draw.look), draw }
-    const w = aspect > 1 ? thing.metres : thing.metres * aspect
-    const h = aspect > 1 ? thing.metres / aspect : thing.metres
+    // A storm's size is its WIDTH whatever its shape - a tornado 4.2 km wide stands taller than that.
+    const byWidth = aspect > 1 || draw.kind === 'storm'
+    const w = byWidth ? thing.metres : thing.metres * aspect
+    const h = byWidth ? thing.metres / aspect : thing.metres
     // Rings reach 2.27x the radius: that much room is kept clear on each side, or they would
     // cut into the neighbours. The object itself - and its label's size - stays the planet.
     const pad = draw.kind === 'globe' && draw.ring ? (draw.ring.outer - 1) * (w / 2) : 0

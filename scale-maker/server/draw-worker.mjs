@@ -16,7 +16,7 @@ const say = (o) => process.stdout.write(JSON.stringify(o) + '\n')
 const job = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 // WebGL in the headless browser needs ANGLE. Only asked for when there is 3D in the video,
 // so a video of flat shapes is drawn exactly as it always was.
-const threeD = (job.inputProps?.things ?? []).some((t) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole')
+const threeD = (job.inputProps?.things ?? []).some((t) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'storm')
 const chromiumOptions = threeD ? { gl: 'angle' } : {}
 
 let stage = 'BROWSER_DOWNLOAD'
