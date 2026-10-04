@@ -39,6 +39,7 @@ uniform vec3 uSun;      // towards the light, normalised
 uniform float uSunStrength;
 uniform float uAmbient;
 uniform float uTexels;  // the texture's width in texels
+uniform vec3 uTint;     // the material colour the mesh planet multiplies its texture by (punch.ts tints)
 varying vec2 vXY;
 
 void main() {
@@ -58,7 +59,7 @@ void main() {
   // the longitude wraps round and would draw a seam): along the surface, 1 px = 1/R radians.
   float span = uTexels / (2.0 * PI) * uInvR / max(n.z, 0.05);
   vec2 g = vec2(span / uTexels, 0.0);
-  vec3 albedo = texture2DGradEXT(uMap, uv, g, g.yx).rgb;
+  vec3 albedo = texture2DGradEXT(uMap, uv, g, g.yx).rgb * uTint;
   // The texture is sRGB; three decoded it to linear for the mesh, so this samples linear too.
   float lambert = (uAmbient + uSunStrength * max(dot(n, uSun), 0.0)) / PI;
   vec3 lin = albedo * lambert * GAIN;
@@ -69,7 +70,7 @@ void main() {
 }
 `
 
-export function makeFaceMaterial(map: THREE.Texture, sun: [number, number, number], strength: number, ambient: number): THREE.ShaderMaterial {
+export function makeFaceMaterial(map: THREE.Texture, sun: [number, number, number], strength: number, ambient: number, tint: [number, number, number] = [1, 1, 1]): THREE.ShaderMaterial {
   const l = Math.hypot(...sun)
   const image = map.image as { width?: number } | undefined
   return new THREE.ShaderMaterial({
@@ -84,6 +85,7 @@ export function makeFaceMaterial(map: THREE.Texture, sun: [number, number, numbe
       uSunStrength: { value: strength },
       uAmbient: { value: ambient },
       uTexels: { value: image?.width ?? 2048 },
+      uTint: { value: new THREE.Vector3(...tint) },
     },
     depthWrite: false,
     depthTest: false,

@@ -22,6 +22,7 @@
     "verify:micro": "node scripts/verify-micro.mjs",
     "verify:storm": "node scripts/verify-storm.mjs",
     "verify:zoom": "node scripts/verify-zoom.mjs",
+    "verify:punch": "node scripts/verify-punch.mjs",
     "fetch-textures": "node scripts/fetch-textures.mjs"
   },
   "dependencies": {

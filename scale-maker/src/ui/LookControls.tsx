@@ -1,6 +1,7 @@
 import type { Settings } from '../lib/api'
 import { DEFAULT_SETTINGS } from '../lib/api'
 import { BACKDROP_FILES, type Backdrop } from '../lib/layout'
+import { DEFAULT_PUNCH, PUNCH_LIMITS, type PunchLevels } from '../lib/punch'
 
 type Props = {
   settings: Settings
@@ -23,8 +24,34 @@ export default function LookControls({ settings, onChange, found }: Props) {
     settings.objectColor !== DEFAULT_SETTINGS.objectColor ||
     settings.fontSize !== DEFAULT_SETTINGS.fontSize ||
     settings.glow !== DEFAULT_SETTINGS.glow
+  const natural = settings.style === 'natural'
+  const lv = { ...DEFAULT_PUNCH, ...settings.punch }
+  const setLv = (patch: Partial<PunchLevels>) => onChange({ punch: { ...lv, ...patch } })
+  const slider = (key: keyof PunchLevels, label: string, shown: string, step: number, about: string) => (
+    <label className="field wide" style={natural ? { opacity: 0.5 } : undefined}>
+      <span>{label} <b>{shown}</b> <span className="muted">- {about}</span></span>
+      <input type="range" min={PUNCH_LIMITS[key][0]} max={PUNCH_LIMITS[key][1]} step={step} value={lv[key]} disabled={natural}
+        onChange={(e) => setLv({ [key]: Number(e.target.value) })} />
+    </label>
+  )
   return (
     <div className="controls">
+      <div className="field wide">
+        <span>Style</span>
+        <div className="seg">
+          <button className={!natural ? 'on' : ''} onClick={() => onChange({ style: 'punch' })}>Punch</button>
+          <button className={natural ? 'on' : ''} onClick={() => onChange({ style: 'natural' })}>Natural</button>
+        </div>
+        <span className="muted small">
+          {natural
+            ? 'Natural: colours and light as they really are. The sliders below only work with Punch.'
+            : 'Punch: made to stop the scroll on a phone - richer colours, harder light, a bright rim and a glow round every object, the hurricane eye and Saturn\'s rings pushed. Every size and number stays exact.'}
+        </span>
+      </div>
+      {slider('saturation', 'Colour strength', 'x' + lv.saturation.toFixed(2), 0.05, '1 = real colours')}
+      {slider('contrast', 'Contrast', 'x' + lv.contrast.toFixed(2), 0.05, 'darker shadows, brighter lit sides')}
+      {slider('rim', 'Rim light', lv.rim ? lv.rim + '%' : 'off', 5, 'a bright edge on the dark side of every object, so it stands off the background')}
+      {slider('glow', 'Object glow', lv.glow ? lv.glow + '%' : 'off', 5, 'a soft light round every object in its own colour')}
       <label className="field wide">
         <span>Layout</span>
         <select value={settings.layout} onChange={(e) => onChange({ layout: e.target.value as Settings['layout'] })}>

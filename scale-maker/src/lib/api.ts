@@ -3,6 +3,7 @@ import type { CameraLook } from './cameraLooks'
 import { DEFAULT_FX, type Effects } from './effects'
 import type { Backdrop } from './layout'
 import { DEFAULT_HOOK, type Hook } from './hook'
+import { DEFAULT_PUNCH, type PunchLevels, type Style } from './punch'
 
 export type Settings = {
   paste: string
@@ -19,6 +20,10 @@ export type Settings = {
   backdropBrightness: number
   /** 0 = off, 100 = brightest: a glow round the objects and the writing. */
   glow: number
+  /** 'punch' = built to grab the eye (saturated, contrasty, rim light, glow); 'natural' = as before. */
+  style: Style
+  /** Punch's four sliders: saturation and contrast multipliers, rim light and glow 0-100. */
+  punch: PunchLevels
   /** A few big darker patches on the cool stars (star3d under 4500K). */
   starspots: boolean
   /** The small name tags next to each object. Off: only the big caption at the bottom names it. */
@@ -85,6 +90,8 @@ export const DEFAULT_SETTINGS: Settings = {
   backdrop: 'plain',
   backdropBrightness: 35,
   glow: 0,
+  style: 'punch',
+  punch: DEFAULT_PUNCH,
   starspots: false,
   planetLabels: false,
   microGrid: false,

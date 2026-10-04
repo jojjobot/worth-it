@@ -26,7 +26,7 @@ To play any game: open the `.html` file directly in a browser.
 | `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — the whole ranking PASTED IN as one block of text, music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, taking a finished video APART into the clips it was made from, and FINDING TikToks to use (keyword search, best five). Opens on a MY VIDEOS list — every video saved on its own — with take-apart and Find TikToks as places of their own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
-| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export) and replaced by an arrive/hold/travel TOUR the same day; Remotion draws, system ffmpeg adds the sound. Run with `Start Scale Maker.bat`. See its own README.md. |
+| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export) and replaced by an arrive/hold/travel TOUR the same day; Remotion draws, system ffmpeg adds the sound. 2026-10-04: storm shapes, a `@zoomfrom` dive-in opening, and a Punch/Natural Style (Punch default). Run with `Start Scale Maker.bat`. See its own README.md. |
 
 ## fortnite-org-sim (APEX ORG)
 
@@ -818,6 +818,52 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   every gap 0.500. `npm run verify:beats`. NOT yet wired to the camera (stages 3-6 to come).
 - The preview's `<Audio>` (scene prop `audio`) is PREVIEW ONLY and approximates the
   levelling with a plain volume; the page strips it before posting a render.
+- **`storm` shape** (2026-10-04; `src/lib/storm.ts`, `src/video/stormShader.ts`): `Name | size | storm |
+  <kind> | <colour> [| bands]`, kinds hurricane / oval / hexagon / funnel (a kind alone means storm;
+  none = guessed from the name + a note). The size is the WIDTH for every kind (agreed): a tornado
+  stands `FUNNEL_TALL` 2.5x it, the oval is 0.65 tall. ONE camera-facing RECTANGLE per storm, all 2D
+  noise, always moving, every shade from the one colour. **The shear (inner cloud turning faster)
+  is bounded**: two copies of the pattern, each sheared only over `SHEAR_WINDOW` 7 s and restarted,
+  faded into each other by a triangle weight (`blend2` gives back the lost contrast) - unbounded it
+  winds into hairlines like the black hole's disc. Measured: frame-to-frame change steady 0.42-0.50,
+  no pulse at the hand-overs; four storms 17 s vs four circles 15 s for 405 frames. `| bands` (oval
+  only) = the planet's belts behind it in a rounded rectangle INSIDE the oval's own width
+  (`BANDS_TALL` 1.9 half-heights up/down - nothing stands above or below). Angles must be sampled
+  at the POINT (rho x direction), not the angle - by angle drew a star at the centre.
+  `npm run verify:storm`; `node scripts/render-storm-test.mjs [--brief] [--only hurricane] [--circle]`.
+- **`@zoomfrom` opening** (2026-10-04): `@zoomfrom Earth | 12742 km | sphere3d | earth.jpg` anywhere in
+  the paste - read by parse.ts as an ordinary line, kept in `ParseResult.zoomFrom`, NOT counted in
+  the 2-12, must be sphere3d/circle and bigger than the smallest. `Row.zoom` = the body at its TRUE
+  size centred on the first object (so the dive goes into its FACE and lands on it) but NOT in
+  `items` - counter, captions, beats, labels, slides never see it. **One timing path**: the hold on
+  it is an `empty` leg and the dive IS the `entrance` leg, so its end is an ordinary arrival. Dive
+  length from the distance, `ZOOM` 0.6 s + 0.14 s/doubling, 1.2-8 s, x `zoomPace`; cubic ease in
+  log space. The body fades from where it covers the picture (`coverAt`) to where the first object
+  is 6 px (`goneAt`), or to the arrival if that object is visible from the start (a hurricane on
+  Earth). **A mesh sphere cannot do the dive**: the canvas's camera depth is fixed at creation
+  (`Planets3D deepest`), and past ~2000 px radius the sphere swallowed the camera and vanished. So
+  once it covers the picture it is drawn PER PIXEL (`faceShader.ts`, three's SphereGeometry UVs
+  undone by hand, the same Lambert lamp, `GAIN` 1.3 measured to meet the mesh: 37-38 bright straight
+  through the hand-over). A flat wash of the texture's average was tried and REJECTED - Earth's
+  average has land in it, the ocean under the dive does not (39 -> 61 in five frames). Comes back
+  in the last shot (`zoomBack`, default on; `wideCamera` widened to take it in). Settings
+  zoomHold/zoomPace/zoomBack in the Hook panel, which greys Instant start and Sneak peek with it.
+  Going biggest-first past the body = no zoom, said on the page. `npm run verify:zoom`;
+  `node scripts/render-zoom-test.mjs [--ant] [--slide] [--planets] [--natural]`.
+- **Style: Punch (default) / Natural** (2026-10-04, `src/lib/punch.ts`; the user's call: eye-catching
+  beats realistic, the NUMBERS stay exact). ONE pass over the objects layer in ScaleScene: CSS
+  `saturate() contrast()` then the SVG `#scale-punch` filter - unsharp mask (crater rims), RIM = the
+  object's alpha less itself moved towards the light (so the lower-right, night-side edge), white +
+  its own blurred colour, and GLOW = the picture blurred under itself. It reaches every shape alike
+  because it works on what was drawn; the filter region reaches 10% past the frame or the rim would
+  draw along the frame's edge. The zoom-from body gets colour/contrast only (covering the frame, a
+  rim would outline the screen). What a pass cannot know is in each drawer: `PUNCH_LIGHT` (harder
+  lamp, less fill = a confident terminator, the face shader too), `PUNCH_TINTS` by texture name
+  (Mars redder, ice giants cyan; a multiply, never above 1), `PUNCH_RINGS` (brighter, cleaner gaps -
+  `customProgramCacheKey`, or three reuses the other look's program since both share
+  onBeforeCompile's text), storms' base colour pushed off grey and a hurricane eye 1.45x, darker,
+  crisper (`uPunch`). Sky and writing are untouched. Measured: Punch and Natural both 27 s for the
+  same 749 frames. Sliders in the Look step (greyed in Natural). `npm run verify:punch`.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.

@@ -1,4 +1,4 @@
-// node scripts/render-zoom-test.mjs [--ant] [--slide] [--down] [--seconds N] [--centre 0.42] [--pace 1] [--no-back]
+// node scripts/render-zoom-test.mjs [--ant] [--slide] [--down] [--seconds N] [--centre 0.42] [--pace 1] [--no-back] [--natural] [--planets]
 // Renders the @zoomfrom opening through the running engine, with your saved look and the real
 // textures. Default: Earth down to a tornado, then up through the brief's storms (the Great Red
 // Spot and Saturn's hexagon outgrow Earth, so the last shot shows it again). --ant = Earth all the
@@ -26,7 +26,15 @@ const ANT = [
   'Moon | 3474 km | sphere3d | moon.jpg',
   'Jupiter | 139820 km | sphere3d | jupiter.jpg',
 ]
-const r = parseThings((has('--ant') ? ANT : STORMS).join('\n'))
+// --planets: no zoom, for judging the Style - a hurricane, Mars, Neptune, Saturn's rings, Jupiter.
+const PLANETS = [
+  'Hurricane Katrina | 640 km | storm | hurricane | #7d8fa3',
+  'Mars | 6779 km | sphere3d | mars.jpg',
+  'Neptune | 49244 km | sphere3d | neptune.jpg',
+  'Saturn | 116460 km | sphere3d | saturn.jpg',
+  'Jupiter | 139820 km | sphere3d | jupiter.jpg',
+]
+const r = parseThings((has('--planets') ? PLANETS : has('--ant') ? ANT : STORMS).join('\n'))
 if (r.problems.length) throw new Error(JSON.stringify(r.problems))
 
 const list = await (await fetch(`${ENGINE}/api/textures`)).json()
@@ -44,7 +52,7 @@ const tour = {
 const plan = planTour(placeRow(r.things, {}, {}, textures, { opts: tour, fontSize: s.fontSize }, r.zoomFrom), tour, s.fontSize)
 const scene = {
   things: r.things, zoomFrom: r.zoomFrom, shapes: {}, photos: {}, textures, threeD: true, tour, hook, still: false, fx: s.effects,
-  look: { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, glow: 0, starspots: false, planetLabels: false, microGrid: false },
+  look: { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, glow: 0, starspots: false, planetLabels: false, microGrid: false, style: has('--natural') ? 'natural' : 'punch', punch: s.punch },
 }
 const seconds = arg('--seconds') ? Number(arg('--seconds')) : plan.total
 const body = { scene, durationInFrames: framesFor(Math.min(seconds, plan.total)), firstOnly: false, whooshAt: punchAt(plan) }

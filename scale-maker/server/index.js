@@ -40,6 +40,9 @@ const DEFAULTS = {
   backdropBrightness: 35,
   /** 0 = off, 100 = brightest: a glow round the objects and the writing, to catch the eye. */
   glow: 0,
+  /** 'punch' (saturated, contrasty, rim light, glow - the default) or 'natural', and Punch's sliders. */
+  style: 'punch',
+  punch: { saturation: 1.4, contrast: 1.2, rim: 60, glow: 40 },
   /** A few big darker patches on the cool stars (star3d under 4500K). Off by default. */
   starspots: false,
   /** The small name tags next to each object - off, so a name never shows before its object does. */
@@ -123,6 +126,12 @@ const RULES = {
   backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway',
   backdropBrightness: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   glow: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
+  style: (v) => v === 'punch' || v === 'natural',
+  punch: (v) => !!v && typeof v === 'object' &&
+    Number.isFinite(v.saturation) && v.saturation >= 1 && v.saturation <= 2 &&
+    Number.isFinite(v.contrast) && v.contrast >= 1 && v.contrast <= 1.6 &&
+    Number.isFinite(v.rim) && v.rim >= 0 && v.rim <= 100 &&
+    Number.isFinite(v.glow) && v.glow >= 0 && v.glow <= 100,
   starspots: (v) => typeof v === 'boolean',
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',

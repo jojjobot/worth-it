@@ -53,6 +53,7 @@ uniform vec2 uRect;      // half the drawn rectangle, px
 uniform vec3 uColour;    // sRGB 0-1
 uniform float uSeed;
 uniform float uBands;
+uniform float uPunch;    // 1 = the Style is Punch: the defining feature pushed (a hurricane's eye bigger, darker, crisper)
 varying vec2 vXY;
 ${simplex4}
 
@@ -92,7 +93,11 @@ void main() {
   vec2 q = vXY / uHalf.x;    // x runs -1..1 across the storm
   vec2 w, tau, cyc;
   windows(w, tau, cyc);
-  vec3 base = toLinear(uColour);
+  // Punch: the base colour pushed away from grey before anything is shaded from it - a whole-
+  // picture saturation cannot give colour to a grey-blue hurricane, this can (blue-white).
+  vec3 srgbBase = uColour;
+  float baseLum = dot(srgbBase, vec3(0.299, 0.587, 0.114));
+  vec3 base = toLinear(clamp(mix(vec3(baseLum), srgbBase, mix(1.0, 2.4, uPunch)), 0.0, 1.0));
   vec3 col = vec3(0.0);
   float a = 0.0;
 
@@ -100,7 +105,7 @@ void main() {
   // ------------------------------------------------------------------ hurricane
   float r = length(q);
   float th = atan(q.y, q.x);
-  float eye = 0.065 + 0.015 * fract(uSeed * 7.0);
+  float eye = (0.065 + 0.015 * fract(uSeed * 7.0)) * mix(1.0, 1.45, uPunch);
   // Turning: the whole storm slowly, the cloud near the eye up to ~3x faster.
   float spin = 0.11;
   float shear = 0.11 * (1.0 / (r + 0.14) - 1.0 / 1.14);
@@ -151,7 +156,7 @@ void main() {
   // The eye wall: a bright ring right round the eye, then the clear eye itself.
   float wall = exp(-pow((r - eye * 1.4) / (eye * 0.85), 2.0));
   dens = max(dens, 0.85 * wall);
-  dens *= smoothstep(eye * 0.65, eye * 1.35, r + 0.015 * cl);
+  dens *= smoothstep(eye * mix(0.65, 0.92, uPunch), eye * mix(1.35, 1.12, uPunch), r + 0.015 * cl);
   dens = clamp(dens, 0.0, 1.0);
   // Under the cloud: the sea, the base colour darkened - seen through the eye and between the
   // inner bands, fading out before the edge so the outer bands are wisps against the sky.
@@ -160,7 +165,7 @@ void main() {
   vec2 sun = normalize(vec2(-1.0, 0.75));
   float inEye = 1.0 - smoothstep(eye * 0.6, eye * 1.1, r);
   float eyeShade = 1.0 - 0.45 * inEye * smoothstep(-0.2, 0.9, dot(q / max(r, 1e-4), sun));
-  vec3 sea = base * 0.22 * eyeShade;
+  vec3 sea = base * mix(0.22, 0.07, uPunch * inEye) * eyeShade;
   vec3 lo = base * 0.7;
   vec3 hi = mix(base, vec3(1.0), 0.78);
   // Relief: thick cloud facing the light (upper left) brighter, the far slope a little shaded -
@@ -356,6 +361,7 @@ export function makeStormMaterial(look: StormLook): THREE.ShaderMaterial {
       uColour: { value: new THREE.Vector3(...look.colour) },
       uSeed: { value: look.seed },
       uBands: { value: look.bands ? 1 : 0 },
+      uPunch: { value: 0 },
     },
     transparent: true,
     premultipliedAlpha: true,
@@ -365,8 +371,9 @@ export function makeStormMaterial(look: StormLook): THREE.ShaderMaterial {
 }
 
 /** Each frame: the time, half the storm's box on screen and half the drawn rectangle (px). */
-export function setStormFrame(m: THREE.ShaderMaterial, seconds: number, half: { x: number; y: number }, rect: { x: number; y: number }) {
+export function setStormFrame(m: THREE.ShaderMaterial, seconds: number, half: { x: number; y: number }, rect: { x: number; y: number }, punch = false) {
   m.uniforms.uTime.value = seconds
+  m.uniforms.uPunch.value = punch ? 1 : 0
   ;(m.uniforms.uHalf.value as THREE.Vector2).set(half.x, half.y)
   ;(m.uniforms.uRect.value as THREE.Vector2).set(rect.x, rect.y)
 }

@@ -21,10 +21,13 @@ import { makeMicroMaterial, setMicroFrame } from './microShader'
 import type { MicroLook } from '../lib/micro'
 import { makeStormMaterial, setStormFrame } from './stormShader'
 import { makeFaceMaterial, setFaceFrame } from './faceShader'
+import { PUNCH_LIGHT, PUNCH_RINGS, tintFor } from '../lib/punch'
 import type { StormLook } from '../lib/storm'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
+/** The lamp for the Style: Punch lights harder with less fill, so the terminator is a clear line. */
+const lightFor = (punch: boolean) => (punch ? { ...LIGHT, ...PUNCH_LIGHT } : LIGHT)
 /** One full turn every this many seconds - slow, not spinning. */
 const TURN_SECONDS = 30
 
@@ -51,8 +54,10 @@ export type Ball3D = {
 }
 
 /** A planet's face, worked out per pixel over the whole frame (faceShader.ts) - any size at all. */
-function FaceMesh({ ball, map, turn }: { ball: Ball3D; map: THREE.Texture; turn: number }) {
-  const material = useMemo(() => makeFaceMaterial(map, LIGHT.sun, LIGHT.strength, LIGHT.ambient), [map])
+function FaceMesh({ ball, map, turn, punch }: { ball: Ball3D; map: THREE.Texture; turn: number; punch: boolean }) {
+  const light = lightFor(punch)
+  const tint = tintFor(ball.texture, punch)
+  const material = useMemo(() => makeFaceMaterial(map, light.sun, light.strength, light.ambient, tint), [map, light.strength, light.ambient, tint.join()])
   useEffect(() => () => material.dispose(), [material])
   setFaceFrame(material, { x: ball.cx - WIDTH / 2, y: HEIGHT / 2 - ball.cy }, ball.r, turn)
   return (
@@ -63,11 +68,11 @@ function FaceMesh({ ball, map, turn }: { ball: Ball3D; map: THREE.Texture; turn:
 }
 
 /** A storm: one camera-facing rectangle, drawn - and kept turning - by the storm shader. */
-function StormMesh({ ball, seconds }: { ball: Ball3D; seconds: number }) {
+function StormMesh({ ball, seconds, punch }: { ball: Ball3D; seconds: number; punch: boolean }) {
   const look = ball.storm!.look
   const material = useMemo(() => makeStormMaterial(look), [look])
   useEffect(() => () => material.dispose(), [material])
-  setStormFrame(material, seconds, ball.storm!.half, ball.storm!.rect)
+  setStormFrame(material, seconds, ball.storm!.half, ball.storm!.rect, punch)
   return (
     <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
       <planeGeometry args={[2 * ball.storm!.rect.x, 2 * ball.storm!.rect.y]} />
@@ -228,16 +233,23 @@ function planetMaterial(map: THREE.Texture, u: ShadowUniforms) {
 }
 
 /** The rings' material, with the planet's shadow falling across them. */
-function ringMaterial(map: THREE.Texture, u: ShadowUniforms) {
+function ringMaterial(map: THREE.Texture, u: ShadowUniforms, punch = false) {
   // The sun grazes the ring plane, which left the rings dull grey; a little of the ring's
-  // own colour as glow brings them up to the planet's brightness.
+  // own colour as glow brings them up to the planet's brightness. Punch: brighter still, and the
+  // gaps between the bands cleaner - faint ringlets dropped, the bands made more solid.
   const m = new THREE.MeshStandardMaterial({
-    map, emissiveMap: map, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.45,
+    map, emissiveMap: map, emissive: new THREE.Color('#ffffff'), emissiveIntensity: punch ? PUNCH_RINGS.emissive : 0.45,
     transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 1, metalness: 0,
   })
+  // Both looks share onBeforeCompile's source text, which is what three caches programs by.
+  m.customProgramCacheKey = () => 'rings:' + (punch ? 'punch' : 'natural')
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u)
     worldVarying(shader)
+    if (punch) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+        `#include <map_fragment>\n  diffuseColor.a = smoothstep(${PUNCH_RINGS.gapLow.toFixed(3)}, ${PUNCH_RINGS.gapHigh.toFixed(3)}, diffuseColor.a);`)
+    }
     shader.fragmentShader = SHADOW_HEAD + shader.fragmentShader.replace('#include <dithering_fragment>', `
   {
     vec3 toCentre = uCentre - vShadowWorld;
@@ -253,7 +265,7 @@ function ringMaterial(map: THREE.Texture, u: ShadowUniforms) {
 }
 
 /** A textured planet, and its rings if it has them, each shading the other. */
-function Globe({ ball, map, ringMap, turn }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number }) {
+function Globe({ ball, map, ringMap, turn, punch }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number; punch: boolean }) {
   const ring = ringMap ? ball.ring : null
   const tilt = ((ring?.tilt ?? 0) * Math.PI) / 180
   // Lying flat (edge-on) is -90 degrees about x; tipped `tilt` back towards the viewer, so the
@@ -263,8 +275,14 @@ function Globe({ ball, map, ringMap, turn }: { ball: Ball3D; map: THREE.Texture;
     uCentre: { value: new THREE.Vector3() }, uNormal: { value: new THREE.Vector3() }, uSun: { value: SUN_DIR.clone() },
     uRadius: { value: 1 }, uInner: { value: 1 }, uOuter: { value: 2 }, uRingMap: { value: null },
   }), [])
-  const planet = useMemo(() => (ring ? planetMaterial(map, uniforms) : new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })), [map, !!ring, uniforms])
-  const rings = useMemo(() => (ring && ringMap ? ringMaterial(ringMap, uniforms) : null), [ringMap, !!ring, uniforms])
+  // Punch: the planets whose look IS their colour pushed further (Mars redder, ice giants cyan).
+  const tint = tintFor(ball.texture, punch)
+  const planet = useMemo(() => {
+    const m = ring ? planetMaterial(map, uniforms) : new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })
+    m.color.setRGB(...tint)
+    return m
+  }, [map, !!ring, uniforms, tint.join()])
+  const rings = useMemo(() => (ring && ringMap ? ringMaterial(ringMap, uniforms, punch) : null), [ringMap, !!ring, uniforms, punch])
   useEffect(() => () => { planet.dispose(); rings?.dispose() }, [planet, rings])
   const at = new THREE.Vector3(ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0)
   if (ring) {
@@ -351,8 +369,10 @@ function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => void })
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false, deepest = 0 }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false }: {
   balls: Ball3D[]; textures: string[]; filter?: string
+  /** The Style is Punch: the harder lamp, the tinted planets, the brighter rings (src/lib/punch.ts). */
+  punch?: boolean
   /** The Look step's "Starspots on cool stars" tick. */
   spots?: boolean
   /**
@@ -367,6 +387,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0 
   const { maps, version, drawn } = useTextures(textures)
   // Deep enough for the biggest sphere (or ring) on screen, so none is clipped front or back.
   const depth = Math.max(1000, deepest, ...balls.map((b) => b.r * (b.ring?.outer ?? 1))) * 2 + 10
+  const light = lightFor(punch)
 
   return (
     <ThreeCanvas
@@ -380,19 +401,19 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0 
       {/* Sun from the upper left and a little in front: the day/night line (terminator) then
           crosses the lower right of every planet, which is what makes it read as a ball and
           not a sticker. The low ambient keeps the night side from going pure black. */}
-      <ambientLight intensity={LIGHT.ambient} />
-      <directionalLight position={LIGHT.sun} intensity={LIGHT.strength} />
+      <ambientLight intensity={light.ambient} />
+      <directionalLight position={light.sun} intensity={light.strength} />
       {balls.map((b) => {
         if (b.hole) return <HoleMesh key={b.key} ball={b} seconds={frame / fps} />
         if (b.micro) return <MicroMesh key={b.key} ball={b} seconds={frame / fps} />
-        if (b.storm) return <StormMesh key={b.key} ball={b} seconds={frame / fps} />
+        if (b.storm) return <StormMesh key={b.key} ball={b} seconds={frame / fps} punch={punch} />
         // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
         if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />
         const map = b.texture ? maps.get(b.texture) : undefined
         if (!map) return null
-        if (b.face) return <FaceMesh key={b.key} ball={b} map={map} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} />
+        if (b.face) return <FaceMesh key={b.key} ball={b} map={map} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} punch={punch} />
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
-        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} />
+        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} punch={punch} />
       })}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>

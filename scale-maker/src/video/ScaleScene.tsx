@@ -19,6 +19,7 @@ import { SHADOW, type HoleLook } from '../lib/blackholes'
 import { JET_REACH } from './blackHoleShader'
 import { MICRO_GRID, MICRO_SQUARE, scaleBar, type MicroLook } from '../lib/micro'
 import { stormRect, type StormLook } from '../lib/storm'
+import { PASS, punchOf, type PunchLevels, type Style } from '../lib/punch'
 import { hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
 import { PeekText } from './hook/PeekText'
@@ -37,6 +38,9 @@ export type Look = {
   planetLabels?: boolean
   /** The microscope grid and scale bar behind micro objects. Off unless ticked. */
   microGrid?: boolean
+  /** 'punch' (the default) or 'natural', and the four sliders under it (src/lib/punch.ts). */
+  style?: Style
+  punch?: Partial<PunchLevels>
 }
 
 export type SceneProps = {
@@ -220,6 +224,48 @@ function FlatStorm({ look, box }: { look: StormLook; box: { left: number; top: n
     case 'funnel':
       return <div style={{ ...at, clipPath: 'polygon(0% 0%, 100% 0%, 100% 6%, 72% 12%, 56% 60%, 50% 100%, 43% 100%, 40% 60%, 28% 12%, 0% 6%)', background: `linear-gradient(90deg, ${light}, ${c} 50%, ${dark})` }} />
   }
+}
+
+/**
+ * The Style's pass (punch.ts PASS), as one SVG filter over the objects layer:
+ *  1. a little sharpening (unsharp mask) - crater rims, band edges, cloud edges crisper;
+ *  2. the RIM: the object's own outline on the side away from the light (its alpha, less itself
+ *     moved towards the light), softened, coloured white plus its own blurred colour brightened;
+ *  3. the GLOW: the picture blurred, tinted by itself, laid underneath.
+ * Every shape gets the same, because it works on what was drawn, not on what kind of thing it is.
+ * The filter region reaches 10% past the frame so the rim never draws along the frame's own edge.
+ */
+function PunchFilter({ rim, glow }: { rim: number; glow: number }) {
+  const w = PASS.rimWidth
+  // The light comes from the upper left (-1, 0.75 on screen, y up): moving the alpha that way.
+  const dx = -w
+  const dy = -w * 0.75
+  return (
+    <svg width={0} height={0} style={{ position: 'absolute' }}>
+      <filter id="scale-punch" x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+        <feGaussianBlur in="SourceGraphic" stdDeviation={PASS.sharpenRadius} result="soft" />
+        <feComposite in="SourceGraphic" in2="soft" operator="arithmetic" k1={0} k2={1 + PASS.sharpen} k3={-PASS.sharpen} k4={0} result="sharp" />
+        <feOffset in="SourceAlpha" dx={dx} dy={dy} result="moved" />
+        <feComposite in="SourceAlpha" in2="moved" operator="out" result="edge" />
+        <feGaussianBlur in="edge" stdDeviation={PASS.rimSoft} result="edgeSoft" />
+        <feGaussianBlur in="SourceGraphic" stdDeviation={PASS.glowRadius} result="blurred" />
+        <feFlood floodColor="#ffffff" result="white" />
+        <feComposite in="white" in2="blurred" operator="arithmetic" k1={0} k2={PASS.rimWhite} k3={PASS.rimOwn} k4={0} result="rimColour" />
+        <feComposite in="rimColour" in2="edgeSoft" operator="in" result="rimShape" />
+        <feComponentTransfer in="rimShape" result="rimLight">
+          <feFuncA type="linear" slope={rim} />
+        </feComponentTransfer>
+        <feComponentTransfer in="blurred" result="glowLight">
+          <feFuncA type="linear" slope={glow * PASS.glowMost} />
+        </feComponentTransfer>
+        <feMerge>
+          <feMergeNode in="glowLight" />
+          <feMergeNode in="sharp" />
+          <feMergeNode in="rimLight" />
+        </feMerge>
+      </filter>
+    </svg>
+  )
 }
 
 /** `colour` at `share` (0-1) of full strength. Works for #hex AND colour names from the paste. */
@@ -408,6 +454,10 @@ export function ScaleScene(scene: SceneProps) {
   const k = look.fontSize / 46 // the caption scales with the label size setting
   const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
   const fx = fxOf(scene.fx)
+  // The Style: one pass over everything the objects layer draws (flat, 3D, every shape alike).
+  const pl = punchOf(look.style, look.punch)
+  const tone = pl.on ? `saturate(${pl.saturation.toFixed(3)}) contrast(${pl.contrast.toFixed(3)})` : ''
+  const punchFilter = pl.on ? `${tone} url(#scale-punch)` : ''
   // How strongly the microscope grid shows: only with the tick, and only as much as micro objects are on screen.
   const grid = look.microGrid ? (still ? microShare(row, tour, tour.total) : microShare(row, tour, frame / FPS)) : 0
   const motion = still ? { pan: 0, zoom: 0 } : motionAt(row, tour, frame / FPS)
@@ -478,6 +528,7 @@ export function ScaleScene(scene: SceneProps) {
       <AbsoluteFill style={{ transform: shaken }}>
       {/* The zoom-from body, behind everything of the list's own: first a wash of its colour
           (only once it covers the whole picture), then the globe itself over it. */}
+      <div style={{ position: 'absolute', inset: 0, filter: tone || undefined }}>
       {body && washA > 0.002 && <div style={{ position: 'absolute', inset: 0, background: bodyColour, opacity: washA }} />}
       {body && bodyBox && globeA > 0.002 && bodyCover < 4 && !(threeD && body.draw.kind === 'globe') && (
         <div style={{ position: 'absolute', left: bodyBox.left, top: bodyBox.top, width: bodyBox.width, height: bodyBox.height, opacity: globeA, ...drawn(body, look.objectColor, bodyBox.width, bodyBox.height) }} />
@@ -489,9 +540,11 @@ export function ScaleScene(scene: SceneProps) {
             balls={bodyBox && globeA > 0.002 ? [{ key: 'zoom-from', cx: bodyBox.left + bodyBox.width / 2, cy: bodyBox.top + bodyBox.height / 2, r: bodyBox.width / 2, texture: body.draw.url, ring: body.draw.ring, kelvin: null, face: asFace }] : []}
             textures={bodyUrls}
             deepest={Math.hypot(WIDTH, HEIGHT) * (body.draw.ring ? body.draw.ring.outer : 1)}
+            punch={pl.on}
           />
         </div>
       )}
+      </div>
       {/* the ground - only when things stand on it; centred, they float in space */}
       {stage.layout === 'grounded' && (
         <>
@@ -502,6 +555,7 @@ export function ScaleScene(scene: SceneProps) {
 
       {/* Motion blur: one sideways SVG blur over the objects (and the 3D layer) - never over
           the writing. Only there on frames that move, which is what keeps its cost down. */}
+      {pl.on && <PunchFilter rim={pl.rim} glow={pl.glow} />}
       {blur > 0 && (
         <svg width={0} height={0} style={{ position: 'absolute' }}>
           <filter id="scale-motion-blur" x="-5%" y="0" width="110%" height="100%" colorInterpolationFilters="sRGB">
@@ -510,7 +564,8 @@ export function ScaleScene(scene: SceneProps) {
         </svg>
       )}
       <AbsoluteFill style={{
-        filter: blur > 0 ? 'url(#scale-motion-blur)' : undefined,
+        // Motion blur first, then the Style over what it left - so the rim and glow are not smeared.
+        filter: [blur > 0 ? 'url(#scale-motion-blur)' : '', punchFilter].filter(Boolean).join(' ') || undefined,
         // The entrance (and the peek sinking away): one fade and one scale round the object's
         // own centre, over the flat shapes, the glow AND the 3D layer alike.
         opacity: open && open.opacity < 1 ? open.opacity : undefined,
@@ -566,12 +621,12 @@ export function ScaleScene(scene: SceneProps) {
         )
       })}
 
-      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, camFor, stage)} textures={textureUrls} spots={!!look.starspots} />}
+      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, camFor, stage)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} />}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
       {threeD && any3D && depth && focusLayers(drawnItems, focus, camFor, stage, fx).map((layer, n) => (
-        <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} spots={!!look.starspots} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
+        <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} spots={!!look.starspots} punch={pl.on} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>
       </AbsoluteFill>
