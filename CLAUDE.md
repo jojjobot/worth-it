@@ -830,6 +830,10 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   only) = the planet's belts behind it in a rounded rectangle INSIDE the oval's own width
   (`BANDS_TALL` 1.9 half-heights up/down - nothing stands above or below). Angles must be sampled
   at the POINT (rho x direction), not the angle - by angle drew a star at the centre.
+  **A funnel smaller than the @zoomfrom body is seen FROM ABOVE** (`StormLook.topDown`, round box,
+  still as wide as the number; user, 2026-10-04: side-on it lay on Earth's ground like a sticker): the
+  hurricane's code as shader KIND 4 - spinning faster, wound tighter, small dark core, the ground
+  showing between its bands, a ragged dust ring. Without a body, or bigger than it: side-on as before.
   `npm run verify:storm`; `node scripts/render-storm-test.mjs [--brief] [--only hurricane] [--circle]`.
 - **`@zoomfrom` opening** (2026-10-04): `@zoomfrom Earth | 12742 km | sphere3d | earth.jpg` anywhere in
   the paste - read by parse.ts as an ordinary line, kept in `ParseResult.zoomFrom`, NOT counted in

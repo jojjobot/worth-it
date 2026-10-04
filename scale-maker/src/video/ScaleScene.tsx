@@ -209,7 +209,7 @@ function FlatStorm({ look, box }: { look: StormLook; box: { left: number; top: n
   const dark = `color-mix(in srgb, ${c} 30%, black)`
   const at = { position: 'absolute' as const, left: box.left, top: box.top, width: box.width, height: box.height }
   const fadeOut = 'radial-gradient(closest-side, #000 75%, transparent 100%)'
-  switch (look.kind) {
+  switch (look.topDown ? 'hurricane' : look.kind) {
     case 'hurricane':
       return <div style={{ ...at, borderRadius: '50%', background: `radial-gradient(circle, ${dark} 0 6%, ${light} 9%, transparent 70%), conic-gradient(from ${look.seed * 360}deg, ${light}, ${c} 12%, transparent 22%, ${light} 34%, ${c} 45%, transparent 56%, ${light} 67%, ${c} 78%, transparent 89%, ${light})`, maskImage: fadeOut, WebkitMaskImage: fadeOut }} />
     case 'oval':

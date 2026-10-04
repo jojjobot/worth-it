@@ -13,7 +13,7 @@ import type { Thing } from './parse'
 import { SUN_KELVIN, SURFACE_FILES } from './stars.ts'
 import { holeBox, holeLook, type HoleLook } from './blackholes.ts'
 import { MICRO_ASPECT, microLook, type MicroLook } from './micro.ts'
-import { STORM_ASPECT, stormLook, type StormLook } from './storm.ts'
+import { aspectOf, stormLook, type StormLook } from './storm.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -202,7 +202,7 @@ export function missingTextures(things: Thing[], textures: Textures): Thing[] {
   return things.filter((t) => t.shape === 'sphere3d' && !textureFor(t, textures))
 }
 
-function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0): { draw: Draw; aspect: number } {
+function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0, onSurface = false): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
   if (thing.shape === 'blackhole') return { draw: { kind: 'hole', look: holeLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
   if (thing.shape === 'micro') {
@@ -211,7 +211,8 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
   }
   if (thing.shape === 'storm') {
     const kind = thing.storm ?? 'hurricane'
-    return { draw: { kind: 'storm', look: stormLook(kind, thing.name, thing.colour, thing.bands) }, aspect: STORM_ASPECT[kind] }
+    const look = stormLook(kind, thing.name, thing.colour, thing.bands, onSurface)
+    return { draw: { kind: 'storm', look }, aspect: aspectOf(look) }
   }
   if (thing.shape === 'star3d') {
     const surface = SURFACE_FILES.map((f) => textures[f]).find(Boolean)?.url ?? null
@@ -249,7 +250,8 @@ export type Row = { items: Placed[]; width: number; start: number; tallest: numb
  * A sphere is as wide as it is tall, so its diameter is the number.
  */
 export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing, zoomFrom: Thing | null = null): Row {
-  const row = placeRowItems(things, shapes, photos, textures, camera)
+  // Smaller than the @zoomfrom body = standing on its surface (a tornado is then seen from above).
+  const row = placeRowItems(things, shapes, photos, textures, camera, zoomFrom ? zoomFrom.metres : 0)
   return zoomFrom ? { ...row, zoom: placeZoomBody(row, zoomFrom, shapes, photos, textures) } : row
 }
 
@@ -266,13 +268,13 @@ function placeZoomBody(row: Row, body: Thing, shapes: Shapes, photos: Shapes, te
   return { thing: body, x: centreX(first) - w / 2, w, h: w, pad: draw.kind === 'globe' && draw.ring ? (draw.ring.outer - 1) * (w / 2) : 0, draw }
 }
 
-function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing): Row {
+function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing, surface = 0): Row {
   let holes = 0
   // Descending: biggest first, so everything that walks the row by index (the camera, the
   // slides, captions, counter, beats) goes from the biggest down without knowing it.
   const ordered = isDescending(camera?.opts) ? [...things].sort((a, b) => b.metres - a.metres || a.order - b.order) : things
   const sized = ordered.map((thing) => {
-    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : 0)
+    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : 0, thing.metres < surface)
     // A black hole's room is its shadow (2.6x the horizon), the bent light above and below,
     // and its disc out to the sides - the label still says the horizon's size.
     if (draw.kind === 'hole') return { thing, ...holeBox(thing.metres, draw.look), draw }

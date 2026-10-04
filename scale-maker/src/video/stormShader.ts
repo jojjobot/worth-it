@@ -31,6 +31,8 @@ import { simplex4 } from './starShader'
 import { BANDS_TALL, type StormKind, type StormLook } from '../lib/storm'
 
 const KIND_NUMBER: Record<StormKind, number> = { hurricane: 0, oval: 1, hexagon: 2, funnel: 3 }
+/** A funnel seen from above (StormLook.topDown) is drawn by the hurricane's code with its own numbers. */
+const TOP_DOWN = 4
 
 /** Seconds each copy of the cloud is sheared before it is started afresh. */
 const SHEAR_WINDOW = 7
@@ -101,16 +103,26 @@ void main() {
   vec3 col = vec3(0.0);
   float a = 0.0;
 
-#if KIND == 0
-  // ------------------------------------------------------------------ hurricane
+#if KIND == 0 || KIND == 4
+  // ------------------------------------------------------------------ hurricane (and, KIND 4, a
+  // tornado seen from above: the same drawing, spinning far faster, wound tighter, a smaller dark
+  // core, a ring of dust round its foot, and the ground showing between its bands)
   float r = length(q);
   float th = atan(q.y, q.x);
+#if KIND == 4
+  float eye = 0.075 * mix(1.0, 1.3, uPunch);
+  float spin = 0.55;
+  float shear = 0.3 * (1.0 / (r + 0.14) - 1.0 / 1.14);
+  float arms = 2.0 + step(0.5, fract(uSeed * 13.0));   // two or three bands
+  float wind = 1.7 + 0.3 * fract(uSeed * 3.0);
+#else
   float eye = (0.065 + 0.015 * fract(uSeed * 7.0)) * mix(1.0, 1.45, uPunch);
   // Turning: the whole storm slowly, the cloud near the eye up to ~3x faster.
   float spin = 0.11;
   float shear = 0.11 * (1.0 / (r + 0.14) - 1.0 / 1.14);
   float arms = 3.0 + step(0.5, fract(uSeed * 13.0));   // three or four bands
   float wind = 1.15 + 0.25 * fract(uSeed * 3.0);        // how tightly they wind
+#endif
   float cloud[2];
   float band[2];
   for (int k = 0; k < 2; k++) {
@@ -161,6 +173,10 @@ void main() {
   // Under the cloud: the sea, the base colour darkened - seen through the eye and between the
   // inner bands, fading out before the edge so the outer bands are wisps against the sky.
   float seaA = 0.9 * (1.0 - smoothstep(0.4, 0.85, r));
+#if KIND == 4
+  // Over land: the ground shows between the bands - only the core is dark.
+  seaA = 0.95 * (1.0 - smoothstep(eye * 1.1, eye * 2.2, r));
+#endif
   // Inside the eye the eye wall shades the side TOWARDS the light (the planets' sun, upper left).
   vec2 sun = normalize(vec2(-1.0, 0.75));
   float inEye = 1.0 - smoothstep(eye * 0.6, eye * 1.1, r);
@@ -176,6 +192,15 @@ void main() {
   float cloudA = smoothstep(0.02, 0.5, dens);
   col = mix(sea, cloudC, cloudA);
   a = cloudA + seaA * (1.0 - cloudA);
+#if KIND == 4
+  // The dust and debris it drags round its foot: a ragged brown ring, under the cloud's edge.
+  float dust = smoothstep(0.5, 0.72, r + 0.12 * cl) * (1.0 - smoothstep(0.86, 1.05, r + 0.15 * cl)) * (0.45 + 0.55 * (0.5 + 0.5 * cl));
+  vec3 dirt = vec3(baseLum) * vec3(1.15, 0.92, 0.68);
+  vec3 dustC = toLinear(clamp(dirt, 0.0, 1.0)) * (0.7 + 0.4 * cl);
+  float dustA = dust * 0.75 * (1.0 - cloudA);
+  col = mix(col, dustC, dustA / max(a + dustA * (1.0 - a), 1e-4));
+  a = a + dustA * (1.0 - a);
+#endif
 #endif
 
 #if KIND == 1
@@ -353,7 +378,7 @@ void main() {
 export function makeStormMaterial(look: StormLook): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
-    fragmentShader: fragment(KIND_NUMBER[look.kind]),
+    fragmentShader: fragment(look.topDown ? TOP_DOWN : KIND_NUMBER[look.kind]),
     uniforms: {
       uTime: { value: 0 },
       uHalf: { value: new THREE.Vector2(1, 1) },

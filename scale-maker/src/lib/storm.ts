@@ -81,6 +81,13 @@ export type StormLook = {
   seed: number
   /** Oval only: the planet's cloud bands behind it. */
   bands: boolean
+  /**
+   * Funnel only: seen FROM ABOVE - standing on the @zoomfrom body's surface, where a side-on
+   * funnel lay on the ground like a sticker (the user, 2026-10-04: "more like the second one",
+   * the hurricane). A tight, fast vortex with a dark core and a ring of dust; round, as wide as
+   * the number.
+   */
+  topDown: boolean
 }
 
 function hashOf(s: string): number {
@@ -94,12 +101,15 @@ const hex = (c: string): [number, number, number] => {
   return m ? [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255] : [0.6, 0.65, 0.7]
 }
 
-export function stormLook(kind: StormKind, name: string, colour: string | null, bands: boolean): StormLook {
-  return { kind, colour: hex(colour ?? STORM_COLOURS[kind]), seed: hashOf(kind + ':' + name), bands: kind === 'oval' && bands }
+export function stormLook(kind: StormKind, name: string, colour: string | null, bands: boolean, onSurface = false): StormLook {
+  return { kind, colour: hex(colour ?? STORM_COLOURS[kind]), seed: hashOf(kind + ':' + name), bands: kind === 'oval' && bands, topDown: kind === 'funnel' && onSurface }
 }
+
+/** The box a storm stands in, width / height: a funnel seen from above is round. */
+export const aspectOf = (look: StormLook) => (look.topDown ? 1 : STORM_ASPECT[look.kind])
 
 /** The drawn rectangle's half-sides in px, from the box's half-sides on screen. */
 export function stormRect(look: StormLook, halfW: number, halfH: number): { x: number; y: number } {
-  const reach = STORM_REACH[look.kind]
+  const reach = STORM_REACH[look.topDown ? 'hurricane' : look.kind]
   return { x: halfW * reach.x, y: halfH * (look.bands ? BANDS_TALL * 1.04 : reach.y) }
 }

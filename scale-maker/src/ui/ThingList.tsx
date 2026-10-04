@@ -155,7 +155,7 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
                       : t.shape === 'blackhole'
                       ? <span className="good-text">black hole, glowing disc</span>
                       : t.shape === 'storm'
-                      ? <span className="good-text">storm, {t.storm}{t.bands ? ' with cloud bands' : ''}{t.storm === 'funnel' ? ' (the size is its width)' : ''}</span>
+                      ? <span className="good-text">storm, {t.storm}{t.bands ? ' with cloud bands' : ''}{t.storm === 'funnel' ? (result.zoomFrom && t.metres < result.zoomFrom.metres ? `, seen from above on ${result.zoomFrom.name} (the size is its width)` : ' (the size is its width)') : ''}</span>
                       : t.shape === 'circle'
                       ? <>sphere</>
                       : t.shape === 'image' && photos[t.slug]

@@ -63,5 +63,17 @@ check('the same name gives the same look every time (seeded)', stormLook('hurric
   && stormLook('hurricane', 'Katrina', null, false).seed !== stormLook('hurricane', 'Ida', null, false).seed)
 check('no colour: the kind\'s own', JSON.stringify(stormLook('oval', 'S', null, false).colour) === JSON.stringify([0xc1 / 255, 0x50 / 255, 0x2e / 255]))
 
+// 5. A tornado on the @zoomfrom body's surface is seen FROM ABOVE: round, still as wide as the number.
+{
+  const z = parseThings('@zoomfrom Earth | 12742 km | sphere3d\nTornado | 4.2 km | storm | funnel\nHexagon | 32000 km | storm | hexagon\nBig twister | 20000 km | storm | funnel')
+  const zr = placeRow(z.things, {}, {}, {}, undefined, z.zoomFrom)
+  const tw = zr.items.find((p) => p.thing.name === 'Tornado')
+  const big = zr.items.find((p) => p.thing.name === 'Big twister')
+  check('on Earth: the tornado is seen from above - round, as wide as the number', tw.draw.look.topDown && Math.abs(tw.w - 4200) < 1e-6 && Math.abs(tw.h - 4200) < 1e-6, [tw.w, tw.h])
+  check('bigger than Earth (not on it): side on, as before', !big.draw.look.topDown && Math.abs(big.h / big.w - FUNNEL_TALL) < 1e-9)
+  const plain = placeRow(parseThings('Tornado | 4.2 km | storm | funnel\nB | 2 km').things, {}, {}, {})
+  check('no @zoomfrom: side on, as before', !plain.items.find((p) => p.thing.name === 'Tornado').draw.look.topDown)
+}
+
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll storm checks passed.')
 process.exit(failed ? 1 : 0)
