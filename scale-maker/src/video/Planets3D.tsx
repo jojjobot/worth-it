@@ -49,17 +49,21 @@ export type Ball3D = {
   micro?: { look: MicroLook; body: number; half: number }
   /** A storm: its look, half its box on screen (px) and half the rectangle drawn (px). */
   storm?: { look: StormLook; half: { x: number; y: number }; rect: { x: number; y: number } }
-  /** A textured planet too big for a mesh (the zoom-from body covering the picture): drawn per pixel. */
-  face?: boolean
+  /**
+   * The @zoomfrom body, drawn per pixel at any size (faceShader.ts): its turn and tilt, the clouds'
+   * drift, and the extra maps it wears (Earth's clouds and city lights) - null where there are none.
+   */
+  face?: { turn: number; tilt: number; cloud: number; clouds: string | null; night: string | null }
 }
 
 /** A planet's face, worked out per pixel over the whole frame (faceShader.ts) - any size at all. */
-function FaceMesh({ ball, map, turn, punch }: { ball: Ball3D; map: THREE.Texture; turn: number; punch: boolean }) {
+function FaceMesh({ ball, map, clouds, night, punch }: { ball: Ball3D; map: THREE.Texture; clouds: THREE.Texture | null; night: THREE.Texture | null; punch: boolean }) {
   const light = lightFor(punch)
   const tint = tintFor(ball.texture, punch)
-  const material = useMemo(() => makeFaceMaterial(map, light.sun, light.strength, light.ambient, tint), [map, light.strength, light.ambient, tint.join()])
+  const material = useMemo(() => makeFaceMaterial({ day: map, clouds, night }, light.sun, light.strength, light.ambient, tint), [map, clouds, night, light.strength, light.ambient, tint.join()])
   useEffect(() => () => material.dispose(), [material])
-  setFaceFrame(material, { x: ball.cx - WIDTH / 2, y: HEIGHT / 2 - ball.cy }, ball.r, turn)
+  const f = ball.face!
+  setFaceFrame(material, { x: ball.cx - WIDTH / 2, y: HEIGHT / 2 - ball.cy }, ball.r, f.turn, f.tilt, f.cloud)
   return (
     <mesh material={material} renderOrder={0}>
       <planeGeometry args={[WIDTH, HEIGHT]} />
@@ -411,7 +415,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />
         const map = b.texture ? maps.get(b.texture) : undefined
         if (!map) return null
-        if (b.face) return <FaceMesh key={b.key} ball={b} map={map} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} punch={punch} />
+        if (b.face) return <FaceMesh key={b.key} ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} />
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
         return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} punch={punch} />
       })}

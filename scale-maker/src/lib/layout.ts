@@ -555,12 +555,13 @@ export type Tour = {
 
 /**
  * The zoom-in opening. The video opens on the body alone (`cam`) for `hold` seconds, then dives
- * into its face for `seconds`, landing on the first object's own arrival shot. `coverAt` and
- * `goneAt` are how far into the zoom (0-1, in log scale) the body fills the whole picture and
- * where it has faded out completely - see zoomBodyAt.
+ * into its face for `seconds`, landing on the first object's own arrival shot. `coverAt` is how
+ * far into the zoom (0-1, log scale) the body fills the whole picture; it starts to fade at
+ * `fadeAt` and is gone at `goneAt` - see zoomBodyAt. `target` is the place on it the dive lands on.
  */
 export type ZoomPlan = {
-  cam: Camera; hold: number; seconds: number; doublings: number; coverAt: number; goneAt: number; back: boolean
+  cam: Camera; hold: number; seconds: number; doublings: number; coverAt: number; fadeAt: number; goneAt: number; back: boolean
+  target: { lat: number; lon: number }
   /**
    * The opening is ALWAYS framed centred, whatever the layout (the user's call: it should look the
    * same every time): the body's centre sits `from` of the way down the frame, and over the dive
@@ -574,9 +575,50 @@ export type ZoomPlan = {
  * The zoom's length is worked out from how far it goes, like a travel: `base` + `perDoubling`
  * for every doubling of the camera, held to min-max, then times the user's pace. Earth to a city
  * (10 doublings) ~2 s, Earth to a 640 km hurricane 1.2 s, Earth to an ant (31) ~5 s.
- * `vanishPx`: the body is gone by the time the object it lands on is this big on screen.
+ * `fadeFrom`-`fadeTo`: the object it lands on is SEEN ON THE BODY'S SURFACE first (the user,
+ * 2026-10-04: "the tornado actually on the surface of the Earth") - the body only starts to fade
+ * once the object has grown to `fadeFrom` of its arrival size, and is gone at `fadeTo`.
  */
-export const ZOOM = { base: 0.6, perDoubling: 0.14, min: 1.2, max: 8, hold: 1.5, vanishPx: 6 }
+export const ZOOM = { base: 0.6, perDoubling: 0.14, min: 1.2, max: 8, hold: 1.5, fadeFrom: 0.35, fadeTo: 0.85 }
+
+/**
+ * The body turns once in this many seconds during the hold and the last shot, and NOT during the
+ * dive: a globe 10^6 px across turning would sweep the ground past at 10^5 px a second. The
+ * clouds drift on top, one extra turn in `cloudSeconds`.
+ */
+export const BODY_SPIN = { turnSeconds: 30, cloudSeconds: 600 }
+
+/**
+ * Where on the body the dive lands - turned and tipped to face the camera as the dive starts.
+ * Picked for the first object: a hurricane over the Gulf of Mexico (Katrina's way in), anything
+ * else in Tornado Alley, on land. Degrees; on a body that is not Earth it is just a place.
+ */
+export function diveTarget(first: Thing): { lat: number; lon: number } {
+  if (first.storm === 'hurricane' || first.storm === 'oval') return { lat: 26, lon: -88 }
+  return { lat: 35.5, lon: -97.5 }
+}
+
+/**
+ * The turn (about the axis) and tilt (towards the viewer) that put `target` dead centre - for
+ * three's SphereGeometry mapping (u = longitude from -180, x = -cos(phi) sin(theta), z = sin(phi) sin(theta)):
+ * turn = pi/2 - phi brings it round to face the camera, tilt = its latitude tips it up to the middle.
+ */
+export function facing(target: { lat: number; lon: number }): { turn: number; tilt: number } {
+  const phi = ((target.lon + 180) / 360) * 2 * Math.PI
+  return { turn: Math.PI / 2 - phi, tilt: (target.lat * Math.PI) / 180 }
+}
+
+/** The body's turn, tilt and cloud drift at a moment: turning up to the dive, frozen through it, turning again after. */
+export function zoomSpin(tour: Tour, t: number): { turn: number; tilt: number; cloud: number } {
+  const z = tour.zoom
+  if (!z) return { turn: 0, tilt: 0, cloud: 0 }
+  const dive = tour.legs.find((l) => l.kind === 'entrance')!
+  const { turn, tilt } = facing(z.target)
+  const w = (2 * Math.PI) / BODY_SPIN.turnSeconds
+  const clouds = (2 * Math.PI) / BODY_SPIN.cloudSeconds
+  const since = t < dive.start ? t - dive.start : t > dive.end ? t - dive.end : 0
+  return { turn: turn + w * since, tilt, cloud: clouds * Math.min(t, dive.start) }
+}
 
 /** How far a disc on screen covers the picture: 1 = it just reaches the farthest corner. */
 export function coverOf(box: OnScreen): number {
@@ -610,19 +652,26 @@ function planZoom(row: Row, opts: TourOptions, fontSize: number, arrive: Camera)
   // upwards from the ground line, not round their centre) is measured the same way.
   const anchor = centreX(first)
   let coverAt = -1
-  let seenAt = -1
+  let fadeAt = -1
+  let goneAt = -1
+  const finalSize = Math.max(first.w, first.h) * arrive.s
   for (let i = 0; i <= 400; i++) {
     const p = i / 400
     const c = zoomAt(cam, arrive, anchor, p)
+    const size = Math.max(first.w, first.h) * c.s
     if (coverAt < 0 && coverOf(onScreen(body, c, lineAt(from, to, p))) >= 1) coverAt = p
-    if (seenAt < 0 && Math.max(first.w, first.h) * c.s >= ZOOM.vanishPx) seenAt = p
+    if (fadeAt < 0 && size >= ZOOM.fadeFrom * finalSize) fadeAt = p
+    if (goneAt < 0 && size >= ZOOM.fadeTo * finalSize) goneAt = p
   }
-  // Never covering (the body hardly bigger than the object): it fades over the second half.
-  if (coverAt < 0) coverAt = 0.5
-  // Already visible on the body's face from the start (a hurricane on Earth): the body fades
-  // all the way to the arrival. Otherwise it is gone as the object comes into sight.
-  const goneAt = seenAt <= 0 ? 1 : clampTo(Math.max(seenAt, coverAt + 0.15), 0, 1)
-  return { cam, hold: clampTo(opts.zoomHold ?? ZOOM.hold, 0, 6), seconds, doublings, coverAt: Math.min(coverAt, goneAt - 0.05), goneAt, back: opts.zoomBack !== false, from, to }
+  if (coverAt < 0) coverAt = 1
+  // The object is seen on the body's surface until it has grown, then the body gives way to the
+  // usual sky before the arrival - never later than the arrival, never all in one frame.
+  goneAt = goneAt < 0 ? 1 : goneAt
+  fadeAt = clampTo(Math.min(fadeAt < 0 ? 0.6 : fadeAt, goneAt - 0.05), 0, 1)
+  return {
+    cam, hold: clampTo(opts.zoomHold ?? ZOOM.hold, 0, 6), seconds, doublings, coverAt, fadeAt, goneAt,
+    back: opts.zoomBack !== false, from, to, target: diveTarget(first.thing),
+  }
 }
 
 /** The opening's centred line partway (log progress p) through the dive. Not held to 25-60%: `to` is wherever the object lands. */
@@ -674,7 +723,7 @@ export function zoomBodyAt(row: Row, tour: Tour, t: number): { cam: Camera; alph
   if (leg.kind === 'empty' || leg.kind === 'entrance') {
     const cam = zoomCamera(row, tour, t)
     const p = Math.log(cam.s / z.cam.s) / Math.log(tour.cams[0].s / z.cam.s)
-    const alpha = 1 - smooth01(clampTo((p - z.coverAt) / Math.max(1e-9, z.goneAt - z.coverAt), 0, 1))
+    const alpha = 1 - smooth01(clampTo((p - z.fadeAt) / Math.max(1e-9, z.goneAt - z.fadeAt), 0, 1))
     return alpha > 0.002 ? { cam, alpha } : null
   }
   if (leg.kind === 'final' && z.back) {

@@ -838,11 +838,18 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   `items` - counter, captions, beats, labels, slides never see it. **One timing path**: the hold on
   it is an `empty` leg and the dive IS the `entrance` leg, so its end is an ordinary arrival. Dive
   length from the distance, `ZOOM` 0.6 s + 0.14 s/doubling, 1.2-8 s, x `zoomPace`; cubic ease in
-  log space. The body fades from where it covers the picture (`coverAt`) to where the first object
-  is 6 px (`goneAt`), or to the arrival if that object is visible from the start (a hurricane on
-  Earth). **A mesh sphere cannot do the dive**: the canvas's camera depth is fixed at creation
+  log space. **The object is seen ON the body's surface first** (user, 2026-10-04): the body only
+  fades once the object is `ZOOM.fadeFrom` 35% of its arrival size, gone at `fadeTo` 85%. The globe
+  turns until the dive and is FROZEN through it (`zoomSpin`; turning, 10^6 px across, it would sweep
+  the ground by at 10^5 px/s), turned and tilted (`facing`) so the dive lands on `diveTarget`:
+  Tornado Alley (35.5N 97.5W), a hurricane/oval over the Gulf (26N 88W). **A mesh sphere cannot do the dive**: the canvas's camera depth is fixed at creation
   (`Planets3D deepest`), and past ~2000 px radius the sphere swallowed the camera and vanished. So
-  once it covers the picture it is drawn PER PIXEL (`faceShader.ts`, three's SphereGeometry UVs
+  the body is drawn PER PIXEL at every size (`faceShader.ts`; a ringed body keeps the mesh until it
+  covers the picture). Earth wears `earth-8k.jpg`, `earth-clouds.jpg` (thinning as the camera comes
+  down through them), `earth-night.jpg` city lights, an ocean glint (oceans found by colour), a blue
+  atmosphere haze + limb glow, and past the map's resolution 6 octaves of noise fixed to the ground
+  (normalised by the root of the summed squares - averaged they cancelled to one flat colour; never
+  `mod` the coordinates - it drew a cross). fetch-textures brings the three Earth files. (Originally three's SphereGeometry UVs
   undone by hand, the same Lambert lamp, `GAIN` 1.3 measured to meet the mesh: 37-38 bright straight
   through the hand-over). A flat wash of the texture's average was tried and REJECTED - Earth's
   average has land in it, the ocean under the dive does not (39 -> 61 in five frames). Comes back

@@ -8,7 +8,7 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  camerasAt, captionAt, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, captionAt, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -394,9 +394,19 @@ export function ScaleScene(scene: SceneProps) {
   )
   // The zoom-from body's own pictures (its texture, its rings), loaded up front like the rest.
   const body = row.zoom ?? null
+  // Earth gets the extra pictures fetch-textures brings: the 8k day map (detail 4x further down
+  // the dive), its clouds and its city lights. Any other body wears its own texture alone.
+  const bodyMaps = useMemo(() => {
+    if (!body || body.draw.kind !== 'globe') return null
+    const earth = /(^|\/)(earth|2k_earth_daymap)\.jpg$/i.test(decodeURIComponent(body.draw.url))
+    const extra = (f: string) => (earth ? textures[f]?.url ?? null : null)
+    return { day: extra('earth-8k.jpg') ?? body.draw.url, clouds: extra('earth-clouds.jpg'), night: extra('earth-night.jpg') }
+  }, [body, textures])
   const bodyUrls = useMemo(
-    () => (body && body.draw.kind === 'globe' ? [body.draw.url, ...(body.draw.ring ? [body.draw.ring.url] : [])] : []),
-    [body],
+    () => (body && body.draw.kind === 'globe' && bodyMaps
+      ? [bodyMaps.day, ...(bodyMaps.clouds ? [bodyMaps.clouds] : []), ...(bodyMaps.night ? [bodyMaps.night] : []), ...(body.draw.ring ? [body.draw.url, body.draw.ring.url] : [])]
+      : []),
+    [body, bodyMaps],
   )
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
@@ -444,7 +454,10 @@ export function ScaleScene(scene: SceneProps) {
   // (faceShader.ts) - it keeps growing for the whole dive, with nothing handed over to.
   // The flat preview has no such thing: past covering it gives way to a wash of the colour.
   const bodyCover = bodyBox ? coverOf(bodyBox) : 0
-  const asFace = bodyCover >= 1
+  // Drawn per pixel at every size - one way of drawing it, so nothing is ever handed over. (A
+  // ringed body keeps the mesh, which draws its rings; it switches once it covers the picture.)
+  const asFace = !body?.draw || body.draw.kind !== 'globe' || !body.draw.ring || bodyCover >= 1
+  const spin = zoomSpin(tour, frame / FPS)
   const globeA = bodyNow ? bodyNow.alpha : 0
   const washA = bodyNow && !(threeD && body?.draw.kind === 'globe') ? bodyNow.alpha * Math.min(1, Math.max(0, (bodyCover - 2) / 2)) : 0
   // The wash is the globe's colour LIT the way its face is lit, or it would be brighter than the
@@ -542,7 +555,8 @@ export function ScaleScene(scene: SceneProps) {
       {body && threeD && body.draw.kind === 'globe' && (
         <div style={{ position: 'absolute', inset: 0, opacity: globeA }}>
           <Planets3D
-            balls={bodyBox && globeA > 0.002 ? [{ key: 'zoom-from', cx: bodyBox.left + bodyBox.width / 2, cy: bodyBox.top + bodyBox.height / 2, r: bodyBox.width / 2, texture: body.draw.url, ring: body.draw.ring, kelvin: null, face: asFace }] : []}
+            balls={bodyBox && globeA > 0.002 ? [{ key: 'zoom-from', cx: bodyBox.left + bodyBox.width / 2, cy: bodyBox.top + bodyBox.height / 2, r: bodyBox.width / 2, texture: asFace ? bodyMaps!.day : body.draw.url, ring: body.draw.ring, kelvin: null,
+              face: asFace ? { ...spin, clouds: bodyMaps!.clouds, night: bodyMaps!.night } : undefined }] : []}
             textures={bodyUrls}
             deepest={Math.hypot(WIDTH, HEIGHT) * (body.draw.ring ? body.draw.ring.outer : 1)}
             punch={pl.on}

@@ -6,7 +6,7 @@
 // nothing changes (the tour snapshot proves that byte for byte). What it LOOKS like:
 // node scripts/render-zoom-test.mjs.
 import { parseThings, MAX_THINGS } from '../src/lib/parse.ts'
-import { DEFAULT_TOUR, FPS, ZOOM, captionAt, openingStage, placeRow, planTour, tourCamera, zoomBodyAt, zoomCaptionAt, onScreen, coverOf, wideCamera } from '../src/lib/layout.ts'
+import { DEFAULT_TOUR, FPS, ZOOM, captionAt, openingStage, zoomSpin, placeRow, planTour, tourCamera, zoomBodyAt, zoomCaptionAt, onScreen, coverOf, wideCamera } from '../src/lib/layout.ts'
 import { counterAt, hookOf } from '../src/lib/hook.ts'
 
 let failed = 0
@@ -93,6 +93,35 @@ check('going down past the body: no zoom, the usual opening', planTour(placeRow(
 r = parseThings(EARTH + '\nAnt | 4 mm\nEverest | 8.8 km')
 const dt = planTour(placeRow(r.things, {}, {}, {}, { opts: down, fontSize: 46 }, r.zoomFrom), down, 46)
 check('going down under it: the zoom lands on the biggest', dt.zoom !== null && dt.legs[1].kind === 'entrance')
+
+// 6b. The object is seen ON the body's surface first, and the dive lands on the chosen place.
+{
+  let seen = -1
+  for (let f = 0; f < entrance.end * FPS; f++) {
+    const t = f / FPS
+    if (Math.max(first.w, first.h) * tourCamera(row, tour, t).s >= 6) { seen = t; break }
+  }
+  check('when the tornado first shows (6 px) it is standing on the body, fully there', seen > 0 && body(seen)?.alpha === 1, seen)
+  const full = Math.max(first.w, first.h) * tour.cams[0].s
+  let grown = -1
+  for (let f = 0; f < entrance.end * FPS; f++) if (Math.max(first.w, first.h) * tourCamera(row, tour, f / FPS).s >= 0.3 * full) { grown = f / FPS; break }
+  check('and still on it at 30% of its size - Earth gives way only as it gets big', body(grown)?.alpha === 1, body(grown))
+  // three's SphereGeometry direction for a lat/lon, then the mesh's turn (about y) and tilt (about x).
+  const aim = (lat, lon, { turn, tilt }) => {
+    const phi = ((lon + 180) / 360) * 2 * Math.PI, la = (lat * Math.PI) / 180
+    let [x, y, z] = [-Math.cos(phi) * Math.cos(la), Math.sin(la), Math.sin(phi) * Math.cos(la)]
+    ;[x, z] = [Math.cos(turn) * x + Math.sin(turn) * z, -Math.sin(turn) * x + Math.cos(turn) * z]
+    ;[y, z] = [Math.cos(tilt) * y - Math.sin(tilt) * z, Math.sin(tilt) * y + Math.cos(tilt) * z]
+    return [x, y, z]
+  }
+  const tgt = tour.zoom.target
+  const d = aim(tgt.lat, tgt.lon, zoomSpin(tour, tour.legs[1].start + 0.5))
+  check(`the dive lands on its target (${tgt.lat}, ${tgt.lon} - Tornado Alley for a tornado): dead centre, facing the camera`, Math.abs(d[0]) < 1e-9 && Math.abs(d[1]) < 1e-9 && d[2] > 0.999999, d)
+  check('the globe is frozen through the dive, turning before and after', zoomSpin(tour, tour.legs[1].start + 0.2).turn === zoomSpin(tour, tour.legs[1].end - 0.2).turn
+    && zoomSpin(tour, 0.2).turn !== zoomSpin(tour, 1.2).turn)
+  const hurricane = parseThings(EARTH + '\nKatrina | 640 km | storm | hurricane\nX | 200000 km')
+  check('a hurricane lands over the Gulf of Mexico', planTour(placeRow(hurricane.things, {}, {}, {}, { opts, fontSize: 46 }, hurricane.zoomFrom), opts, 46).zoom.target.lon === -88)
+}
 
 // 7. The opening is framed centred whatever the layout - and still lands on the ground.
 {

@@ -33,6 +33,11 @@ const WANTED = [
   ['venus.jpg', 'Solarsystemscope texture 2k venus atmosphere.jpg'],
   ['venus-surface.jpg', 'Solarsystemscope texture 2k venus surface.jpg'],
   ['earth.jpg', 'Solarsystemscope texture 2k earth daymap.jpg'],
+  // For the @zoomfrom dive into Earth's face (2026-10-04): the 8k day map holds detail 4x further
+  // down, the clouds are a layer of their own over it, the night map's city lights the dark side.
+  ['earth-8k.jpg', 'Solarsystemscope texture 8k earth daymap.jpg'],
+  ['earth-clouds.jpg', 'Solarsystemscope texture 2k earth clouds.jpg'],
+  ['earth-night.jpg', 'Solarsystemscope texture 2k earth nightmap.jpg'],
   ['mars.jpg', 'Solarsystemscope texture 2k mars.jpg'],
   ['jupiter.jpg', 'Solarsystemscope texture 2k jupiter.jpg'],
   ['saturn.jpg', 'Solarsystemscope texture 2k saturn.jpg'],
