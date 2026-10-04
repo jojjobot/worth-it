@@ -6,7 +6,7 @@
 // nothing changes (the tour snapshot proves that byte for byte). What it LOOKS like:
 // node scripts/render-zoom-test.mjs.
 import { parseThings, MAX_THINGS } from '../src/lib/parse.ts'
-import { DEFAULT_TOUR, FPS, ZOOM, captionAt, placeRow, planTour, tourCamera, zoomBodyAt, zoomCaptionAt, onScreen, coverOf, wideCamera } from '../src/lib/layout.ts'
+import { DEFAULT_TOUR, FPS, ZOOM, captionAt, openingStage, placeRow, planTour, tourCamera, zoomBodyAt, zoomCaptionAt, onScreen, coverOf, wideCamera } from '../src/lib/layout.ts'
 import { counterAt, hookOf } from '../src/lib/hook.ts'
 
 let failed = 0
@@ -94,7 +94,25 @@ r = parseThings(EARTH + '\nAnt | 4 mm\nEverest | 8.8 km')
 const dt = planTour(placeRow(r.things, {}, {}, {}, { opts: down, fontSize: 46 }, r.zoomFrom), down, 46)
 check('going down under it: the zoom lands on the biggest', dt.zoom !== null && dt.legs[1].kind === 'entrance')
 
-// 7. Sliding.
+// 7. The opening is framed centred whatever the layout - and still lands on the ground.
+{
+  const bt = parseThings(BRIEF)
+  const g = { ...opts, layout: 'grounded' }
+  const c = { ...opts, layout: 'centred', centre: 0.42 }
+  const gRow = placeRow(bt.things, {}, {}, {}, { opts: g, fontSize: 46 }, bt.zoomFrom)
+  const gTour = planTour(gRow, g, 46)
+  const cTour = planTour(placeRow(bt.things, {}, {}, {}, { opts: c, fontSize: 46 }, bt.zoomFrom), c, 46)
+  const at0 = (tour, row, stage) => { const b = onScreen(row.zoom, tour.zoom.cam, stage); return [b.width, b.top + b.height / 2] }
+  check('grounded: the body is framed exactly as in the centred layout', JSON.stringify(at0(gTour, gRow, openingStage(gRow, gTour, 0)).map((v) => v.toFixed(3)))
+    === JSON.stringify(at0(cTour, gRow, { layout: 'centred', centre: 0.42 }).map((v) => v.toFixed(3))))
+  const gEnd = gTour.legs[1].end - 1e-6
+  const landed = onScreen(gRow.items[0], tourCamera(gRow, gTour, gEnd), openingStage(gRow, gTour, gEnd))
+  const grounded = onScreen(gRow.items[0], gTour.cams[0], { layout: 'grounded', centre: 0.42 })
+  check('grounded: the dive lands with the object standing on the ground line, where the hold has it', Math.abs(landed.top - grounded.top) < 0.5 && Math.abs(landed.height - grounded.height) < 0.5, { landed, grounded })
+  check('outside the opening, the layout\'s own stage again', openingStage(gRow, gTour, gTour.legs[2].start + 0.1) === null)
+}
+
+// 8. Sliding.
 const sl = { ...opts, style: 'slide' }
 const st = planTour(placeRow(parseThings(BRIEF).things, {}, {}, {}, { opts: sl, fontSize: 46 }, parseThings(BRIEF).zoomFrom), sl, 46)
 check('sliding: the same hold and dive, then the slides', st.zoom && st.legs[0].kind === 'empty' && st.legs[1].kind === 'entrance' && Math.abs(st.legs[1].end - st.legs[1].start - st.zoom.seconds) < 1e-9)

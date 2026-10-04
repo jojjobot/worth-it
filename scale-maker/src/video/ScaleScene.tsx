@@ -8,7 +8,7 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  camerasAt, captionAt, captionTop, compareLine, coverOf, zoomBodyAt, zoomCaptionAt, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, captionAt, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -247,7 +247,9 @@ function PunchFilter({ rim, glow }: { rim: number; glow: number }) {
         <feComposite in="SourceGraphic" in2="soft" operator="arithmetic" k1={0} k2={1 + PASS.sharpen} k3={-PASS.sharpen} k4={0} result="sharp" />
         <feOffset in="SourceAlpha" dx={dx} dy={dy} result="moved" />
         <feComposite in="SourceAlpha" in2="moved" operator="out" result="edge" />
-        <feGaussianBlur in="edge" stdDeviation={PASS.rimSoft} result="edgeSoft" />
+        <feGaussianBlur in="edge" stdDeviation={PASS.rimSoft} result="edgeBlur" />
+        {/* Kept inside the object: the light falls ON it, fading inwards - never a halo outside it. */}
+        <feComposite in="edgeBlur" in2="SourceAlpha" operator="in" result="edgeSoft" />
         <feGaussianBlur in="SourceGraphic" stdDeviation={PASS.glowRadius} result="blurred" />
         <feFlood floodColor="#ffffff" result="white" />
         <feComposite in="white" in2="blurred" operator="arithmetic" k1={0} k2={PASS.rimWhite} k3={PASS.rimOwn} k4={0} result="rimColour" />
@@ -434,7 +436,10 @@ export function ScaleScene(scene: SceneProps) {
   // The zoom-from body: where it is and how strongly it shows - in the opening, and in the last
   // shot when it comes back (the still picture IS the last shot).
   const bodyNow = !body ? null : still ? (tour.zoom?.back ? { cam: tour.wide, alpha: 1 } : null) : zoomBodyAt(row, tour, frame / FPS)
-  const bodyBox = bodyNow && body ? onScreen(body, bodyNow.cam, stageOf(opts)) : null
+  // The zoom opening is framed centred whatever the layout (openingStage); otherwise the layout's own.
+  const zoomStage = still ? null : openingStage(row, tour, frame / FPS)
+  const drawStage = zoomStage ?? stage
+  const bodyBox = bodyNow && body ? onScreen(body, bodyNow.cam, drawStage) : null
   // 3D: the mesh globe until it covers the picture, then its FACE worked out per pixel
   // (faceShader.ts) - it keeps growing for the whole dive, with nothing handed over to.
   // The flat preview has no such thing: past covering it gives way to a wash of the colour.
@@ -545,12 +550,13 @@ export function ScaleScene(scene: SceneProps) {
         </div>
       )}
       </div>
-      {/* the ground - only when things stand on it; centred, they float in space */}
-      {stage.layout === 'grounded' && (
-        <>
+      {/* the ground - only when things stand on it; centred, they float in space. With a zoom
+          opening it is not there on the body, and comes in over the dive. */}
+      {stage.layout === 'grounded' && (zoomStage === null || legAt(tour, frame / FPS).kind === 'entrance') && (
+        <div style={{ opacity: zoomStage ? Math.max(0, (frame / FPS - legAt(tour, frame / FPS).start) / Math.max(1e-9, legAt(tour, frame / FPS).end - legAt(tour, frame / FPS).start)) ** 2 : undefined }}>
           <div style={{ position: 'absolute', left: 0, top: GROUND_Y, width: WIDTH, height: HEIGHT - GROUND_Y, background: 'rgba(255,255,255,0.05)' }} />
           <div style={{ position: 'absolute', left: 0, top: GROUND_Y - 2, width: WIDTH, height: 4, background: 'rgba(255,255,255,0.55)' }} />
-        </>
+        </div>
       )}
 
       {/* Motion blur: one sideways SVG blur over the objects (and the 3D layer) - never over
@@ -573,7 +579,7 @@ export function ScaleScene(scene: SceneProps) {
         transformOrigin: open ? `${open.cx}px ${open.cy}px` : undefined,
       }}>
       {drawnItems.map((item, i) => {
-        const box = onScreen(item, camFor(item), stage)
+        const box = onScreen(item, camFor(item), drawStage)
         // Off to the side: nothing to draw (a star's glow reaches further than the star).
         const reach = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2
           : item.draw.kind === 'hole' ? item.pad * camFor(item).s
@@ -592,13 +598,13 @@ export function ScaleScene(scene: SceneProps) {
         // A black hole: the 3D layer traces it; without 3D, a quick flat stand-in.
         if (item.draw.kind === 'hole') return threeD ? null : <FlatHole key={key} look={item.draw.look} box={box} pad={item.pad * camFor(item).s} />
         // Microscopic: drawn by the 3D layer with its own faint glow; without 3D, a flat sketch.
-        if (item.draw.kind === 'micro') return threeD ? null : <FlatMicro key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, stage) }} />
+        if (item.draw.kind === 'micro') return threeD ? null : <FlatMicro key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, drawStage) }} />
         // A storm: drawn (and kept turning) by the 3D layer; without 3D, a flat sketch.
-        if (item.draw.kind === 'storm') return threeD ? null : <FlatStorm key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, stage) }} />
+        if (item.draw.kind === 'storm') return threeD ? null : <FlatStorm key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, drawStage) }} />
         if ((item.draw.kind === 'globe' || item.draw.kind === 'star') && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (
-            <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(box.width, stage), width: box.width, height: box.width, borderRadius: '50%', boxShadow: glow.join(', '), filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined }} />
+            <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(box.width, drawStage), width: box.width, height: box.width, borderRadius: '50%', boxShadow: glow.join(', '), filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined }} />
           )
         }
         // The flat stand-in for a star: its own glow, the same shape as the 3D one, behind the disc.
@@ -608,11 +614,11 @@ export function ScaleScene(scene: SceneProps) {
           <Fragment key={key}>
           {starGlow && (
             <div style={{
-              position: 'absolute', left: box.left - reach, top: topFor(width, stage) - reach, width: width + 2 * reach, height: width + 2 * reach,
+              position: 'absolute', left: box.left - reach, top: topFor(width, drawStage) - reach, width: width + 2 * reach, height: width + 2 * reach,
               background: starGlow.background, filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined,
             }} />
           )}
-          <div style={{ position: 'absolute', left: box.left, top: topFor(height, stage), width, height, filter: filters.length ? filters.join(' ') : undefined }}>
+          <div style={{ position: 'absolute', left: box.left, top: topFor(height, drawStage), width, height, filter: filters.length ? filters.join(' ') : undefined }}>
             <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height) }}>
               {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
             </div>
@@ -621,11 +627,11 @@ export function ScaleScene(scene: SceneProps) {
         )
       })}
 
-      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, camFor, stage)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} />}
+      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, camFor, drawStage)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} />}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
-      {threeD && any3D && depth && focusLayers(drawnItems, focus, camFor, stage, fx).map((layer, n) => (
+      {threeD && any3D && depth && focusLayers(drawnItems, focus, camFor, drawStage, fx).map((layer, n) => (
         <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} spots={!!look.starspots} punch={pl.on} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>

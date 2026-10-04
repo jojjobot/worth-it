@@ -53,8 +53,13 @@ export function punchOf(style: Style | undefined, levels: Partial<PunchLevels> |
  * crater rims, cloud edges and band boundaries.
  */
 export const PASS = {
-  rimWidth: 7,
-  rimSoft: 2.5,
+  /**
+   * 7 px wide, 2.5 soft read as an OUTLINE on a phone - a drawing (the user, 2026-10-04). Now a
+   * wide band, feathered and kept INSIDE the object, fading inwards from the edge: light falling
+   * on a curved surface.
+   */
+  rimWidth: 18,
+  rimSoft: 9,
   /** The rim's colour: white, plus this much of the object's own (blurred) colour, brightened. */
   rimOwn: 1.4,
   rimWhite: 0.55,

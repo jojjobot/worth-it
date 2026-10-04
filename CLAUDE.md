@@ -848,13 +848,18 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   average has land in it, the ocean under the dive does not (39 -> 61 in five frames). Comes back
   in the last shot (`zoomBack`, default on; `wideCamera` widened to take it in). Settings
   zoomHold/zoomPace/zoomBack in the Hook panel, which greys Instant start and Sneak peek with it.
-  Going biggest-first past the body = no zoom, said on the page. `npm run verify:zoom`;
+  Going biggest-first past the body = no zoom, said on the page. **The opening is ALWAYS framed
+  centred, whatever the layout** (user, 2026-10-04: it must look the same every time): `openingStage`
+  centres on a line that moves from 42% (`from`) to where the first object's centre is on its own
+  arrival (`to`), so grounded still lands standing on the ground; the ground fades in over the dive.
+  `npm run verify:zoom`;
   `node scripts/render-zoom-test.mjs [--ant] [--slide] [--planets] [--natural]`.
 - **Style: Punch (default) / Natural** (2026-10-04, `src/lib/punch.ts`; the user's call: eye-catching
   beats realistic, the NUMBERS stay exact). ONE pass over the objects layer in ScaleScene: CSS
   `saturate() contrast()` then the SVG `#scale-punch` filter - unsharp mask (crater rims), RIM = the
-  object's alpha less itself moved towards the light (so the lower-right, night-side edge), white +
-  its own blurred colour, and GLOW = the picture blurred under itself. It reaches every shape alike
+  object's alpha less itself moved towards the light (so the lower-right, night-side edge) - 18 px,
+  feathered 9 and CLIPPED to the object so it fades inwards (7 px read as an outline, a drawing, on a
+  phone; the user wants light on a curved surface) - white + its own blurred colour, and GLOW = the picture blurred under itself. It reaches every shape alike
   because it works on what was drawn; the filter region reaches 10% past the frame or the rim would
   draw along the frame's edge. The zoom-from body gets colour/contrast only (covering the frame, a
   rim would outline the screen). What a pass cannot know is in each drawer: `PUNCH_LIGHT` (harder

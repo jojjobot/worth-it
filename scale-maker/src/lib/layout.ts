@@ -559,7 +559,16 @@ export type Tour = {
  * `goneAt` are how far into the zoom (0-1, in log scale) the body fills the whole picture and
  * where it has faded out completely - see zoomBodyAt.
  */
-export type ZoomPlan = { cam: Camera; hold: number; seconds: number; doublings: number; coverAt: number; goneAt: number; back: boolean }
+export type ZoomPlan = {
+  cam: Camera; hold: number; seconds: number; doublings: number; coverAt: number; goneAt: number; back: boolean
+  /**
+   * The opening is ALWAYS framed centred, whatever the layout (the user's call: it should look the
+   * same every time): the body's centre sits `from` of the way down the frame, and over the dive
+   * that line moves to `to` - where the first object's centre is on its own arrival shot - so in
+   * the grounded layout it still lands standing on the ground. Centred, the two are the same.
+   */
+  from: number; to: number
+}
 
 /**
  * The zoom's length is worked out from how far it goes, like a travel: `base` + `perDoubling`
@@ -586,8 +595,12 @@ function zoomAt(from: Camera, to: Camera, anchor: number, p: number): Camera {
 function planZoom(row: Row, opts: TourOptions, fontSize: number, arrive: Camera): ZoomPlan | null {
   const body = row.zoom
   if (!body || !row.items.length) return null
-  const stage = stageOf(opts)
-  const a = aloneScale(body, { ...opts, fill: Math.max(opts.fill, FIRST_FILL) }, fontSize)
+  const own = stageOf(opts)
+  const first = row.items[0]
+  const landed = onScreen(first, arrive, own)
+  const from = own.layout === 'centred' ? own.centre : DEFAULT_STAGE.centre
+  const to = own.layout === 'centred' ? own.centre : (landed.top + landed.height / 2) / HEIGHT
+  const a = aloneScale(body, { ...opts, layout: 'centred', centre: from, fill: Math.max(opts.fill, FIRST_FILL) }, fontSize)
   const cam = { s: a, left: WIDTH / 2 - centreX(body) * a }
   const doublings = Math.log2(arrive.s / cam.s)
   const pace = clampTo(opts.zoomPace ?? 1, 0.25, 4)
@@ -595,14 +608,13 @@ function planZoom(row: Row, opts: TourOptions, fontSize: number, arrive: Camera)
   // Where along the zoom the body covers the picture, and where the object it lands on is big
   // enough to see - sampled on the zoom's own path, so the grounded layout (whose discs grow
   // upwards from the ground line, not round their centre) is measured the same way.
-  const first = row.items[0]
   const anchor = centreX(first)
   let coverAt = -1
   let seenAt = -1
   for (let i = 0; i <= 400; i++) {
     const p = i / 400
     const c = zoomAt(cam, arrive, anchor, p)
-    if (coverAt < 0 && coverOf(onScreen(body, c, stage)) >= 1) coverAt = p
+    if (coverAt < 0 && coverOf(onScreen(body, c, lineAt(from, to, p))) >= 1) coverAt = p
     if (seenAt < 0 && Math.max(first.w, first.h) * c.s >= ZOOM.vanishPx) seenAt = p
   }
   // Never covering (the body hardly bigger than the object): it fades over the second half.
@@ -610,7 +622,23 @@ function planZoom(row: Row, opts: TourOptions, fontSize: number, arrive: Camera)
   // Already visible on the body's face from the start (a hurricane on Earth): the body fades
   // all the way to the arrival. Otherwise it is gone as the object comes into sight.
   const goneAt = seenAt <= 0 ? 1 : clampTo(Math.max(seenAt, coverAt + 0.15), 0, 1)
-  return { cam, hold: clampTo(opts.zoomHold ?? ZOOM.hold, 0, 6), seconds, doublings, coverAt: Math.min(coverAt, goneAt - 0.05), goneAt, back: opts.zoomBack !== false }
+  return { cam, hold: clampTo(opts.zoomHold ?? ZOOM.hold, 0, 6), seconds, doublings, coverAt: Math.min(coverAt, goneAt - 0.05), goneAt, back: opts.zoomBack !== false, from, to }
+}
+
+/** The opening's centred line partway (log progress p) through the dive. Not held to 25-60%: `to` is wherever the object lands. */
+const lineAt = (from: number, to: number, p: number): Stage => ({ layout: 'centred', centre: from + (to - from) * clampTo(p, 0, 1) })
+
+/**
+ * How everything is placed up and down during the zoom opening - centred on the moving line -
+ * or null outside it (then the layout's own stage holds).
+ */
+export function openingStage(row: Row, tour: Tour, t: number): Stage | null {
+  const z = tour.zoom
+  if (!z || !row.zoom) return null
+  const leg = legAt(tour, t)
+  if (leg.kind !== 'empty' && leg.kind !== 'entrance') return null
+  const cam = zoomCamera(row, tour, t)
+  return lineAt(z.from, z.to, Math.log(cam.s / z.cam.s) / Math.log(tour.cams[0].s / z.cam.s))
 }
 
 /** The row as the last wide shot sees it: with the body in it, when it comes back. */
