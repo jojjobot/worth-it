@@ -78,7 +78,18 @@ export type ParseResult = {
   things: Thing[]
   problems: Problem[]
   notes: Note[]
+  /**
+   * `@zoomfrom Earth | 12742 km | sphere3d | earth.jpg`: the body the video OPENS on and zooms
+   * down into the first object from - at its true size, but not one of the objects (not counted,
+   * no caption of its own in the list, no number). Null = the usual opening.
+   */
+  zoomFrom: Thing | null
 }
+
+/** Shapes a zoom-from body may be: a planet, textured or flat. */
+export const ZOOM_SHAPES: ShapeKind[] = ['sphere3d', 'circle']
+/** "@zoomfrom", "@zoom from", "@zoom-from" (any case) at the start of a line. */
+const ZOOM_LINE = /^@\s*zoom\s*-?\s*from\b\s*/i
 
 // Every unit is turned into metres. Anything not on this list is a problem, not a guess:
 // stripping "km" off "8.8 km" and calling it 8.8 metres would be wrong by a thousand times.
@@ -550,11 +561,38 @@ export function parseThings(paste: string): ParseResult {
   const problems: Problem[] = []
   const notes: Note[] = []
   const read: Thing[] = []
+  let zoomFrom: Thing | null = null
+  let zoomLine = 0
 
   const lines = paste.replace(/\r\n?/g, '\n').split('\n')
   lines.forEach((text, i) => {
     if (!text.trim()) return // blank lines are just spacing
     const line = i + 1
+    // The opening: "@zoomfrom" and then an ordinary line. Read like any other line, kept apart.
+    if (text.trim().startsWith('@')) {
+      const how = 'Write it like: @zoomfrom Earth | 12742 km | sphere3d | earth.jpg'
+      if (!ZOOM_LINE.test(text.trim())) {
+        problems.push({ line, text: text.trim(), message: `A line starting with @ has to be the opening line, @zoomfrom. ${how}` })
+        return
+      }
+      if (zoomLine) {
+        problems.push({ line, text: text.trim(), message: `There is already a @zoomfrom on line ${zoomLine} - a video opens on one body. Take one out.` })
+        return
+      }
+      zoomLine = line
+      const z = readLine(text.trim().replace(ZOOM_LINE, ''))
+      if (!z.ok) {
+        problems.push({ line, text: text.trim(), message: z.message })
+        return
+      }
+      if (!ZOOM_SHAPES.includes(z.shape)) {
+        problems.push({ line, text: text.trim(), message: `The video zooms down into a planet's face, so @zoomfrom needs sphere3d (or circle), not ${z.shape}. ${how}` })
+        return
+      }
+      if (z.note) notes.push({ line, text: text.trim(), message: z.note })
+      zoomFrom = { name: z.name, metres: z.metres, unit: z.unit, line, order: -1, slug: slugOf(z.name), shape: z.shape, colour: z.colour, texture: z.texture, kelvin: null, rings: z.rings, micro: null, storm: null, bands: false }
+      return
+    }
     const r = readLine(text)
     if (!r.ok) {
       problems.push({ line, text: text.trim(), message: r.message })
@@ -614,5 +652,11 @@ export function parseThings(paste: string): ParseResult {
   }
 
   const things = [...read].sort((a, b) => a.metres - b.metres || a.order - b.order)
-  return { things, problems, notes }
+  // A zoom IN: the body has to be bigger than where it lands. Going smallest first that is the
+  // smallest; going biggest first the page says so if the biggest outgrows it (zoomFromSkipped).
+  const z = zoomFrom as Thing | null
+  if (z && things.length && z.metres <= things[0].metres) {
+    problems.push({ line: z.line, text: `@zoomfrom ${z.name}`, message: `The video zooms IN from ${z.name} down to the first object, so ${z.name} has to be bigger than the smallest object - ${things[0].name} is not smaller than it.` })
+  }
+  return { things, problems, notes, zoomFrom: z }
 }

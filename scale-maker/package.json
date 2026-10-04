@@ -21,6 +21,7 @@
     "verify:direction": "node scripts/verify-direction.mjs",
     "verify:micro": "node scripts/verify-micro.mjs",
     "verify:storm": "node scripts/verify-storm.mjs",
+    "verify:zoom": "node scripts/verify-zoom.mjs",
     "fetch-textures": "node scripts/fetch-textures.mjs"
   },
   "dependencies": {

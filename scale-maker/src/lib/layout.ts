@@ -235,15 +235,38 @@ export function missingPhotos(things: Thing[], photos: Shapes): Thing[] {
   return things.filter((t) => t.shape === 'image' && !photos[t.slug])
 }
 
-/** `start` = world x of the row's left edge: 0 going up; going down the SMALLEST sits at 0 (see placeRow). */
-export type Row = { items: Placed[]; width: number; start: number; tallest: number }
+/**
+ * `start` = world x of the row's left edge: 0 going up; going down the SMALLEST sits at 0 (see placeRow).
+ * `zoom` = the @zoomfrom body, placed in the SAME world at its true size with its centre on the
+ * first object's (the camera dives into its face and lands on that object) - but NOT one of the
+ * items, so nothing that walks the row (counter, captions, beats, labels, slides) ever sees it.
+ */
+export type Row = { items: Placed[]; width: number; start: number; tallest: number; zoom?: Placed | null }
 
 /**
  * The number typed in is the object's BIGGEST measurement. A picture wider than it is tall
  * (a whale, a bus) takes it as its length and lies flat; everything else stands up to it.
  * A sphere is as wide as it is tall, so its diameter is the number.
  */
-export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing): Row {
+export function placeRow(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing, zoomFrom: Thing | null = null): Row {
+  const row = placeRowItems(things, shapes, photos, textures, camera)
+  return zoomFrom ? { ...row, zoom: placeZoomBody(row, zoomFrom, shapes, photos, textures) } : row
+}
+
+/**
+ * Where the @zoomfrom body sits: centred on the object the zoom lands on (the first one in play
+ * order), at its true size. Null when that object is not smaller than the body - a zoom IN from
+ * it would be a zoom out (going biggest first, the biggest can outgrow it; the page says so).
+ */
+function placeZoomBody(row: Row, body: Thing, shapes: Shapes, photos: Shapes, textures: Textures): Placed | null {
+  const first = row.items[0]
+  if (!first || body.metres <= first.thing.metres) return null
+  const { draw } = drawFor(body, shapes, photos, textures)
+  const w = body.metres
+  return { thing: body, x: centreX(first) - w / 2, w, h: w, pad: draw.kind === 'globe' && draw.ring ? (draw.ring.outer - 1) * (w / 2) : 0, draw }
+}
+
+function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing): Row {
   let holes = 0
   // Descending: biggest first, so everything that walks the row by index (the camera, the
   // slides, captions, counter, beats) goes from the biggest down without knowing it.
@@ -467,6 +490,14 @@ export type TourOptions = {
    * first, the camera pushes in to ever smaller things). Older settings have none: ascending.
    */
   direction?: Direction
+  /**
+   * The @zoomfrom opening (only when the paste has that line): seconds on the body before the
+   * zoom, how long the zoom takes x this (1 = ZOOM's own pace, worked out from the distance), and
+   * whether the body comes back for the last shot. Older settings have none: the defaults.
+   */
+  zoomHold?: number
+  zoomPace?: number
+  zoomBack?: boolean
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Direction = 'ascending' | 'descending'
@@ -518,6 +549,132 @@ export type Tour = {
   /** Biggest to smallest: a travel keeps the one it is GOING TO in view, not the one it leaves. */
   down?: boolean
   slide: SlidePlan | null
+  /** The @zoomfrom opening, or null (no such line, or it could not apply). */
+  zoom?: ZoomPlan | null
+}
+
+/**
+ * The zoom-in opening. The video opens on the body alone (`cam`) for `hold` seconds, then dives
+ * into its face for `seconds`, landing on the first object's own arrival shot. `coverAt` and
+ * `goneAt` are how far into the zoom (0-1, in log scale) the body fills the whole picture and
+ * where it has faded out completely - see zoomBodyAt.
+ */
+export type ZoomPlan = { cam: Camera; hold: number; seconds: number; doublings: number; coverAt: number; goneAt: number; back: boolean }
+
+/**
+ * The zoom's length is worked out from how far it goes, like a travel: `base` + `perDoubling`
+ * for every doubling of the camera, held to min-max, then times the user's pace. Earth to a city
+ * (10 doublings) ~2 s, Earth to a 640 km hurricane 1.2 s, Earth to an ant (31) ~5 s.
+ * `vanishPx`: the body is gone by the time the object it lands on is this big on screen.
+ */
+export const ZOOM = { base: 0.6, perDoubling: 0.14, min: 1.2, max: 8, hold: 1.5, vanishPx: 6 }
+
+/** How far a disc on screen covers the picture: 1 = it just reaches the farthest corner. */
+export function coverOf(box: OnScreen): number {
+  const cx = box.left + box.width / 2
+  const cy = box.top + box.height / 2
+  const far = Math.max(...[[0, 0], [WIDTH, 0], [0, HEIGHT], [WIDTH, HEIGHT]].map(([x, y]) => Math.hypot(x - cx, y - cy)))
+  return box.width / 2 / far
+}
+
+/** The camera partway (log progress p, 0-1) from the shot on the body to the first arrival. */
+function zoomAt(from: Camera, to: Camera, anchor: number, p: number): Camera {
+  return between(from, to, anchor, p)
+}
+
+/** The zoom plan for a row - or null when there is no body, or it is switched to nothing. */
+function planZoom(row: Row, opts: TourOptions, fontSize: number, arrive: Camera): ZoomPlan | null {
+  const body = row.zoom
+  if (!body || !row.items.length) return null
+  const stage = stageOf(opts)
+  const a = aloneScale(body, { ...opts, fill: Math.max(opts.fill, FIRST_FILL) }, fontSize)
+  const cam = { s: a, left: WIDTH / 2 - centreX(body) * a }
+  const doublings = Math.log2(arrive.s / cam.s)
+  const pace = clampTo(opts.zoomPace ?? 1, 0.25, 4)
+  const seconds = clampTo(ZOOM.base + ZOOM.perDoubling * doublings, ZOOM.min, ZOOM.max) * pace
+  // Where along the zoom the body covers the picture, and where the object it lands on is big
+  // enough to see - sampled on the zoom's own path, so the grounded layout (whose discs grow
+  // upwards from the ground line, not round their centre) is measured the same way.
+  const first = row.items[0]
+  const anchor = centreX(first)
+  let coverAt = -1
+  let seenAt = -1
+  for (let i = 0; i <= 400; i++) {
+    const p = i / 400
+    const c = zoomAt(cam, arrive, anchor, p)
+    if (coverAt < 0 && coverOf(onScreen(body, c, stage)) >= 1) coverAt = p
+    if (seenAt < 0 && Math.max(first.w, first.h) * c.s >= ZOOM.vanishPx) seenAt = p
+  }
+  // Never covering (the body hardly bigger than the object): it fades over the second half.
+  if (coverAt < 0) coverAt = 0.5
+  // Already visible on the body's face from the start (a hurricane on Earth): the body fades
+  // all the way to the arrival. Otherwise it is gone as the object comes into sight.
+  const goneAt = seenAt <= 0 ? 1 : clampTo(Math.max(seenAt, coverAt + 0.15), 0, 1)
+  return { cam, hold: clampTo(opts.zoomHold ?? ZOOM.hold, 0, 6), seconds, doublings, coverAt: Math.min(coverAt, goneAt - 0.05), goneAt, back: opts.zoomBack !== false }
+}
+
+/** The row as the last wide shot sees it: with the body in it, when it comes back. */
+function rowForWide(row: Row, zoom: ZoomPlan | null): Row {
+  const body = row.zoom
+  if (!zoom || !zoom.back || !body) return row
+  const start = Math.min(row.start, body.x - body.pad)
+  const end = Math.max(row.start + row.width, body.x + body.w + body.pad)
+  return { ...row, start, width: end - start, tallest: Math.max(row.tallest, body.h) }
+}
+
+/** The camera through the zoom opening: the slow drift on the body, then the dive. */
+function zoomCamera(row: Row, tour: Tour, t: number): Camera {
+  const z = tour.zoom!
+  const anchor = centreX(row.items[0])
+  const leg = legAt(tour, t)
+  const held0 = (age: number) => drifted(z.cam, anchor, age, 1, tour.drift)
+  if (leg.kind === 'empty') return held0(t - leg.start)
+  const u = clampTo((t - leg.start) / Math.max(1e-9, leg.end - leg.start), 0, 1)
+  return zoomAt(held0(z.hold), tour.cams[0], anchor, ease(u))
+}
+
+/**
+ * The body at a moment: the camera on it and how strongly it shows (0-1) - or null when it is
+ * not drawn at all. In the opening it fades from where it covers the picture to where it is
+ * gone, in LOG progress (on a 31-doubling zoom to an ant the colour of its face lingers, fading,
+ * until the ant can be seen); in the last shot it fades back in, when switched on.
+ */
+export function zoomBodyAt(row: Row, tour: Tour, t: number): { cam: Camera; alpha: number } | null {
+  const z = tour.zoom
+  if (!z || !row.zoom) return null
+  const leg = legAt(tour, t)
+  if (leg.kind === 'empty' || leg.kind === 'entrance') {
+    const cam = zoomCamera(row, tour, t)
+    const p = Math.log(cam.s / z.cam.s) / Math.log(tour.cams[0].s / z.cam.s)
+    const alpha = 1 - smooth01(clampTo((p - z.coverAt) / Math.max(1e-9, z.goneAt - z.coverAt), 0, 1))
+    return alpha > 0.002 ? { cam, alpha } : null
+  }
+  if (leg.kind === 'final' && z.back) {
+    const u = (t - leg.start) / FINAL.move
+    const alpha = smooth01(clampTo((u - 0.15) / 0.7, 0, 1))
+    if (alpha <= 0.002) return null
+    if (tour.style === 'slide') {
+      // The objects line up round the middle of the row; the body takes its place in that line.
+      const s = Math.exp(slideZoom(tour, t))
+      return { cam: { s, left: WIDTH / 2 - (row.start + row.width / 2) * s }, alpha }
+    }
+    return { cam: tourCamera(row, tour, t), alpha }
+  }
+  return null
+}
+
+/** The body's caption in the opening: like the first object's - waits, rises in, counts up - and gone as the zoom starts. */
+export function zoomCaptionAt(tour: Tour, t: number): { opacity: number; count: number; rise: number } | null {
+  if (!tour.zoom) return null
+  const leg = legAt(tour, t)
+  if (leg.kind !== 'empty' && leg.kind !== 'entrance') return null
+  const hold = tour.legs.find((l) => l.kind === 'empty')!
+  const since = t - hold.start - FIRST_CAPTION.delay
+  if (since < 0) return null
+  const e = easeOut(since / FIRST_CAPTION.fade)
+  const out = leg.kind === 'entrance' ? Math.max(0, 1 - (t - leg.start) / CAPTION.fadeOut) : 1
+  if (e * out <= 0.01) return null
+  return { opacity: e * out, count: easeOut(since / CAPTION.count), rise: FIRST_CAPTION.rise * (1 - e) }
 }
 
 /**
@@ -584,7 +741,8 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
     const c = arrivalCamera(row, 0, { ...opts, keep: 0, fill: Math.max(opts.fill, FIRST_FILL) }, fontSize)
     cams[0] = { s: c.s, left: WIDTH / 2 - centreX(row.items[0]) * c.s }
   }
-  const wide = wideCamera(row, fontSize, stageOf(opts))
+  const zoom = n ? planZoom(row, opts, fontSize, cams[0]) : null
+  const wide = wideCamera(rowForWide(row, zoom), fontSize, stageOf(opts))
   const travels = row.items.slice(1).map((b, i) => travelSeconds(row.items[i], b, opts.speed))
   const wantFinal = opts.finalShot && n > 1
   // Kept even when the smallest shrinks to nothing: that IS the point - the viewer sees how
@@ -596,17 +754,21 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   // not simply taken as the last).
   const down = isDescending(opts)
   const big = row.items.reduce((b, p, i) => ((down ? p.thing.metres < row.items[b].thing.metres : p.thing.metres > row.items[b].thing.metres) ? i : b), 0)
-  const peek = opts.peek && n > 1 && big !== 0 ? { index: big, cam: arrivalCamera(row, big, { ...opts, keep: 0 }, fontSize) } : null
+  // With a zoom-in opening the body IS what frame 1 shows: no peek, no empty sky first.
+  const peek = !zoom && opts.peek && n > 1 && big !== 0 ? { index: big, cam: arrivalCamera(row, big, { ...opts, keep: 0 }, fontSize) } : null
   // After a peek the entrance plays whole: the peek, not the entrance, is what frame 1 shows.
-  const from = instant && !peek ? ENTRANCE.instantSkip / ENTRANCE.frames : 0
-  const entrance = ((1 - from) * ENTRANCE.frames) / FPS
-  const opening = openHold + (peek ? PEEK.seconds : 0) + entrance
+  const from = instant && !peek && !zoom ? ENTRANCE.instantSkip / ENTRANCE.frames : 0
+  // The zoom is the entrance: the body held (an 'empty' leg - nothing of the list's own is
+  // there yet), then the dive, whose end is the first ARRIVAL like any other (beats, shake, counter).
+  const entrance = zoom ? zoom.seconds : ((1 - from) * ENTRANCE.frames) / FPS
+  const opening = (zoom ? zoom.hold : openHold + (peek ? PEEK.seconds : 0)) + entrance
   const natural = opening + n * opts.hold + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
   const hold = opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n)
 
   const legs: Leg[] = []
   let t = 0
-  if (openHold > 0) legs.push({ kind: 'empty', start: t, end: (t += openHold) })
+  if (zoom) legs.push({ kind: 'empty', start: t, end: (t += zoom.hold) })
+  else if (openHold > 0) legs.push({ kind: 'empty', start: t, end: (t += openHold) })
   if (peek) legs.push({ kind: 'peek', start: t, end: (t += PEEK.seconds) })
   legs.push({ kind: 'entrance', from, start: t, end: (t += entrance) })
   row.items.forEach((_, i) => {
@@ -617,7 +779,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch
   const leaving = cams.map((_, i) => held({ cams, drift, punch }, row, i, hold))
-  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts) }
+  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom }
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
@@ -720,6 +882,7 @@ export function tourCamera(row: Row, tour: Tour, t: number): Camera {
   if (tour.style === 'slide') return slideCameras(row, tour, t)[leadAt(tour, t)]
   const leg = legAt(tour, t)
   if (leg.kind === 'hold') return held(tour, row, leg.index, t - leg.start)
+  if (tour.zoom && (leg.kind === 'empty' || leg.kind === 'entrance')) return zoomCamera(row, tour, t)
   // The entrance: the first object slides in from the right onto its own shot (in the opening
   // nothing else is drawn, so moving its shot moves only it).
   if (leg.kind === 'empty') return enteringCam(row, tour, 0)
@@ -1021,17 +1184,20 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     const s = aloneScale(item, { ...opts, fill: i === 0 ? Math.max(opts.fill, FIRST_FILL) : opts.fill }, fontSize)
     return { s, left: WIDTH / 2 - centreX(item) * s }
   })
-  const wide = wideCamera(row, fontSize, stage)
+  const zoom = n ? planZoom(row, opts, fontSize, cams[0]) : null
+  const wide = wideCamera(rowForWide(row, zoom), fontSize, stage)
   const withFinal = !!opts.finalShot && n > 1
   const slide = clampTo(opts.slideSeconds ?? DEFAULT_TOUR.slideSeconds!, 0.3, 3)
   const baseHold = clampTo(opts.slideHold ?? DEFAULT_TOUR.slideHold!, 0.3, 6)
-  const natural = SLIDE.empty + n * (slide + baseHold) + (withFinal ? FINAL.move + FINAL.still : 0)
+  // With a zoom-in opening the zoom replaces the empty sky and the first slide.
+  const opening = zoom ? zoom.hold + zoom.seconds : SLIDE.empty + slide
+  const natural = (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : SLIDE.empty + n * (slide + baseHold)) + (withFinal ? FINAL.move + FINAL.still : 0)
   const hold = baseHold + Math.max(0, stretchTo - natural) / Math.max(1, n)
 
   const legs: Leg[] = []
   let t = 0
-  legs.push({ kind: 'empty', start: t, end: (t += SLIDE.empty) })
-  legs.push({ kind: 'entrance', from: 0, start: t, end: (t += slide) })
+  legs.push({ kind: 'empty', start: t, end: (t += zoom ? zoom.hold : SLIDE.empty) })
+  legs.push({ kind: 'entrance', from: 0, start: t, end: (t += zoom ? zoom.seconds : slide) })
   row.items.forEach((_, i) => {
     legs.push({ kind: 'hold', index: i, start: t, end: (t += hold) })
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += slide) })
@@ -1057,7 +1223,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   }
   return {
     legs, cams, peek: null, punch: !!opts.punch, leaving: cams, drift: 0, wide, total: t,
-    finalTiny: withFinal && !finalFits(row, wide), style: 'slide', slide: plan,
+    finalTiny: withFinal && !finalFits(row, wide), style: 'slide', slide: plan, zoom,
   }
 }
 
@@ -1149,6 +1315,12 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
   const park = (j: number, k: number, at: number) => at - half(k) - SLIDE.gap - half(j)
 
   const leg = legAt(tour, t)
+  if (tour.zoom && (leg.kind === 'empty' || leg.kind === 'entrance')) {
+    // The zoom-in opening: the first object dead centre on the zoom's own camera, every other
+    // one waiting off the right edge at that zoom.
+    const zc = zoomCamera(row, tour, t)
+    return items.map((item, j) => (j === 0 ? zc : { s: zc.s, left: WIDTH + (items[j].w / 2 + items[j].pad) * zc.s + reach(j) - centreX(item) * zc.s }))
+  }
   const u = clampTo((t - leg.start) / Math.max(1e-9, leg.end - leg.start), 0, 1)
   const out = slideOut(u, p.ease)
   const into = slideIn(u, p.ease)

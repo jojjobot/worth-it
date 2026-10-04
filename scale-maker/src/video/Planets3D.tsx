@@ -20,6 +20,7 @@ import type { HoleLook } from '../lib/blackholes'
 import { makeMicroMaterial, setMicroFrame } from './microShader'
 import type { MicroLook } from '../lib/micro'
 import { makeStormMaterial, setStormFrame } from './stormShader'
+import { makeFaceMaterial, setFaceFrame } from './faceShader'
 import type { StormLook } from '../lib/storm'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
@@ -45,6 +46,20 @@ export type Ball3D = {
   micro?: { look: MicroLook; body: number; half: number }
   /** A storm: its look, half its box on screen (px) and half the rectangle drawn (px). */
   storm?: { look: StormLook; half: { x: number; y: number }; rect: { x: number; y: number } }
+  /** A textured planet too big for a mesh (the zoom-from body covering the picture): drawn per pixel. */
+  face?: boolean
+}
+
+/** A planet's face, worked out per pixel over the whole frame (faceShader.ts) - any size at all. */
+function FaceMesh({ ball, map, turn }: { ball: Ball3D; map: THREE.Texture; turn: number }) {
+  const material = useMemo(() => makeFaceMaterial(map, LIGHT.sun, LIGHT.strength, LIGHT.ambient), [map])
+  useEffect(() => () => material.dispose(), [material])
+  setFaceFrame(material, { x: ball.cx - WIDTH / 2, y: HEIGHT / 2 - ball.cy }, ball.r, turn)
+  return (
+    <mesh material={material} renderOrder={0}>
+      <planeGeometry args={[WIDTH, HEIGHT]} />
+    </mesh>
+  )
 }
 
 /** A storm: one camera-facing rectangle, drawn - and kept turning - by the storm shader. */
@@ -336,16 +351,22 @@ function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => void })
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0 }: {
   balls: Ball3D[]; textures: string[]; filter?: string
   /** The Look step's "Starspots on cool stars" tick. */
   spots?: boolean
+  /**
+   * The biggest radius (px) this canvas will EVER be asked to draw. The camera is only set up
+   * when the canvas is made, so a sphere that grows later - the zoom-from body, many screens
+   * across - would otherwise swallow the camera and vanish.
+   */
+  deepest?: number
 }) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const { maps, version, drawn } = useTextures(textures)
   // Deep enough for the biggest sphere (or ring) on screen, so none is clipped front or back.
-  const depth = Math.max(1000, ...balls.map((b) => b.r * (b.ring?.outer ?? 1))) * 2 + 10
+  const depth = Math.max(1000, deepest, ...balls.map((b) => b.r * (b.ring?.outer ?? 1))) * 2 + 10
 
   return (
     <ThreeCanvas
@@ -369,6 +390,7 @@ export function Planets3D({ balls, textures, filter, spots = false }: {
         if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />
         const map = b.texture ? maps.get(b.texture) : undefined
         if (!map) return null
+        if (b.face) return <FaceMesh key={b.key} ball={b} map={map} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} />
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
         return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} />
       })}

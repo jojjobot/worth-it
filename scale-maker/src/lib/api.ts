@@ -45,6 +45,13 @@ export type Settings = {
   slideHold: number
   slideEase: number
   keepPrevious: boolean
+  /**
+   * The @zoomfrom opening (only used when the paste has that line): seconds on the body first,
+   * the zoom's length x this (1 = worked out from the distance), and the body back in the last shot.
+   */
+  zoomHold: number
+  zoomPace: number
+  zoomBack: boolean
   /** The first seconds: seven switches and their words (src/lib/hook.ts). */
   hook: Hook
   /** Played at the punch-in, if one is brought in. */
@@ -94,6 +101,9 @@ export const DEFAULT_SETTINGS: Settings = {
   slideHold: 1.5,
   slideEase: 4,
   keepPrevious: true,
+  zoomHold: 1.5,
+  zoomPace: 1,
+  zoomBack: true,
   hook: DEFAULT_HOOK,
   whoosh: null,
   drift: 20,

@@ -84,10 +84,12 @@ export default function App() {
   const tour = useMemo<TourOptions>(
     () => ({ hold: settings.holdSeconds, speed: settings.travelSpeed, finalShot: settings.direction === 'descending' ? settings.finalShotDown : settings.finalShot, direction: settings.direction, fill: settings.arriveFill, keep: settings.keepInView, layout: settings.layout, centre: settings.centreLine,
       instantStart: hook.instantStart, openingHold: settings.openingHold, peek: hook.peek, punch: hook.punch, drift: settings.drift,
-      style: settings.moveStyle, slideSeconds: settings.slideSeconds, slideHold: settings.slideHold, slideEase: settings.slideEase, keepPrevious: settings.keepPrevious }),
+      style: settings.moveStyle, slideSeconds: settings.slideSeconds, slideHold: settings.slideHold, slideEase: settings.slideEase, keepPrevious: settings.keepPrevious,
+      zoomHold: settings.zoomHold, zoomPace: settings.zoomPace, zoomBack: settings.zoomBack }),
     [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.finalShotDown, settings.direction, settings.arriveFill, settings.keepInView, settings.layout, settings.centreLine,
       hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift,
-      settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious],
+      settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious,
+      settings.zoomHold, settings.zoomPace, settings.zoomBack],
   )
 
   const scene = useMemo<SceneProps | null>(
@@ -95,6 +97,7 @@ export default function App() {
       ready
         ? {
             things: result.things,
+            zoomFrom: result.zoomFrom,
             shapes,
             photos,
             textures,
@@ -112,15 +115,15 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.glow, settings.starspots, settings.planetLabels, settings.microGrid, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, result.zoomFrom, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.glow, settings.starspots, settings.planetLabels, settings.microGrid, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
   )
 
   // The length comes from the tour; a longer narration stretches the holds to fit it.
   const tourPlan = useMemo(() => {
     if (!ready) return null
-    const row = placeRow(result.things, shapes, photos, textures, { opts: tour, fontSize: settings.fontSize })
+    const row = placeRow(result.things, shapes, photos, textures, { opts: tour, fontSize: settings.fontSize }, result.zoomFrom)
     return planTour(row, tour, settings.fontSize)
-  }, [ready, result.things, shapes, photos, textures, tour, settings.fontSize])
+  }, [ready, result.things, result.zoomFrom, shapes, photos, textures, tour, settings.fontSize])
   const videoSeconds = tourPlan ? Math.max(tourPlan.total, settings.voice?.seconds ?? 0) : null
   const durationInFrames = framesFor(videoSeconds ?? 10)
 
@@ -211,7 +214,8 @@ export default function App() {
 
           <section className="panel">
             <h2>4. Hook settings - the first seconds</h2>
-            <HookPanel settings={settings} onChange={change} onSettings={takeSounds} firstName={result.things[0]?.name ?? null} count={result.things.length} />
+            <HookPanel settings={settings} onChange={change} onSettings={takeSounds} firstName={result.things[0]?.name ?? null} count={result.things.length}
+              zoomFrom={result.zoomFrom} zoom={tourPlan?.zoom ?? null} biggest={result.things[result.things.length - 1] ?? null} />
           </section>
 
           <section className="panel">

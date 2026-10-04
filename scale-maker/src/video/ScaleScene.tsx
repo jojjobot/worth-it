@@ -8,7 +8,7 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  camerasAt, captionAt, captionTop, compareLine, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, captionAt, captionTop, compareLine, coverOf, zoomBodyAt, zoomCaptionAt, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -55,6 +55,8 @@ export type SceneProps = {
   threeD: boolean
   /** Hold time, travel speed and the last wide shot. The camera path itself is layout.ts's. */
   tour?: TourOptions
+  /** The `@zoomfrom` body the video opens on and dives down from - not one of the objects. */
+  zoomFrom?: Thing | null
   look: Look
   /** The hook's switches and words; older saved scenes have none, and get the defaults. */
   hook?: Partial<Hook>
@@ -122,6 +124,21 @@ function drawn(item: Placed, fallback: string, width: number, height: number): R
     default:
       return { background: colour, borderRadius: Math.min(width, height) * 0.04 }
   }
+}
+
+/**
+ * A colour as the planets' lamp shows the face turned straight at the camera: the sun at
+ * N.L 0.40 with strength 2.6 (over pi, three's diffuse) plus 0.1 ambient - x0.43 in linear light.
+ * Measured on the render: the open ocean under the dive read #1d2a4f; Earth's average lit like
+ * this is #324154, against #4a607b unlit.
+ */
+const FACE_LIGHT = 0.43
+function litFace(colour: string): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour)
+  if (!m) return colour
+  const lin = (v: number) => Math.pow(v / 255, 2.2) * FACE_LIGHT
+  const out = [m[1], m[2], m[3]].map((h) => Math.round(255 * Math.pow(lin(parseInt(h, 16)), 1 / 2.2)))
+  return `rgb(${out.join(',')})`
 }
 
 const css = (c: [number, number, number]) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`
@@ -324,8 +341,14 @@ export function ScaleScene(scene: SceneProps) {
   // Older saved scenes lack the newer options; the defaults fill them in.
   const opts = { ...DEFAULT_TOUR, ...scene.tour }
   const row = useMemo(
-    () => placeRow(things, shapes, photos, textures, { opts, fontSize: look.fontSize }),
-    [things, shapes, photos, textures, opts.fill, opts.keep, opts.layout, opts.centre, opts.style, opts.direction, look.fontSize],
+    () => placeRow(things, shapes, photos, textures, { opts, fontSize: look.fontSize }, scene.zoomFrom ?? null),
+    [things, shapes, photos, textures, opts.fill, opts.keep, opts.layout, opts.centre, opts.style, opts.direction, look.fontSize, scene.zoomFrom],
+  )
+  // The zoom-from body's own pictures (its texture, its rings), loaded up front like the rest.
+  const body = row.zoom ?? null
+  const bodyUrls = useMemo(
+    () => (body && body.draw.kind === 'globe' ? [body.draw.url, ...(body.draw.ring ? [body.draw.ring.url] : [])] : []),
+    [body],
   )
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
@@ -338,7 +361,7 @@ export function ScaleScene(scene: SceneProps) {
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, videoSeconds) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.fill, opts.keep, opts.layout, opts.centre, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, look.fontSize, videoSeconds],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.zoomHold, opts.zoomPace, opts.zoomBack, opts.fill, opts.keep, opts.layout, opts.centre, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, look.fontSize, videoSeconds],
   )
   const stage = stageOf(opts)
   // Anything for the 3D layer to draw: a textured planet or a star.
@@ -361,6 +384,21 @@ export function ScaleScene(scene: SceneProps) {
   const cams = still ? row.items.map(() => tour.wide) : camerasAt(row, tour, frame / FPS)
   const camFor = (item: Placed) => cams[row.items.indexOf(item)]
   const caption = still ? null : captionAt(tour, frame / FPS)
+  const bodyCaption = still || !body ? null : zoomCaptionAt(tour, frame / FPS)
+  // The zoom-from body: where it is and how strongly it shows - in the opening, and in the last
+  // shot when it comes back (the still picture IS the last shot).
+  const bodyNow = !body ? null : still ? (tour.zoom?.back ? { cam: tour.wide, alpha: 1 } : null) : zoomBodyAt(row, tour, frame / FPS)
+  const bodyBox = bodyNow && body ? onScreen(body, bodyNow.cam, stageOf(opts)) : null
+  // 3D: the mesh globe until it covers the picture, then its FACE worked out per pixel
+  // (faceShader.ts) - it keeps growing for the whole dive, with nothing handed over to.
+  // The flat preview has no such thing: past covering it gives way to a wash of the colour.
+  const bodyCover = bodyBox ? coverOf(bodyBox) : 0
+  const asFace = bodyCover >= 1
+  const globeA = bodyNow ? bodyNow.alpha : 0
+  const washA = bodyNow && !(threeD && body?.draw.kind === 'globe') ? bodyNow.alpha * Math.min(1, Math.max(0, (bodyCover - 2) / 2)) : 0
+  // The wash is the globe's colour LIT the way its face is lit, or it would be brighter than the
+  // globe it takes over from. (The flat stand-in is shaded too, so the same holds there.)
+  const bodyColour = litFace(body ? (body.draw.kind === 'globe' ? body.thing.colour ?? body.draw.average ?? look.objectColor : body.thing.colour ?? look.objectColor) : look.objectColor)
   // The opening: one object on its own - the biggest in the sneak peek, then the first fading
   // and growing in - and no writing of the objects' own until it has settled.
   const open = still ? null : openingAt(row, tour, frame / FPS, stage)
@@ -438,6 +476,22 @@ export function ScaleScene(scene: SceneProps) {
         )
       })()}
       <AbsoluteFill style={{ transform: shaken }}>
+      {/* The zoom-from body, behind everything of the list's own: first a wash of its colour
+          (only once it covers the whole picture), then the globe itself over it. */}
+      {body && washA > 0.002 && <div style={{ position: 'absolute', inset: 0, background: bodyColour, opacity: washA }} />}
+      {body && bodyBox && globeA > 0.002 && bodyCover < 4 && !(threeD && body.draw.kind === 'globe') && (
+        <div style={{ position: 'absolute', left: bodyBox.left, top: bodyBox.top, width: bodyBox.width, height: bodyBox.height, opacity: globeA, ...drawn(body, look.objectColor, bodyBox.width, bodyBox.height) }} />
+      )}
+      {/* Its own 3D layer, mounted for the whole video so its texture loads once, before frame 1. */}
+      {body && threeD && body.draw.kind === 'globe' && (
+        <div style={{ position: 'absolute', inset: 0, opacity: globeA }}>
+          <Planets3D
+            balls={bodyBox && globeA > 0.002 ? [{ key: 'zoom-from', cx: bodyBox.left + bodyBox.width / 2, cy: bodyBox.top + bodyBox.height / 2, r: bodyBox.width / 2, texture: body.draw.url, ring: body.draw.ring, kelvin: null, face: asFace }] : []}
+            textures={bodyUrls}
+            deepest={Math.hypot(WIDTH, HEIGHT) * (body.draw.ring ? body.draw.ring.outer : 1)}
+          />
+        </div>
+      )}
       {/* the ground - only when things stand on it; centred, they float in space */}
       {stage.layout === 'grounded' && (
         <>
@@ -529,6 +583,25 @@ export function ScaleScene(scene: SceneProps) {
           background: 'linear-gradient(90deg, rgba(255,255,255,0), #fff 45%, #fff 55%, rgba(255,255,255,0))', borderRadius: l.thickness,
         }} />
       ))}
+
+      {bodyCaption && body && (
+        <div
+          style={{
+            position: 'absolute', left: 40, right: 40, top: captionTop(look.fontSize), textAlign: 'center',
+            color: '#fff', opacity: bodyCaption.opacity, lineHeight: 1.1,
+            transform: bodyCaption.rise ? `translateY(${bodyCaption.rise.toFixed(1)}px)` : undefined,
+          }}
+        >
+          <div style={{ fontSize: 104 * k, fontWeight: 900, letterSpacing: -1, textShadow: textGlow('#fff', glowColour(body, look.objectColor), 104 * k, g) }}>
+            {body.thing.name}
+          </div>
+          {hook.sizeNumber && (
+            <div style={{ fontSize: 64 * k, fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166', textShadow: textGlow('#ffd166', '#ffd166', 64 * k, g) }}>
+              {formatLike(body.thing.metres * bodyCaption.count, body.thing.metres, body.thing.unit)}
+            </div>
+          )}
+        </div>
+      )}
 
       {caption && caption.opacity > 0.01 && (
         // Fixed to the SCREEN in the lower part of the frame, whatever the layout and however

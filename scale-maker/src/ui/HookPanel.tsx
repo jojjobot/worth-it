@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import type { Settings } from '../lib/api'
 import { hookOf, type Hook } from '../lib/hook'
+import type { ZoomPlan } from '../lib/layout'
+import { formatMetres, type Thing } from '../lib/parse'
 import { SoundSlot } from './SoundPanel'
 
 type Props = {
@@ -12,17 +14,23 @@ type Props = {
   firstName: string | null
   /** How many objects the list has, for the counter's example. */
   count: number
+  /** The paste's @zoomfrom body, the zoom as planned (null = it cannot apply), and the biggest object. */
+  zoomFrom: Thing | null
+  zoom: ZoomPlan | null
+  biggest: Thing | null
 }
 
 /** One switch: a tick, what it does, and - when it is on - anything it needs underneath. */
-function Switch({ on, onToggle, title, children, extra }: {
+function Switch({ on, onToggle, title, children, extra, off }: {
   on: boolean; onToggle: (on: boolean) => void; title: string; children: ReactNode; extra?: ReactNode
+  /** Why this switch does nothing right now - shown, and the switch greyed out. */
+  off?: string | null
 }) {
   return (
-    <div className="wide">
+    <div className="wide" style={off ? { opacity: 0.5 } : undefined}>
       <label className="check" style={{ marginTop: 0 }}>
-        <input type="checkbox" checked={on} onChange={(e) => onToggle(e.target.checked)} />
-        <span><b>{title}</b> - {children}</span>
+        <input type="checkbox" checked={on} disabled={!!off} onChange={(e) => onToggle(e.target.checked)} />
+        <span><b>{title}</b> - {children}{off && <> <i>({off})</i></>}</span>
       </label>
       {extra && <div className="hook-extra">{extra}</div>}
     </div>
@@ -33,13 +41,57 @@ function Switch({ on, onToggle, title, children, extra }: {
  * The first seconds of the video: seven on/off switches, saved with your settings. Each one
  * adds or removes one thing and nothing else - switching one off never moves another.
  */
-export default function HookPanel({ settings, onChange, onSettings, firstName, count }: Props) {
+export default function HookPanel({ settings, onChange, onSettings, firstName, count, zoomFrom, zoom, biggest }: Props) {
   const hook = hookOf(settings.hook)
   const set = (patch: Partial<Hook>) => onChange({ hook: { ...hook, ...patch } })
   const madeUp = `How small is ${firstName ?? 'it'} really?`
+  const down = settings.direction === 'descending'
+  const finalOn = down ? settings.finalShotDown : settings.finalShot
+  // What a zoom-in opening switches off: the video opens on the body, not on empty sky or a peek.
+  const zoomOff = zoom && zoomFrom ? `the video opens on ${zoomFrom.name} instead` : null
 
   return (
     <div className="controls">
+      {zoomFrom && (
+        <div className="wide subsection">
+          <h3>Zoom-in opening: {zoomFrom.name}</h3>
+          {zoom ? (
+            <>
+              <p className="muted small">
+                The video opens on {zoomFrom.name} ({formatMetres(zoomFrom.metres, zoomFrom.unit)}) with its name and size written
+                underneath, then dives into its face and lands on {firstName}. {zoomFrom.name} is at its true size, so the
+                viewer has seen it whole before anything bigger turns up. Take the <code>@zoomfrom</code> line out of the list for the usual opening.
+              </p>
+              <label className="field">
+                <span>Seconds on {zoomFrom.name} first <b>{settings.zoomHold.toFixed(1)} s</b></span>
+                <input type="range" min={0} max={4} step={0.1} value={settings.zoomHold} onChange={(e) => onChange({ zoomHold: Number(e.target.value) })} />
+              </label>
+              <label className="field">
+                <span>
+                  Zoom length <b>x{settings.zoomPace.toFixed(2).replace(/0$/, '')}</b>
+                  <span className="muted"> - {zoom.seconds.toFixed(1)} s now ({Math.round(zoom.doublings)} doublings down to {firstName}); worked out from how far it goes, this makes it longer or shorter</span>
+                </span>
+                <input type="range" min={0.5} max={2.5} step={0.05} value={settings.zoomPace} onChange={(e) => onChange({ zoomPace: Number(e.target.value) })} />
+              </label>
+              <label className="check" style={finalOn ? undefined : { opacity: 0.5 }}>
+                <input type="checkbox" checked={settings.zoomBack && finalOn} disabled={!finalOn} onChange={(e) => onChange({ zoomBack: e.target.checked })} />
+                <span>
+                  <b>Show {zoomFrom.name} again in the last shot</b> - at its true size, so the biggest ones can be seen against it.
+                  {!finalOn && <i> (needs "End on everything together" under the camera settings)</i>}
+                  {finalOn && settings.zoomBack && biggest && biggest.metres < zoomFrom.metres && (
+                    <span className="warn-text"> Nothing in the list is bigger than {zoomFrom.name}, so it fills the last shot with everything on its face.</span>
+                  )}
+                </span>
+              </label>
+            </>
+          ) : (
+            <p className="warn-text small">
+              {zoomFrom.name} is not bigger than {down ? biggest?.name : firstName}, where the zoom would land {down ? '(going biggest first, the zoom lands on the biggest)' : ''} - so
+              the video opens as usual. Use something bigger after <code>@zoomfrom</code>, or switch to smallest-to-biggest.
+            </p>
+          )}
+        </div>
+      )}
       <p className="wide muted small">
         The first 1-3 seconds decide whether people keep watching. Tick "Loop the first 3 seconds" under the
         preview to watch just this part over and over.
@@ -52,7 +104,7 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
       )}
 
       <Switch
-        on={hook.instantStart} onToggle={(v) => set({ instantStart: v })} title="Instant start"
+        on={hook.instantStart} onToggle={(v) => set({ instantStart: v })} title="Instant start" off={zoomOff}
         extra={!hook.instantStart && (
           <label className="field">
             <span>Empty sky first <b>{settings.openingHold.toFixed(1)} s</b></span>
@@ -92,7 +144,7 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
       </Switch>
 
       <Switch
-        on={hook.peek} onToggle={(v) => set({ peek: v })} title="Sneak peek of the ending"
+        on={hook.peek} onToggle={(v) => set({ peek: v })} title="Sneak peek of the ending" off={zoomOff}
         extra={hook.peek && (
           <label className="field">
             <span>The small line under it</span>

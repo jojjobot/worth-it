@@ -117,6 +117,17 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
         </p>
       )}
 
+      {ready && result.zoomFrom && (
+        // The opening body is not one of the objects: no number, not counted - said apart.
+        <p className="small">
+          Opens on <b>{result.zoomFrom.name}</b> ({formatMetres(result.zoomFrom.metres, result.zoomFrom.unit)}, line {result.zoomFrom.line}) and
+          zooms down into it - settings under <i>4. Hook settings</i>.{' '}
+          {result.zoomFrom.shape === 'sphere3d' && !textureFor(result.zoomFrom, textures) && (
+            <span className="warn-text">Its texture was not found ({textureCandidates(result.zoomFrom).join(', ')}), so it is a flat circle for now.</span>
+          )}
+        </p>
+      )}
+
       {things.length > 0 && (
         <ol className="thing-rows">
           {things.map((t, i) => {

@@ -1,0 +1,103 @@
+// npm run verify:zoom - the @zoomfrom opening (2026-10-04): the line is read apart from the
+// objects (not counted, not numbered), only one, only a planet, only bigger than where it lands;
+// the body sits at its TRUE size centred on the first object; the zoom is the entrance (its end is
+// the first arrival, like any other) and lasts longer the further it goes; the body covers the
+// picture and is gone in order, and is back for the last shot only when asked. Without the line
+// nothing changes (the tour snapshot proves that byte for byte). What it LOOKS like:
+// node scripts/render-zoom-test.mjs.
+import { parseThings, MAX_THINGS } from '../src/lib/parse.ts'
+import { DEFAULT_TOUR, FPS, ZOOM, captionAt, placeRow, planTour, tourCamera, zoomBodyAt, zoomCaptionAt, onScreen, coverOf, wideCamera } from '../src/lib/layout.ts'
+import { counterAt, hookOf } from '../src/lib/hook.ts'
+
+let failed = 0
+const check = (what, ok, got) => {
+  if (ok) console.log('  ok   ' + what)
+  else { failed++; console.log('  FAIL ' + what + (got === undefined ? '' : '\n       got: ' + JSON.stringify(got))) }
+}
+
+const EARTH = '@zoomfrom Earth | 12742 km | sphere3d | earth.jpg'
+const BRIEF = [EARTH, 'Tornado | 4.2 km | storm | funnel', 'Hurricane Katrina | 640 km | storm | hurricane', 'Great Red Spot | 16350 km | storm | oval', "Saturn's hexagon | 32000 km | storm | hexagon"].join('\n')
+
+// 1. Reading the line.
+let r = parseThings(BRIEF)
+check('the brief reads: four objects and the body, no problems', r.things.length === 4 && r.zoomFrom?.name === 'Earth' && r.problems.length === 0, r.problems)
+check('the body is not one of the objects', !r.things.some((t) => t.name === 'Earth'))
+check('its texture and shape are read like any line', r.zoomFrom.texture === 'earth.jpg' && r.zoomFrom.shape === 'sphere3d' && r.zoomFrom.metres === 12742000)
+const twelve = Array.from({ length: MAX_THINGS }, (_, i) => `T${i} | ${i + 1} m`).join('\n')
+check(`it does not count towards the ${MAX_THINGS}`, parseThings(EARTH + '\n' + twelve).problems.length === 0)
+check('"@zoom from" and any case work too', parseThings('@Zoom From Earth | 12742 km | sphere3d\nA | 1\nB | 2').zoomFrom?.name === 'Earth')
+r = parseThings([EARTH, EARTH.replace('Earth |', 'Mars |'), '@zoomto Mars | 6779 km', 'A | 1', 'B | 2'].join('\n'))
+check('a second one and an unknown @ line: refused, each by its line', r.problems.map((p) => p.line).join() === '2,3'
+  && r.problems[0].message.includes('already') && r.problems[1].message.includes('@zoomfrom'), r.problems)
+r = parseThings('@zoomfrom Bus | 12 | rect\nA | 1\nB | 2')
+check('a body that is not a planet: refused', r.problems.length === 1 && r.problems[0].message.includes('sphere3d'), r.problems)
+r = parseThings('@zoomfrom Moon | 3474 km | sphere3d\nEarth | 12742 km\nJupiter | 139820 km')
+check('a body not bigger than the smallest object: refused (it would be a zoom OUT)', r.problems.length === 1 && r.problems[0].message.includes('bigger'), r.problems)
+
+// 2. Placing it.
+r = parseThings(BRIEF)
+const opts = { ...DEFAULT_TOUR }
+const row = placeRow(r.things, {}, {}, {}, { opts, fontSize: 46 }, r.zoomFrom)
+const first = row.items[0]
+check('at its TRUE size', row.zoom.w === 12742000 && row.zoom.h === 12742000)
+check('centred on the first object (the dive lands on it)', Math.abs((row.zoom.x + row.zoom.w / 2) - (first.x + first.w / 2)) < 1e-6)
+const rowPlain = placeRow(r.things, {}, {}, {}, { opts, fontSize: 46 })
+check('the objects are placed exactly as without it', JSON.stringify(rowPlain.items.map((p) => [p.x, p.w])) === JSON.stringify(row.items.map((p) => [p.x, p.w])))
+
+// 3. The plan.
+const tour = planTour(row, opts, 46)
+const z = tour.zoom
+const [hold, entrance, hold0] = tour.legs
+check('opens on the body (an empty leg - nothing of the list yet), held 1.5 s', hold.kind === 'empty' && hold.end - hold.start === ZOOM.hold, hold)
+check('the dive IS the entrance, and its end is the first arrival', entrance.kind === 'entrance' && hold0.kind === 'hold' && hold0.index === 0 && hold0.start === entrance.end)
+check('the dive lands exactly on the first arrival shot', JSON.stringify(tourCamera(row, tour, entrance.end - 1e-9)) === JSON.stringify(tourCamera(row, tour, entrance.end - 1e-9)) && Math.abs(tourCamera(row, tour, entrance.end - 1e-6).s / tour.cams[0].s - 1) < 1e-4)
+check('frame 1 is the body framed big, on screen', Math.abs(tourCamera(row, tour, 0).s - z.cam.s) < 1e-12 && onScreen(row.zoom, z.cam).width > 700, onScreen(row.zoom, z.cam).width)
+const lengths = ['Ant | 4 mm', 'Tornado | 4.2 km', 'Hurricane | 640 km'].map((l) => {
+  const rr = parseThings(EARTH + '\n' + l + '\nX | 200000 km')
+  return planTour(placeRow(rr.things, {}, {}, {}, { opts, fontSize: 46 }, rr.zoomFrom), opts, 46).zoom.seconds
+})
+check('the further it goes the longer it takes: ant > tornado > hurricane', lengths[0] > lengths[1] && lengths[1] > lengths[2], lengths)
+check('Earth to a city-sized thing ~2 s (the agreed pace)', Math.abs(lengths[1] - 2) < 0.3, lengths[1])
+const slow = planTour(row, { ...opts, zoomPace: 2 }, 46).zoom.seconds
+check('the pace setting multiplies it', Math.abs(slow / z.seconds - 2) < 1e-9, [slow, z.seconds])
+
+// 4. Covering, then gone - and in that order.
+const body = (t) => zoomBodyAt(row, tour, t)
+const covered = []
+for (let f = 0; f < entrance.end * FPS; f++) covered.push(body(f / FPS))
+check('fully there through the hold', covered.slice(0, Math.floor(hold.end * FPS)).every((b) => b && b.alpha === 1))
+const firstCover = covered.findIndex((b) => b && coverOf(onScreen(row.zoom, b.cam)) >= 1)
+const gone = covered.findIndex((b) => !b)
+check('it covers the whole picture before it fades away', firstCover > 0 && gone > firstCover && covered[firstCover].alpha > 0.95, { firstCover, gone })
+check('gone before the arrival', gone > 0 && gone < entrance.end * FPS)
+check('never during the tour', [hold0.start + 0.1, tour.legs[3].start + 0.5].every((t) => body(t) === null))
+const finalLeg = tour.legs.find((l) => l.kind === 'final')
+check('back in the last shot, fully by its end', body(finalLeg.end - 0.01)?.alpha === 1)
+const noBack = planTour(row, { ...opts, zoomBack: false }, 46)
+check('not back when switched off', zoomBodyAt(row, noBack, finalLeg.end - 0.01) === null)
+const wideWith = tour.wide
+const bodyOnWide = onScreen(row.zoom, wideWith)
+check('the last shot widens to take it in whole', bodyOnWide.left >= -1 && bodyOnWide.left + bodyOnWide.width <= 1081, bodyOnWide)
+check('switched off, the last shot is the usual one', JSON.stringify(noBack.wide) === JSON.stringify(wideCamera(row, 46)))
+
+// 5. Captions and the counter.
+check("the body's caption shows in the hold (counting up), gone soon after the dive starts",
+  zoomCaptionAt(tour, 1.0)?.opacity > 0.9 && zoomCaptionAt(tour, 0.3)?.count < 1 && zoomCaptionAt(tour, entrance.start + 0.4) === null)
+check('no object caption until the first arrival', captionAt(tour, 1.0) === null && captionAt(tour, entrance.end - 0.05) === null)
+check('the counter waits through the hold', counterAt(hookOf({ counter: true }), tour, 1.0) === null && counterAt(hookOf({ counter: true }), tour, hold0.start + 0.5)?.n === 1)
+
+// 6. Biggest first: the zoom lands on the biggest - which must be smaller than the body.
+r = parseThings(EARTH + '\nAnt | 4 mm\nJupiter | 139820 km')
+const down = { ...opts, direction: 'descending' }
+check('going down past the body: no zoom, the usual opening', planTour(placeRow(r.things, {}, {}, {}, { opts: down, fontSize: 46 }, r.zoomFrom), down, 46).zoom === null)
+r = parseThings(EARTH + '\nAnt | 4 mm\nEverest | 8.8 km')
+const dt = planTour(placeRow(r.things, {}, {}, {}, { opts: down, fontSize: 46 }, r.zoomFrom), down, 46)
+check('going down under it: the zoom lands on the biggest', dt.zoom !== null && dt.legs[1].kind === 'entrance')
+
+// 7. Sliding.
+const sl = { ...opts, style: 'slide' }
+const st = planTour(placeRow(parseThings(BRIEF).things, {}, {}, {}, { opts: sl, fontSize: 46 }, parseThings(BRIEF).zoomFrom), sl, 46)
+check('sliding: the same hold and dive, then the slides', st.zoom && st.legs[0].kind === 'empty' && st.legs[1].kind === 'entrance' && Math.abs(st.legs[1].end - st.legs[1].start - st.zoom.seconds) < 1e-9)
+
+console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll zoom checks passed.')
+process.exit(failed ? 1 : 0)
