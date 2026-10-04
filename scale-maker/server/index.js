@@ -73,6 +73,7 @@ const DEFAULTS = {
   zoomHold: 1.5,
   zoomPace: 1,
   zoomBack: true,
+  zoomCaption: true,
   /** The first seconds - seven switches and their words. Mirrors DEFAULT_HOOK in src/lib/hook.ts. */
   hook: {
     instantStart: true,
@@ -151,6 +152,7 @@ const RULES = {
   zoomHold: (v) => Number.isFinite(v) && v >= 0 && v <= 4,
   zoomPace: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2.5,
   zoomBack: (v) => typeof v === 'boolean',
+  zoomCaption: (v) => typeof v === 'boolean',
   hook: (v) => !!v && typeof v === 'object' &&
     ['instantStart', 'hookText', 'peek', 'counter', 'sizeNumber', 'punch', 'tease'].every((k) => typeof v[k] === 'boolean') &&
     ['question', 'peekText', 'teaseText'].every((k) => typeof v[k] === 'string' && v[k].length <= 120) &&

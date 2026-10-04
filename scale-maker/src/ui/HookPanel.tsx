@@ -73,6 +73,13 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
                 </span>
                 <input type="range" min={0.5} max={2.5} step={0.05} value={settings.zoomPace} onChange={(e) => onChange({ zoomPace: Number(e.target.value) })} />
               </label>
+              <label className="check">
+                <input type="checkbox" checked={settings.zoomCaption} onChange={(e) => onChange({ zoomCaption: e.target.checked })} />
+                <span>
+                  <b>Show {zoomFrom.name}'s name and size</b> - written under it while the video opens on it, like every
+                  object's. Untick when the video is about what is ON {zoomFrom.name}, not {zoomFrom.name} itself.
+                </span>
+              </label>
               <label className="check" style={finalOn ? undefined : { opacity: 0.5 }}>
                 <input type="checkbox" checked={settings.zoomBack && finalOn} disabled={!finalOn} onChange={(e) => onChange({ zoomBack: e.target.checked })} />
                 <span>

@@ -500,6 +500,8 @@ export type TourOptions = {
   zoomHold?: number
   zoomPace?: number
   zoomBack?: boolean
+  /** The body's name and size written under it in the opening. Off when the video is about what is ON it. */
+  zoomCaption?: boolean
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Direction = 'ascending' | 'descending'
@@ -564,6 +566,8 @@ export type Tour = {
  */
 export type ZoomPlan = {
   cam: Camera; hold: number; seconds: number; doublings: number; coverAt: number; back: boolean
+  /** Its name and size written under it in the opening (zoomCaption). */
+  caption: boolean
   target: { lat: number; lon: number }
   /**
    * The opening is ALWAYS framed centred, whatever the layout (the user's call: it should look the
@@ -659,7 +663,7 @@ function planZoom(row: Row, opts: TourOptions, fontSize: number, arrive: Camera)
   if (coverAt < 0) coverAt = 1
   return {
     cam, hold: clampTo(opts.zoomHold ?? ZOOM.hold, 0, 6), seconds, doublings, coverAt,
-    back: opts.zoomBack !== false, from, to, target: diveTarget(first.thing),
+    back: opts.zoomBack !== false, caption: opts.zoomCaption !== false, from, to, target: diveTarget(first.thing),
   }
 }
 
@@ -763,7 +767,7 @@ export function zoomBodyAt(row: Row, tour: Tour, t: number): { cam: Camera; alph
 
 /** The body's caption in the opening: like the first object's - waits, rises in, counts up - and gone as the zoom starts. */
 export function zoomCaptionAt(tour: Tour, t: number): { opacity: number; count: number; rise: number } | null {
-  if (!tour.zoom) return null
+  if (!tour.zoom || !tour.zoom.caption) return null
   const leg = legAt(tour, t)
   if (leg.kind !== 'empty' && leg.kind !== 'entrance') return null
   const hold = tour.legs.find((l) => l.kind === 'empty')!

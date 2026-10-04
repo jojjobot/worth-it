@@ -90,6 +90,7 @@ check('switched off, the last shot is the usual one', JSON.stringify(noBack.wide
 check("the body's caption shows in the hold (counting up), gone soon after the dive starts",
   zoomCaptionAt(tour, 1.0)?.opacity > 0.9 && zoomCaptionAt(tour, 0.3)?.count < 1 && zoomCaptionAt(tour, entrance.start + 0.4) === null)
 check('no object caption until the first arrival', captionAt(tour, 1.0) === null && captionAt(tour, entrance.end - 0.05) === null)
+check('its name and size can be switched off (a video about what is ON it); the timing stays the same', planTour(row, { ...opts, zoomCaption: false }, 46).zoom.caption === false && zoomCaptionAt(planTour(row, { ...opts, zoomCaption: false }, 46), 1.0) === null && planTour(row, { ...opts, zoomCaption: false }, 46).total === tour.total)
 check('the counter waits through the hold', counterAt(hookOf({ counter: true }), tour, 1.0) === null && counterAt(hookOf({ counter: true }), tour, hold0.start + 0.5)?.n === 1)
 
 // 6. Biggest first: the zoom lands on the biggest - which must be smaller than the body.

@@ -861,7 +861,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   undone by hand, the same Lambert lamp, `GAIN` 1.3 measured to meet the mesh: 37-38 bright straight
   through the hand-over). A flat wash of the texture's average was tried and REJECTED - Earth's
   average has land in it, the ocean under the dive does not (39 -> 61 in five frames). Comes back
-  in the last shot (`zoomBack`, default on; `wideCamera` widened to take it in). Settings
+  in the last shot (`zoomBack`, default on; `wideCamera` widened to take it in). Settings (+ `zoomCaption`, its name+size, default on)
   zoomHold/zoomPace/zoomBack in the Hook panel, which greys Instant start and Sneak peek with it.
   Going biggest-first past the body = no zoom, said on the page. **The opening is ALWAYS framed
   centred, whatever the layout** (user, 2026-10-04: it must look the same every time): `openingStage`

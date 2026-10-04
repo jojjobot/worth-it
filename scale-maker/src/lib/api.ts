@@ -57,6 +57,8 @@ export type Settings = {
   zoomHold: number
   zoomPace: number
   zoomBack: boolean
+  /** The body's name and size under it in the opening. */
+  zoomCaption: boolean
   /** The first seconds: seven switches and their words (src/lib/hook.ts). */
   hook: Hook
   /** Played at the punch-in, if one is brought in. */
@@ -111,6 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
   zoomHold: 1.5,
   zoomPace: 1,
   zoomBack: true,
+  zoomCaption: true,
   hook: DEFAULT_HOOK,
   whoosh: null,
   drift: 20,
