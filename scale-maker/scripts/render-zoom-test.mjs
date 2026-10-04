@@ -69,6 +69,6 @@ if (st.error) throw new Error(st.error)
 const z = plan.zoom
 console.log(JSON.stringify({
   file: st.file, seconds: Math.round((Date.now() - started) / 1000), frames: body.durationInFrames,
-  zoom: z && { hold: z.hold, seconds: +z.seconds.toFixed(2), doublings: +z.doublings.toFixed(1), coverAt: +z.coverAt.toFixed(2), fadeAt: +z.fadeAt.toFixed(2), goneAt: +z.goneAt.toFixed(2), target: z.target },
+  zoom: z && { hold: z.hold, seconds: +z.seconds.toFixed(2), doublings: +z.doublings.toFixed(1), coverAt: +z.coverAt.toFixed(2), target: z.target },
   legs: plan.legs.map((l) => `${l.kind}${'index' in l ? l.index : ''} ${l.start.toFixed(2)}-${l.end.toFixed(2)}`),
 }))

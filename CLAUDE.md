@@ -838,10 +838,14 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   `items` - counter, captions, beats, labels, slides never see it. **One timing path**: the hold on
   it is an `empty` leg and the dive IS the `entrance` leg, so its end is an ordinary arrival. Dive
   length from the distance, `ZOOM` 0.6 s + 0.14 s/doubling, 1.2-8 s, x `zoomPace`; cubic ease in
-  log space. **The object is seen ON the body's surface first** (user, 2026-10-04): the body only
-  fades once the object is `ZOOM.fadeFrom` 35% of its arrival size, gone at `fadeTo` 85%. The globe
-  turns until the dive and is FROZEN through it (`zoomSpin`; turning, 10^6 px across, it would sweep
-  the ground by at 10^5 px/s), turned and tilted (`facing`) so the dive lands on `diveTarget`:
+  log space. **The body stays behind every object that FITS on it** (user, 2026-10-04: "display the
+  tornadoes on it until they are too big to fit"; `bodyWindow`): the dive lands the first object on
+  its surface, it stays through the tour, through the hold of the first object at least as big as it
+  (seen beside it), and fades over the first 60% of the move after; if all fit, it never goes. During
+  the tour it sits on the line the dive landed on (`to`), so it never jumps. At true scale a 4 km
+  tornado is a speck only when Earth is ~18,000 px across - so it stands on GROUND, and Earth's face
+  opens up on the pull-back to the next one. The globe turns until the dive and is FROZEN while
+  anything is on it (`zoomSpin`), turned and tilted (`facing`) so the dive lands on `diveTarget`:
   Tornado Alley (35.5N 97.5W), a hurricane/oval over the Gulf (26N 88W). **A mesh sphere cannot do the dive**: the canvas's camera depth is fixed at creation
   (`Planets3D deepest`), and past ~2000 px radius the sphere swallowed the camera and vanished. So
   the body is drawn PER PIXEL at every size (`faceShader.ts`; a ringed body keeps the mesh until it

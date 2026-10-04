@@ -449,7 +449,7 @@ export function ScaleScene(scene: SceneProps) {
   // The zoom opening is framed centred whatever the layout (openingStage); otherwise the layout's own.
   const zoomStage = still ? null : openingStage(row, tour, frame / FPS)
   const drawStage = zoomStage ?? stage
-  const bodyBox = bodyNow && body ? onScreen(body, bodyNow.cam, drawStage) : null
+  const bodyBox = bodyNow && body ? onScreen(body, bodyNow.cam, ('stage' in bodyNow && bodyNow.stage) || drawStage) : null
   // 3D: the mesh globe until it covers the picture, then its FACE worked out per pixel
   // (faceShader.ts) - it keeps growing for the whole dive, with nothing handed over to.
   // The flat preview has no such thing: past covering it gives way to a wash of the colour.
@@ -457,7 +457,7 @@ export function ScaleScene(scene: SceneProps) {
   // Drawn per pixel at every size - one way of drawing it, so nothing is ever handed over. (A
   // ringed body keeps the mesh, which draws its rings; it switches once it covers the picture.)
   const asFace = !body?.draw || body.draw.kind !== 'globe' || !body.draw.ring || bodyCover >= 1
-  const spin = zoomSpin(tour, frame / FPS)
+  const spin = zoomSpin(row, tour, frame / FPS)
   const globeA = bodyNow ? bodyNow.alpha : 0
   const washA = bodyNow && !(threeD && body?.draw.kind === 'globe') ? bodyNow.alpha * Math.min(1, Math.max(0, (bodyCover - 2) / 2)) : 0
   // The wash is the globe's colour LIT the way its face is lit, or it would be brighter than the

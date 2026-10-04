@@ -66,11 +66,17 @@ const body = (t) => zoomBodyAt(row, tour, t)
 const covered = []
 for (let f = 0; f < entrance.end * FPS; f++) covered.push(body(f / FPS))
 check('fully there through the hold', covered.slice(0, Math.floor(hold.end * FPS)).every((b) => b && b.alpha === 1))
-const firstCover = covered.findIndex((b) => b && coverOf(onScreen(row.zoom, b.cam)) >= 1)
-const gone = covered.findIndex((b) => !b)
-check('it covers the whole picture before it fades away', firstCover > 0 && gone > firstCover && covered[firstCover].alpha > 0.95, { firstCover, gone })
-check('gone before the arrival', gone > 0 && gone < entrance.end * FPS)
-check('never during the tour', [hold0.start + 0.1, tour.legs[3].start + 0.5].every((t) => body(t) === null))
+check('fully there through the whole dive - the tornado lands ON it', covered.every((b) => b && b.alpha === 1))
+const holdOf = (i) => tour.legs.find((l) => l.kind === 'hold' && l.index === i)
+// The brief: tornado (4.2 km) and Katrina (640 km) fit on Earth; the Great Red Spot (16,350 km) does not.
+check('behind everything that fits: the tornado and Katrina, holds and the move between', [hold0.start + 0.5, tour.legs[3].start + 1, holdOf(1).start + 0.5].every((t) => body(t)?.alpha === 1))
+check('still there beside the first one too big to fit (the Red Spot), for the comparison', body(holdOf(2).end - 0.05)?.alpha === 1)
+const after = tour.legs[tour.legs.indexOf(holdOf(2)) + 1]
+check('then gone, early in the move after it', body(after.start + 0.65 * (after.end - after.start)) === null && body(after.start + 0.3 * (after.end - after.start))?.alpha < 1)
+const allFit = parseThings(EARTH + '\nTornado | 4.2 km\nKatrina | 640 km')
+const afRow = placeRow(allFit.things, {}, {}, {}, { opts, fontSize: 46 }, allFit.zoomFrom)
+const afTour = planTour(afRow, opts, 46)
+check('everything fits: it never goes', afTour.legs.filter((l) => l.kind !== 'empty').every((l) => zoomBodyAt(afRow, afTour, (l.start + l.end) / 2)?.alpha === 1))
 const finalLeg = tour.legs.find((l) => l.kind === 'final')
 check('back in the last shot, fully by its end', body(finalLeg.end - 0.01)?.alpha === 1)
 const noBack = planTour(row, { ...opts, zoomBack: false }, 46)
@@ -115,10 +121,10 @@ check('going down under it: the zoom lands on the biggest', dt.zoom !== null && 
     return [x, y, z]
   }
   const tgt = tour.zoom.target
-  const d = aim(tgt.lat, tgt.lon, zoomSpin(tour, tour.legs[1].start + 0.5))
+  const d = aim(tgt.lat, tgt.lon, zoomSpin(row, tour, tour.legs[1].start + 0.5))
   check(`the dive lands on its target (${tgt.lat}, ${tgt.lon} - Tornado Alley for a tornado): dead centre, facing the camera`, Math.abs(d[0]) < 1e-9 && Math.abs(d[1]) < 1e-9 && d[2] > 0.999999, d)
-  check('the globe is frozen through the dive, turning before and after', zoomSpin(tour, tour.legs[1].start + 0.2).turn === zoomSpin(tour, tour.legs[1].end - 0.2).turn
-    && zoomSpin(tour, 0.2).turn !== zoomSpin(tour, 1.2).turn)
+  check('the globe turns before the dive, then stands still for as long as objects are on it', zoomSpin(row, tour, tour.legs[1].start + 0.2).turn === zoomSpin(row, tour, holdOf(2).end).turn
+    && zoomSpin(row, tour, 0.2).turn !== zoomSpin(row, tour, 1.2).turn)
   const hurricane = parseThings(EARTH + '\nKatrina | 640 km | storm | hurricane\nX | 200000 km')
   check('a hurricane lands over the Gulf of Mexico', planTour(placeRow(hurricane.things, {}, {}, {}, { opts, fontSize: 46 }, hurricane.zoomFrom), opts, 46).zoom.target.lon === -88)
 }

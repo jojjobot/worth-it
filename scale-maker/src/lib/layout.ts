@@ -556,11 +556,12 @@ export type Tour = {
 /**
  * The zoom-in opening. The video opens on the body alone (`cam`) for `hold` seconds, then dives
  * into its face for `seconds`, landing on the first object's own arrival shot. `coverAt` is how
- * far into the zoom (0-1, log scale) the body fills the whole picture; it starts to fade at
- * `fadeAt` and is gone at `goneAt` - see zoomBodyAt. `target` is the place on it the dive lands on.
+ * far into the zoom (0-1, log scale) the body fills the whole picture. It does NOT fade in the dive:
+ * the first object lands on its surface, and it stays behind everything that fits on it (bodyWindow).
+ * `target` is the place on it the dive lands on.
  */
 export type ZoomPlan = {
-  cam: Camera; hold: number; seconds: number; doublings: number; coverAt: number; fadeAt: number; goneAt: number; back: boolean
+  cam: Camera; hold: number; seconds: number; doublings: number; coverAt: number; back: boolean
   target: { lat: number; lon: number }
   /**
    * The opening is ALWAYS framed centred, whatever the layout (the user's call: it should look the
@@ -575,11 +576,8 @@ export type ZoomPlan = {
  * The zoom's length is worked out from how far it goes, like a travel: `base` + `perDoubling`
  * for every doubling of the camera, held to min-max, then times the user's pace. Earth to a city
  * (10 doublings) ~2 s, Earth to a 640 km hurricane 1.2 s, Earth to an ant (31) ~5 s.
- * `fadeFrom`-`fadeTo`: the object it lands on is SEEN ON THE BODY'S SURFACE first (the user,
- * 2026-10-04: "the tornado actually on the surface of the Earth") - the body only starts to fade
- * once the object has grown to `fadeFrom` of its arrival size, and is gone at `fadeTo`.
  */
-export const ZOOM = { base: 0.6, perDoubling: 0.14, min: 1.2, max: 8, hold: 1.5, fadeFrom: 0.35, fadeTo: 0.85 }
+export const ZOOM = { base: 0.6, perDoubling: 0.14, min: 1.2, max: 8, hold: 1.5 }
 
 /**
  * The body turns once in this many seconds during the hold and the last shot, and NOT during the
@@ -609,14 +607,16 @@ export function facing(target: { lat: number; lon: number }): { turn: number; ti
 }
 
 /** The body's turn, tilt and cloud drift at a moment: turning up to the dive, frozen through it, turning again after. */
-export function zoomSpin(tour: Tour, t: number): { turn: number; tilt: number; cloud: number } {
+export function zoomSpin(row: Row, tour: Tour, t: number): { turn: number; tilt: number; cloud: number } {
   const z = tour.zoom
   if (!z) return { turn: 0, tilt: 0, cloud: 0 }
   const dive = tour.legs.find((l) => l.kind === 'entrance')!
   const { turn, tilt } = facing(z.target)
   const w = (2 * Math.PI) / BODY_SPIN.turnSeconds
   const clouds = (2 * Math.PI) / BODY_SPIN.cloudSeconds
-  const since = t < dive.start ? t - dive.start : t > dive.end ? t - dive.end : 0
+  // Still from the dive until it has gone: the objects on it must not be carried away.
+  const gone = bodyWindow(row, tour).fadeEnd
+  const since = t < dive.start ? t - dive.start : t > gone ? t - gone : 0
   return { turn: turn + w * since, tilt, cloud: clouds * Math.min(t, dive.start) }
 }
 
@@ -647,29 +647,16 @@ function planZoom(row: Row, opts: TourOptions, fontSize: number, arrive: Camera)
   const doublings = Math.log2(arrive.s / cam.s)
   const pace = clampTo(opts.zoomPace ?? 1, 0.25, 4)
   const seconds = clampTo(ZOOM.base + ZOOM.perDoubling * doublings, ZOOM.min, ZOOM.max) * pace
-  // Where along the zoom the body covers the picture, and where the object it lands on is big
-  // enough to see - sampled on the zoom's own path, so the grounded layout (whose discs grow
-  // upwards from the ground line, not round their centre) is measured the same way.
+  // Where along the zoom the body covers the picture - sampled on the zoom's own path.
   const anchor = centreX(first)
   let coverAt = -1
-  let fadeAt = -1
-  let goneAt = -1
-  const finalSize = Math.max(first.w, first.h) * arrive.s
-  for (let i = 0; i <= 400; i++) {
+  for (let i = 0; i <= 400 && coverAt < 0; i++) {
     const p = i / 400
-    const c = zoomAt(cam, arrive, anchor, p)
-    const size = Math.max(first.w, first.h) * c.s
-    if (coverAt < 0 && coverOf(onScreen(body, c, lineAt(from, to, p))) >= 1) coverAt = p
-    if (fadeAt < 0 && size >= ZOOM.fadeFrom * finalSize) fadeAt = p
-    if (goneAt < 0 && size >= ZOOM.fadeTo * finalSize) goneAt = p
+    if (coverOf(onScreen(body, zoomAt(cam, arrive, anchor, p), lineAt(from, to, p))) >= 1) coverAt = p
   }
   if (coverAt < 0) coverAt = 1
-  // The object is seen on the body's surface until it has grown, then the body gives way to the
-  // usual sky before the arrival - never later than the arrival, never all in one frame.
-  goneAt = goneAt < 0 ? 1 : goneAt
-  fadeAt = clampTo(Math.min(fadeAt < 0 ? 0.6 : fadeAt, goneAt - 0.05), 0, 1)
   return {
-    cam, hold: clampTo(opts.zoomHold ?? ZOOM.hold, 0, 6), seconds, doublings, coverAt, fadeAt, goneAt,
+    cam, hold: clampTo(opts.zoomHold ?? ZOOM.hold, 0, 6), seconds, doublings, coverAt,
     back: opts.zoomBack !== false, from, to, target: diveTarget(first.thing),
   }
 }
@@ -716,15 +703,47 @@ function zoomCamera(row: Row, tour: Tour, t: number): Camera {
  * gone, in LOG progress (on a 31-doubling zoom to an ant the colour of its face lingers, fading,
  * until the ant can be seen); in the last shot it fades back in, when switched on.
  */
-export function zoomBodyAt(row: Row, tour: Tour, t: number): { cam: Camera; alpha: number } | null {
+/**
+ * How long the body stays: behind every object that FITS on it (the user, 2026-10-04: "display the
+ * tornadoes on it until they are too big to fit"). It stays through the hold of the first object
+ * that does not fit - so that one is seen beside it - and fades over the first 60% of the move after.
+ * Every object fits (or the move after is the last shot, with the body asked back): it never goes.
+ */
+export function bodyWindow(row: Row, tour: Tour): { holdEnd: number; fadeEnd: number } {
+  const never = { holdEnd: Infinity, fadeEnd: Infinity }
+  const body = row.zoom
+  if (!body || !tour.zoom) return never
+  const j = row.items.findIndex((p) => p.thing.metres >= body.thing.metres)
+  if (j < 0) return never
+  const at = tour.legs.findIndex((l) => l.kind === 'hold' && l.index === j)
+  const next = tour.legs[at + 1]
+  if (at < 0 || !next || (next.kind === 'final' && tour.zoom.back)) return never
+  return { holdEnd: tour.legs[at].end, fadeEnd: next.start + BODY_FADE * (next.end - next.start) }
+}
+/** The share of the move after the first too-big object over which the body fades out. */
+const BODY_FADE = 0.6
+
+/**
+ * The body at a moment: the camera on it, how strongly it shows (0-1) and the stage it is placed
+ * on - or null when it is not drawn. Through the opening and the tour it is fully there, centred on
+ * the line the dive landed on (`to`), so it never jumps; it fades out after the first object too big
+ * to fit on it; in the last shot it comes back (at the layout's own stage) when switched on.
+ */
+export function zoomBodyAt(row: Row, tour: Tour, t: number): { cam: Camera; alpha: number; stage: Stage | null } | null {
   const z = tour.zoom
   if (!z || !row.zoom) return null
   const leg = legAt(tour, t)
-  if (leg.kind === 'empty' || leg.kind === 'entrance') {
-    const cam = zoomCamera(row, tour, t)
-    const p = Math.log(cam.s / z.cam.s) / Math.log(tour.cams[0].s / z.cam.s)
-    const alpha = 1 - smooth01(clampTo((p - z.fadeAt) / Math.max(1e-9, z.goneAt - z.fadeAt), 0, 1))
-    return alpha > 0.002 ? { cam, alpha } : null
+  const landed = lineAt(z.from, z.to, 1)
+  if (leg.kind === 'empty' || leg.kind === 'entrance') return { cam: zoomCamera(row, tour, t), alpha: 1, stage: null }
+  const { holdEnd, fadeEnd } = bodyWindow(row, tour)
+  const camNow = () => (tour.style === 'slide' ? camerasAt(row, tour, t)[leadAt(tour, t)] : tourCamera(row, tour, t))
+  if (t < fadeEnd) {
+    const alpha = t <= holdEnd ? 1 : 1 - smooth01(clampTo((t - holdEnd) / Math.max(1e-9, fadeEnd - holdEnd), 0, 1))
+    if (leg.kind === 'final' && tour.style === 'slide') {
+      const s = Math.exp(slideZoom(tour, t))
+      return { cam: { s, left: WIDTH / 2 - (row.start + row.width / 2) * s }, alpha, stage: landed }
+    }
+    return alpha > 0.002 ? { cam: camNow(), alpha, stage: landed } : null
   }
   if (leg.kind === 'final' && z.back) {
     const u = (t - leg.start) / FINAL.move
@@ -733,9 +752,9 @@ export function zoomBodyAt(row: Row, tour: Tour, t: number): { cam: Camera; alph
     if (tour.style === 'slide') {
       // The objects line up round the middle of the row; the body takes its place in that line.
       const s = Math.exp(slideZoom(tour, t))
-      return { cam: { s, left: WIDTH / 2 - (row.start + row.width / 2) * s }, alpha }
+      return { cam: { s, left: WIDTH / 2 - (row.start + row.width / 2) * s }, alpha, stage: null }
     }
-    return { cam: tourCamera(row, tour, t), alpha }
+    return { cam: tourCamera(row, tour, t), alpha, stage: null }
   }
   return null
 }
