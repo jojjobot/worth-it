@@ -88,6 +88,7 @@ const DEFAULTS = {
     teaseText: 'the last one is insane',
     titleBox: true,
     titleText: '',
+    barTop: 190,
   },
   /** { file, name, seconds }: the sound at the punch-in. Set only by the upload route. */
   whoosh: null,
@@ -156,7 +157,8 @@ const RULES = {
   hook: (v) => !!v && typeof v === 'object' &&
     ['instantStart', 'hookText', 'peek', 'counter', 'sizeNumber', 'punch', 'tease'].every((k) => typeof v[k] === 'boolean') &&
     ['question', 'peekText', 'teaseText'].every((k) => typeof v[k] === 'string' && v[k].length <= 120) &&
-    (v.titleBox === undefined || typeof v.titleBox === 'boolean') && (v.titleText === undefined || (typeof v.titleText === 'string' && v.titleText.length <= 60)),
+    (v.titleBox === undefined || typeof v.titleBox === 'boolean') && (v.titleText === undefined || (typeof v.titleText === 'string' && v.titleText.length <= 60)) &&
+    (v.barTop === undefined || (Number.isFinite(v.barTop) && v.barTop >= 0 && v.barTop <= 700)),
   drift: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   layout: (v) => v === 'centred' || v === 'grounded',
   effects: (v) => !!v && typeof v === 'object' && Number.isFinite(v.master) && v.master >= 0 && v.master <= 150 &&

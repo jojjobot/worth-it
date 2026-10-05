@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Settings } from '../lib/api'
-import { hookOf, type Hook } from '../lib/hook'
+import { BAR_TOP, DEFAULT_HOOK, barTopOf, hookOf, type Hook } from '../lib/hook'
 import type { ZoomPlan } from '../lib/layout'
 import { formatMetres, type Thing } from '../lib/parse'
 import { SoundSlot } from './SoundPanel'
@@ -136,6 +136,26 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
         a small white box that drops in from the top at the start, stays 2 seconds, then flies back up.
         The hook question hangs under it.
       </Switch>
+
+      {/* Where the two white bars hang. Greyed out (with the reason) when neither is switched on. */}
+      <div className="wide" style={hook.titleBox || hook.hookText ? undefined : { opacity: 0.5 }}>
+        <label className="field">
+          <span>
+            <b>How far down the white bars hang</b> - {barTopOf(hook)} px from the top
+            {barTopOf(hook) === DEFAULT_HOOK.barTop && " (just under YouTube's top bar)"}
+            {!(hook.titleBox || hook.hookText) && <i> (no white bar is switched on)</i>}
+          </span>
+          <input type="range" min={BAR_TOP.min} max={BAR_TOP.max} step={10} value={barTopOf(hook)} disabled={!(hook.titleBox || hook.hookText)}
+            onChange={(e) => set({ barTop: Number(e.target.value) })} />
+        </label>
+        <p className="muted small" style={{ margin: '4px 0 0' }}>
+          0 = touching the top edge; the phone camera and YouTube's top bar cover roughly the first 150 px.
+          The bars only show in the first 3 seconds - drag the preview back to the start to see them.
+          {barTopOf(hook) !== DEFAULT_HOOK.barTop && (
+            <> <button type="button" className="btn ghost" onClick={() => set({ barTop: DEFAULT_HOOK.barTop })}>Back to {DEFAULT_HOOK.barTop}</button></>
+          )}
+        </p>
+      </div>
 
       <Switch
         on={hook.hookText} onToggle={(v) => set({ hookText: v })} title="Hook text"

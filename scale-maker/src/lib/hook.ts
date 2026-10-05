@@ -31,6 +31,11 @@ export type Hook = {
   titleBox: boolean
   /** Its words. Empty = no box at all. */
   titleText: string
+  /**
+   * How far down the white bars (title box, hook question) hang, px of the 1920 frame. 190 = just under
+   * YouTube's top bar (moved off the very top 2026-10-05: the phone camera covered them); the user's slider.
+   */
+  barTop: number
 }
 
 export const DEFAULT_HOOK: Hook = {
@@ -46,10 +51,17 @@ export const DEFAULT_HOOK: Hook = {
   teaseText: 'the last one is insane',
   titleBox: true,
   titleText: '',
+  barTop: 190,
 }
 
 /** An older save, or a missing field, falls back to the default for that one switch. */
 export const hookOf = (h?: Partial<Hook> | null): Hook => ({ ...DEFAULT_HOOK, ...(h ?? {}) })
+
+/** The slider's range for barTop: the very top edge down to well into the upper half. */
+export const BAR_TOP = { min: 0, max: 700 }
+/** Where the white bars hang, px - always inside BAR_TOP, whatever an old or hand-edited save says. */
+export const barTopOf = (hook: Hook) =>
+  Math.min(BAR_TOP.max, Math.max(BAR_TOP.min, Number.isFinite(hook.barTop) ? hook.barTop : DEFAULT_HOOK.barTop))
 
 /**
  * The hook question (2026-10-01, the user's call): a small WHITE BOX at the top, like the title
@@ -101,7 +113,7 @@ export function boxHeight(text: string, fontSize: number, padX: number, padY: nu
 /** Where the hook question's box hangs from: the top, or just under the title box when that shows. */
 export const hookBoxTop = (hook: Hook) => {
   const title = titleFor(hook)
-  return title ? TITLE_BOX.top + titleBoxHeight(title) + TITLE_BOX.gap : TITLE_BOX.top
+  return title ? barTopOf(hook) + titleBoxHeight(title) + TITLE_BOX.gap : barTopOf(hook)
 }
 
 /**
@@ -111,7 +123,7 @@ export const hookBoxTop = (hook: Hook) => {
 export function barsBottom(hook: Hook, question: string): number | null {
   const title = titleFor(hook)
   if (hook.hookText && question) return hookBoxTop(hook) + boxHeight(question, HOOK_TEXT.fontSize, HOOK_TEXT.padX, HOOK_TEXT.padY)
-  return title ? TITLE_BOX.top + titleBoxHeight(title) : null
+  return title ? barTopOf(hook) + titleBoxHeight(title) : null
 }
 
 /** The hook question's box at `t` seconds: `y` px above its place, or null when it is not on screen. */
@@ -171,10 +183,10 @@ export function teaseAt(hook: Hook, t: number, videoSeconds: number): { opacity:
  * The title box: drops in from above the frame over `drop` seconds (landing with a little
  * bounce), stays still for `stay`, then lifts back up out of the picture over `rise`. It hangs
  * from `top` px down. 2026-10-05, the user's call: NOT at the very top any more - on YouTube the phone's
- * camera and the top bar covered it. 190 px = SAFE.top (video/hook/safe.ts), under YouTube's top bar.
- * The hook question hangs from the same place (or under this box when it shows).
+ * camera and the top bar covered it. Where it hangs is now the user's slider, `Hook.barTop` (barTopOf),
+ * default 190 px = SAFE.top, under YouTube's top bar. The hook question hangs from the same place (or under this box).
  */
-export const TITLE_BOX = { drop: 1.3, stay: 2, rise: 1.1, top: 190, fontSize: 64, padX: 44, padY: 30, gap: 0, maxWidth: 1080 }
+export const TITLE_BOX = { drop: 1.3, stay: 2, rise: 1.1, fontSize: 64, padX: 44, padY: 30, gap: 0, maxWidth: 1080 }
 
 /** The words in the box as they will be shown, or '' when there is no box. */
 export const titleFor = (hook: Hook) => (hook.titleBox ? hook.titleText.trim() : '')
@@ -190,8 +202,8 @@ export const titleBoxHeight = (text: string) => boxHeight(text, TITLE_BOX.fontSi
 export function titleBoxAt(hook: Hook, t: number): { y: number } | null {
   const text = titleFor(hook)
   if (!text) return null
-  const { drop, stay, rise, top } = TITLE_BOX
-  const y = droppedAt(t, drop, drop + stay + rise, rise, top + titleBoxHeight(text) + 40)
+  const { drop, stay, rise } = TITLE_BOX
+  const y = droppedAt(t, drop, drop + stay + rise, rise, barTopOf(hook) + titleBoxHeight(text) + 40)
   return y === null ? null : { y }
 }
 

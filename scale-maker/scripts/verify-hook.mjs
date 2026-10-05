@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parseThings } from '../src/lib/parse.ts'
 import { DEFAULT_TOUR, FPS, placeRow, planTour, punchAt } from '../src/lib/layout.ts'
-import { counterAt, hookBoxTop, DEFAULT_HOOK, HOOK_TEXT, hookOf, hookTextAt, TITLE_BOX, titleBoxAt, titleBoxHeight, peekTextAt, questionFor, TEASE, teaseAt, teaseStart } from '../src/lib/hook.ts'
+import { barTopOf, barsBottom, BAR_TOP, counterAt, hookBoxTop, DEFAULT_HOOK, HOOK_TEXT, hookOf, hookTextAt, TITLE_BOX, titleBoxAt, titleBoxHeight, peekTextAt, questionFor, TEASE, teaseAt, teaseStart } from '../src/lib/hook.ts'
 
 let failed = 0
 const check = (what, ok, got) => {
@@ -34,7 +34,7 @@ check('a typed question is used as it is', questionFor({ ...DEFAULT_HOOK, questi
   const q = 'How small is Mercury really?'
   const ys = Array.from({ length: Math.round(HOOK_TEXT.drop * 30) }, (_, f) => hookTextAt(DEFAULT_HOOK, f / 30, q).y)
   check('frame 1: it starts above the picture and falls in', ys[0] >= hookBoxTop(DEFAULT_HOOK) && ys[ys.length - 1] < ys[0] / 4, ys.map(Math.round))
-  check('it lands with a little bounce and then sits still at the top', ys.some((y) => y < -1) && hookTextAt(DEFAULT_HOOK, HOOK_TEXT.drop + 0.1, q).y === 0 && hookBoxTop(DEFAULT_HOOK) === TITLE_BOX.top)
+  check('it lands with a little bounce and then sits still at the top', ys.some((y) => y < -1) && hookTextAt(DEFAULT_HOOK, HOOK_TEXT.drop + 0.1, q).y === 0 && hookBoxTop(DEFAULT_HOOK) === barTopOf(DEFAULT_HOOK) && barTopOf(DEFAULT_HOOK) === 190)
   const up = [0.25, 0.5, 0.75].map((k) => hookTextAt(DEFAULT_HOOK, HOOK_TEXT.seconds - HOOK_TEXT.rise * (1 - k), q).y)
   check(`lifts back out over the last ${HOOK_TEXT.rise} s, speeding up, gone at ${HOOK_TEXT.seconds} s`, up[0] < up[1] - up[0] && up[1] - up[0] < up[2] - up[1] && hookTextAt(DEFAULT_HOOK, HOOK_TEXT.seconds, q) === null, up)
   check('smaller writing than the title box', HOOK_TEXT.fontSize < TITLE_BOX.fontSize)
@@ -115,14 +115,27 @@ console.log('\nthe title box')
   const { drop, stay, rise } = TITLE_BOX
   check('no words, no box (the default)', titleBoxAt(DEFAULT_HOOK, 1) === null)
   check('switched off: no box', titleBoxAt({ ...box, titleBox: false }, 1) === null)
-  check('frame 1: wholly above the picture', titleBoxAt(box, 0).y >= TITLE_BOX.top + titleBoxHeight('Biggest black holes'))
+  check('frame 1: wholly above the picture', titleBoxAt(box, 0).y >= barTopOf(box) + titleBoxHeight('Biggest black holes'))
   const ys = Array.from({ length: Math.round(drop * 30) }, (_, f) => titleBoxAt(box, f / 30).y)
   check('falls in, going a little past its place and settling back (the bounce)', ys.some((y) => y < -1) && Math.abs(titleBoxAt(box, drop).y) < 1e-9, ys.map(Math.round))
   check(`still for ${stay} s`, titleBoxAt(box, drop + 0.01).y === 0 && titleBoxAt(box, drop + stay - 0.01).y === 0)
   const up = [0.25, 0.5, 0.75].map((k) => titleBoxAt(box, drop + stay + k * rise).y)
   check('leaves upwards, speeding up', up[0] < up[1] - up[0] && up[1] - up[0] < up[2] - up[1], up)
   check('gone once it is out', titleBoxAt(box, drop + stay + rise) === null)
-  check('the hook question hangs under it', hookBoxTop(box) >= TITLE_BOX.top + titleBoxHeight('Biggest black holes'))
+  check('the hook question hangs under it', hookBoxTop(box) >= barTopOf(box) + titleBoxHeight('Biggest black holes'))
+}
+
+console.log('\nhow far down the bars hang (the slider)')
+{
+  const at = (barTop, extra = {}) => hookOf({ ...extra, barTop })
+  const q = 'THE LAST WILL SHOCK YOU'
+  check('an older save with no barTop: 190, under YouTube\'s top bar', barTopOf(hookOf({})) === 190)
+  check('the question box hangs where the slider says', hookBoxTop(at(400)) === 400 && hookBoxTop(at(0)) === 0)
+  const titled = { titleBox: true, titleText: 'Biggest black holes' }
+  check('the title box moves with it, the question still right under it', hookBoxTop(at(400, titled)) === 400 + titleBoxHeight('Biggest black holes'))
+  check('kept inside 0-700 whatever the save says', barTopOf(at(-50)) === BAR_TOP.min && barTopOf(at(5000)) === BAR_TOP.max && barTopOf(at(NaN)) === 190)
+  check('lower down, it still starts wholly above the picture', hookTextAt(at(600), 0, q).y >= 600 + 40)
+  check('the counter follows the bars down', barsBottom(at(400), q) > 400 && barsBottom(at(0), q) < barsBottom(at(400), q))
 }
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll hook checks passed.')

@@ -774,7 +774,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
 - **The hook QUESTION is a white box too** (2026-10-01): smaller (46 px) than the title box,
   a FULL-WIDTH square-cornered white bar (the title box too, the question's bar stacked straight
   under it - `hookBoxTop`), dropping in over 1.3 s from frame 1, leaving at 2.5 s over 1.1 s (`HOOK_TEXT`,
-  `TITLE_BOX`). **Hung at `TITLE_BOX.top` = 190 px (SAFE.top) since 2026-10-05**, not flush with the top
+  `TITLE_BOX`). **Hung at `hook.barTop` px (default 190 = SAFE.top, the Hook panel slider 0-700, `barTopOf` clamps) since 2026-10-05**, not flush with the top
   edge: on YouTube the phone camera and top bar covered it (the user's call). The white box-shadow that
   filled 160 px above the flush bar is gone with it. The "n / N" counter hangs 24 px under the bars
   (`barsBottom`) whenever either is switched on, or it would sit on them. Both boxes share
