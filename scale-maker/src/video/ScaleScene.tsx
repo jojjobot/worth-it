@@ -792,7 +792,7 @@ export function ScaleScene(scene: SceneProps) {
           <PeekText hook={hook} tour={tour} t={t} fontSize={look.fontSize} />
           <TeaseText hook={hook} t={t} videoSeconds={videoSeconds} />
           <HookText hook={hook} text={questionFor(hook, things)} t={t} />
-          <ProgressCounter hook={hook} tour={tour} t={t} />
+          <ProgressCounter hook={hook} tour={tour} t={t} question={questionFor(hook, things)} />
           <TitleBox hook={hook} t={t} />
         </>
       )}

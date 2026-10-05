@@ -56,7 +56,7 @@ export const hookOf = (h?: Partial<Hook> | null): Hook => ({ ...DEFAULT_HOOK, ..
  * box, that falls in from above on frame 1 (`drop`, with a little bounce), stays, and lifts back
  * out over the last `rise` - gone at `seconds`. Smaller writing than the title box. Slowed down
  * twice the same day: now 1.3 s in, 1.1 s out (it starts leaving at 2.5 s), and a full-width
- * white bar along the very top edge, square corners - no gaps at the sides.
+ * white bar, square corners, no gaps at the sides - hung under YouTube's top bar since 2026-10-05 (TITLE_BOX.top).
  */
 export const HOOK_TEXT = { seconds: 3.6, drop: 1.3, rise: 1.1, fontSize: 46, padX: 40, padY: 28 }
 /** Around the halfway point, for `seconds`, fading in and out over `fade`. */
@@ -102,6 +102,16 @@ export function boxHeight(text: string, fontSize: number, padX: number, padY: nu
 export const hookBoxTop = (hook: Hook) => {
   const title = titleFor(hook)
   return title ? TITLE_BOX.top + titleBoxHeight(title) + TITLE_BOX.gap : TITLE_BOX.top
+}
+
+/**
+ * Where the bottom of the white bars is when they rest (px), or null with neither switched on - the
+ * counter hangs below it, or it would sit ON the bars now they hang at TITLE_BOX.top, not the top edge.
+ */
+export function barsBottom(hook: Hook, question: string): number | null {
+  const title = titleFor(hook)
+  if (hook.hookText && question) return hookBoxTop(hook) + boxHeight(question, HOOK_TEXT.fontSize, HOOK_TEXT.padX, HOOK_TEXT.padY)
+  return title ? TITLE_BOX.top + titleBoxHeight(title) : null
 }
 
 /** The hook question's box at `t` seconds: `y` px above its place, or null when it is not on screen. */
@@ -160,9 +170,11 @@ export function teaseAt(hook: Hook, t: number, videoSeconds: number): { opacity:
 /**
  * The title box: drops in from above the frame over `drop` seconds (landing with a little
  * bounce), stays still for `stay`, then lifts back up out of the picture over `rise`. It hangs
- * from `top` px down - right at the very top, the user's call (YouTube's top bar can cover part of it).
+ * from `top` px down. 2026-10-05, the user's call: NOT at the very top any more - on YouTube the phone's
+ * camera and the top bar covered it. 190 px = SAFE.top (video/hook/safe.ts), under YouTube's top bar.
+ * The hook question hangs from the same place (or under this box when it shows).
  */
-export const TITLE_BOX = { drop: 1.3, stay: 2, rise: 1.1, top: 0, fontSize: 64, padX: 44, padY: 30, gap: 0, maxWidth: 1080 }
+export const TITLE_BOX = { drop: 1.3, stay: 2, rise: 1.1, top: 190, fontSize: 64, padX: 44, padY: 30, gap: 0, maxWidth: 1080 }
 
 /** The words in the box as they will be shown, or '' when there is no box. */
 export const titleFor = (hook: Hook) => (hook.titleBox ? hook.titleText.trim() : '')
