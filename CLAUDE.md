@@ -26,7 +26,7 @@ To play any game: open the `.html` file directly in a browser.
 | `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — the whole ranking PASTED IN as one block of text, music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, taking a finished video APART into the clips it was made from, and FINDING TikToks to use (keyword search, best five). Opens on a MY VIDEOS list — every video saved on its own — with take-apart and Find TikToks as places of their own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
-| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export) and replaced by an arrive/hold/travel TOUR the same day; Remotion draws, system ffmpeg adds the sound. 2026-10-04: storm shapes, a `@zoomfrom` dive-in opening, and a Punch/Natural Style (Punch default). Run with `Start Scale Maker.bat`. See its own README.md. |
+| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export) and replaced by an arrive/hold/travel TOUR the same day; Remotion draws, system ffmpeg adds the sound. 2026-10-04: storm shapes, a `@zoomfrom` dive-in opening, and a Punch/Natural Style (Punch default). 2026-10-05: `ring` systems (a tilted band with a hole, optional body in the middle). Run with `Start Scale Maker.bat`. See its own README.md. |
 
 ## fortnite-org-sim (APEX ORG)
 
@@ -835,6 +835,28 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   hurricane's code as shader KIND 4 - spinning faster, wound tighter, small dark core, the ground
   showing between its bands, a ragged dust ring. Without a body, or bigger than it: side-on as before.
   `npm run verify:storm`; `node scripts/render-storm-test.mjs [--brief] [--only hurricane] [--circle]`.
+- **`ring` shape** (2026-10-05; `src/lib/ring.ts`, `src/video/ringShader.ts`): `Name | size | ring | 0.43 |
+  <colour> [| body:saturn.jpg 116460 km] [| tilt:40] [| faint] [| busy]` (pipe lines may now have 9 fields).
+  0.43 = the hole as a share of the outer width (0.05-0.95; "0,43" and "43%" work; in the comma form a
+  bare number counts as the hole ONLY straight after the word ring). **The size is the OUTER diameter and
+  is the ring's WIDTH at every tilt**: the tilt (default 25, 5-80) turns it about the left-right axis, so
+  only its height changes (sin(tilt) of the width). `ringBox` is the one place that says how much room a
+  ring takes, pad 0; `verify:ring` proves width == size at 5-80 deg, with and without a body, and that the
+  row is laid out exactly as for a circle of the same number. The body is drawn at its TRUE size (the
+  user's call: Saturn at two sizes in a video about sizes is the error they get comments about); no size =
+  90% of the hole (`BODY_FILL`) plus a note saying it is NOT its true size; as big as the ring = a problem;
+  >2% wider than the hole = a note. Drawn on a real tilted RingGeometry (shared with planet rings) with a
+  ShaderMaterial whose **depthTest is ON** (unlike the other shaders) so the body hides the far half. Bands/
+  gaps/see-through = a 1024-sample PROFILE from the name (`ringProfile`, a DataTexture strip, also the
+  body's ring-shadow map); the shader adds arc-long clumps (what makes the 150 s turn visible - round
+  bands look the same turned), the edge lines, and the body's shadow. `faint` = 0.24 solid and the noise used
+  as a MASK (wisps, nothing between) and Punch does NOT solidify it (it undid the wispiness); `busy` = 22-40
+  ringlets with dark lanes. Trap found by rendering: the noise function is `snoise`, `simplex4` is only the
+  name of the code block - calling it failed the compile and the ring drew NOTHING. Measured: the brief's
+  four rings 26 s / 717 frames, the same as four textured planets (plain circles go down the flat path,
+  ~155 s, and are no yardstick). No CSS glow halo (a round halo behind a flat band looked wrong); flat
+  preview = `FlatRing`, the same strip as a radial gradient. `npm run verify:ring`;
+  `node scripts/render-ring-test.mjs [--globe] [--natural]`.
 - **`@zoomfrom` opening** (2026-10-04): `@zoomfrom Earth | 12742 km | sphere3d | earth.jpg` anywhere in
   the paste - read by parse.ts as an ordinary line, kept in `ParseResult.zoomFrom`, NOT counted in
   the 2-12, must be sphere3d/circle and bigger than the smallest. `Row.zoom` = the body at its TRUE

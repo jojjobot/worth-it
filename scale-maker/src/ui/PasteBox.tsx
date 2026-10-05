@@ -40,7 +40,7 @@ export default function PasteBox({ value, onChange, problemLines }: Props) {
       <p className="help">
         One object per line: its name, a <b>|</b> (or a comma), then how big it really is in metres.
         The order does not matter - the app puts them smallest first. After the size you can add a
-        shape (<b>rect</b>, <b>circle</b>, <b>image</b>, <b>sphere3d</b>, <b>star3d</b> with a temperature like <b>3500K</b>, <b>blackhole</b> - glowing disc and all, or <b>storm</b> with <b>hurricane</b>, <b>oval</b>, <b>hexagon</b> or <b>funnel</b>; an oval can add <b>bands</b>)
+        shape (<b>rect</b>, <b>circle</b>, <b>image</b>, <b>sphere3d</b>, <b>star3d</b> with a temperature like <b>3500K</b>, <b>blackhole</b> - glowing disc and all, or <b>storm</b> with <b>hurricane</b>, <b>oval</b>, <b>hexagon</b> or <b>funnel</b>; an oval can add <b>bands</b>; or <b>ring</b> with its hole like <b>0.43</b>, then optionally <b>body:saturn.jpg 116460 km</b>, <b>tilt:40</b>, <b>faint</b>, <b>busy</b>)
         and a colour (<b>blue</b> or <b>#4a90d9</b>). A sphere3d planet can have <b>rings:generic-ring.png</b>:
         {' '}<code>Earth | 12742 km | circle | #4a90d9</code>
       </p>

@@ -14,6 +14,7 @@ import { SUN_KELVIN, SURFACE_FILES } from './stars.ts'
 import { holeBox, holeLook, type HoleLook } from './blackholes.ts'
 import { MICRO_ASPECT, microLook, type MicroLook } from './micro.ts'
 import { aspectOf, stormLook, type StormLook } from './storm.ts'
+import { bodyMetres, ringBox, ringLook, type RingLook } from './ring.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -87,6 +88,12 @@ export type Draw =
   | { kind: 'micro'; look: MicroLook }
   /** A storm (storm): hurricane, oval, hexagon or funnel, drawn - and kept moving - by its own shader. */
   | { kind: 'storm'; look: StormLook }
+  /**
+   * A ring system (ring): a tilted band with a hole, drawn by its own shader - and the body in its
+   * middle if the line names one (`metres` = its true size, or 90% of the hole; `url` null = its
+   * texture is not there, drawn as a plain ball).
+   */
+  | { kind: 'ring'; look: RingLook; body: { metres: number; url: string | null; average: string | null } | null }
 
 export type Placed = {
   thing: Thing
@@ -197,6 +204,17 @@ export function starsWithoutSurface(things: Thing[], textures: Textures): Thing[
   return SURFACE_FILES.some((f) => textures[f]) ? [] : things.filter((t) => t.shape === 'star3d')
 }
 
+/** The texture a ring's body: names, under either of its names. */
+export function bodyTexture(file: string, textures: Textures): Texture | null {
+  for (const f of [file, otherName(file)]) if (f && textures[f.toLowerCase()]) return textures[f.toLowerCase()]
+  return null
+}
+
+/** ring lines whose body: picture is not in assets/textures. The body is drawn as a plain ball. */
+export function missingBodies(things: Thing[], textures: Textures): Thing[] {
+  return things.filter((t) => t.shape === 'ring' && t.ringSystem?.body && !bodyTexture(t.ringSystem.body.file, textures))
+}
+
 /** sphere3d lines whose texture is not in assets/textures. They are drawn as a flat circle. */
 export function missingTextures(things: Thing[], textures: Textures): Thing[] {
   return things.filter((t) => t.shape === 'sphere3d' && !textureFor(t, textures))
@@ -213,6 +231,12 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
     const kind = thing.storm ?? 'hurricane'
     const look = stormLook(kind, thing.name, thing.colour, thing.bands, onSurface)
     return { draw: { kind: 'storm', look }, aspect: aspectOf(look) }
+  }
+  if (thing.shape === 'ring' && thing.ringSystem) {
+    const spec = thing.ringSystem
+    const t = spec.body ? bodyTexture(spec.body.file, textures) : null
+    const body = spec.body ? { metres: bodyMetres(spec, thing.metres), url: t?.url ?? null, average: t?.average ?? null } : null
+    return { draw: { kind: 'ring', look: ringLook(spec, thing.name, thing.colour), body }, aspect: 1 }
   }
   if (thing.shape === 'star3d') {
     const surface = SURFACE_FILES.map((f) => textures[f]).find(Boolean)?.url ?? null
@@ -278,6 +302,8 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
     // A black hole's room is its shadow (2.6x the horizon), the bent light above and below,
     // and its disc out to the sides - the label still says the horizon's size.
     if (draw.kind === 'hole') return { thing, ...holeBox(thing.metres, draw.look), draw }
+    // A ring's width IS its outer diameter, whatever the tilt; only its height follows the tilt.
+    if (draw.kind === 'ring' && thing.ringSystem) return { thing, ...ringBox(thing.ringSystem, thing.metres), pad: 0, draw }
     // A storm's size is its WIDTH whatever its shape - a tornado 4.2 km wide stands taller than that.
     const byWidth = aspect > 1 || draw.kind === 'storm'
     const w = byWidth ? thing.metres : thing.metres * aspect

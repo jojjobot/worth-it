@@ -17,6 +17,7 @@ import { hexRgb, lumaOf, TOO_DARK } from './blackholes.ts'
 import { guessMicroKind, MICRO_KINDS, readMicroKind, type MicroKind } from './micro.ts'
 import { KELVIN_RANGE, SUN_KELVIN } from './stars.ts'
 import { guessStormKind, isBandsFlag, readStormKind, STORM_KINDS, type StormKind } from './storm.ts'
+import { BODY_FILL, RING_HOLE, RING_TILT, type RingSpec as RingSystemSpec } from './ring.ts'
 
 export const MIN_THINGS = 2
 export const MAX_THINGS = 12
@@ -49,6 +50,8 @@ export type Thing = {
   storm: StormKind | null
   /** storm oval only: the planet's cloud bands drawn behind it (`| bands` on the line). */
   bands: boolean
+  /** ring only: the hole, tilt, body in the middle, faint / busy (src/lib/ring.ts). The size is the OUTER diameter. */
+  ringSystem: RingSystemSpec | null
 }
 
 /**
@@ -58,10 +61,10 @@ export type Thing = {
 export type RingSpec = { file: string; inner: number | null; outer: number | null; tilt: number | null }
 export const RING_LIMITS = { outerMax: 5, tiltMax: 180 }
 
-export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole' | 'micro' | 'storm'
-export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole', 'micro', 'storm']
+export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole' | 'micro' | 'storm' | 'ring'
+export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole', 'micro', 'storm', 'ring']
 /** Drawn by the 3D layer in the export (and in the preview with "3D preview" ticked). */
-export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'micro' || t.shape === 'storm'
+export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'micro' || t.shape === 'storm' || t.shape === 'ring'
 
 export type Problem = {
   /** 1-based line number; 0 means the paste as a whole. */
@@ -216,6 +219,7 @@ const SHAPE_WORDS: Record<string, ShapeKind> = {
   blackhole: 'blackhole', 'black-hole': 'blackhole', 'black hole': 'blackhole', hole: 'blackhole',
   micro: 'micro', microscopic: 'micro',
   storm: 'storm',
+  ring: 'ring', 'ring system': 'ring', 'ring-system': 'ring', ringsystem: 'ring',
 }
 
 /** "2k_jupiter.jpg" - a texture is recognised by being a picture FILE name. */
@@ -258,6 +262,46 @@ export function readRings(raw: string): { ok: true; rings: RingSpec } | { ok: fa
     }
   }
   return { ok: true, rings: { file, inner, outer, tilt } }
+}
+
+/** "body:saturn.jpg" or "body:saturn.jpg 116460 km" - the planet in the middle of a ring. */
+export const isBodyField = (raw: string) => /^body\s*:/i.test(raw.trim())
+/** "tilt:40", "tilt: 40°", "tilt:40deg" */
+export const isTiltField = (raw: string) => /^tilt\s*:/i.test(raw.trim())
+/** The two words a ring can carry. */
+export const ringWord = (raw: string): 'faint' | 'busy' | null => {
+  const w = raw.trim().toLowerCase()
+  return w === 'faint' || w === 'busy' ? w : null
+}
+/** "0.43", "0,43", ".43", "43%" -> 0.43: a ring's hole. Anything else -> null. */
+export function readHole(raw: string): number | null {
+  const s = raw.trim()
+  const pc = /^(\d+(?:[.,]\d+)?)\s*%$/.exec(s)
+  if (pc) return Number(pc[1].replace(',', '.')) / 100
+  const m = /^(\d*[.,]\d+|\d+)$/.exec(s)
+  return m ? Number(m[1].replace(',', '.')) : null
+}
+
+function readBody(raw: string): { ok: true; file: string; metres: number | null } | { ok: false; message: string } {
+  const how = 'Write it like: body:saturn.jpg 116460 km'
+  const m = /^body\s*:\s*(\S+)(.*)$/i.exec(raw.trim())
+  if (!m) return { ok: false, message: `There is no picture after body:. ${how}` }
+  if (!TEXTURE_FILE.test(m[1])) return { ok: false, message: `"${m[1]}" is not a picture file. The body in the middle wears a texture like saturn.jpg. ${how}` }
+  const rest = m[2].trim()
+  if (!rest) return { ok: true, file: m[1], metres: null }
+  const size = readSize(rest)
+  if (!size.ok) return { ok: false, message: `The body's size: ${size.message} ${how}` }
+  return { ok: true, file: m[1], metres: size.metres }
+}
+
+function readTilt(raw: string): { ok: true; tilt: number } | { ok: false; message: string } {
+  const m = /^tilt\s*:\s*(\d+(?:[.,]\d+)?)\s*(?:°|deg|degrees?)?$/i.exec(raw.trim())
+  if (!m) return { ok: false, message: `Write the tilt like tilt:40 (degrees, ${RING_TILT.min} to ${RING_TILT.max}).` }
+  const tilt = Number(m[1].replace(',', '.'))
+  if (!(tilt >= RING_TILT.min && tilt <= RING_TILT.max)) {
+    return { ok: false, message: `A tilt of ${tilt}° will not work: give ${RING_TILT.min} (nearly edge-on) to ${RING_TILT.max} (nearly face-on).` }
+  }
+  return { ok: true, tilt }
 }
 
 /** "3500K", "5,778 K", "12100k" -> kelvin; anything else -> null. */
@@ -309,7 +353,7 @@ export function readColour(raw: string): string | null {
   return NAMED[s.replace(/[\s_-]+/g, '')] ?? null
 }
 
-type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean } | { ok: false; message: string }
+type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null } | { ok: false; message: string }
 
 /** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
 function readExtras(parts: string[]): Extras {
@@ -321,9 +365,40 @@ function readExtras(parts: string[]): Extras {
   let micro: MicroKind | null = null
   let storm: StormKind | null = null
   let bands = false
+  let hole: number | null = null
+  let tilt: number | null = null
+  let body: { file: string; metres: number | null } | null = null
+  let faint = false
+  let busy = false
   for (const raw of parts) {
     const part = raw.trim()
     if (!part) continue // "Bus | 12 |" - an empty field is just nothing
+    if (isBodyField(part)) {
+      if (body) return { ok: false, message: `This line has body: twice. A ring has one body in the middle.` }
+      const b = readBody(part)
+      if (!b.ok) return b
+      body = { file: b.file, metres: b.metres }
+      continue
+    }
+    if (isTiltField(part)) {
+      if (tilt !== null) return { ok: false, message: `This line has tilt: twice. Give it one, like tilt:40.` }
+      const t = readTilt(part)
+      if (!t.ok) return t
+      tilt = t.tilt
+      continue
+    }
+    const word = ringWord(part)
+    if (word) {
+      if (word === 'faint') faint = true
+      else busy = true
+      continue
+    }
+    const h = readHole(part)
+    if (h !== null) {
+      if (hole !== null) return { ok: false, message: `This line has two numbers after the size. A ring takes one: its hole, like 0.43.` }
+      hole = h
+      continue
+    }
     if (isBandsFlag(part)) {
       bands = true
       continue
@@ -366,7 +441,7 @@ function readExtras(parts: string[]): Extras {
     } else {
       return {
         ok: false,
-        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d, blackhole, micro or storm) and a colour (like blue or #4a90d9). After micro: ${MICRO_KINDS.join(', ')}. After storm: ${STORM_KINDS.join(', ')}.`,
+        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d, blackhole, micro, storm or ring) and a colour (like blue or #4a90d9). After micro: ${MICRO_KINDS.join(', ')}. After storm: ${STORM_KINDS.join(', ')}.`,
       }
     }
   }
@@ -386,7 +461,7 @@ function readExtras(parts: string[]): Extras {
   if (micro && shape !== 'micro') {
     return { ok: false, message: `"${micro}" is a kind of microscopic thing and goes with micro, not ${shape}. Write it like: Influenza virus | 100 nm | micro | virus | #9b59b6` }
   }
-  if (texture && shape !== 'sphere3d') {
+  if (texture && shape !== 'sphere3d' && shape !== 'ring') {
     return { ok: false, message: `A texture file only goes with sphere3d. Write it like: Jupiter | 139820 km | sphere3d | ${texture}` }
   }
   if (kelvin !== null && shape !== 'star3d') {
@@ -401,10 +476,28 @@ function readExtras(parts: string[]): Extras {
   if (rings && shape === 'star3d') {
     return { ok: false, message: `Stars do not get rings - rings are for planets. Use sphere3d for a ringed planet.` }
   }
+  const ringHow = "Write it like: Saturn's main rings | 270000 km | ring | 0.43 | #d9c08a"
+  if (shape === 'ring') {
+    if (rings) return { ok: false, message: `A ring system is drawn for you from its hole and colour - leave the rings: field off (that is for a planet WITH rings). ${ringHow}` }
+    if (texture) return { ok: false, message: `A ring does not wear a texture. For a planet in the middle, put body: in front of it: body:${texture} and its size. ${ringHow} | body:saturn.jpg 116460 km` }
+    if (micro || storm || kelvin !== null) return { ok: false, message: `A ring is drawn from its hole and colour alone - leave the ${micro ? 'micro kind' : storm ? 'storm kind' : 'temperature'} off. ${ringHow}` }
+    if (hole === null) return { ok: false, message: `A ring needs the size of its hole: after ring, the hole as a share of the outer width (0.43 = the hole is 43% of it). ${ringHow}` }
+    if (!(hole >= RING_HOLE.min && hole <= RING_HOLE.max)) {
+      return { ok: false, message: `A hole of ${hole} will not work: give ${RING_HOLE.min} to ${RING_HOLE.max} of the outer width (0.43 = 43%). ${ringHow}` }
+    }
+    return { ok: true, shape, colour, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: { hole, tilt, body, faint, busy } }
+  }
+  if (hole !== null) {
+    return { ok: false, message: `A bare number after the size only goes with ring (it is the ring's hole). For a ring: ${ringHow}` }
+  }
+  if (body || tilt !== null || faint || busy) {
+    const what = body ? 'body:' : tilt !== null ? 'tilt:' : faint ? 'faint' : 'busy'
+    return { ok: false, message: `${what} only goes with ring. ${ringHow}` }
+  }
   if (rings && shape !== 'sphere3d') {
     return { ok: false, message: `Rings only go with sphere3d: they pass BEHIND the planet, which a flat shape cannot do. Write it like: Saturn | 116460 km | sphere3d | saturn.jpg | rings:${rings.file}` }
   }
-  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro, storm, bands }
+  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro, storm, bands, ringSystem: null }
 }
 
 /**
@@ -459,7 +552,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean }
+  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null }
   | { ok: false; message: string }
 
 /**
@@ -472,19 +565,20 @@ function readLine(line: string): Read {
   for (const sep of ['|', '\t']) {
     if (!text.includes(sep)) continue
     const parts = text.split(sep)
-    // name | size | shape | kind | colour | bands - six at most.
-    if (parts.length > 6) {
+    // name | size | shape | kind | colour | bands - six at most; a ring can carry nine
+    // (name | size | ring | hole | colour | body: | tilt: | faint | busy).
+    if (parts.length > 9) {
       return { ok: false, message: `This line has too many ${sep === '|' ? '|' : 'tabs'}. Write it like: Earth | 12742 km | circle | blue` }
     }
     const extras = readExtras(parts.slice(2))
     if (!extras.ok) return extras
     const r = readNameAndSize(parts[0], parts[1])
-    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro, storm: extras.storm, bands: extras.bands } : r
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro, storm: extras.storm, bands: extras.bands, ringSystem: extras.ringSystem } : r
   }
 
   if (text.includes(',')) return commaLine(text)
   const r = readPlainLine(text)
-  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false } : r
+  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: null } : r
 }
 
 function readNameAndSize(nameText: string, sizeText: string): LineRead {
@@ -499,7 +593,7 @@ function readNameAndSize(nameText: string, sizeText: string): LineRead {
 function commaLine(text: string): Read {
   const extras: string[] = []
   let rest = text
-  while (extras.length < 4) {
+  while (extras.length < 8) {
     let cut = rest.lastIndexOf(',')
     if (cut === -1) break
     let last = rest.slice(cut + 1)
@@ -511,7 +605,10 @@ function commaLine(text: string): Read {
         last = rest.slice(cut + 1)
       }
     }
-    if (!readShape(last) && !readMicroKind(last) && !readStormKind(last) && !isBandsFlag(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim()) && !isRingsField(last)) break
+    // A ring's hole ("0.43") is a bare number - taken as one only straight after the word ring,
+    // or "Thing, A, 0.5" would lose its size.
+    const holeAfterRing = readHole(last) !== null && readShape(rest.slice(rest.lastIndexOf(',', cut - 1) + 1, cut)) === 'ring'
+    if (!holeAfterRing && !isBodyField(last) && !isTiltField(last) && !ringWord(last) && !readShape(last) && !readMicroKind(last) && !readStormKind(last) && !isBandsFlag(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim()) && !isRingsField(last)) break
     // Only if something with a size is still left in front of it ("Bus, red" is not a size).
     if (!rest.slice(0, cut).includes(',')) break
     extras.unshift(last)
@@ -520,7 +617,7 @@ function commaLine(text: string): Read {
   const r = readPlainLine(rest)
   if (r.ok) {
     const e = readExtras(extras)
-    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin, rings: e.rings, micro: e.micro, storm: e.storm, bands: e.bands } : e
+    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin, rings: e.rings, micro: e.micro, storm: e.storm, bands: e.bands, ringSystem: e.ringSystem } : e
   }
   // "Earth, 12742 km, sphre": the front reads fine, the word on the end is what is wrong.
   const cut = rest.lastIndexOf(',')
@@ -590,7 +687,7 @@ export function parseThings(paste: string): ParseResult {
         return
       }
       if (z.note) notes.push({ line, text: text.trim(), message: z.note })
-      zoomFrom = { name: z.name, metres: z.metres, unit: z.unit, line, order: -1, slug: slugOf(z.name), shape: z.shape, colour: z.colour, texture: z.texture, kelvin: null, rings: z.rings, micro: null, storm: null, bands: false }
+      zoomFrom = { name: z.name, metres: z.metres, unit: z.unit, line, order: -1, slug: slugOf(z.name), shape: z.shape, colour: z.colour, texture: z.texture, kelvin: null, rings: z.rings, micro: null, storm: null, bands: false, ringSystem: null }
       return
     }
     const r = readLine(text)
@@ -624,7 +721,19 @@ export function parseThings(paste: string): ParseResult {
         colour = null
       }
     }
-    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval' })
+    const sys = r.ringSystem
+    if (sys?.body) {
+      const b = sys.body
+      if (b.metres === null) {
+        notes.push({ line, text: text.trim(), message: `No size given for ${b.file}, so it fills ${Math.round(BODY_FILL * 100)}% of the hole - which is NOT its true size. Give its real size, like body:${b.file} 116460 km.` })
+      } else if (b.metres >= r.metres) {
+        problems.push({ line, text: text.trim(), message: `The body in the middle (${formatMetres(b.metres)}) is as big as the whole ring (${formatMetres(r.metres, r.unit)}) or bigger - it has to fit inside the hole. Check the two sizes.` })
+        return
+      } else if (b.metres > sys.hole * r.metres * 1.02) {
+        notes.push({ line, text: text.trim(), message: `${b.file} at ${formatMetres(b.metres)} is wider than the hole (${formatMetres(sys.hole * r.metres, r.unit)}), so it reaches into the rings. Drawn at its true size anyway.` })
+      }
+    }
+    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

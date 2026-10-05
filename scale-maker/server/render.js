@@ -135,7 +135,7 @@ async function run(job, { scene, durationInFrames, sound, musicDb, firstOnly }) 
   await draw(job, { ...scene, still: false, durationInFrames }, silent)
   // A 3-second test is not a fair sample of a whole video's speed - it would skew the estimate.
   if (job.drawStarted && !firstOnly) {
-    const kind = scene.things.some((t) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'storm') || scene.zoomFrom?.shape === 'sphere3d' ? 'threeD' : 'flat'
+    const kind = scene.things.some((t) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'storm' || t.shape === 'ring') || scene.zoomFrom?.shape === 'sphere3d' ? 'threeD' : 'flat'
     remember(kind, {
       prep: job.downloaded ? null : (job.drawStarted - job.started) / 1000,
       perFrame: (Date.now() - job.drawStarted) / 1000 / durationInFrames,

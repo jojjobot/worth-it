@@ -19,6 +19,7 @@ import { SHADOW, type HoleLook } from '../lib/blackholes'
 import { JET_REACH } from './blackHoleShader'
 import { MICRO_GRID, MICRO_SQUARE, scaleBar, type MicroLook } from '../lib/micro'
 import { stormRect, type StormLook } from '../lib/storm'
+import { ringProfile, type RingLook } from '../lib/ring'
 import { PASS, punchOf, type PunchLevels, type Style } from '../lib/punch'
 import { hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
@@ -227,6 +228,45 @@ function FlatStorm({ look, box }: { look: StormLook; box: { left: number; top: n
 }
 
 /**
+ * The flat stand-in for a ring system while scrubbing without "3D preview": the same band strip
+ * (ring.ts) as a radial gradient on a flattened ellipse, the far half behind the body and the near
+ * half in front of it. Still - the 3D preview and the export turn it and light its edges.
+ */
+function FlatRing({ look, body, box }: { look: RingLook; body: { size: number; average: string | null } | null; box: { left: number; top: number; width: number; height: number } }) {
+  const stops = useMemo(() => {
+    const p = ringProfile(look)
+    const c = look.colour.map((v) => Math.round(v * 255))
+    const at = (x: number) => Math.min(p.alpha.length - 1, Math.floor(x * p.alpha.length))
+    const list: string[] = [`transparent ${(look.hole * 100).toFixed(2)}%`]
+    for (let k = 0; k <= 48; k++) {
+      const x = k / 48
+      const i = at(x)
+      const b = Math.min(1.4, p.bright[i])
+      list.push(`rgba(${c.map((v) => Math.min(255, Math.round(v * b))).join(',')},${p.alpha[i].toFixed(3)}) ${((look.hole + x * (1 - look.hole)) * 100).toFixed(2)}%`)
+    }
+    return `radial-gradient(closest-side, ${list.join(', ')}, transparent 100%)`
+  }, [look])
+  const w = box.width
+  const h = w * Math.sin((look.tilt * Math.PI) / 180)
+  const cx = box.left + w / 2
+  const cy = box.top + box.height / 2
+  const band = (half: 'far' | 'near') => (
+    <div style={{
+      position: 'absolute', left: cx - w / 2, top: cy - h / 2, width: w, height: h, background: stops, borderRadius: '50%',
+      clipPath: half === 'far' ? 'inset(0 0 50% 0)' : 'inset(50% 0 0 0)',
+    }} />
+  )
+  return (
+    <>
+      {band('far')}
+      {/* No picture: the ring's own colour lightened, as the 3D layer does. (sphereBackground reads #hex only.) */}
+      {body && <div style={{ position: 'absolute', left: cx - body.size / 2, top: cy - body.size / 2, width: body.size, height: body.size, borderRadius: '50%', background: sphereBackground(body.average ?? '#' + look.colour.map((v) => Math.round((0.55 * v + 0.45) * 255).toString(16).padStart(2, '0')).join('')) }} />}
+      {band('near')}
+    </>
+  )
+}
+
+/**
  * The Style's pass (punch.ts PASS), as one SVG filter over the objects layer:
  *  1. a little sharpening (unsharp mask) - crater rims, band edges, cloud edges crisper;
  *  2. the RIM: the object's own outline on the side away from the light (its alpha, less itself
@@ -336,6 +376,16 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
       out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: topFor(box.height, stage) + half.y, r: Math.max(half.x, half.y), texture: null, ring: null, kelvin: null, storm: { look: item.draw.look, half, rect } })
       continue
     }
+    if (item.draw.kind === 'ring') {
+      const cam = camFor(item)
+      const box = onScreen(item, cam, stage)
+      const r = box.width / 2
+      const cx = box.left + r
+      if (cx - r > WIDTH || cx + r < 0 || r < 0.4) continue
+      const body = item.draw.body ? { r: Math.max(0.3, (item.draw.body.metres * cam.s) / 2), texture: item.draw.body.url } : null
+      out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: box.top + box.height / 2, r, texture: null, ring: null, kelvin: null, ringSystem: { look: item.draw.look, body } })
+      continue
+    }
     if (item.draw.kind !== 'globe' && item.draw.kind !== 'star') continue
     const cam = camFor(item)
     const box = onScreen(item, cam)
@@ -410,7 +460,9 @@ export function ScaleScene(scene: SceneProps) {
   )
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
-    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : [])] : p.draw.kind === 'star' && p.draw.surface ? [p.draw.surface] : [])))],
+    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : [])]
+      : p.draw.kind === 'star' && p.draw.surface ? [p.draw.surface]
+      : p.draw.kind === 'ring' && p.draw.body?.url ? [p.draw.body.url] : [])))],
     [row],
   )
   const hook = hookOf(scene.hook)
@@ -423,7 +475,7 @@ export function ScaleScene(scene: SceneProps) {
   )
   const stage = stageOf(opts)
   // Anything for the 3D layer to draw: a textured planet or a star.
-  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole' || p.draw.kind === 'micro' || p.draw.kind === 'storm')
+  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole' || p.draw.kind === 'micro' || p.draw.kind === 'storm' || p.draw.kind === 'ring')
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
     () => (tour && !still ? firstSeen(row, (f) => camerasAt(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
@@ -615,6 +667,9 @@ export function ScaleScene(scene: SceneProps) {
         if (item.draw.kind === 'micro') return threeD ? null : <FlatMicro key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, drawStage) }} />
         // A storm: drawn (and kept turning) by the 3D layer; without 3D, a flat sketch.
         if (item.draw.kind === 'storm') return threeD ? null : <FlatStorm key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, drawStage) }} />
+        // A ring system: the 3D layer draws it, with its own edge glow (a round halo behind a
+        // flat band would look wrong); without 3D, a flat sketch.
+        if (item.draw.kind === 'ring') return threeD ? null : <FlatRing key={key} look={item.draw.look} body={item.draw.body ? { size: item.draw.body.metres * camFor(item).s, average: item.draw.body.average } : null} box={{ ...box, top: topFor(box.height, drawStage) }} />
         if ((item.draw.kind === 'globe' || item.draw.kind === 'star') && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (

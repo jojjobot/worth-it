@@ -23,6 +23,8 @@ import { makeStormMaterial, setStormFrame } from './stormShader'
 import { makeFaceMaterial, setFaceFrame } from './faceShader'
 import { PUNCH_LIGHT, PUNCH_RINGS, tintFor } from '../lib/punch'
 import type { StormLook } from '../lib/storm'
+import { RING_TURN_SECONDS, type RingLook } from '../lib/ring'
+import { makeProfileTexture, makeRingMaterial, setRingFrame } from './ringShader'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
@@ -49,6 +51,11 @@ export type Ball3D = {
   micro?: { look: MicroLook; body: number; half: number }
   /** A storm: its look, half its box on screen (px) and half the rectangle drawn (px). */
   storm?: { look: StormLook; half: { x: number; y: number }; rect: { x: number; y: number } }
+  /**
+   * A ring system: its look, and the body in the middle (radius px; `texture` null = plain ball,
+   * its picture not found). `r` is the ring's OUTER radius on screen.
+   */
+  ringSystem?: { look: RingLook; body: { r: number; texture: string | null } | null }
   /**
    * The @zoomfrom body, drawn per pixel at any size (faceShader.ts): its turn and tilt, the clouds'
    * drift, and the extra maps it wears (Earth's clouds and city lights) - null where there are none.
@@ -309,6 +316,63 @@ function Globe({ ball, map, ringMap, turn, punch }: { ball: Ball3D; map: THREE.T
   )
 }
 
+/**
+ * A ring system: the tilted band (ringShader.ts), turning slowly in its own plane, and the body in
+ * its middle if the line names one - its equator lined up with the rings, each shading the other.
+ * The planet takes the rings' shadow from the same profile strip the rings are drawn from.
+ */
+function RingSystemMesh({ ball, map, seconds, punch }: { ball: Ball3D; map: THREE.Texture | null; seconds: number; punch: boolean }) {
+  const { look, body } = ball.ringSystem!
+  const tilt = (look.tilt * Math.PI) / 180
+  // Lying flat (edge-on) is -90 degrees about x; tipped `tilt` back towards the viewer.
+  const rotation = new THREE.Euler(-Math.PI / 2 + tilt, 0, 0)
+  const profile = useMemo(() => makeProfileTexture(look), [look])
+  const ring = useMemo(() => makeRingMaterial(look, profile, SUN_DIR), [look, profile])
+  const uniforms = useMemo<ShadowUniforms>(() => ({
+    uCentre: { value: new THREE.Vector3() }, uNormal: { value: new THREE.Vector3() }, uSun: { value: SUN_DIR.clone() },
+    uRadius: { value: 1 }, uInner: { value: 1 }, uOuter: { value: 2 }, uRingMap: { value: null },
+  }), [])
+  // No picture for the body: a plain ball in the ring's own colour, lightened.
+  const plain = useMemo(() => {
+    const c = look.colour.map((v) => Math.round((0.55 * v + 0.45) * 255))
+    const t = new THREE.DataTexture(new Uint8Array([c[0], c[1], c[2], 255]), 1, 1, THREE.RGBAFormat)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.needsUpdate = true
+    return t
+  }, [look])
+  const tint = tintFor(body?.texture ?? null, punch)
+  const planet = useMemo(() => {
+    if (!body) return null
+    const m = planetMaterial(map ?? plain, uniforms)
+    m.color.setRGB(...tint)
+    return m
+  }, [!!body, map, plain, uniforms, tint.join()])
+  useEffect(() => () => { ring.dispose(); profile.dispose(); plain.dispose(); planet?.dispose() }, [ring, profile, plain, planet])
+
+  const at = new THREE.Vector3(ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0)
+  const turn = (seconds / RING_TURN_SECONDS) * 2 * Math.PI
+  setRingFrame(ring, turn, ball.r, look.hole, punch, body ? { centre: at, r: body.r } : null)
+  if (body) {
+    uniforms.uCentre.value.copy(at)
+    uniforms.uNormal.value.set(0, 0, 1).applyEuler(rotation)
+    uniforms.uRadius.value = body.r
+    uniforms.uInner.value = (ball.r * look.hole) / body.r
+    uniforms.uOuter.value = ball.r / body.r
+    uniforms.uRingMap.value = profile
+  }
+  return (
+    <group position={at}>
+      {body && planet && (
+        // Spun about its own pole, then tipped with the rings so its equator lies in their plane.
+        <mesh rotation={new THREE.Euler(tilt, (seconds / TURN_SECONDS) * 2 * Math.PI, 0)} material={planet}>
+          <sphereGeometry args={[body.r, 64, 64]} />
+        </mesh>
+      )}
+      <mesh geometry={ringGeometry(look.hole)} scale={[ball.r, ball.r, 1]} rotation={rotation} material={ring} renderOrder={2} />
+    </group>
+  )
+}
+
 /** Loaded textures (null = would not load), kept for the life of the page or render tab. */
 const loaded = new Map<string, THREE.Texture | null>()
 
@@ -411,6 +475,12 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         if (b.hole) return <HoleMesh key={b.key} ball={b} seconds={frame / fps} />
         if (b.micro) return <MicroMesh key={b.key} ball={b} seconds={frame / fps} />
         if (b.storm) return <StormMesh key={b.key} ball={b} seconds={frame / fps} punch={punch} />
+        if (b.ringSystem) {
+          const bodyMap = b.ringSystem.body?.texture ? maps.get(b.ringSystem.body.texture) ?? null : null
+          // Its picture still on its way: wait for it rather than draw a plain ball for a frame.
+          if (b.ringSystem.body?.texture && !maps.has(b.ringSystem.body.texture)) return null
+          return <RingSystemMesh key={b.key} ball={b} map={bodyMap} seconds={frame / fps} punch={punch} />
+        }
         // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
         if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />
         const map = b.texture ? maps.get(b.texture) : undefined

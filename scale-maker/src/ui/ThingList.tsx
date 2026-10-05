@@ -1,10 +1,11 @@
 import { formatMetres, MAX_THINGS, MIN_THINGS, type ParseResult } from '../lib/parse'
-import { missingTextures, ringCandidates, ringFor, starsWithoutSurface, textureCandidates, textureFor, type Shapes, type Textures } from '../lib/layout'
+import { missingBodies, missingTextures, ringCandidates, ringFor, starsWithoutSurface, textureCandidates, textureFor, type Shapes, type Textures } from '../lib/layout'
 import { sphereBackground } from '../lib/sphere'
 import { starBackground, starHex } from '../lib/stars'
 import type { Thing } from '../lib/parse'
 import { holeLook } from '../lib/blackholes'
 import { STORM_COLOURS } from '../lib/storm'
+import { BODY_FILL, RING_COLOUR, RING_TILT } from '../lib/ring'
 
 /** A black hole's disc colour, as the video will have it (the k-th in the list takes the k-th palette). */
 function holeColour(thing: Thing, all: Thing[]): string {
@@ -30,6 +31,12 @@ function ShapeIcon({ thing, colour, textures, all }: { thing: Thing; colour: str
   if (thing.shape === 'storm') {
     const sc = thing.colour ?? STORM_COLOURS[thing.storm ?? 'hurricane']
     return <span className="icon icon-circle" style={{ background: `radial-gradient(circle, #111 0 12%, color-mix(in srgb, ${sc} 50%, white) 18%, ${sc} 45%, transparent 72%)` }} title="Storm" />
+  }
+  if (thing.shape === 'ring') {
+    // A flattened band with a hole: what makes a ring read as a ring, not a planet.
+    const rc = thing.colour ?? RING_COLOUR
+    const hole = Math.round((thing.ringSystem?.hole ?? 0.5) * 70)
+    return <span className="icon icon-circle" style={{ borderRadius: '50%', transform: 'scaleY(0.5)', background: `radial-gradient(closest-side, transparent ${hole}%, ${rc} ${hole + 4}%, color-mix(in srgb, ${rc} 40%, transparent) 88%, transparent 100%)` }} title="Ring system" />
   }
   if (thing.shape === 'star3d') return <span className="icon icon-circle" style={{ background: starBackground(thing.kelvin ?? 5778) }} title="Star" />
   if (thing.shape === 'circle') return <span className="icon icon-circle" style={{ background: sphereBackground(c) }} title="Circle (drawn as a sphere)" />
@@ -82,6 +89,7 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
   const missing = things.filter((t) => t.shape === 'image' && !photos[t.slug])
   const lostTextures = missingTextures(things, textures)
   const bareStars = starsWithoutSurface(things, textures)
+  const lostBodies = missingBodies(things, textures)
   // A textured planet's square shows the texture's average - the colour of its flat preview.
   const swatchOf = (t: Thing) => (t.kelvin !== null ? starHex(t.kelvin) : null) ?? t.colour ?? (t.shape === 'sphere3d' ? textureFor(t, textures)?.average : null) ?? colour
   // Rings asked for (a rings: field) but not found - and Saturn without rings, which looks
@@ -156,6 +164,8 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
                       ? <span className="good-text">black hole, glowing disc</span>
                       : t.shape === 'storm'
                       ? <span className="good-text">storm, {t.storm}{t.bands ? ' with cloud bands' : ''}{t.storm === 'funnel' ? (result.zoomFrom && t.metres < result.zoomFrom.metres ? `, seen from above on ${result.zoomFrom.name} (the size is its width)` : ' (the size is its width)') : ''}</span>
+                      : t.shape === 'ring' && t.ringSystem
+                      ? <span className="good-text">ring system, hole {Math.round(t.ringSystem.hole * 100)}% of the width, tilted {t.ringSystem.tilt ?? RING_TILT.default}°{t.ringSystem.faint ? ', faint' : ''}{t.ringSystem.busy ? ', busy' : ''}{t.ringSystem.body ? (t.ringSystem.body.metres !== null ? `, ${t.ringSystem.body.file} in the middle at ${formatMetres(t.ringSystem.body.metres)}` : `, ${t.ringSystem.body.file} filling ${Math.round(BODY_FILL * 100)}% of the hole (no size given)`) : ''} (the size is the outer width)</span>
                       : t.shape === 'circle'
                       ? <>sphere</>
                       : t.shape === 'image' && photos[t.slug]
@@ -204,6 +214,13 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
           ))}
         </div>
       )}
+
+      {lostBodies.map((t) => (
+        <div key={'body' + t.line} className="note warn-text small">
+          <span className="line-tag soft">Line {t.line}</span> {t.name}: the body in the middle is a plain ball - <code>{t.ringSystem!.body!.file}</code> is
+          {' '}not in <code>scale-maker/assets/textures</code>. Put it there, then press <b>Look for new pictures</b>.
+        </div>
+      ))}
 
       {bareStars.length > 0 && (
         <div className="note warn-text small">
