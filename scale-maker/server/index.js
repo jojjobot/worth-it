@@ -13,6 +13,7 @@ import { waveform } from './waveform.js'
 import { AUDIO, bringIn, forget, pathOf } from './audio.js'
 import { jobState, OUTPUT, startRender } from './render.js'
 import { explain, Problem } from './errors.js'
+import { craterFile } from './craters.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'data')
@@ -253,6 +254,20 @@ app.use('/api/textures/file', (_req, res, next) => { res.set('Access-Control-All
 app.use('/api/objects/file', (_req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next() },
   express.static(OBJECTS, { fallthrough: false }))
 
+// Crater pictures: made on first ask (in a worker thread), then served from data/craters.
+// CORS-clean for the same reason as the textures: the drawing browser fetches them.
+app.get('/api/craters/draw', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*')
+  try {
+    const file = await craterFile(req.query)
+    if (!file) return res.status(400).json({ error: 'That crater recipe is not one I can draw.' })
+    res.set('Cache-Control', 'public, max-age=31536000, immutable')
+    res.sendFile(file)
+  } catch (e) {
+    res.status(500).json({ error: 'The crater picture could not be made.' })
+  }
+})
+
 // ---------- sound ----------
 app.post('/api/sound/:kind', express.raw({ type: '*/*', limit: '300mb' }), (req, res) => {
   const kind = req.params.kind
@@ -301,7 +316,8 @@ app.post('/api/render', (req, res) => {
     const frames = Math.round(Number(durationInFrames))
     if (!Number.isFinite(frames) || frames < 30 || frames > 30 * 200) throw new Problem('NOT_READY')
     const id = startRender({
-      scene: { ...scene, shapes, photos, textures, threeD: true, audio: undefined },
+      // The drawing browser fetches crater pictures from the engine itself, so it needs the full address.
+      scene: { ...scene, shapes, photos, textures, threeD: true, audio: undefined, engine: `http://127.0.0.1:${PORT}` },
       durationInFrames: frames,
       // The whoosh only when the page says where the punch-in is (it is on) and one is set.
       sound: {

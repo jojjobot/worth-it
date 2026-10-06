@@ -1,4 +1,4 @@
-// node scripts/render-opening-test.mjs [--flyin] [--list "<paste>"] - renders the first 3 seconds of
+// node scripts/render-opening-test.mjs [--flyin] [--full] [--list "<paste>"] - renders the first 3 seconds of
 // your saved look with the STATIC opening (or --flyin, the old one) through the running engine, the
 // same way the page's "Test the first 3 seconds" does. Default list: the impact craters. Your saved
 // settings are only read, never changed.
@@ -29,7 +29,8 @@ const scene = {
   things, zoomFrom, shapes: {}, photos: {}, textures, threeD: true, tour, hook, still: false, fx: s.effects, planSeconds: total / FPS,
   look: { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, glow: s.glow, starspots: s.starspots, planetLabels: s.planetLabels ?? false, microGrid: s.microGrid, style: s.style, punch: s.punch },
 }
-const body = { scene, durationInFrames: Math.min(total, 3 * FPS), firstOnly: true, whooshAt: punchAt(plan) }
+const full = process.argv.includes('--full')
+const body = { scene, durationInFrames: full ? total : Math.min(total, 3 * FPS), firstOnly: !full, whooshAt: punchAt(plan) }
 const r = await fetch(`${ENGINE}/api/render`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 const { id, error } = await r.json()
 if (error) throw new Error(error)

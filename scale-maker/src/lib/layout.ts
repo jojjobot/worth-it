@@ -15,6 +15,7 @@ import { holeBox, holeLook, type HoleLook } from './blackholes.ts'
 import { MICRO_ASPECT, microLook, type MicroLook } from './micro.ts'
 import { aspectOf, stormLook, type StormLook } from './storm.ts'
 import { bodyMetres, ringBox, ringLook, type RingLook } from './ring.ts'
+import { craterLook, type CraterLook } from './crater.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -94,6 +95,8 @@ export type Draw =
    * texture is not there, drawn as a plain ball).
    */
   | { kind: 'ring'; look: RingLook; body: { metres: number; url: string | null; average: string | null } | null }
+  /** An impact crater seen from above (crater): a lit height map, made once by the engine as a picture. */
+  | { kind: 'crater'; look: CraterLook }
 
 export type Placed = {
   thing: Thing
@@ -222,6 +225,7 @@ export function missingTextures(things: Thing[], textures: Textures): Thing[] {
 
 function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0, onSurface = false): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
+  if (thing.shape === 'crater') return { draw: { kind: 'crater', look: craterLook(thing.crater ?? 'fresh', thing.name, thing.colour, thing.metres / 1000) }, aspect: 1 }
   if (thing.shape === 'blackhole') return { draw: { kind: 'hole', look: holeLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
   if (thing.shape === 'micro') {
     const kind = thing.micro ?? 'cell'

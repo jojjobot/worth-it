@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { craterLook, craterQuery } from './lib/crater'
 import { is3D, MIN_THINGS, parseThings } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import { hookOf } from './lib/hook'
@@ -60,6 +61,18 @@ export default function App() {
   const change = useCallback((patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })), [])
 
   const result = useMemo(() => parseThings(settings.paste), [settings.paste])
+
+  // Crater pictures are made by the engine the first time they are asked for (up to ~15 s each).
+  // Ask for them all once the list has stood still a moment, so the preview and the export find
+  // them made; never while a line is half typed (every colour typed on the way would be drawn).
+  useEffect(() => {
+    if (result.problems.length) return
+    const urls = result.things.filter((t) => t.shape === 'crater')
+      .map((t) => `/api/craters/draw?${craterQuery(craterLook(t.crater ?? 'fresh', t.name, t.colour, t.metres / 1000))}`)
+    if (!urls.length) return
+    const wait = window.setTimeout(() => urls.forEach((u) => fetch(u).catch(() => {})), 1500)
+    return () => window.clearTimeout(wait)
+  }, [result])
   const ready = result.problems.length === 0 && result.things.length >= MIN_THINGS
 
   const shapes = useMemo<Shapes>(() => {

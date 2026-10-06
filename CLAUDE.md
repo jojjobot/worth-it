@@ -866,6 +866,19 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   ~155 s, and are no yardstick). No CSS glow halo (a round halo behind a flat band looked wrong); flat
   preview = `FlatRing`, the same strip as a radial gradient. `npm run verify:ring`;
   `node scripts/render-ring-test.mjs [--globe] [--natural]`.
+- **`crater` shape** (2026-10-06; `src/lib/crater.ts`, `server/craters.js`): `Name | size | crater | <colour> | <style>`,
+  styles fresh (default) / eroded / flooded / multiring; an unknown word on a crater line names itself and the four.
+  Size = the RIM's width. Each crater is a HEIGHT MAP lit by the planets' own sun (upper left, 24 deg up) with a
+  shadow marched towards it - never painted shading, which is how a bowl ends up reading as a dome. Fresh: bowl,
+  crisp rim, central peak over PEAK_KM 25, rays to ~2x the radius on ground darkened to 36% (28 wide rays covered
+  every angle and showed nothing), secondaries. Eroded: shallow, gapped rim kept NEAR the edge (spread over the floor
+  it drew radial streaks). Flooded: dark flat lava, 2-3 broken ring ridges. Multiring: bright middle, 8-15 rings.
+  Bowl depth is exaggerated (~2x) or nothing shows from above. Seeded by name. **The ENGINE makes each picture once**
+  (worker thread, two at a time, ~4-15 s each; 11 in 39 s) into git-ignored `data/craters/<sha1 of recipe>.png`
+  and `/api/craters/draw?<craterQuery>` serves it; the page and the export `<Img>` the SAME file (the export gets
+  `scene.engine` for the address). The page asks for all of them 1.5 s after the list stops changing. Bump
+  `CRATER_VERSION` when the drawing changes. Rays/ground reach past the box (CRATER_REACH), not counted in spacing,
+  no glow halo. `node scripts/crater-test.mjs <out.png> [size] ["Name|km|#colour|style" ...]`.
 - **`@zoomfrom` opening** (2026-10-04): `@zoomfrom Earth | 12742 km | sphere3d | earth.jpg` anywhere in
   the paste - read by parse.ts as an ordinary line, kept in `ParseResult.zoomFrom`, NOT counted in
   the 2-12, must be sphere3d/circle and bigger than the smallest. `Row.zoom` = the body at its TRUE

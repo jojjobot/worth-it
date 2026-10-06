@@ -17,6 +17,7 @@ import { hexRgb, lumaOf, TOO_DARK } from './blackholes.ts'
 import { guessMicroKind, MICRO_KINDS, readMicroKind, type MicroKind } from './micro.ts'
 import { KELVIN_RANGE, SUN_KELVIN } from './stars.ts'
 import { guessStormKind, isBandsFlag, readStormKind, STORM_KINDS, type StormKind } from './storm.ts'
+import { CRATER_STYLES, readCraterStyle, type CraterStyle } from './crater.ts'
 import { BODY_FILL, RING_HOLE, RING_TILT, type RingSpec as RingSystemSpec } from './ring.ts'
 
 export const MIN_THINGS = 2
@@ -52,6 +53,8 @@ export type Thing = {
   bands: boolean
   /** ring only: the hole, tilt, body in the middle, faint / busy (src/lib/ring.ts). The size is the OUTER diameter. */
   ringSystem: RingSystemSpec | null
+  /** crater only: its style (fresh, eroded, flooded, multiring); fresh when the line names none. */
+  crater: CraterStyle | null
 }
 
 /**
@@ -61,8 +64,8 @@ export type Thing = {
 export type RingSpec = { file: string; inner: number | null; outer: number | null; tilt: number | null }
 export const RING_LIMITS = { outerMax: 5, tiltMax: 180 }
 
-export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole' | 'micro' | 'storm' | 'ring'
-export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole', 'micro', 'storm', 'ring']
+export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole' | 'micro' | 'storm' | 'ring' | 'crater'
+export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole', 'micro', 'storm', 'ring', 'crater']
 /** Drawn by the 3D layer in the export (and in the preview with "3D preview" ticked). */
 export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'micro' || t.shape === 'storm' || t.shape === 'ring'
 
@@ -219,6 +222,7 @@ const SHAPE_WORDS: Record<string, ShapeKind> = {
   blackhole: 'blackhole', 'black-hole': 'blackhole', 'black hole': 'blackhole', hole: 'blackhole',
   micro: 'micro', microscopic: 'micro',
   storm: 'storm',
+  crater: 'crater', 'impact crater': 'crater',
   ring: 'ring', 'ring system': 'ring', 'ring-system': 'ring', ringsystem: 'ring',
 }
 
@@ -353,7 +357,7 @@ export function readColour(raw: string): string | null {
   return NAMED[s.replace(/[\s_-]+/g, '')] ?? null
 }
 
-type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null } | { ok: false; message: string }
+type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null } | { ok: false; message: string }
 
 /** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
 function readExtras(parts: string[]): Extras {
@@ -364,6 +368,7 @@ function readExtras(parts: string[]): Extras {
   let rings: RingSpec | null = null
   let micro: MicroKind | null = null
   let storm: StormKind | null = null
+  let crater: CraterStyle | null = null
   let bands = false
   let hole: number | null = null
   let tilt: number | null = null
@@ -410,6 +415,12 @@ function readExtras(parts: string[]): Extras {
       rings = r.rings
       continue
     }
+    const cs = readCraterStyle(part)
+    if (cs) {
+      if (crater) return { ok: false, message: `This line has two crater styles ("${crater}" and "${part}"). Give it one: ${CRATER_STYLES.join(', ')}.` }
+      crater = cs
+      continue
+    }
     const s = readShape(part)
     const mk = s ? null : readMicroKind(part)
     const sk = s || mk ? null : readStormKind(part)
@@ -438,12 +449,24 @@ function readExtras(parts: string[]): Extras {
       texture = part
     } else if (part.startsWith('#')) {
       return { ok: false, message: `"${part}" is not a colour I can read. Write it like #4a90d9, or a colour name like blue.` }
+    } else if (shape === 'crater' || parts.some((p) => readShape(p.trim()) === 'crater')) {
+      return { ok: false, message: `"${part}" is not a crater style I know. Use one of: ${CRATER_STYLES.join(', ')} (or leave it off for fresh).` }
     } else {
       return {
         ok: false,
-        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d, blackhole, micro, storm or ring) and a colour (like blue or #4a90d9). After micro: ${MICRO_KINDS.join(', ')}. After storm: ${STORM_KINDS.join(', ')}.`,
+        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d, blackhole, micro, storm or ring) and a colour (like blue or #4a90d9). After micro: ${MICRO_KINDS.join(', ')}. After storm: ${STORM_KINDS.join(', ')}. After crater: ${CRATER_STYLES.join(', ')}.`,
       }
     }
+  }
+  if (crater && shape && shape !== 'crater') {
+    return { ok: false, message: `"${crater}" is a crater style and goes with crater, not ${shape}. Write it like: Tycho | 85 km | crater | #e8e4dc | fresh` }
+  }
+  if (crater && !shape) shape = 'crater'
+  if (shape === 'crater') {
+    if (micro || storm || kelvin !== null || rings || texture || bands) {
+      return { ok: false, message: `A crater is drawn for you from its style and colour - leave the ${micro ? 'micro kind' : storm ? 'storm kind' : kelvin !== null ? 'temperature' : rings ? 'rings' : texture ? 'texture file' : 'bands'} off. Write it like: Tycho | 85 km | crater | #e8e4dc | fresh` }
+    }
+    return { ok: true, shape, colour, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: null, crater: crater ?? 'fresh' }
   }
   // "Virus | 100 nm | virus": a kind on its own is enough to mean micro.
   if (micro && !shape) shape = 'micro'
@@ -485,7 +508,7 @@ function readExtras(parts: string[]): Extras {
     if (!(hole >= RING_HOLE.min && hole <= RING_HOLE.max)) {
       return { ok: false, message: `A hole of ${hole} will not work: give ${RING_HOLE.min} to ${RING_HOLE.max} of the outer width (0.43 = 43%). ${ringHow}` }
     }
-    return { ok: true, shape, colour, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: { hole, tilt, body, faint, busy } }
+    return { ok: true, shape, colour, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: { hole, tilt, body, faint, busy }, crater: null }
   }
   if (hole !== null) {
     return { ok: false, message: `A bare number after the size only goes with ring (it is the ring's hole). For a ring: ${ringHow}` }
@@ -497,7 +520,7 @@ function readExtras(parts: string[]): Extras {
   if (rings && shape !== 'sphere3d') {
     return { ok: false, message: `Rings only go with sphere3d: they pass BEHIND the planet, which a flat shape cannot do. Write it like: Saturn | 116460 km | sphere3d | saturn.jpg | rings:${rings.file}` }
   }
-  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro, storm, bands, ringSystem: null }
+  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro, storm, bands, ringSystem: null, crater: null }
 }
 
 /**
@@ -552,7 +575,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null }
+  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null }
   | { ok: false; message: string }
 
 /**
@@ -573,12 +596,12 @@ function readLine(line: string): Read {
     const extras = readExtras(parts.slice(2))
     if (!extras.ok) return extras
     const r = readNameAndSize(parts[0], parts[1])
-    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro, storm: extras.storm, bands: extras.bands, ringSystem: extras.ringSystem } : r
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro, storm: extras.storm, bands: extras.bands, ringSystem: extras.ringSystem, crater: extras.crater } : r
   }
 
   if (text.includes(',')) return commaLine(text)
   const r = readPlainLine(text)
-  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: null } : r
+  return r.ok ? { ...r, shape: 'rect', colour: null, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: null, crater: null } : r
 }
 
 function readNameAndSize(nameText: string, sizeText: string): LineRead {
@@ -608,7 +631,7 @@ function commaLine(text: string): Read {
     // A ring's hole ("0.43") is a bare number - taken as one only straight after the word ring,
     // or "Thing, A, 0.5" would lose its size.
     const holeAfterRing = readHole(last) !== null && readShape(rest.slice(rest.lastIndexOf(',', cut - 1) + 1, cut)) === 'ring'
-    if (!holeAfterRing && !isBodyField(last) && !isTiltField(last) && !ringWord(last) && !readShape(last) && !readMicroKind(last) && !readStormKind(last) && !isBandsFlag(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim()) && !isRingsField(last)) break
+    if (!holeAfterRing && !isBodyField(last) && !isTiltField(last) && !ringWord(last) && !readShape(last) && !readMicroKind(last) && !readStormKind(last) && !readCraterStyle(last) && !isBandsFlag(last) && !readColour(last) && readKelvin(last) === null && !TEXTURE_FILE.test(last.trim()) && !isRingsField(last)) break
     // Only if something with a size is still left in front of it ("Bus, red" is not a size).
     if (!rest.slice(0, cut).includes(',')) break
     extras.unshift(last)
@@ -617,7 +640,7 @@ function commaLine(text: string): Read {
   const r = readPlainLine(rest)
   if (r.ok) {
     const e = readExtras(extras)
-    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin, rings: e.rings, micro: e.micro, storm: e.storm, bands: e.bands, ringSystem: e.ringSystem } : e
+    return e.ok ? { ...r, shape: e.shape, colour: e.colour, texture: e.texture, kelvin: e.kelvin, rings: e.rings, micro: e.micro, storm: e.storm, bands: e.bands, ringSystem: e.ringSystem, crater: e.crater } : e
   }
   // "Earth, 12742 km, sphre": the front reads fine, the word on the end is what is wrong.
   const cut = rest.lastIndexOf(',')
@@ -687,7 +710,7 @@ export function parseThings(paste: string): ParseResult {
         return
       }
       if (z.note) notes.push({ line, text: text.trim(), message: z.note })
-      zoomFrom = { name: z.name, metres: z.metres, unit: z.unit, line, order: -1, slug: slugOf(z.name), shape: z.shape, colour: z.colour, texture: z.texture, kelvin: null, rings: z.rings, micro: null, storm: null, bands: false, ringSystem: null }
+      zoomFrom = { name: z.name, metres: z.metres, unit: z.unit, line, order: -1, slug: slugOf(z.name), shape: z.shape, colour: z.colour, texture: z.texture, kelvin: null, rings: z.rings, micro: null, storm: null, bands: false, ringSystem: null, crater: null }
       return
     }
     const r = readLine(text)
@@ -733,7 +756,7 @@ export function parseThings(paste: string): ParseResult {
         notes.push({ line, text: text.trim(), message: `${b.file} at ${formatMetres(b.metres)} is wider than the hole (${formatMetres(sys.hole * r.metres, r.unit)}), so it reaches into the rings. Drawn at its true size anyway.` })
       }
     }
-    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys })
+    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys, crater: r.shape === 'crater' ? r.crater ?? 'fresh' : null })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

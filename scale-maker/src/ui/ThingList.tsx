@@ -38,6 +38,11 @@ function ShapeIcon({ thing, colour, textures, all }: { thing: Thing; colour: str
     const hole = Math.round((thing.ringSystem?.hole ?? 0.5) * 70)
     return <span className="icon icon-circle" style={{ borderRadius: '50%', transform: 'scaleY(0.5)', background: `radial-gradient(closest-side, transparent ${hole}%, ${rc} ${hole + 4}%, color-mix(in srgb, ${rc} 40%, transparent) 88%, transparent 100%)` }} title="Ring system" />
   }
+  if (thing.shape === 'crater') {
+    // A bowl: dark on the upper left where the wall is in shadow, lit on the lower right.
+    const cc = thing.colour ?? '#9e9991'
+    return <span className="icon icon-circle" style={{ background: `radial-gradient(circle at 42% 40%, color-mix(in srgb, ${cc} 35%, black) 0 30%, color-mix(in srgb, ${cc} 80%, white) 46%, ${cc} 56%, color-mix(in srgb, ${cc} 60%, black) 100%)` }} title="Crater" />
+  }
   if (thing.shape === 'star3d') return <span className="icon icon-circle" style={{ background: starBackground(thing.kelvin ?? 5778) }} title="Star" />
   if (thing.shape === 'circle') return <span className="icon icon-circle" style={{ background: sphereBackground(c) }} title="Circle (drawn as a sphere)" />
   if (thing.shape === 'image') {
@@ -166,6 +171,8 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
                       ? <span className="good-text">storm, {t.storm}{t.bands ? ' with cloud bands' : ''}{t.storm === 'funnel' ? (result.zoomFrom && t.metres < result.zoomFrom.metres ? `, seen from above on ${result.zoomFrom.name} (the size is its width)` : ' (the size is its width)') : ''}</span>
                       : t.shape === 'ring' && t.ringSystem
                       ? <span className="good-text">ring system, hole {Math.round(t.ringSystem.hole * 100)}% of the width, tilted {t.ringSystem.tilt ?? RING_TILT.default}°{t.ringSystem.faint ? ', faint' : ''}{t.ringSystem.busy ? ', busy' : ''}{t.ringSystem.body ? (t.ringSystem.body.metres !== null ? `, ${t.ringSystem.body.file} in the middle at ${formatMetres(t.ringSystem.body.metres)}` : `, ${t.ringSystem.body.file} filling ${Math.round(BODY_FILL * 100)}% of the hole (no size given)`) : ''} (the size is the outer width)</span>
+                      : t.shape === 'crater'
+                      ? <span className="good-text">crater, {t.crater} (the size is the rim's width)</span>
                       : t.shape === 'circle'
                       ? <>sphere</>
                       : t.shape === 'image' && photos[t.slug]

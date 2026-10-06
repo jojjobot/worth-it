@@ -20,6 +20,7 @@ import { JET_REACH } from './blackHoleShader'
 import { MICRO_GRID, MICRO_SQUARE, scaleBar, type MicroLook } from '../lib/micro'
 import { stormRect, type StormLook } from '../lib/storm'
 import { ringProfile, type RingLook } from '../lib/ring'
+import { CRATER_REACH, craterQuery } from '../lib/crater'
 import { PASS, punchOf, type PunchLevels, type Style } from '../lib/punch'
 import { hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
@@ -79,6 +80,8 @@ export type SceneProps = {
    * the picture is drawn silent and ffmpeg levels and mixes the sound properly.
    */
   audio?: { voice: string | null; music: string | null; musicVolume: number }
+  /** The engine's address, set by the engine for the export (crater pictures come from it); the page uses its own. */
+  engine?: string
 }
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
@@ -650,7 +653,8 @@ export function ScaleScene(scene: SceneProps) {
         const reach = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2
           : item.draw.kind === 'hole' ? item.pad * camFor(item).s
           : item.draw.kind === 'micro' ? Math.max(box.width, box.height) / 2 * (MICRO_SQUARE[item.draw.look.kind] - 1)
-          : item.draw.kind === 'storm' ? stormRect(item.draw.look, box.width / 2, box.height / 2).x - box.width / 2 : 0
+          : item.draw.kind === 'storm' ? stormRect(item.draw.look, box.width / 2, box.height / 2).x - box.width / 2
+          : item.draw.kind === 'crater' ? box.width / 2 * (CRATER_REACH[item.draw.look.style] - 1) : 0
         if (box.left - reach > WIDTH || box.left + box.width + reach < 0) return null
         const width = Math.max(box.width, 1.5)
         const height = Math.max(box.height, 1.5)
@@ -670,6 +674,17 @@ export function ScaleScene(scene: SceneProps) {
         // A ring system: the 3D layer draws it, with its own edge glow (a round halo behind a
         // flat band would look wrong); without 3D, a flat sketch.
         if (item.draw.kind === 'ring') return threeD ? null : <FlatRing key={key} look={item.draw.look} body={item.draw.body ? { size: item.draw.body.metres * camFor(item).s, average: item.draw.body.average } : null} box={{ ...box, top: topFor(box.height, drawStage) }} />
+        // A crater: the engine's picture of it, the rim exactly the box; its ground and rays reach past it.
+        // The same file in the preview and the export, and no halo (round ground in a glow looks wrong).
+        if (item.draw.kind === 'crater') {
+          const over = box.width * (CRATER_REACH[item.draw.look.style] - 1) / 2
+          return (
+            <Img key={key} src={`${scene.engine ?? ''}/api/craters/draw?${craterQuery(item.draw.look)}`} delayRenderTimeoutInMilliseconds={180000} style={{
+              position: 'absolute', left: box.left - over, top: topFor(height, drawStage) - over, width: width + 2 * over, height: height + 2 * over,
+              filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined,
+            }} />
+          )
+        }
         if ((item.draw.kind === 'globe' || item.draw.kind === 'star') && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (
