@@ -20,7 +20,7 @@ export type CraterStyle = 'fresh' | 'eroded' | 'flooded' | 'multiring'
 export const CRATER_STYLES: CraterStyle[] = ['fresh', 'eroded', 'flooded', 'multiring']
 
 /** Bump when the drawing changes: every crater picture made before is then made again. */
-export const CRATER_VERSION = 2
+export const CRATER_VERSION = 3
 
 /** The words a line may use for each style. */
 const STYLE_WORDS: Record<string, CraterStyle> = {

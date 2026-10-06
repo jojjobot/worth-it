@@ -261,7 +261,9 @@ app.get('/api/craters/draw', async (req, res) => {
   try {
     const file = await craterFile(req.query)
     if (!file) return res.status(400).json({ error: 'That crater recipe is not one I can draw.' })
-    res.set('Cache-Control', 'public, max-age=31536000, immutable')
+    // Ask again every time (a cheap 304 when nothing changed): kept forever, a browser held on to a
+    // picture an older engine had made under the same address, and no refresh would let it go.
+    res.set('Cache-Control', 'no-cache')
     res.sendFile(file)
   } catch (e) {
     res.status(500).json({ error: 'The crater picture could not be made.' })
