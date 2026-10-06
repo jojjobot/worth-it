@@ -6,7 +6,9 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
-import { craterQuery, lookFromQuery } from '../src/lib/crater.ts'
+import { craterQuery, GROUND_MAP, lookFromQuery } from '../src/lib/crater.ts'
+import { findFfmpeg } from './ffmpeg.js'
+import { TEXTURES } from './silhouettes.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const CRATERS = path.join(ROOT, 'data', 'craters')
@@ -20,7 +22,7 @@ function next() {
   while (running < AT_ONCE && queue.length) {
     const { look, file, done, fail } = queue.shift()
     running++
-    const w = new Worker(new URL('./crater-worker.js', import.meta.url), { workerData: { look } })
+    const w = new Worker(new URL('./crater-worker.js', import.meta.url), { workerData: { look, ffmpeg: findFfmpeg().ffmpegPath, textures: TEXTURES } })
     w.once('message', (png) => {
       mkdirSync(CRATERS, { recursive: true })
       const tmp = file + '.part'
@@ -38,7 +40,7 @@ export function craterFile(query) {
   const look = lookFromQuery(query)
   if (!look) return null
   // The name comes from the normalised recipe, so two spellings of one recipe share a file.
-  const file = path.join(CRATERS, createHash('sha1').update(craterQuery(look)).digest('hex').slice(0, 20) + '.png')
+  const file = path.join(CRATERS, createHash('sha1').update(craterQuery(look) + '&ground=' + (existsSync(path.join(TEXTURES, GROUND_MAP[look.style])) ? GROUND_MAP[look.style] : 'none')).digest('hex').slice(0, 20) + '.png')
   if (existsSync(file)) return Promise.resolve(file)
   if (!making.has(file)) {
     const p = new Promise((done, fail) => { queue.push({ look, file, done, fail }); next() })

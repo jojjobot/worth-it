@@ -20,7 +20,7 @@ export type CraterStyle = 'fresh' | 'eroded' | 'flooded' | 'multiring'
 export const CRATER_STYLES: CraterStyle[] = ['fresh', 'eroded', 'flooded', 'multiring']
 
 /** Bump when the drawing changes: every crater picture made before is then made again. */
-export const CRATER_VERSION = 1
+export const CRATER_VERSION = 2
 
 /** The words a line may use for each style. */
 const STYLE_WORDS: Record<string, CraterStyle> = {
@@ -34,13 +34,14 @@ export function readCraterStyle(raw: string): CraterStyle | null {
 }
 
 /**
- * How far the picture reaches past the rim, in rim radii (half the picture's side). Fresh rays run
- * out to about 2x the radius; the others only need a little ground round the rim. Like a star's glow,
- * this is NOT counted when spacing the row - the number is the rim's width.
+ * Each crater sits on a BALL (a small planet) this many rim radii across its radius: the size typed
+ * is the rim's width, the ball is room round it (counted when spacing the row, like a planet's rings).
  */
-export const CRATER_REACH: Record<CraterStyle, number> = { fresh: 2.1, eroded: 1.3, flooded: 1.3, multiring: 1.12 }
-/** The picture's side in px: the rim about 1,000-1,200 px across, sharp at any arrival size. */
-export const CRATER_PX: Record<CraterStyle, number> = { fresh: 2048, eroded: 1536, flooded: 1536, multiring: 1344 }
+export const CRATER_BALL = 1.5
+/** How far the picture reaches past the rim, in rim radii: the ball. */
+export const CRATER_REACH: Record<CraterStyle, number> = { fresh: CRATER_BALL, eroded: CRATER_BALL, flooded: CRATER_BALL, multiring: CRATER_BALL }
+/** The picture's side in px: the rim about 1,000 px across, sharp at any arrival size. */
+export const CRATER_PX: Record<CraterStyle, number> = { fresh: 1536, eroded: 1536, flooded: 1536, multiring: 1536 }
 
 /** The sun, as a direction TOWARDS it in picture coordinates (x right, y DOWN, z out of the ground). */
 export const CRATER_SUN = (() => {
@@ -159,10 +160,15 @@ const AMBIENT = 0.16
 /** The ground round a fresh crater, as a share of its colour: darker, so the rays show against it. */
 const GROUND = 0.36
 const SUN_POWER = 1.05
+/** The ball's night side: as dark as the planets' (Planets3D ambient 0.1, a little under). */
+const BALL_AMBIENT = 0.05
+/** On the ball the relief tips the light less: at full strength the bowls looked carved out of clay. */
+const BALL_RELIEF = 0.7
 /** How strongly each style's relief shows (1 = all of it): old and ringed surfaces are low-contrast. */
 const CONTRAST: Record<CraterStyle, number> = { fresh: 1, eroded: 0.8, flooded: 0.9, multiring: 0.5 }
 
-type Terrain = (x: number, y: number, r0: number, ang: number) => { h: number; alb: number; white: number }
+/** `smooth` = how much of the ground map shows here (0-1), when the style says (smooth lava shows little). */
+type Terrain = (x: number, y: number, r0: number, ang: number) => { h: number; alb: number; white: number; smooth?: number }
 
 /** Little bowls with little rims, [x, y, radius] in rim radii; the height they add at (x, y). */
 function bowls(list: [number, number, number][], x: number, y: number, depth = 0.5): number {
@@ -199,7 +205,7 @@ const TERRAIN: Record<CraterStyle, (look: CraterLook, n: Noise, rnd: () => numbe
         const t = smoothstep(floorR, 1, r)
         h = -FRESH.depth + (FRESH.depth + FRESH.rim) * Math.pow(t, 1.35)
         // Slumped, uneven walls; a rough floor.
-        h += 0.022 * n.fbm(x * 6, y * 6, 4) * (0.4 + t)
+        h += 0.014 * n.fbm(x * 6, y * 6, 4) * (0.4 + t)
         if (complex) h += FRESH.peak * Math.exp(-Math.pow(r / FRESH.peakR, 2)) * (0.75 + 0.5 * n.fbm(x * 9 + 40, y * 9, 3))
       } else {
         // The ejecta blanket: thickness falls off as the cube of the distance (crisp crest at r = 1).
@@ -269,7 +275,7 @@ const TERRAIN: Record<CraterStyle, (look: CraterLook, n: Noise, rnd: () => numbe
       h += bowls(stamped, x, y, 0.55)
       const mottle = 1 + 0.12 * n.fbm(x * 2.5 - 7, y * 2.5 + 3, 5)
       const plain = 0.55 + 0.05 * n.fbm(x * 1.5 + 20, y * 1.5, 3)
-      return { h, alb: mottle * (lava * plain + (1 - lava)), white: 0 }
+      return { h, alb: mottle * (lava * plain + (1 - lava)), white: 0, smooth: 0.95 - 0.75 * lava }
     }
   },
 
@@ -295,77 +301,151 @@ const TERRAIN: Record<CraterStyle, (look: CraterLook, n: Noise, rnd: () => numbe
 }
 
 /**
- * The crater as an RGBA picture `size` px square (plain, not premultiplied, alpha), the rim's
- * diameter being size / CRATER_REACH[style] px. Same look -> the same bytes, every time.
+ * The ground: a real planet map (assets/textures) as brightness only, its mean scaled to 1 -
+ * the crater's own colour does the colouring, the map gives it real-looking ground. Decoded by
+ * the engine (ffmpeg) and handed in; without one the ground is noise only.
  */
-export function drawCrater(look: CraterLook, size: number): Uint8ClampedArray {
-  const reach = CRATER_REACH[look.style]
+export type Ground = { w: number; h: number; lum: Float32Array }
+/** Which map each style stands on: fresh and flooded on the Moon, eroded on Mercury, multiring on Callisto (Valhalla's own). */
+export const GROUND_MAP: Record<CraterStyle, string> = { fresh: 'moon.jpg', eroded: 'mercury.jpg', flooded: 'moon.jpg', multiring: 'callisto.jpg' }
+/** How much of the map's width the whole ball's surface spans: a small patch, so its own craters read as small. */
+const MAP_SPAN = 0.22
+
+/** The map's brightness at flat (x, y) rim radii, seeded to its own patch, ~1 on average. */
+function groundAt(g: Ground, look: CraterLook, extent: number) {
+  const u0 = ((look.seed & 0xffff) / 0x10000) * g.w
+  const v0 = (0.3 + (((look.seed >>> 16) & 0xff) / 255) * 0.4) * g.h // middle latitudes: the poles are stretched
+  const k = (MAP_SPAN * g.w) / (2 * extent) // map px per rim radius
+  return (x: number, y: number) => {
+    let u = u0 + x * k
+    const v = Math.min(g.h - 2, Math.max(0, v0 + y * k))
+    u = ((u % g.w) + g.w) % g.w
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j
+    const i1 = (i + 1) % g.w
+    const a = g.lum[j * g.w + i], b = g.lum[j * g.w + i1], c = g.lum[(j + 1) * g.w + i], d = g.lum[(j + 1) * g.w + i1]
+    return a + (b - a) * fu + (c - a) * fv + (a - b - c + d) * fu * fv
+  }
+}
+
+/** How strongly the map shows through: fully on the plains, less in the fresh bowl, hardly on smooth lava. */
+const MAP_SHOWS = { ground: 0.95, bowl: 0.6 }
+
+/**
+ * The crater on a BALL - a small planet - as an RGBA picture `size` px square: the ball's radius is
+ * CRATER_BALL rim radii, so the rim is exactly size / CRATER_BALL px across and the size typed is
+ * still the rim's width. The crater faces the camera; its blanket and rays wrap round the curve,
+ * foreshortened towards the edge, and the ball is lit by the planets' sun, so its lower right falls
+ * into night like theirs. Same look and ground -> the same bytes, every time.
+ */
+export function drawCrater(look: CraterLook, size: number, ground: Ground | null = null): Uint8ClampedArray {
   const n = makeNoise(look.seed)
   const rnd = prng(look.seed ^ 0x9e3779b9)
-  const H = new Float32Array(size * size) // height, rim radii
-  const A = new Float32Array(size * size) // albedo multiplier on the base colour (1 = base)
-  const W = new Float32Array(size * size) // how white (rays, fresh ejecta), 0-1
-  const alpha = new Float32Array(size * size)
-  const px = (2 * reach) / size // rim radii per pixel
   const terrain = TERRAIN[look.style](look, n, rnd)
-  const fadeFrom = look.style === 'fresh' ? 0.72 : 0.82
 
-  for (let j = 0; j < size; j++) {
-    for (let i = 0; i < size; i++) {
-      const x = (i + 0.5) * px - reach
-      const y = (j + 0.5) * px - reach
+  // 1. The surface laid out FLAT, out to a quarter of the way round the ball (arc length, rim radii).
+  const extent = CRATER_BALL * Math.PI / 2
+  const F = Math.round(size * 1.3)
+  const px = (2 * extent) / F
+  const H = new Float32Array(F * F)
+  const A = new Float32Array(F * F)
+  const W = new Float32Array(F * F)
+  const map = ground ? groundAt(ground, look, extent) : null
+  for (let j = 0; j < F; j++) {
+    for (let i = 0; i < F; i++) {
+      const x = (i + 0.5) * px - extent
+      const y = (j + 0.5) * px - extent
       const r0 = Math.hypot(x, y)
-      const k = j * size + i
-      // The picture fades out into space towards its edge; nothing to work out past it.
-      alpha[k] = 1 - smoothstep(reach * fadeFrom, reach * 0.99, r0)
-      if (alpha[k] <= 0) continue
+      if (r0 > extent * 1.02) continue
       const t = terrain(x, y, r0, Math.atan2(y, x))
-      // Fine relief everywhere so nothing is a flat fill.
+      const k = j * F + i
       H[k] = t.h + 0.0018 * n.fbm(x * 22 + 5, y * 22 - 5, 3)
-      A[k] = t.alb
+      // The real map's light and dark, strongest on the open ground, weaker in a fresh bowl, faint on lava.
+      let a = t.alb
+      if (map) {
+        const shows = t.smooth ?? (r0 < 0.95 && look.style === 'fresh' ? MAP_SHOWS.bowl : MAP_SHOWS.ground)
+        const m = Math.min(1.8, Math.max(0.35, map(x, y)))
+        a *= 1 + (m - 1) * shows
+      }
+      A[k] = a
       W[k] = t.white
     }
   }
 
-  // Light it: Lambert off the height map's own normal, and a shadow cast along the sun's direction.
+  // 2. Shadows, cast along the sun's direction across the flat surface.
   const [lx, ly, lz] = CRATER_SUN
   const horiz = Math.hypot(lx, ly)
-  const rise = lz / horiz // height gained per unit moved towards the sun
+  const rise = lz / horiz
   const stepX = lx / horiz, stepY = ly / horiz
-  const out = new Uint8ClampedArray(size * size * 4)
-  const base = look.colour.map(toLin)
-  const hAt = (i: number, j: number) => H[Math.min(size - 1, Math.max(0, j)) * size + Math.min(size - 1, Math.max(0, i))]
+  const S = new Float32Array(F * F).fill(1)
   const maxSteps = Math.ceil(0.9 / px)
-  const flat = AMBIENT + SUN_POWER * lz
-  const contrast = CONTRAST[look.style]
-  for (let j = 0; j < size; j++) {
-    for (let i = 0; i < size; i++) {
-      const k = j * size + i
-      if (alpha[k] <= 0) continue
-      const hx = (hAt(i + 1, j) - hAt(i - 1, j)) / (2 * px)
-      const hy = (hAt(i, j + 1) - hAt(i, j - 1)) / (2 * px)
-      const nl = Math.hypot(hx, hy, 1)
-      const diffuse = Math.max(0, (-hx * lx - hy * ly + lz) / nl)
-      // March towards the sun; a soft edge where the ray only just clears the terrain.
-      let sun = 1
+  for (let j = 0; j < F; j++) {
+    for (let i = 0; i < F; i++) {
+      const k = j * F + i
       const h0 = H[k]
+      let sun = 1
       let d = 1
       for (let s = 0; s < maxSteps && sun > 0; s++) {
         const si = Math.round(i + stepX * d), sj = Math.round(j + stepY * d)
-        if (si < 0 || sj < 0 || si >= size || sj >= size) break
-        const above = h0 + rise * d * px - H[sj * size + si]
+        if (si < 0 || sj < 0 || si >= F || sj >= F) break
+        const above = h0 + rise * d * px - H[sj * F + si]
         if (above < 0.004) sun = Math.min(sun, Math.max(0, above / 0.004))
         if (h0 + rise * d * px > 0.2) break // above anything there is
         d += s < 24 ? 1 : 2
       }
-      const lit = AMBIENT + SUN_POWER * diffuse * sun
-      // Low contrast pulls every pixel towards how flat ground is lit.
-      const shade = flat + (lit - flat) * contrast
-      for (let c = 0; c < 3; c++) {
-        const albedo = base[c] * A[k] * (1 - W[k]) + Math.min(1, base[c] * 1.9 + 0.25) * W[k]
-        out[k * 4 + c] = Math.round(toSrgb(albedo * shade) * 255)
+      S[k] = sun
+    }
+  }
+  const at = (arr: Float32Array, fx: number, fy: number) => {
+    const u = Math.min(F - 1.001, Math.max(0, (fx + extent) / px - 0.5))
+    const v = Math.min(F - 1.001, Math.max(0, (fy + extent) / px - 0.5))
+    const i = Math.floor(u), j = Math.floor(v), du = u - i, dv = v - j
+    const k = j * F + i
+    return arr[k] + (arr[k + 1] - arr[k]) * du + (arr[k + F] - arr[k]) * dv + (arr[k] - arr[k + 1] - arr[k + F] + arr[k + F + 1]) * du * dv
+  }
+
+  // 3. Wrap it round the ball and light it: the ball's own normal, tipped by the relief.
+  const out = new Uint8ClampedArray(size * size * 4)
+  const base = look.colour.map(toLin)
+  const contrast = CONTRAST[look.style]
+  const tilt = contrast * BALL_RELIEF
+  const half = size / 2
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const nx = (i + 0.5 - half) / half
+      const ny = (j + 0.5 - half) / half
+      const rr = Math.hypot(nx, ny)
+      const edge = Math.min(1, Math.max(0, (1 - rr) * half)) // antialiased rim of the ball
+      if (edge <= 0) continue
+      const r = Math.min(rr, 0.999999)
+      const nz = Math.sqrt(1 - r * r)
+      // Where this point is on the flat surface: straight out from the middle, by arc length.
+      const c = Math.asin(r)
+      const dx = rr > 1e-9 ? nx / rr : 1, dy = rr > 1e-9 ? ny / rr : 0
+      const fx = dx * c * CRATER_BALL, fy = dy * c * CRATER_BALL
+      // The relief's slope (rim radius per rim radius), out of the flat height map.
+      const e = px
+      const hx = (at(H, fx + e, fy) - at(H, fx - e, fy)) / (2 * e)
+      const hy = (at(H, fx, fy + e) - at(H, fx, fy - e)) / (2 * e)
+      // Its two directions on the ball here: outwards along the surface, and round it.
+      const gr = hx * dx + hy * dy, gt = -hx * dy + hy * dx
+      const Tr = [dx * nz, dy * nz, -r], Tt = [-dy, dx, 0]
+      let qx = nx - tilt * (gr * Tr[0] + gt * Tt[0])
+      let qy = ny - tilt * (gr * Tr[1] + gt * Tt[1])
+      let qz = nz - tilt * (gr * Tr[2] + gt * Tt[2])
+      const ql = Math.hypot(qx, qy, qz)
+      qx /= ql; qy /= ql; qz /= ql
+      // The planets' sun on the ball; the cast shadows fade out towards the night side.
+      const ball = nx * lx + ny * ly + nz * lz
+      const sun = 1 - (1 - at(S, fx, fy)) * smoothstep(-0.05, 0.25, ball) * contrast
+      const diffuse = Math.max(0, qx * lx + qy * ly + qz * lz) * smoothstep(-0.12, 0.08, ball)
+      const shade = BALL_AMBIENT + SUN_POWER * 1.25 * diffuse * sun
+      const a = at(A, fx, fy), w = at(W, fx, fy)
+      const k = (j * size + i) * 4
+      for (let ch = 0; ch < 3; ch++) {
+        const albedo = base[ch] * a * (1 - w) + Math.min(1, base[ch] * 1.9 + 0.25) * w
+        out[k + ch] = Math.round(toSrgb(albedo * shade) * 255)
       }
-      out[k * 4 + 3] = Math.round(alpha[k] * 255)
+      out[k + 3] = Math.round(edge * 255)
     }
   }
   return out

@@ -879,6 +879,13 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   `scene.engine` for the address). The page asks for all of them 1.5 s after the list stops changing. Bump
   `CRATER_VERSION` when the drawing changes. Rays/ground reach past the box (CRATER_REACH), not counted in spacing,
   no glow halo. `node scripts/crater-test.mjs <out.png> [size] ["Name|km|#colour|style" ...]`.
+  **Since v2 (same day, the user's call: "put them on actual planets") every crater sits on a BALL**
+  `CRATER_BALL` 1.5 rim radii across its radius - the rim is still the size typed, the ball is `pad` in the
+  row like a planet's rings. The surface is laid out flat to a quarter of the way round (arc length), shadows
+  marched there, then wrapped on the ball (relief tips the ball's normal x `BALL_RELIEF` 0.7) and lit by the
+  planets' sun so the lower right is night. Ground = a REAL map's brightness (`GROUND_MAP`: moon / mercury /
+  callisto, decoded by ffmpeg in `server/ground.js`) tinted by the crater's colour; the map file is part of the
+  saved picture's name. Known trade-off: Valhalla's ball (5,700 km) is nearly Mars-sized next to Mars.
 - **`@zoomfrom` opening** (2026-10-04): `@zoomfrom Earth | 12742 km | sphere3d | earth.jpg` anywhere in
   the paste - read by parse.ts as an ordinary line, kept in `ParseResult.zoomFrom`, NOT counted in
   the 2-12, must be sphere3d/circle and bigger than the smallest. `Row.zoom` = the body at its TRUE

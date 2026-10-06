@@ -15,7 +15,7 @@ import { holeBox, holeLook, type HoleLook } from './blackholes.ts'
 import { MICRO_ASPECT, microLook, type MicroLook } from './micro.ts'
 import { aspectOf, stormLook, type StormLook } from './storm.ts'
 import { bodyMetres, ringBox, ringLook, type RingLook } from './ring.ts'
-import { craterLook, type CraterLook } from './crater.ts'
+import { CRATER_BALL, craterLook, type CraterLook } from './crater.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -314,7 +314,8 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
     const h = byWidth ? thing.metres / aspect : thing.metres
     // Rings reach 2.27x the radius: that much room is kept clear on each side, or they would
     // cut into the neighbours. The object itself - and its label's size - stays the planet.
-    const pad = draw.kind === 'globe' && draw.ring ? (draw.ring.outer - 1) * (w / 2) : 0
+    // Room round the size: a planet's rings, or the ball a crater sits on (the size is the crater's rim).
+    const pad = draw.kind === 'globe' && draw.ring ? (draw.ring.outer - 1) * (w / 2) : draw.kind === 'crater' ? (CRATER_BALL - 1) * (w / 2) : 0
     return { thing, w, h, pad, draw }
   })
   // Close-up shows ONE object: the gap is widened wherever the neighbour would otherwise
