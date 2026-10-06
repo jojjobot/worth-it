@@ -49,6 +49,9 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
   const finalOn = down ? settings.finalShotDown : settings.finalShot
   // What a zoom-in opening switches off: the video opens on the body, not on empty sky or a peek.
   const zoomOff = zoom && zoomFrom ? `the video opens on ${zoomFrom.name} instead` : null
+  // What the static opening switches off: the first object is simply there on frame 0.
+  const isStatic = !zoomOff && hook.opening === 'static'
+  const staticOff = isStatic ? 'the Static opening already starts on the first object' : null
 
   return (
     <div className="controls">
@@ -103,7 +106,24 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
         The first 1-3 seconds decide whether people keep watching. Tick "Loop the first 3 seconds" under the
         preview to watch just this part over and over.
       </p>
-      {settings.moveStyle === 'slide' && (
+      <div className="wide" style={zoomOff ? { opacity: 0.5 } : undefined}>
+        <label className="field">
+          <span>
+            <b>Opening</b>
+            {zoomOff && <i> ({zoomOff} - the @zoomfrom line is its own opening)</i>}
+          </span>
+          <select value={hook.opening} disabled={!!zoomOff} onChange={(e) => set({ opening: e.target.value as Hook['opening'] })}>
+            <option value="static">Static - the first object is already there on frame 1</option>
+            <option value="flyin">Fly in (the old way) - it slides in from the right over 2 seconds</option>
+          </select>
+        </label>
+        <p className="muted small" style={{ margin: '4px 0 0' }}>
+          Static: the very first frame shows {firstName ?? 'the first object'} at full size with its name and size written under it, and nothing
+          moves until its time on screen is over. The white bars still drop in over it.
+        </p>
+      </div>
+
+      {settings.moveStyle === 'slide' && !isStatic && (
         <p className="wide small">
           <b>Sliding in:</b> the video always opens on 0.2 s of empty sky and then the first object slides in, so
           <i> Instant start</i> and <i>Sneak peek</i> do nothing here. Everything else works the same.
@@ -111,7 +131,7 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
       )}
 
       <Switch
-        on={hook.instantStart} onToggle={(v) => set({ instantStart: v })} title="Instant start" off={zoomOff}
+        on={hook.instantStart} onToggle={(v) => set({ instantStart: v })} title="Instant start" off={zoomOff ?? staticOff}
         extra={!hook.instantStart && (
           <label className="field">
             <span>Empty sky first <b>{settings.openingHold.toFixed(1)} s</b></span>
@@ -171,7 +191,7 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
       </Switch>
 
       <Switch
-        on={hook.peek} onToggle={(v) => set({ peek: v })} title="Sneak peek of the ending" off={zoomOff}
+        on={hook.peek} onToggle={(v) => set({ peek: v })} title="Sneak peek of the ending" off={zoomOff ?? staticOff}
         extra={hook.peek && (
           <label className="field">
             <span>The small line under it</span>
@@ -192,7 +212,7 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
       </Switch>
 
       <Switch
-        on={hook.punch} onToggle={(v) => set({ punch: v })} title="Punch-in on the first beat"
+        on={hook.punch} onToggle={(v) => set({ punch: v })} title="Punch-in on the first beat" off={zoomOff ? null : staticOff && 'the Static opening keeps the first shot still'}
         extra={hook.punch && (
           <SoundSlot
             kind="whoosh" title="Whoosh sound (optional)" sound={settings.whoosh} onSettings={onSettings}

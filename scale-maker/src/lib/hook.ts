@@ -6,9 +6,14 @@
  * as ordinary legs of the tour - so beat-sync will reach them like any other arrival.
  */
 import type { Thing } from './parse'
-import { FPS, inOpening, legAt, PEEK, type Tour } from './layout.ts'
+import { FPS, inOpening, legAt, PEEK, type Opening, type Tour } from './layout.ts'
 
 export type Hook = {
+  /**
+   * 'static' (the default since 2026-10-06): frame 0 already shows the first object at full size with
+   * its caption - the user's swipe-away rate was 50-55%. 'flyin' = the old slide in from the right.
+   */
+  opening: Opening
   /** Something visible and moving on frame 1 - no empty sky first. */
   instantStart: boolean
   /** The big question in the upper third for the first HOOK_TEXT.seconds. */
@@ -39,6 +44,7 @@ export type Hook = {
 }
 
 export const DEFAULT_HOOK: Hook = {
+  opening: 'static',
   instantStart: true,
   hookText: true,
   question: '',

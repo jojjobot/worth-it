@@ -144,7 +144,7 @@ export const SHAKE = { px: 16, seconds: 0.18 }
 export function shakeAt(fx: Effects, tour: Tour, t: number): { x: number; y: number } {
   const amp = strength(fx, 'shake') * SHAKE.px
   if (amp <= 0) return { x: 0, y: 0 }
-  const landing = tour.legs.find((l) => (l.kind === 'entrance' || l.kind === 'travel') && t >= l.end && t < l.end + SHAKE.seconds)
+  const landing = tour.legs.find((l) => (l.kind === 'entrance' || l.kind === 'travel') && l.end > l.start && t >= l.end && t < l.end + SHAKE.seconds)
   if (!landing) return { x: 0, y: 0 }
   const age = t - landing.end
   const fall = Math.exp(-age * 25)

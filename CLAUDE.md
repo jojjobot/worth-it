@@ -718,6 +718,13 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   fade-and-grow read as "appearing from the back"): `ENTRANCE = { frames: 60, power: 4 }`, its own
   shot moved from wholly off the right edge (`enteringCam`), quartic ease-out, never past its place,
   no effects set off (motionAt stays 0 in the opening). Same side as the slide style now. The opening notes below describe the old fade-and-grow.
+- **Opening: Static (default) / Fly in** (`hook.opening`, 2026-10-06; the user's swipe-away rate was 50-55%):
+  Static = frame 0 IS the first object's arrival shot (full size, centred, caption written in full with
+  the final number), and nothing moves - no drift, punch, shake or zoom - until its hold is over. It is
+  the ordinary path with a ZERO-LENGTH entrance leg (still an arrival at 0 for beats) and hold 0 at t=0;
+  peek / Instant start / punch-in are greyed with a reason. `TourOptions.opening` left out = Fly in, so
+  every verify script and `snapshot-tour.mjs` are byte-identical; the APP default lives in DEFAULT_HOOK.
+  A @zoomfrom line beats both. `npm run verify:opening`; `node scripts/render-opening-test.mjs [--flyin]`.
 - **The opening** (rebuilt 2026-09-30; the fly-in from the left is GONE - its slide,
   settle-back and the blur/streak it set off read as messy): legs `empty` (only with Instant
   start off, `openingHold` s), `peek` (optional) and `entrance`. The entrance never moves the

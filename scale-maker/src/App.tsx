@@ -83,11 +83,11 @@ export default function App() {
   const hook = useMemo(() => hookOf(settings.hook), [settings.hook])
   const tour = useMemo<TourOptions>(
     () => ({ hold: settings.holdSeconds, speed: settings.travelSpeed, finalShot: settings.direction === 'descending' ? settings.finalShotDown : settings.finalShot, direction: settings.direction, fill: settings.arriveFill, keep: settings.keepInView, layout: settings.layout, centre: settings.centreLine,
-      instantStart: hook.instantStart, openingHold: settings.openingHold, peek: hook.peek, punch: hook.punch, drift: settings.drift,
+      opening: hook.opening, instantStart: hook.instantStart, openingHold: settings.openingHold, peek: hook.peek, punch: hook.punch, drift: settings.drift,
       style: settings.moveStyle, slideSeconds: settings.slideSeconds, slideHold: settings.slideHold, slideEase: settings.slideEase, keepPrevious: settings.keepPrevious,
       zoomHold: settings.zoomHold, zoomPace: settings.zoomPace, zoomBack: settings.zoomBack, zoomCaption: settings.zoomCaption }),
     [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.finalShotDown, settings.direction, settings.arriveFill, settings.keepInView, settings.layout, settings.centreLine,
-      hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift,
+      hook.opening, hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift,
       settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious,
       settings.zoomHold, settings.zoomPace, settings.zoomBack, settings.zoomCaption],
   )

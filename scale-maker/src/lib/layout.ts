@@ -501,6 +501,14 @@ export type TourOptions = {
   /** The slow drift during holds: 0 = still, 20 = the default, 100 = the most. */
   drift: number
   /**
+   * 'static' = frame 0 already shows the first object at its arrival size, centred, its caption
+   * written in full; nothing moves until its hold is over (no entrance, empty sky, peek, punch
+   * or drift on that first hold). 'flyin' = the slide-in entrance as before. Leaving it out is
+   * 'flyin', so the verify scripts and their snapshots are unchanged; the APP's default is
+   * 'static' (DEFAULT_HOOK.opening). A @zoomfrom line is its own opening and beats both.
+   */
+  opening?: Opening
+  /**
    * HOW the objects come on: 'travel' = the camera moves along the laid-out row (the original);
    * 'slide' = each object slides in from the right and stops dead centre, the one before sliding
    * out to the left (see "The slide" below). Older settings have none: 'travel'.
@@ -530,6 +538,7 @@ export type TourOptions = {
   zoomCaption?: boolean
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
+export type Opening = 'static' | 'flyin'
 export type Direction = 'ascending' | 'descending'
 export const isDescending = (o?: { direction?: Direction }) => o?.direction === 'descending'
 /**
@@ -581,6 +590,8 @@ export type Tour = {
   slide: SlidePlan | null
   /** The @zoomfrom opening, or null (no such line, or it could not apply). */
   zoom?: ZoomPlan | null
+  /** The static opening: the first hold starts at 0 and its camera never moves (see TourOptions.opening). */
+  still?: boolean
 }
 
 /**
@@ -876,16 +887,18 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   // Kept even when the smallest shrinks to nothing: that IS the point - the viewer sees how
   // big the difference is. The page only says so.
   const withFinal = wantFinal
+  // The static opening: no empty sky, no peek, a zero-length entrance (still an ARRIVAL at 0, for beats).
+  const still = !zoom && n > 0 && opts.opening === 'static'
   const instant = opts.instantStart !== false
-  const openHold = instant ? 0 : Math.max(0, opts.openingHold ?? DEFAULT_TOUR.openingHold)
+  const openHold = instant || still ? 0 : Math.max(0, opts.openingHold ?? DEFAULT_TOUR.openingHold)
   // Where the video is going: the biggest going up, the smallest going down (found by size,
   // not simply taken as the last).
   const down = isDescending(opts)
   const big = row.items.reduce((b, p, i) => ((down ? p.thing.metres < row.items[b].thing.metres : p.thing.metres > row.items[b].thing.metres) ? i : b), 0)
   // With a zoom-in opening the body IS what frame 1 shows: no peek, no empty sky first.
-  const peek = !zoom && opts.peek && n > 1 && big !== 0 ? { index: big, cam: arrivalCamera(row, big, { ...opts, keep: 0 }, fontSize) } : null
+  const peek = !zoom && !still && opts.peek && n > 1 && big !== 0 ? { index: big, cam: arrivalCamera(row, big, { ...opts, keep: 0 }, fontSize) } : null
   // After a peek the entrance plays whole: the peek, not the entrance, is what frame 1 shows.
-  const from = instant && !peek && !zoom ? ENTRANCE.instantSkip / ENTRANCE.frames : 0
+  const from = still ? 1 : instant && !peek && !zoom ? ENTRANCE.instantSkip / ENTRANCE.frames : 0
   // The zoom is the entrance: the body held (an 'empty' leg - nothing of the list's own is
   // there yet), then the dive, whose end is the first ARRIVAL like any other (beats, shake, counter).
   const entrance = zoom ? zoom.seconds : ((1 - from) * ENTRANCE.frames) / FPS
@@ -905,9 +918,9 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   })
   if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
-  const punch = !!opts.punch
-  const leaving = cams.map((_, i) => held({ cams, drift, punch }, row, i, hold))
-  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom }
+  const punch = !!opts.punch && !still
+  const leaving = cams.map((_, i) => held({ cams, drift, punch, still }, row, i, hold))
+  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still }
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
@@ -947,7 +960,9 @@ export const easeOut = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u
  * The shot `age` seconds into hold `i`: the drift, and on the first hold the punch-in on top.
  * The travel after a hold starts from this at the hold's end, so neither can make it jump.
  */
-function held(tour: Pick<Tour, 'cams' | 'drift' | 'punch'>, row: Row, i: number, age: number): Camera {
+function held(tour: Pick<Tour, 'cams' | 'drift' | 'punch' | 'still'>, row: Row, i: number, age: number): Camera {
+  // The static opening: the first shot does not move at all until its hold is over.
+  if (i === 0 && tour.still) return tour.cams[0]
   const cam = drifted(tour.cams[i], centreX(row.items[i]), age, i, tour.drift)
   if (i !== 0 || !tour.punch) return cam
   const anchor = centreX(row.items[0])
@@ -1049,6 +1064,8 @@ export function captionAt(tour: Tour, t: number): { index: number; opacity: numb
   // The last one stays up to the end, unless the wide shot pulls away from it.
   const leaving = isLast && !tour.legs.some((l) => l.kind === 'final') ? -1 : t - hold.end
   const fadeOut = leaving < 0 ? 1 : Math.max(0, 1 - leaving / CAPTION.fadeOut)
+  // The static opening: written in full from frame 0, the size already at its number.
+  if (hold.index === 0 && tour.still) return { index: 0, opacity: fadeOut, count: 1, rise: 0 }
   if (hold.index === 0) {
     // The first waits for its object to settle, then fades in while sliding up into place.
     const since0 = since - FIRST_CAPTION.delay
@@ -1319,13 +1336,18 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   const baseHold = clampTo(opts.slideHold ?? DEFAULT_TOUR.slideHold!, 0.3, 6)
   // With a zoom-in opening the zoom replaces the empty sky and the first slide.
   const opening = zoom ? zoom.hold + zoom.seconds : SLIDE.empty + slide
-  const natural = (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : SLIDE.empty + n * (slide + baseHold)) + (withFinal ? FINAL.move + FINAL.still : 0)
+  // The static opening: no empty sky and no first slide - the first object is already centred.
+  const still = !zoom && n > 0 && opts.opening === 'static'
+  const natural = (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : still ? n * baseHold + (n - 1) * slide : SLIDE.empty + n * (slide + baseHold)) + (withFinal ? FINAL.move + FINAL.still : 0)
   const hold = baseHold + Math.max(0, stretchTo - natural) / Math.max(1, n)
 
   const legs: Leg[] = []
   let t = 0
-  legs.push({ kind: 'empty', start: t, end: (t += zoom ? zoom.hold : SLIDE.empty) })
-  legs.push({ kind: 'entrance', from: 0, start: t, end: (t += zoom ? zoom.seconds : slide) })
+  if (still) legs.push({ kind: 'entrance', from: 1, start: 0, end: 0 })
+  else {
+    legs.push({ kind: 'empty', start: t, end: (t += zoom ? zoom.hold : SLIDE.empty) })
+    legs.push({ kind: 'entrance', from: 0, start: t, end: (t += zoom ? zoom.seconds : slide) })
+  }
   row.items.forEach((_, i) => {
     legs.push({ kind: 'hold', index: i, start: t, end: (t += hold) })
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += slide) })
@@ -1337,10 +1359,12 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   const holdBy = arrive.map((a, i) => {
     const next = i < n - 1 ? arrive[i + 1] : withFinal ? Math.log(wide.s) : a
     const d = next - a
+    // The static opening: the first hold's zoom stays put; the slide after it does the whole change.
+    if (still && i === 0) return 0
     return Math.sign(d) * Math.min(Math.abs(d) * SLIDE.holdShare, most)
   })
   const down = isDescending(opts)
-  const startPunch = opts.punch ? Math.log(1 + PUNCH.zoom) : 0
+  const startPunch = opts.punch && !still ? Math.log(1 + PUNCH.zoom) : 0
   const dark = row.items.map((item, i) => (down && i > 0 ? darkRush(arrive[i - 1] + holdBy[i - 1] + (i === 1 ? startPunch : 0), arrive[i], row.items[i - 1], item, slide) : null))
   const plan: SlidePlan = {
     arrive, holdBy, wide: Math.log(wide.s), dark,
@@ -1350,8 +1374,8 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     down,
   }
   return {
-    legs, cams, peek: null, punch: !!opts.punch, leaving: cams, drift: 0, wide, total: t,
-    finalTiny: withFinal && !finalFits(row, wide), style: 'slide', slide: plan, zoom,
+    legs, cams, peek: null, punch: !!opts.punch && !still, leaving: cams, drift: 0, wide, total: t,
+    finalTiny: withFinal && !finalFits(row, wide), style: 'slide', slide: plan, zoom, still,
   }
 }
 
