@@ -796,7 +796,12 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   whole picture (cull by DISC, not by the square), never-ending jets hazed everything (fade by
   JET_REACH, feather the square, floor faint light at 0.002 before sRGB). A 1,610x jump (Sgr A* ->
   M87*) floods the screen with the incoming disc for ~0.2 s in slide mode - the shared scale, left
-  as is. In the slide, a hole beside a neighbour only keeps its FRAMED room. `npm run verify:holes`;
+  as is. In the slide, a hole beside a neighbour only keeps its FRAMED room.
+  2026-10-07 (the user: "make it spin"): the disc turns 2.5x faster (`SPIN` 6.0, inner edge ~1.2
+  rad/s) with its winding BOUNDED like the storms' (whole disc at the mid-radius speed, the Kepler
+  difference over `WINDOW` 4 s in two cross-faded copies), the gas churns (`CHURN`), and dark lanes
+  between streaks (0.12 + 1.9 n s^2) - on the near-white disc the turn did not show. Measured on an
+  8 s hold: change per frame steady 0.57-0.65, no pulse at the hand-overs. `npm run verify:holes`;
   `render-slide-test.mjs --holes`. The flat (no 3D preview) stand-in `FlatHole` is a CSS sketch.
 - **The hook QUESTION is a white box too** (2026-10-01): smaller (46 px) than the title box,
   a FULL-WIDTH square-cornered white bar (the title box too, the question's bar stacked straight

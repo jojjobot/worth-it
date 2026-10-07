@@ -58,6 +58,9 @@ float fbm(vec4 p) { return 0.6 * snoise(p) + 0.3 * snoise(p * 2.03 + 7.1) + 0.1 
 void main() {
   const float SHADOW = ${num(SHADOW)};
   const float INNER = ${num(DISC_INNER)};
+  const float SPIN = 6.0;     // the disc's turn: angular speed x radius^1.5 (was 2.4)
+  const float WINDOW = 4.0;   // seconds each copy of the swirl is wound over before it starts again
+  const float CHURN = 0.18;   // how fast the gas changes shape as it goes round
   const float JET_REACH = ${num(JET_REACH)};
   // This pixel, in horizon radii from the centre, turned by the roll.
   vec2 q = vXY / uShadowPx * SHADOW;
@@ -94,10 +97,30 @@ void main() {
       float rr = length(hit);
       if (rr > INNER * 0.85 && rr < uDisc) {
         float phi = atan(dot(hit, B), dot(hit, T));
-        // Inner radii turn faster (Kepler): the pattern winds into streaks as time goes on.
-        float a = phi - uSpin * uTime * 2.4 * pow(rr, -1.5);
-        float n = fbm(vec4(cos(a) * 1.6, sin(a) * 1.6, log(rr) * 5.0, uSeed)) * 0.5 + 0.5;
-        float streak = fbm(vec4(cos(a) * 0.8, sin(a) * 0.8, log(rr) * 16.0, uSeed + 3.7)) * 0.5 + 0.5;
+        // The disc turns - inner radii faster (Kepler) - and its gas slowly churns as it goes.
+        // Turned by time alone, the inner/outer difference winds the pattern into hairlines as a
+        // video runs, so (as the storms do) the winding is BOUNDED: the whole disc turns at the
+        // mid-radius speed, and only the difference from it is applied, over a window of WINDOW
+        // seconds, in two copies that take turns, cross-faded so neither restart shows.
+        // 2026-10-07: 2.5x the old speed (inner edge ~1.2 rad/s) - before, a 2 s hold barely moved.
+        float omega = SPIN * pow(rr, -1.5), omegaMid = SPIN * pow(5.0, -1.5);
+        float nk[2], sk[2];
+        vec2 w;
+        for (int k = 0; k < 2; k++) {
+          float u = uTime / WINDOW + 0.5 * float(k) + uSeed;
+          float ph = fract(u);
+          float wk = 1.0 - abs(2.0 * ph - 1.0);
+          float tau = (ph - 0.5) * WINDOW;
+          float cyc = floor(u) * 3.1 + float(k) * 11.0;
+          float a = phi - uSpin * (omegaMid * uTime + (omega - omegaMid) * tau);
+          float boil = uTime * CHURN;
+          nk[k] = fbm(vec4(cos(a) * 1.6, sin(a) * 1.6, log(rr) * 5.0, uSeed + cyc + boil));
+          sk[k] = fbm(vec4(cos(a) * 0.8, sin(a) * 0.8, log(rr) * 16.0, uSeed + 3.7 + cyc + boil));
+          if (k == 0) w.x = wk; else w.y = wk;
+        }
+        // Two copies blended by weight lose contrast mid-fade; dividing by the weights' length gives it back.
+        float n = (nk[0] * w.x + nk[1] * w.y) / max(0.5, length(w)) * 0.5 + 0.5;
+        float streak = (sk[0] * w.x + sk[1] * w.y) / max(0.5, length(w)) * 0.5 + 0.5;
         float t = clamp((rr - INNER) / (uDisc - INNER), 0.0, 1.0);
         vec3 base = mix(ini, mid, smoothstep(0.0, 0.3, t));
         base = mix(base, outc, smoothstep(0.3, 1.0, t));
@@ -110,7 +133,8 @@ void main() {
         float delta = 1.0 / (gamma * (1.0 - beta * dot(along, -normalize(nv))));
         float beam = mix(1.0, pow(delta, 3.0), uDoppler);
         float redshift = sqrt(max(0.0, 1.0 - 1.0 / rr));
-        vec3 light = base * profile * beam * redshift * (0.35 + 1.1 * n * streak) * uBright * 3.2;
+        // Dark lanes between bright streaks (was 0.35 + 1.1 n s): on a near-white disc the turn did not show.
+        vec3 light = base * profile * beam * redshift * (0.12 + 1.9 * n * streak * streak) * uBright * 3.2;
         // Towards you the colour runs hotter (whiter), away from you deeper.
         light = mix(light, vec3(dot(light, vec3(0.3333))), clamp((delta - 1.0) * 0.5, 0.0, 0.45));
         float density = clamp((0.3 + 0.9 * n) * (1.0 - smoothstep(0.7, 1.0, t)) * smoothstep(INNER * 0.85, INNER * 1.05, rr), 0.0, 1.0);
