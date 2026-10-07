@@ -61,6 +61,9 @@ void main() {
   const float SPIN = 6.0;     // the disc's turn: angular speed x radius^1.5 (was 2.4)
   const float WINDOW = 4.0;   // seconds each copy of the swirl is wound over before it starts again
   const float CHURN = 0.18;   // how fast the gas changes shape as it goes round
+  const int HOTSPOTS = 3;     // white-hot clumps orbiting the disc
+  const float PULSE = 1.8;    // seconds a breath of light takes
+  const float PI = 3.14159265, TAU = 6.2831853;
   const float JET_REACH = ${num(JET_REACH)};
   // This pixel, in horizon radii from the centre, turned by the roll.
   vec2 q = vXY / uShadowPx * SHADOW;
@@ -83,6 +86,8 @@ void main() {
 
   vec3 col = vec3(0.0);
   float alpha = 0.0;
+  // A slow breath of light, 0..1: the disc and the glow round the shadow brighten and fade with it.
+  float pulse = pow(0.5 + 0.5 * sin(TAU * uTime / PULSE + uSeed * 10.0), 2.0);
   for (int i = 0; i < ${STEPS}; i++) {
     float r = length(pos);
     if (r < 1.0) { alpha = 1.0; break; } // fell in: the rest of this pixel is black
@@ -138,6 +143,23 @@ void main() {
         // Towards you the colour runs hotter (whiter), away from you deeper.
         light = mix(light, vec3(dot(light, vec3(0.3333))), clamp((delta - 1.0) * 0.5, 0.0, 0.45));
         float density = clamp((0.3 + 0.9 * n) * (1.0 - smoothstep(0.7, 1.0, t)) * smoothstep(INNER * 0.85, INNER * 1.05, rr), 0.0, 1.0);
+        light *= 1.0 + 0.22 * pulse;
+        // Hot spots (2026-10-07, "give viewers a reason to stay"): white-hot clumps whipping round
+        // the middle of the disc - where it is orange, not already white - each with a tail
+        // behind it, every 2-4 s a lap. Sgr A* really has them (GRAVITY watched flares orbit it).
+        // Lensing carries each one over the top of the shadow as it goes behind.
+        for (int s = 0; s < HOTSPOTS; s++) {
+          float fs = float(s);
+          float rs = min(uDisc * 0.72, 4.6 + 1.5 * fs);
+          float lap = 2.2 + 0.9 * fs;
+          float at = fract(uSeed * (3.7 + fs)) * TAU + uSpin * TAU * uTime / lap;
+          float ahead = mod((phi - at) * uSpin + PI, TAU) - PI; // + in front of it, - behind
+          float along = ahead * rr;
+          float sa = ahead > 0.0 ? 0.45 : 2.4;                   // a sharp head, a long tail
+          float I = exp(-pow(along / sa, 2.0) - pow((rr - rs) / 0.42, 2.0));
+          light += mix(ini, vec3(1.0), 0.55) * I * 7.0 * beam;
+          density = max(density, clamp(I * 1.4, 0.0, 1.0));
+        }
         col += (1.0 - alpha) * light * density;
         alpha += (1.0 - alpha) * density;
       }
@@ -162,6 +184,10 @@ void main() {
     if (r > D * 1.05 && dot(pos, vel) > 0.0) break; // got away
     if (alpha > 0.995) break;
   }
+  // The light it gives off: a glow hugging the shadow's edge, breathing with the pulse. Added
+  // light only (alpha untouched, the output is premultiplied), so it covers nothing behind it.
+  float rim = exp(-max(b - SHADOW, 0.0) / 1.4) * smoothstep(SHADOW * 0.9, SHADOW * 1.02, b);
+  col += mix(mid, vec3(1.0), 0.3) * rim * (0.18 + 0.5 * pulse) * uBright;
   // Light too faint to see counts as nothing (sRGB would lift it into a haze), and the square's
   // own edge is feathered so nothing ever ends in a straight line.
   col = max(col - 0.002, vec3(0.0));

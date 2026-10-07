@@ -801,7 +801,12 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   rad/s) with its winding BOUNDED like the storms' (whole disc at the mid-radius speed, the Kepler
   difference over `WINDOW` 4 s in two cross-faded copies), the gas churns (`CHURN`), and dark lanes
   between streaks (0.12 + 1.9 n s^2) - on the near-white disc the turn did not show. Measured on an
-  8 s hold: change per frame steady 0.57-0.65, no pulse at the hand-overs. `npm run verify:holes`;
+  8 s hold: change per frame steady 0.57-0.65, no pulse at the hand-overs. Still "not enough", so
+  the same day: `HOTSPOTS` 3 white-hot clumps orbiting mid-disc (where it is orange, not white;
+  2.2/3.1/4.0 s a lap, sharp head, long tail, lensed over the top) - Sgr A*'s real flares - and a
+  `PULSE` 1.8 s breath: disc x(1 + 0.22 p) plus an ADDED glow hugging the shadow (alpha untouched,
+  premultiplied, so it hides nothing). Measured: change per frame median 1.56, max 3.37 (no
+  flashes), brightness breathing 114-142. `npm run verify:holes`;
   `render-slide-test.mjs --holes`. The flat (no 3D preview) stand-in `FlatHole` is a CSS sketch.
 - **The hook QUESTION is a white box too** (2026-10-01): smaller (46 px) than the title box,
   a FULL-WIDTH square-cornered white bar (the title box too, the question's bar stacked straight
