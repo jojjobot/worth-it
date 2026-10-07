@@ -151,6 +151,22 @@ export default function App() {
   const unfound = missingPhotos(result.things, photos).length + missingTextures(result.things, textures).length
   const unreadable = [...pictures.unreadable, ...objects.unreadable]
 
+  // The lists of pictures are read when the page opens - so a texture added while it was open
+  // (made by fetch-textures, or dropped in the folder) said "not found" until a reload. Look
+  // again whenever the page comes back into view, and a moment after the list changes while
+  // anything it names is missing.
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === 'visible') lookForPictures() }
+    window.addEventListener('focus', again)
+    document.addEventListener('visibilitychange', again)
+    return () => { window.removeEventListener('focus', again); document.removeEventListener('visibilitychange', again) }
+  }, [lookForPictures])
+  useEffect(() => {
+    if (!unfound) return
+    const t = window.setTimeout(lookForPictures, 800)
+    return () => window.clearTimeout(t)
+  }, [unfound, settings.paste, lookForPictures])
+
   return (
     <div className="app">
       <header className="topbar">
