@@ -13,6 +13,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GENERIC_RING, makeGenericRing } from './generic-ring.mjs'
 import { MOONS, makeMoon, widthFor } from './moon-textures.mjs'
+import { BALLS, makeBall } from './ball-textures.mjs'
 import { findFfmpeg } from '../server/ffmpeg.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -225,6 +226,19 @@ async function main() {
     }
   }
 
+  // Everyday balls (basketball, the FAST dish): made here from nothing, offline, no credit needed.
+  const ballsTodo = BALLS.filter((b) => {
+    if (!force && existsSync(path.join(OUT, b.file))) { skipped.push(b.file); return false }
+    return true
+  })
+  if (ballsTodo.length) {
+    const ff = findFfmpeg()
+    for (const b of ballsTodo) {
+      if (!ff.ok) { failed.push(`${b.file}: needs ffmpeg to be made, and ffmpeg is not installed.`); continue }
+      try { makeBall(b, path.join(OUT, b.file), ff.ffmpegPath); made.push(b.file) } catch (e) { failed.push(`${b.file}: it could not be made (${e?.message ?? e}).`) }
+    }
+  }
+
   // Always written, so the credit is there even when every file was skipped.
   writeFileSync(path.join(OUT, 'ATTRIBUTION.txt'), [
     'Paste this into the video description:',
@@ -238,6 +252,7 @@ async function main() {
     ...WANTED.map(([name, file]) => `  ${name.padEnd(18)} ${file}`),
     '',
     `${GENERIC_RING.file} is made by this app, not taken from anywhere - it needs no credit.`,
+    `${BALLS.map((b) => b.file).join(' and ')} are made by this app too - no credit needed.`,
     '',
     'The moons and asteroids are made by this app from real spacecraft maps on Wikimedia Commons.',
     'Most are public domain. Ganymede asks for credit to Björn Jónsson; Eros, Ryugu and Apophis',

@@ -553,12 +553,19 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   1.5 at 100%, 0.29 at 35%; the starfield at 35% only 0.09 - at 35% it barely shows.
 - **Plain `circle` surface** (2026-10-07, `src/lib/mottle.ts`, `SphereSurface` in ScaleScene.tsx): fBm
   value-noise mottling seeded by the NAME, normalised by its own spread (raw fBm's contrast varied 2x
-  between names), as a 192 px CANVAS stretched over the disc with soft-light at 0.45 - a bitmap, so it
+  between names), as a 384 px CANVAS (7 octaves) stretched over the disc with soft-light at 0.45 - a bitmap, so it
   costs the same at any size (an SVG feTurbulence is worked out at the drawn size, and a circle passing
   the camera can be a million px). Painted in the ref callback (commit phase), not an effect, not a
   CSS background picture (Remotion does not wait for those to decode). Rim light = ONE radial gradient
   centred at 70%/72% so only the upper-left edge is far enough out to brighten - a `mask-image`
   crescent did NOT apply in the export browser (a ring all round). `npm run verify:mottle`.
+  Octaves keep 0.68 of the one before (`MOTTLE.keep`; 0.5 read as fog).
+- **Everyday-ball textures are MADE** (`scripts/ball-textures.mjs`, run by `npm run fetch-textures`,
+  2026-10-07): `basketball.jpg` (pebbled orange via Worley bumps, seams x=0, y=0 and two bent curves
+  round the left/right axis - they cross the horizontal seam, never the vertical) and `fast-dish.jpg`
+  (FAST is a spherical surface of ~4,450 panels: spherical Voronoi on 1,800 Fibonacci points, thin
+  dark gaps). Equirectangular 2048x1024, fixed seeds, ~1 s each, no credit needed. Used with
+  `Basketball | 24 cm | sphere3d` (found by name) / `... | sphere3d | fast-dish.jpg`.
 - **Micro glow is capped at 60 screen px** (2026-10-07): it faded over a share of the body, so in the
   slide a virus parked off the left edge at 235,000 px laid a pink wash over the atom's hold.
 - **`star3d` = a self-lit star** (`Name | size | star3d | 3500K`; `star` also works; no

@@ -19,6 +19,6 @@ check(spread.every((s) => Math.abs(s.range - 180) <= 3), 'every name about equal
 const t = performance.now()
 for (let i = 0; i < 10; i++) mottleField(mottleSeed('timing ' + i))
 const ms = (performance.now() - t) / 10
-check(ms < 50, `cheap to make (${ms.toFixed(1)} ms a circle, ${MOTTLE.size} px a side, once per name)`)
+check(ms < 150, `cheap to make (${ms.toFixed(1)} ms a circle, ${MOTTLE.size} px a side, once per name)`)
 console.log(bad ? `\n${bad} check(s) FAILED` : '\nAll mottle checks passed.')
 process.exit(bad ? 1 : 0)
