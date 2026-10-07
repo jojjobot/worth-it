@@ -449,7 +449,10 @@ void main() {
 #endif
 
   // ---- shared ending: a faint glow outside the body (a star's is far brighter), then the body over it
-  float glowA = 0.16 * glowAt * exp(-gap * 7.0) * (1.0 - a);
+  // It fades over a seventh of the body's half-size, but never over more than 60 screen px: a
+  // virus parked just off the left edge at 235,000 px (the Sun-to-atom slide) otherwise laid
+  // a pink wash over the whole picture. At hold sizes (~400 px) the cap never bites.
+  float glowA = 0.16 * glowAt * exp(-gap * max(7.0, uBodyPx / 60.0)) * (1.0 - a);
   vec3 glowC = toLinear(mix(uColour, vec3(1.0), 0.35));
   vec3 pre = col * a + glowC * glowA;
   float alpha = a + glowA;
