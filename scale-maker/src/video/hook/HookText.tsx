@@ -4,10 +4,10 @@ import { HOOK_FONT } from './safe'
 
 /**
  * Hook option 2: the question in a small white box at the top. It falls in from above on frame 1,
- * stays, and lifts back out - gone after 2.5 s. Hangs under the title box when that shows.
+ * stays, and lifts back out - gone after 2.5 s. With the Static opening it is already there on frame 0. Hangs under the title box when that shows.
  */
-export function HookText({ hook, text, t }: { hook: Hook; text: string; t: number }) {
-  const at = hookTextAt(hook, t, text)
+export function HookText({ hook, text, t, still = false }: { hook: Hook; text: string; t: number; still?: boolean }) {
+  const at = hookTextAt(hook, t, text, still)
   if (!at || !text) return null
   return (
     <div style={{ position: 'absolute', left: 0, width: WIDTH, top: hookBoxTop(hook), zIndex: 1, transform: `translateY(${(-at.y).toFixed(1)}px)` }}>

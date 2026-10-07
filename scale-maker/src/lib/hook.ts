@@ -132,10 +132,15 @@ export function barsBottom(hook: Hook, question: string): number | null {
   return title ? barTopOf(hook) + titleBoxHeight(title) : null
 }
 
-/** The hook question's box at `t` seconds: `y` px above its place, or null when it is not on screen. */
-export function hookTextAt(hook: Hook, t: number, text = 'x'): { y: number } | null {
+/**
+ * The hook question's box at `t` seconds: `y` px above its place, or null when it is not on screen.
+ * `still` = the Static opening (Tour.still): frame 0 is the finished picture, so the box is
+ * already hanging in place - no drop - and leaves at the same moment it always did.
+ */
+export function hookTextAt(hook: Hook, t: number, text = 'x', still = false): { y: number } | null {
   if (!hook.hookText || !text) return null
-  const { seconds, drop, rise, fontSize, padX, padY } = HOOK_TEXT
+  const { seconds, rise, fontSize, padX, padY } = HOOK_TEXT
+  const drop = still ? 0 : HOOK_TEXT.drop
   const y = droppedAt(t, drop, seconds, rise, hookBoxTop(hook) + boxHeight(text, fontSize, padX, padY) + 40)
   return y === null ? null : { y }
 }
@@ -205,11 +210,13 @@ export const titleBoxHeight = (text: string) => boxHeight(text, TITLE_BOX.fontSi
  * null when it is not on screen. Falling it speeds up then lands with a small bounce (back-out);
  * leaving it speeds up as it goes (ease-in), the mirror of the fall.
  */
-export function titleBoxAt(hook: Hook, t: number): { y: number } | null {
+export function titleBoxAt(hook: Hook, t: number, still = false): { y: number } | null {
   const text = titleFor(hook)
   if (!text) return null
-  const { drop, stay, rise } = TITLE_BOX
-  const y = droppedAt(t, drop, drop + stay + rise, rise, barTopOf(hook) + titleBoxHeight(text) + 40)
+  const { stay, rise } = TITLE_BOX
+  // The Static opening: in place at frame 0 (see hookTextAt), leaving when it always did.
+  const drop = still ? 0 : TITLE_BOX.drop
+  const y = droppedAt(t, drop, TITLE_BOX.drop + stay + rise, rise, barTopOf(hook) + titleBoxHeight(text) + 40)
   return y === null ? null : { y }
 }
 

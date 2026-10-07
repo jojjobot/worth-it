@@ -3,8 +3,8 @@ import { WIDTH } from '../../lib/layout'
 import { HOOK_FONT } from './safe'
 
 /** The title box: a small white box with dark writing that drops in from above and lifts back out. */
-export function TitleBox({ hook, t }: { hook: Hook; t: number }) {
-  const at = titleBoxAt(hook, t)
+export function TitleBox({ hook, t, still = false }: { hook: Hook; t: number; still?: boolean }) {
+  const at = titleBoxAt(hook, t, still)
   const text = titleFor(hook)
   if (!at || !text) return null
   return (
