@@ -13,6 +13,7 @@ import {
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
+import { MOTTLE, mottleField, mottleGreys, mottleSeed } from '../lib/mottle'
 import { glowReach, haloShape, starBackground, starGlowBackground, starHex } from '../lib/stars'
 import { Planets3D, type Ball3D } from './Planets3D'
 import { SHADOW, type HoleLook } from '../lib/blackholes'
@@ -106,6 +107,47 @@ function useSilhouettesLoaded(shapes: Shapes) {
       img.src = url
     }
   }, [handle, urls])
+}
+
+/** Each circle's mottling, made once per name (a few ms) and kept for every frame after. */
+const mottles = new Map<number, ImageData>()
+function mottleImage(seed: number): ImageData {
+  let img = mottles.get(seed)
+  if (!img) {
+    const greys = mottleGreys(mottleField(seed))
+    img = new ImageData(MOTTLE.size, MOTTLE.size)
+    for (let i = 0; i < greys.length; i++) {
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = greys[i]
+      img.data[i * 4 + 3] = 255
+    }
+    mottles.set(seed, img)
+  }
+  return img
+}
+
+/**
+ * A plain circle's surface (step 4, 2026-10-07): fBm mottling laid over its shading with
+ * soft-light, and a thin rim light on the edge facing the light (upper left, like the planets).
+ * A small canvas stretched over the disc - the same cost at any size - painted in the ref
+ * callback, i.e. during the commit and before the frame is captured (an effect can run too late).
+ */
+function SphereSurface({ name }: { name: string }) {
+  const seed = mottleSeed(name)
+  return (
+    <>
+      <canvas
+        width={MOTTLE.size} height={MOTTLE.size}
+        ref={(c) => { if (c && c.dataset.seed !== String(seed)) { c.getContext('2d')?.putImageData(mottleImage(seed), 0, 0); c.dataset.seed = String(seed) } }}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: '50%', mixBlendMode: 'soft-light', opacity: MOTTLE.strength }}
+      />
+      <div style={{
+        position: 'absolute', inset: 0, borderRadius: '50%',
+        // Centred down-right, so only the disc's upper-left edge is far enough out to light up (the
+        // edge there sits ~80% out, the left and top edges ~73%); no mask - one did not apply when exporting.
+        background: 'radial-gradient(circle at 70% 72%, rgba(255,255,255,0) 70%, rgba(255,255,255,0.3) 80%)',
+      }} />
+    </>
+  )
 }
 
 /** The style for one object's box. Where it goes comes from layout.ts; this is only how it looks. */
@@ -703,8 +745,9 @@ export function ScaleScene(scene: SceneProps) {
             }} />
           )}
           <div style={{ position: 'absolute', left: box.left, top: topFor(height, drawStage), width, height, filter: filters.length ? filters.join(' ') : undefined }}>
-            <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height) }}>
+            <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height), ...(item.draw.kind === 'sphere' ? { position: 'relative', isolation: 'isolate' } : {}) }}>
               {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
+              {item.draw.kind === 'sphere' && size >= 24 && <SphereSurface name={item.thing.name} />}
             </div>
           </div>
           </Fragment>

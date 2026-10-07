@@ -551,6 +551,16 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   `backdropBrightness` (0-100, new default 35) is a black layer OVER the sky and its streak,
   UNDER the objects. **The pictures are dark already**: measured mean luma (of 255) Milky Way
   1.5 at 100%, 0.29 at 35%; the starfield at 35% only 0.09 - at 35% it barely shows.
+- **Plain `circle` surface** (2026-10-07, `src/lib/mottle.ts`, `SphereSurface` in ScaleScene.tsx): fBm
+  value-noise mottling seeded by the NAME, normalised by its own spread (raw fBm's contrast varied 2x
+  between names), as a 192 px CANVAS stretched over the disc with soft-light at 0.45 - a bitmap, so it
+  costs the same at any size (an SVG feTurbulence is worked out at the drawn size, and a circle passing
+  the camera can be a million px). Painted in the ref callback (commit phase), not an effect, not a
+  CSS background picture (Remotion does not wait for those to decode). Rim light = ONE radial gradient
+  centred at 70%/72% so only the upper-left edge is far enough out to brighten - a `mask-image`
+  crescent did NOT apply in the export browser (a ring all round). `npm run verify:mottle`.
+- **Micro glow is capped at 60 screen px** (2026-10-07): it faded over a share of the body, so in the
+  slide a virus parked off the left edge at 235,000 px laid a pink wash over the atom's hold.
 - **`star3d` = a self-lit star** (`Name | size | star3d | 3500K`; `star` also works; no
   temperature = the Sun's 5778K plus a note; a colour or texture on a star3d is a problem).
   **Every star wears sun.jpg, RECOLOURED by temperature** (`src/lib/stars.ts` + the shader in
