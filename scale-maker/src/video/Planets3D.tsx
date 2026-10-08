@@ -25,6 +25,7 @@ import { PUNCH_LIGHT, PUNCH_RINGS, tintFor } from '../lib/punch'
 import type { StormLook } from '../lib/storm'
 import { RING_TURN_SECONDS, type RingLook } from '../lib/ring'
 import { makeProfileTexture, makeRingMaterial, setRingFrame } from './ringShader'
+import { isSaturn, lifeVertex, planetLifeFragment, ringLifeFragment } from './saturnLife'
 
 /** The lighting. `sun` is a direction (x right, y up, z towards the viewer). */
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
@@ -199,6 +200,9 @@ type ShadowUniforms = {
   uInner: { value: number }
   uOuter: { value: number }
   uRingMap: { value: THREE.Texture | null }
+  /** Saturn's movement (saturnLife.ts): seconds into the video, and the ring's hole as a share of its outer edge. */
+  uTime: { value: number }
+  uHole: { value: number }
 }
 
 const worldVarying = (shader: THREE.WebGLProgramParametersWithUniforms) => {
@@ -219,11 +223,17 @@ uniform sampler2D uRingMap;
 `
 
 /** The planet's material with the rings' shadow falling across it. */
-function planetMaterial(map: THREE.Texture, u: ShadowUniforms) {
+function planetMaterial(map: THREE.Texture, u: ShadowUniforms, life = false) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })
+  // three caches programs by onBeforeCompile's TEXT, which is the same with and without the movement.
+  m.customProgramCacheKey = () => 'planet:' + (life ? 'life' : 'still')
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u)
     worldVarying(shader)
+    if (life) {
+      shader.vertexShader = lifeVertex(shader.vertexShader)
+      shader.fragmentShader = planetLifeFragment(shader.fragmentShader)
+    }
     shader.fragmentShader = SHADOW_HEAD + shader.fragmentShader.replace('#include <dithering_fragment>', `
   {
     float facing = dot(uSun, uNormal);
@@ -244,7 +254,7 @@ function planetMaterial(map: THREE.Texture, u: ShadowUniforms) {
 }
 
 /** The rings' material, with the planet's shadow falling across them. */
-function ringMaterial(map: THREE.Texture, u: ShadowUniforms, punch = false) {
+function ringMaterial(map: THREE.Texture, u: ShadowUniforms, punch = false, life = false) {
   // The sun grazes the ring plane, which left the rings dull grey; a little of the ring's
   // own colour as glow brings them up to the planet's brightness. Punch: brighter still, and the
   // gaps between the bands cleaner - faint ringlets dropped, the bands made more solid.
@@ -253,13 +263,17 @@ function ringMaterial(map: THREE.Texture, u: ShadowUniforms, punch = false) {
     transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 1, metalness: 0,
   })
   // Both looks share onBeforeCompile's source text, which is what three caches programs by.
-  m.customProgramCacheKey = () => 'rings:' + (punch ? 'punch' : 'natural')
+  m.customProgramCacheKey = () => 'rings:' + (punch ? 'punch' : 'natural') + (life ? ':life' : '')
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u)
     worldVarying(shader)
     if (punch) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
         `#include <map_fragment>\n  diffuseColor.a = smoothstep(${PUNCH_RINGS.gapLow.toFixed(3)}, ${PUNCH_RINGS.gapHigh.toFixed(3)}, diffuseColor.a);`)
+    }
+    if (life) {
+      shader.vertexShader = lifeVertex(shader.vertexShader)
+      shader.fragmentShader = ringLifeFragment(shader.fragmentShader)
     }
     shader.fragmentShader = SHADOW_HEAD + shader.fragmentShader.replace('#include <dithering_fragment>', `
   {
@@ -276,7 +290,7 @@ function ringMaterial(map: THREE.Texture, u: ShadowUniforms, punch = false) {
 }
 
 /** A textured planet, and its rings if it has them, each shading the other. */
-function Globe({ ball, map, ringMap, turn, punch }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number; punch: boolean }) {
+function Globe({ ball, map, ringMap, turn, seconds, punch }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number; seconds: number; punch: boolean }) {
   const ring = ringMap ? ball.ring : null
   const tilt = ((ring?.tilt ?? 0) * Math.PI) / 180
   // Lying flat (edge-on) is -90 degrees about x; tipped `tilt` back towards the viewer, so the
@@ -285,15 +299,19 @@ function Globe({ ball, map, ringMap, turn, punch }: { ball: Ball3D; map: THREE.T
   const uniforms = useMemo<ShadowUniforms>(() => ({
     uCentre: { value: new THREE.Vector3() }, uNormal: { value: new THREE.Vector3() }, uSun: { value: SUN_DIR.clone() },
     uRadius: { value: 1 }, uInner: { value: 1 }, uOuter: { value: 2 }, uRingMap: { value: null },
+    uTime: { value: 0 }, uHole: { value: 0.5 },
   }), [])
+  // Saturn moves: flowing bands, orbiting ring clumps, spokes (saturnLife.ts). Nothing else does.
+  const life = isSaturn(ball.texture)
+  uniforms.uTime.value = seconds
   // Punch: the planets whose look IS their colour pushed further (Mars redder, ice giants cyan).
   const tint = tintFor(ball.texture, punch)
   const planet = useMemo(() => {
-    const m = ring ? planetMaterial(map, uniforms) : new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })
+    const m = ring || life ? planetMaterial(map, uniforms, life) : new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })
     m.color.setRGB(...tint)
     return m
-  }, [map, !!ring, uniforms, tint.join()])
-  const rings = useMemo(() => (ring && ringMap ? ringMaterial(ringMap, uniforms, punch) : null), [ringMap, !!ring, uniforms, punch])
+  }, [map, !!ring, life, uniforms, tint.join()])
+  const rings = useMemo(() => (ring && ringMap ? ringMaterial(ringMap, uniforms, punch, life) : null), [ringMap, !!ring, uniforms, punch, life])
   useEffect(() => () => { planet.dispose(); rings?.dispose() }, [planet, rings])
   const at = new THREE.Vector3(ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0)
   if (ring) {
@@ -303,12 +321,17 @@ function Globe({ ball, map, ringMap, turn, punch }: { ball: Ball3D; map: THREE.T
     uniforms.uInner.value = ring.inner
     uniforms.uOuter.value = ring.outer
     uniforms.uRingMap.value = ringMap ?? null
+    uniforms.uHole.value = ring.inner / ring.outer
   }
   return (
     <group position={at}>
-      <mesh rotation={[0, turn, 0]} material={planet}>
-        <sphereGeometry args={[ball.r, 64, 64]} />
-      </mesh>
+      {/* A ringed planet is tipped with its rings, so its bands run parallel to them (and the
+          flowing bands and the spin can be SEEN curving round it). */}
+      <group rotation={[tilt, 0, 0]}>
+        <mesh rotation={[0, turn, 0]} material={planet}>
+          <sphereGeometry args={[ball.r, 64, 64]} />
+        </mesh>
+      </group>
       {ring && rings && (
         <mesh geometry={ringGeometry(ring.inner / ring.outer)} scale={[ball.r * ring.outer, ball.r * ring.outer, 1]} rotation={rotation} material={rings} />
       )}
@@ -330,7 +353,7 @@ function RingSystemMesh({ ball, map, seconds, punch }: { ball: Ball3D; map: THRE
   const ring = useMemo(() => makeRingMaterial(look, profile, SUN_DIR), [look, profile])
   const uniforms = useMemo<ShadowUniforms>(() => ({
     uCentre: { value: new THREE.Vector3() }, uNormal: { value: new THREE.Vector3() }, uSun: { value: SUN_DIR.clone() },
-    uRadius: { value: 1 }, uInner: { value: 1 }, uOuter: { value: 2 }, uRingMap: { value: null },
+    uRadius: { value: 1 }, uInner: { value: 1 }, uOuter: { value: 2 }, uRingMap: { value: null }, uTime: { value: 0 }, uHole: { value: 0.5 },
   }), [])
   // No picture for the body: a plain ball in the ring's own colour, lightened.
   const plain = useMemo(() => {
@@ -487,7 +510,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         if (!map) return null
         if (b.face) return <FaceMesh key={b.key} ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} />
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
-        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} punch={punch} />
+        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} />
       })}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>

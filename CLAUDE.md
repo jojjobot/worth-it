@@ -693,6 +693,15 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   music band -35 dB, last 0.2 s -41 dB; a 12 s video renders in ~19 s after the one-time
   Chrome Headless Shell download. Output is `yuvj420p` (Remotion's) - the colours were
   measured exact (#3ec5ff in, 62/197/255 out), so the range flag is consistent.
+- **Saturn moves** (2026-10-08, `src/video/saturnLife.ts`, the user: "give the saturn texture some movement"):
+  turning showed NOTHING (bands go all the way round, the ring picture is the same at every angle), so on a
+  globe whose texture is Saturn's (`isSaturn`) ONLY: ring clumps carried round at the Kepler rate (r^-1.5, so
+  they shear), dark B-ring spokes riding round and fading in/out, and cloud eddies flowing along the bands,
+  neighbours opposite ways. The rings' change goes on the FINAL colour (`lifeShade`) - they mostly glow from an
+  emissive copy of the picture, so a diffuse change did not show. Both materials set customProgramCacheKey
+  (three keys programs by onBeforeCompile's TEXT). A RINGED globe is now tipped with its rings (bands parallel
+  to them), which shows saturn.jpg's north-pole hexagon. Measured: 0.5 s apart the picture changes 7.5 levels
+  (was 2 with the first, subtler numbers), 0.9 a frame. Numbers in `LIFE`.
 - **`icy` shape** (2026-10-08; `src/lib/icy.ts`, `server/icy.js` + `icy-worker.js`, `/api/icy/draw`):
   `Name | size | icy | <colour> | cratered|cracked|rubble|hazy` (a variant alone means icy), generated in code,
   the CRATER route: the engine draws each recipe once into git-ignored `data/icy`, page and export `<Img>` the
