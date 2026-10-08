@@ -175,5 +175,15 @@ check('typed km under 10 km stays km', formatMetres(8800, 'km') === '8.8 km', fo
 check('the count-up stays in the typed unit', formatLike(5e-8, 1e-7, 'nm') === '50 nm' && formatLike(2.5e-4, 5e-4, 'µm') === '250 µm', [formatLike(5e-8, 1e-7, 'nm'), formatLike(2.5e-4, 5e-4, 'µm')])
 check('an unknown unit still says which ones work', parseThings('A | 3 furlongs\nB | 2').problems[0]?.message.includes('nm'), parseThings('A | 3 furlongs\nB | 2').problems)
 
+// --- note: (small print under the size) -------------------------------------------------
+r = parseThings('Prometheus | 85.6 km | circle | #cdd8e2 | note:Mean — long axis is 137 km\nSaturn | 116464 km | sphere3d | saturn.jpg | note:Mean — equatorial is 120,536 km\nPan, 27.4 km, circle, note:Mean — 34.6 × 28.2 × 21 km\nBus | 12')
+const nt = Object.fromEntries(r.things.map((t) => [t.name, t]))
+check('note: read off the end, as typed (not uppercased)', r.problems.length === 0 && nt.Prometheus.caption === 'Mean — long axis is 137 km' && nt.Prometheus.colour === '#cdd8e2', r)
+check('note: a comma inside it is not a field break', nt.Saturn.caption === 'Mean — equatorial is 120,536 km' && nt.Saturn.texture === 'saturn.jpg', nt.Saturn)
+check('note: works on a comma line too', nt.Pan?.caption === 'Mean — 34.6 × 28.2 × 21 km' && nt.Pan.shape === 'circle' && near(nt.Pan.metres, 27400), nt.Pan)
+check('no note: = null', nt.Bus.caption === null, nt.Bus)
+check('an empty note: is a problem', parseThings('A | 3 | note:\nB | 2').problems.length === 1, parseThings('A | 3 | note:\nB | 2'))
+check('a note over 120 characters is a problem', parseThings(`A | 3 | note:${'x'.repeat(121)}\nB | 2`).problems.length === 1, null)
+
 console.log(failed ?`\n${failed} check(s) FAILED` : '\nAll parse checks passed.')
 process.exit(failed ? 1 : 0)

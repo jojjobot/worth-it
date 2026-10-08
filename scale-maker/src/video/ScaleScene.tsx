@@ -810,6 +810,16 @@ export function ScaleScene(scene: SceneProps) {
               {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres, row.items[caption.index].thing.unit)}
             </div>
           )}
+          {row.items[caption.index].thing.caption && (
+            // The line's `note:` - small print qualifying the size, as typed, never more than two lines.
+            <div style={{
+              fontSize: 36 * k, fontWeight: 500, marginTop: 8 * k, lineHeight: 1.2, color: '#ffd166', opacity: 0.62,
+              display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+              textShadow: textGlow('#ffd166', '#ffd166', 36 * k, 0.4 * g),
+            }}>
+              {row.items[caption.index].thing.caption}
+            </div>
+          )}
           {caption.index > 0 && (
             <div style={{ fontSize: 42 * k, fontWeight: 600, marginTop: 12 * k, opacity: 0.85, textShadow: textGlow('#fff', '#fff', 42 * k, 0.6 * g) }}>
               {compareLine(row.items[caption.index].thing, row.items[caption.index - 1].thing)}

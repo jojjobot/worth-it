@@ -55,6 +55,11 @@ export type Thing = {
   ringSystem: RingSystemSpec | null
   /** crater only: its style (fresh, eroded, flooded, multiring); fresh when the line names none. */
   crater: CraterStyle | null
+  /**
+   * `| note:Mean - long axis is 137 km` (always the LAST field): a line of small print shown under
+   * the size in the caption, exactly as typed (not uppercased), at most two lines. Null/absent = none.
+   */
+  caption?: string | null
 }
 
 /**
@@ -575,7 +580,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; unit: string | null; note?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null }
+  | { ok: true; name: string; metres: number; unit: string | null; note?: string; caption?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null }
   | { ok: false; message: string }
 
 /**
@@ -583,7 +588,25 @@ type Read =
  * the name and size are read exactly as they always were - so every older rule (commas in
  * names, "8,849", "1,8") still holds with the new fields on the end.
  */
+/**
+ * "... | note:Mean - long axis is 137 km": the note is always the LAST field and is cut off the
+ * line before anything else is read, so it may hold anything - commas, "×", even a | - without
+ * being taken for a size, shape or colour.
+ */
+const NOTE_FIELD = /\s*[|\t,]\s*note\s*:(.*)$/i
+export const NOTE_MAX = 120
+
 function readLine(line: string): Read {
+  const m = NOTE_FIELD.exec(line)
+  if (!m) return readFields(line)
+  const caption = m[1].trim()
+  if (!caption) return { ok: false, message: 'There is nothing after note: - write the words to show, like: note:Mean - long axis is 137 km' }
+  if (caption.length > NOTE_MAX) return { ok: false, message: `This note is ${caption.length} characters; the most is ${NOTE_MAX} (it has to fit on two lines under the size). Make it shorter.` }
+  const r = readFields(line.slice(0, m.index))
+  return r.ok ? { ...r, caption } : r
+}
+
+function readFields(line: string): Read {
   const text = line.trim() // an indent, even a tab, is not a separator
   for (const sep of ['|', '\t']) {
     if (!text.includes(sep)) continue
@@ -756,7 +779,7 @@ export function parseThings(paste: string): ParseResult {
         notes.push({ line, text: text.trim(), message: `${b.file} at ${formatMetres(b.metres)} is wider than the hole (${formatMetres(sys.hole * r.metres, r.unit)}), so it reaches into the rings. Drawn at its true size anyway.` })
       }
     }
-    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys, crater: r.shape === 'crater' ? r.crater ?? 'fresh' : null })
+    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys, crater: r.shape === 'crater' ? r.crater ?? 'fresh' : null, caption: r.caption ?? null })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

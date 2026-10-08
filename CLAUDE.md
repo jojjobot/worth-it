@@ -693,6 +693,10 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   music band -35 dB, last 0.2 s -41 dB; a 12 s video renders in ~19 s after the one-time
   Chrome Headless Shell download. Output is `yuvj420p` (Remotion's) - the colours were
   measured exact (#3ec5ff in, 62/197/255 out), so the range flag is consistent.
+- **`| note:TEXT`** (2026-10-08, always the LAST field, any separator): small print under the caption's
+  size line, AS TYPED (never uppercased), gold at 62%, CSS line-clamped to two lines. Cut off the line
+  BEFORE any other field is read (`NOTE_FIELD` in parse.ts), so commas and "×" inside it are safe; empty
+  or over `NOTE_MAX` 120 characters is a problem. `Thing.caption`. For hedges ("Mean - long axis 137 km").
 - **Small units + labels in the unit TYPED** (2026-10-02): mm, µm (um, micron), nm, pm; `Thing.unit`
   carries the typed short unit and `formatMetres(m, unit)` / `formatLike(v, final, unit)` write it;
   plain metres auto-pick km/m/cm/mm/µm/nm/pm. The "8.8 km read as 8,800 m" notes are gone.
