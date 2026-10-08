@@ -14,6 +14,7 @@ import { AUDIO, bringIn, forget, pathOf } from './audio.js'
 import { jobState, OUTPUT, startRender } from './render.js'
 import { explain, Problem } from './errors.js'
 import { craterFile } from './craters.js'
+import { icyFile } from './icy.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'data')
@@ -267,6 +268,19 @@ app.get('/api/craters/draw', async (req, res) => {
     res.sendFile(file)
   } catch (e) {
     res.status(500).json({ error: 'The crater picture could not be made.' })
+  }
+})
+
+// Icy moon pictures: the same way - made on first ask in a worker, then served from data/icy.
+app.get('/api/icy/draw', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*')
+  try {
+    const file = await icyFile(req.query)
+    if (!file) return res.status(400).json({ error: 'That icy moon recipe is not one I can draw.' })
+    res.set('Cache-Control', 'no-cache')
+    res.sendFile(file)
+  } catch (e) {
+    res.status(500).json({ error: 'The icy moon picture could not be made.' })
   }
 })
 

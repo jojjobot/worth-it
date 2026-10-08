@@ -16,6 +16,7 @@ import { MICRO_ASPECT, microLook, type MicroLook } from './micro.ts'
 import { aspectOf, stormLook, type StormLook } from './storm.ts'
 import { bodyMetres, ringBox, ringLook, type RingLook } from './ring.ts'
 import { CRATER_BALL, craterLook, type CraterLook } from './crater.ts'
+import { icyBox, icyLook, type IcyLook } from './icy.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -97,6 +98,8 @@ export type Draw =
   | { kind: 'ring'; look: RingLook; body: { metres: number; url: string | null; average: string | null } | null }
   /** An impact crater seen from above (crater): a lit height map, made once by the engine as a picture. */
   | { kind: 'crater'; look: CraterLook }
+  /** An icy moon (icy): a lit height field made once by the engine as a picture; rubble is lumpy, NOT round. */
+  | { kind: 'icy'; look: IcyLook }
 
 export type Placed = {
   thing: Thing
@@ -225,6 +228,11 @@ export function missingTextures(things: Thing[], textures: Textures): Thing[] {
 
 function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0, onSurface = false): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
+  if (thing.shape === 'icy') {
+    const style = thing.icy ?? 'cratered'
+    const box = icyBox(style, thing.metres, thing.axes ?? null)
+    return { draw: { kind: 'icy', look: icyLook(style, thing.name, thing.colour, thing.metres, thing.axes ?? null) }, aspect: box.w / box.h }
+  }
   if (thing.shape === 'crater') return { draw: { kind: 'crater', look: craterLook(thing.crater ?? 'fresh', thing.name, thing.colour, thing.metres / 1000) }, aspect: 1 }
   if (thing.shape === 'blackhole') return { draw: { kind: 'hole', look: holeLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
   if (thing.shape === 'micro') {
@@ -308,6 +316,9 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
     if (draw.kind === 'hole') return { thing, ...holeBox(thing.metres, draw.look), draw }
     // A ring's width IS its outer diameter, whatever the tilt; only its height follows the tilt.
     if (draw.kind === 'ring' && thing.ringSystem) return { thing, ...ringBox(thing.ringSystem, thing.metres), pad: 0, draw }
+    // An icy rubble body is drawn with its REAL axes: long x middle, whose mean is the size typed
+    // (so its long side is longer than the number, as the real moon's is). Round looks: the size.
+    if (draw.kind === 'icy') return { thing, ...icyBox(thing.icy ?? 'cratered', thing.metres, thing.axes ?? null), pad: 0, draw }
     // A storm's size is its WIDTH whatever its shape - a tornado 4.2 km wide stands taller than that.
     const byWidth = aspect > 1 || draw.kind === 'storm'
     const w = byWidth ? thing.metres : thing.metres * aspect

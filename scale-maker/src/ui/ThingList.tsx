@@ -38,6 +38,11 @@ function ShapeIcon({ thing, colour, textures, all }: { thing: Thing; colour: str
     const hole = Math.round((thing.ringSystem?.hole ?? 0.5) * 70)
     return <span className="icon icon-circle" style={{ borderRadius: '50%', transform: 'scaleY(0.5)', background: `radial-gradient(closest-side, transparent ${hole}%, ${rc} ${hole + 4}%, color-mix(in srgb, ${rc} 40%, transparent) 88%, transparent 100%)` }} title="Ring system" />
   }
+  if (thing.shape === 'icy') {
+    // A bright ball (an egg for rubble), lit from the upper left.
+    const ic = thing.colour ?? '#dfe6ec'
+    return <span className="icon icon-circle" style={{ borderRadius: thing.icy === 'rubble' ? '50% / 40%' : '50%', background: `radial-gradient(circle at 36% 34%, color-mix(in srgb, ${ic} 70%, white) 0 25%, ${ic} 55%, color-mix(in srgb, ${ic} 40%, black) 100%)` }} title="Icy moon" />
+  }
   if (thing.shape === 'crater') {
     // A bowl: dark on the upper left where the wall is in shadow, lit on the lower right.
     const cc = thing.colour ?? '#9e9991'
@@ -171,6 +176,8 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
                       ? <span className="good-text">storm, {t.storm}{t.bands ? ' with cloud bands' : ''}{t.storm === 'funnel' ? (result.zoomFrom && t.metres < result.zoomFrom.metres ? `, seen from above on ${result.zoomFrom.name} (the size is its width)` : ' (the size is its width)') : ''}</span>
                       : t.shape === 'ring' && t.ringSystem
                       ? <span className="good-text">ring system, hole {Math.round(t.ringSystem.hole * 100)}% of the width, tilted {t.ringSystem.tilt ?? RING_TILT.default}°{t.ringSystem.faint ? ', faint' : ''}{t.ringSystem.busy ? ', busy' : ''}{t.ringSystem.body ? (t.ringSystem.body.metres !== null ? `, ${t.ringSystem.body.file} in the middle at ${formatMetres(t.ringSystem.body.metres)}` : `, ${t.ringSystem.body.file} filling ${Math.round(BODY_FILL * 100)}% of the hole (no size given)`) : ''} (the size is the outer width)</span>
+                      : t.shape === 'icy'
+                      ? <span className="good-text">icy moon, {t.icy}{t.icy === 'rubble' ? (t.axes ? `, ${formatMetres(t.axes[0], t.unit)} long (its real shape; the size is the mean)` : ', a made-up potato shape (add axes: for the real one)') : ''}</span>
                       : t.shape === 'crater'
                       ? <span className="good-text">crater, {t.crater} (the size is the rim's width)</span>
                       : t.shape === 'circle'

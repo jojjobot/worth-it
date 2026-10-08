@@ -22,6 +22,7 @@ import { MICRO_GRID, MICRO_SQUARE, scaleBar, type MicroLook } from '../lib/micro
 import { stormRect, type StormLook } from '../lib/storm'
 import { ringProfile, type RingLook } from '../lib/ring'
 import { CRATER_REACH, craterQuery } from '../lib/crater'
+import { ICY_REACH, icyQuery } from '../lib/icy'
 import { PASS, punchOf, type PunchLevels, type Style } from '../lib/punch'
 import { hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
@@ -696,7 +697,8 @@ export function ScaleScene(scene: SceneProps) {
           : item.draw.kind === 'hole' ? item.pad * camFor(item).s
           : item.draw.kind === 'micro' ? Math.max(box.width, box.height) / 2 * (MICRO_SQUARE[item.draw.look.kind] - 1)
           : item.draw.kind === 'storm' ? stormRect(item.draw.look, box.width / 2, box.height / 2).x - box.width / 2
-          : item.draw.kind === 'crater' ? box.width / 2 * (CRATER_REACH[item.draw.look.style] - 1) : 0
+          : item.draw.kind === 'crater' ? box.width / 2 * (CRATER_REACH[item.draw.look.style] - 1)
+          : item.draw.kind === 'icy' ? box.width / 2 * (ICY_REACH[item.draw.look.style] - 1) : 0
         if (box.left - reach > WIDTH || box.left + box.width + reach < 0) return null
         const width = Math.max(box.width, 1.5)
         const height = Math.max(box.height, 1.5)
@@ -725,6 +727,17 @@ export function ScaleScene(scene: SceneProps) {
               position: 'absolute', left: box.left - over, top: topFor(height, drawStage) - over, width: width + 2 * over, height: height + 2 * over,
               filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined,
             }} />
+          )
+        }
+        // An icy moon: the engine's picture of it, the body exactly the box (a hazy one's glow reaches past it).
+        // The same file in the preview and the export; the glow slider's halo round it like any shape.
+        if (item.draw.kind === 'icy') {
+          const reachX = width * (ICY_REACH[item.draw.look.style] - 1) / 2
+          const reachY = height * (ICY_REACH[item.draw.look.style] - 1) / 2
+          return (
+            <div key={key} style={{ position: 'absolute', left: box.left - reachX, top: topFor(height, drawStage) - reachY, width: width + 2 * reachX, height: height + 2 * reachY, filter: filters.length ? filters.join(' ') : undefined }}>
+              <Img src={`${scene.engine ?? ''}/api/icy/draw?${icyQuery(item.draw.look)}`} delayRenderTimeoutInMilliseconds={180000} style={{ width: '100%', height: '100%', display: 'block' }} />
+            </div>
           )
         }
         if ((item.draw.kind === 'globe' || item.draw.kind === 'star') && threeD) {

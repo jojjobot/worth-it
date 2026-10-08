@@ -108,7 +108,7 @@ G | 7 | circle
 H | 8 |`)
 check('extras: six bad lines, two good', r.things.length === 2 && r.problems.length === 6, r)
 check('extras: problems on lines 1-6', r.problems.map((p) => p.line).join(',') === '1,2,3,4,5,6', r.problems)
-check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle, image, sphere3d, star3d, blackhole, micro, storm or ring'), r.problems[0])
+check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle, image, sphere3d, star3d, blackhole, micro, storm, ring, crater or icy'), r.problems[0])
 check('extras: bad hex says how to write one', r.problems[1].message.includes('#4a90d9'), r.problems[1])
 check('extras: the comma form points at the word too', r.problems[5].message.includes('sphre'), r.problems[5])
 r = parseThings(`Jupiter | 139820 km | sphere3d | 2k_jupiter.jpg
@@ -184,6 +184,20 @@ check('note: works on a comma line too', nt.Pan?.caption === 'Mean — 34.6 × 2
 check('no note: = null', nt.Bus.caption === null, nt.Bus)
 check('an empty note: is a problem', parseThings('A | 3 | note:\nB | 2').problems.length === 1, parseThings('A | 3 | note:\nB | 2'))
 check('a note over 120 characters is a problem', parseThings(`A | 3 | note:${'x'.repeat(121)}\nB | 2`).problems.length === 1, null)
+
+// --- icy ------------------------------------------------------------------------------------
+r = parseThings('Daphnis | 7.8 km | icy | #c9d6e0 | rubble | axes:9.8x8.4x5.6 | note:Mean — 9.8 × 8.4 × 5.6 km\nPrometheus | 85.6 km | icy | #cdd8e2 | rubble | axes:137x81x56.2\nEnceladus | 504 km | icy | #eef4f8 | cracked\nRhea | 1528 km | icy\nTitan, 5149 km, icy, hazy\nPan | 27.4 km | rubble')
+const ic = Object.fromEntries(r.things.map((t) => [t.name, t]))
+check('icy: all six read', r.problems.length === 0 && r.things.length === 6, r.problems)
+check('icy: variants (cratered by default, a variant alone means icy)', ic.Enceladus.icy === 'cracked' && ic.Rhea.icy === 'cratered' && ic.Titan.icy === 'hazy' && ic.Pan.shape === 'icy' && ic.Pan.icy === 'rubble', r.things.map((t) => t.icy))
+check('icy: axes in the size unit, longest first', near(ic.Prometheus.axes[0], 137000) && near(ic.Prometheus.axes[2], 56200) && near(ic.Daphnis.axes[1], 8400), ic.Prometheus.axes)
+check('icy: axes and a note on one line', ic.Daphnis.caption === 'Mean — 9.8 × 8.4 × 5.6 km' && ic.Daphnis.axes !== null, ic.Daphnis)
+check('icy: axes whose mean matches the size give no note', !r.notes.some((n) => n.text.startsWith('Prometheus') || n.text.startsWith('Daphnis')), r.notes)
+check('icy: rubble without axes says it is a made-up shape', r.notes.some((n) => n.text.startsWith('Pan') && n.message.includes('axes')), r.notes)
+check('icy: axes far from the size are pointed out', parseThings('A | 85.6 km | icy | rubble | axes:200x81x56\nB | 2').notes.some((n) => n.message.includes('mean')), null)
+check('icy: axes on a round look is a problem', parseThings('A | 500 km | icy | cracked | axes:5x4x3\nB | 2').problems.length === 1, null)
+check('icy: a texture is refused (sphere3d is for maps)', parseThings('A | 500 km | icy | rhea.jpg\nB | 2').problems[0]?.message.includes('sphere3d'), parseThings('A | 500 km | icy | rhea.jpg\nB | 2').problems)
+check('icy: an unknown variant names the four', parseThings('A | 500 km | icy | snowy\nB | 2').problems[0]?.message.includes('cratered, cracked, rubble, hazy'), parseThings('A | 500 km | icy | snowy\nB | 2').problems)
 
 console.log(failed ?`\n${failed} check(s) FAILED` : '\nAll parse checks passed.')
 process.exit(failed ? 1 : 0)

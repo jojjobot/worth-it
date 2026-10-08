@@ -693,6 +693,19 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   music band -35 dB, last 0.2 s -41 dB; a 12 s video renders in ~19 s after the one-time
   Chrome Headless Shell download. Output is `yuvj420p` (Remotion's) - the colours were
   measured exact (#3ec5ff in, 62/197/255 out), so the range flag is consistent.
+- **`icy` shape** (2026-10-08; `src/lib/icy.ts`, `server/icy.js` + `icy-worker.js`, `/api/icy/draw`):
+  `Name | size | icy | <colour> | cratered|cracked|rubble|hazy` (a variant alone means icy), generated in code,
+  the CRATER route: the engine draws each recipe once into git-ignored `data/icy`, page and export `<Img>` the
+  same file. A height field on the sphere of DIRECTIONS (3D noise, craters in a lat/long cell grid) -> normals
+  from neighbouring points -> Lunar-Lambert under CRATER_SUN; night from the BASE shape's normal, relief faded
+  towards the limb (it drew a dark crescent on the sunlit edge). Craters on a power law (N(>r) ~ r^-2).
+  **Rubble is NOT round**: `axes:137x81x56.2` (size's unit unless one is given), a lumpy ellipsoid seen down its
+  short axis, ray-marched; its box = long x middle axis in METRES (`icyBox`), so Prometheus is drawn 137 km long
+  - the user's call: the geometric mean of the real axes IS the size typed, so true proportions stay exact. A
+  note when the axes' mean is >3% off the size, or none are given (RUBBLE_DEFAULT potato). The resample makes
+  the outline fill the box exactly. Hazy: no relief, wrap lighting, soft limb, glow to ICY_REACH 1.16 (not
+  counted in spacing). ~3 s a round moon, 13-17 s a rubble one. `node scripts/icy-test.mjs <dir> ["Name|km|#hex|variant|AxBxC" ...]`.
+  Bump `ICY_VERSION` when the drawing changes. Rhea/Titan have REAL maps (sphere3d rhea.jpg/titan.jpg) - prefer them.
 - **`| note:TEXT`** (2026-10-08, always the LAST field, any separator): small print under the caption's
   size line, AS TYPED (never uppercased), gold at 62%, CSS line-clamped to two lines. Cut off the line
   BEFORE any other field is read (`NOTE_FIELD` in parse.ts), so commas and "×" inside it are safe; empty
