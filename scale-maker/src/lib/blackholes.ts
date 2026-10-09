@@ -1,14 +1,21 @@
 /**
  * Black holes (`Name | size | blackhole`). The size typed in is the EVENT HORIZON's diameter
- * (Sagittarius A*: 23.6 million km) and stays what the label says. What is drawn is what a
- * black hole looks like: light bent round it (src/video/blackHoleShader.ts traces every pixel),
- * so its black SHADOW is 2.6x the horizon across, with a glowing accretion disc round it whose
- * far side is lifted over the top and under the bottom by the bending.
+ * (the Schwarzschild figure people find when they look one up) and since 2026-10-09 the BLACK
+ * DISC on screen is exactly that size - the user's call: every other object is drawn at its
+ * stated size, and someone measuring TON 618 against the Sun on screen must get the right ratio.
+ * The picture is still traced as light bent round a hole (src/video/blackHoleShader.ts), whose
+ * black shadow is really 2.6x the horizon - so the whole traced picture is SHRUNK by that
+ * 2.6, the shadow landing on the typed size, the disc and the lensing in proportion round it.
+ * (The shadow fact goes in the line's note, not the picture.)
  *
- * Variety: a list of five black holes must not be five copies. Each one gets a look from
- * `holeLook` - the k-th black hole in the list takes the k-th palette (so no two in a row
- * share colours), and its tilt, roll, disc size, brightness, spin direction and jets come
- * from its name. A colour on the line tints its disc instead of the palette.
+ * Each hole VISIBLY different (the user, 2026-10-09: "make every single black hole visibly
+ * different so the video looks better" - earlier the same day they had asked for one look, so
+ * size was the only difference). What differs is only what cannot read as SIZE: colour, tilt,
+ * roll, which side is beamed brighter, jets. The black disc is still exactly the size on the
+ * line and the glowing disc reaches the SAME distance round every one (`HOLE.disc`), so a
+ * bigger-looking disc never suggests a bigger hole. The k-th hole in the list takes the k-th
+ * look (descending, TON 618 first gets the quasar - which it is; M87*, third, the EHT orange
+ * and a jet - which it has); the name only seeds the streaks and hot spots.
  *
  * Plain TS, no imports from the page, so node runs it (verify:holes).
  */
@@ -42,20 +49,20 @@ export type HoleLook = {
   seed: number
 }
 
-type Palette = { name: string; inner: string; mid: string; outer: string; jets: number }
-
 /**
- * Five looks people know: the gold of Interstellar's Gargantua, the ember orange of the Event
- * Horizon Telescope pictures, a white-blue quasar, a violet and a rose. Taken in this order
- * down the list, so neighbours always differ.
+ * The looks, taken in turn down the list so neighbours always differ in colour, tilt (degrees
+ * from face-on: 86 nearly edge-on, 66 a wide open oval), roll, spin and jets.
  */
-export const PALETTES: Palette[] = [
-  { name: 'gold', inner: '#fff6dc', mid: '#ffb54a', outer: '#9c3b0a', jets: 0 },
-  { name: 'ember', inner: '#ffd98a', mid: '#ff6418', outer: '#5c1004', jets: 0.6 },
-  { name: 'quasar', inner: '#ffffff', mid: '#a7d4ff', outer: '#2a4cb4', jets: 1 },
-  { name: 'violet', inner: '#fff0ff', mid: '#d08cff', outer: '#45168c', jets: 0 },
-  { name: 'rose', inner: '#fffaf0', mid: '#ff8ea0', outer: '#7c1c58', jets: 0.5 },
+export const LOOKS = [
+  { name: 'quasar', inner: '#ffffff', mid: '#9fd0ff', outer: '#2a4cb4', tilt: 80, roll: 0, spin: 1, jets: 1 },
+  { name: 'gold', inner: '#fff6dc', mid: '#ffb54a', outer: '#9c3b0a', tilt: 66, roll: -12, spin: -1, jets: 0 },
+  { name: 'ember', inner: '#ffd98a', mid: '#ff6418', outer: '#5c1004', tilt: 86, roll: 9, spin: 1, jets: 0.7 },
+  { name: 'violet', inner: '#fff0ff', mid: '#d08cff', outer: '#45168c', tilt: 72, roll: -6, spin: -1, jets: 0 },
+  { name: 'rose', inner: '#fffaf0', mid: '#ff8ea0', outer: '#7c1c58', tilt: 64, roll: 14, spin: 1, jets: 0.5 },
 ]
+
+/** What every hole shares: how far the disc reaches (horizon radii) - the same for all, so it never reads as size. */
+export const HOLE = { disc: 12, doppler: 0.62, bright: 1 }
 
 export const hexRgb = (hex: string): [number, number, number] | null => {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim())
@@ -82,41 +89,35 @@ function rand(name: string, slot: number): number {
 const mix = (a: [number, number, number], b: [number, number, number], t: number) =>
   a.map((v, i) => v + (b[i] - v) * t) as [number, number, number]
 
-/** Tilt (degrees from face-on) and disc size (horizon radii) taken in turn down the list. */
-const TILTS = [84, 70, 88, 76, 64]
-const DISCS = [12, 9, 14, 8, 11]
-
 /** The look of the k-th black hole in the list (k from 0), called `name`, maybe tinted. */
 export function holeLook(k: number, name: string, colour: string | null): HoleLook {
-  const p = PALETTES[k % PALETTES.length]
+  const p = LOOKS[k % LOOKS.length]
   const tint = colour ? hexRgb(colour) : null
   const own = tint && lumaOf(tint) >= TOO_DARK ? tint : null
-  const r = (slot: number) => rand(name, slot)
   return {
     inner: own ? mix(own, [1, 1, 1], 0.75) : hexRgb(p.inner)!,
     mid: own ?? hexRgb(p.mid)!,
     outer: own ? mix(own, [0, 0, 0], 0.65) : hexRgb(p.outer)!,
-    // Spread by place in the list too, so neighbours differ in shape as well as colour:
-    // nearly edge-on (the bending shows best) down to a more open, oval disc.
-    tilt: TILTS[k % TILTS.length] + (r(1) - 0.5) * 4,
-    roll: (r(2) - 0.5) * 30,
-    disc: DISCS[k % DISCS.length] + (r(3) - 0.5) * 1.5,
-    doppler: 0.45 + 0.5 * r(4),
-    bright: 0.85 + 0.4 * r(5),
-    spin: r(6) < 0.5 ? -1 : 1,
-    jets: p.jets * (0.7 + 0.3 * r(7)),
-    seed: Math.floor(r(8) * 1000),
+    tilt: p.tilt,
+    roll: p.roll,
+    disc: HOLE.disc,
+    doppler: HOLE.doppler,
+    bright: HOLE.bright,
+    spin: p.spin,
+    jets: p.jets,
+    seed: Math.floor(rand(name, 8) * 1000),
   }
 }
 
 /**
- * How much room it takes, in multiples of the HORIZON diameter (the typed size): the shadow
- * is `SHADOW` across; up and down, the disc's far side bent over the top and under the
- * bottom reaches TALL x the shadow; sideways, the disc reaches its own edge.
+ * How much room it takes. The BLACK DISC is the typed size across (`w`); the traced picture's
+ * unit, one horizon radius, is then w / 2 / SHADOW. Up and down, the disc's far side bent over
+ * the top and under the bottom reaches TALL x the black disc; sideways, the disc reaches its own
+ * edge (`disc` units), kept clear of the neighbours as `pad`.
  */
 export const TALL = 1.75
 export function holeBox(metres: number, look: HoleLook): { w: number; h: number; pad: number } {
-  const w = metres * SHADOW
-  const discHalf = (metres / 2) * look.disc
+  const w = metres
+  const discHalf = (metres / 2 / SHADOW) * look.disc
   return { w, h: w * TALL, pad: Math.max(0, discHalf - w / 2) }
 }

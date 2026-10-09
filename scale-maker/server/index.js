@@ -58,6 +58,8 @@ const DEFAULTS = {
   /** Seconds added to the first object's hold, and the last object's own hold (null = the same as the rest). */
   firstHoldExtra: 0,
   lastHold: null,
+  /** Seconds the last shot's pull-back takes; null = the app's own 2.2 s. */
+  finalMoveSeconds: null,
   travelSpeed: 1,
   finalShot: true,
   /** How much of the frame an object fills on arrival, and how many before it stay in view (99 = all). */
@@ -149,6 +151,7 @@ const RULES = {
   travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
   firstHoldExtra: (v) => Number.isFinite(v) && v >= 0 && v <= 4,
   lastHold: (v) => v === null || (Number.isFinite(v) && v >= 0.5 && v <= 10),
+  finalMoveSeconds: (v) => v === null || (Number.isFinite(v) && v >= 1 && v <= 10),
   finalShot: (v) => typeof v === 'boolean',
   arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 0.9,
   keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,

@@ -209,7 +209,8 @@ function FlatHole({ look, box, pad }: { look: HoleLook; box: { left: number; top
   return (
     <div style={{ position: 'absolute', left: cx, top: cy, width: 0, height: 0, transform: `rotate(${look.roll}deg)` }}>
       <div style={{ position: 'absolute', left: -discW / 2, top: -discW * flat / 2, width: discW, height: discW * flat, borderRadius: '50%', background: glow, opacity: 0.9 }} />
-      <div style={{ position: 'absolute', left: -r * 1.25, top: -r * 1.25, width: 2.5 * r, height: 2.5 * r, borderRadius: '50%', border: `${Math.max(1, r * 0.18)}px solid ${css(look.mid)}`, filter: `blur(${Math.max(0.5, r * 0.06)}px)`, opacity: 0.85 }} />
+      {/* The photon ring hugging the black disc (r = the size on the line), as in the export. */}
+      <div style={{ position: 'absolute', left: -r * 1.03, top: -r * 1.03, width: 2.06 * r, height: 2.06 * r, borderRadius: '50%', border: `${Math.max(1, r * 0.03)}px solid ${css(look.inner)}` }} />
       <div style={{ position: 'absolute', left: -r, top: -r, width: 2 * r, height: 2 * r, borderRadius: '50%', background: '#000', boxShadow: `0 0 ${Math.max(1, r * 0.06)}px ${Math.max(1, r * 0.03)}px ${css(look.inner)}` }} />
     </div>
   )
@@ -589,6 +590,8 @@ export function ScaleScene(scene: SceneProps) {
   const shaken = shake.x !== 0 || shake.y !== 0 ? `translate(${shake.x.toFixed(2)}px, ${shake.y.toFixed(2)}px)` : undefined
   // Depth blur: 0-1 in focus per object, and whether it is on at all.
   const depth = strength(fx, 'focus') > 0
+  // With Punch on (and no depth blur, which splits the 3D its own way), black holes leave the punched layer.
+  const holesApart = pl.on && !!threeD && !depth && drawnItems.some((p) => p.draw.kind === 'hole')
   const focusAll = depth && !still ? focusAt(tour, frame / FPS, row.items.length) : row.items.map(() => 1)
   // Lined up with drawnItems, which in the opening is one object, not the row.
   const focus = drawnItems.map((it) => focusAll[row.items.indexOf(it)])
@@ -767,7 +770,7 @@ export function ScaleScene(scene: SceneProps) {
         )
       })}
 
-      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, camFor, drawStage)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} />}
+      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, camFor, drawStage).filter((b) => !(holesApart && b.hole))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} />}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
@@ -775,6 +778,20 @@ export function ScaleScene(scene: SceneProps) {
         <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} spots={!!look.starspots} punch={pl.on} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>
+      {/* Black holes on a layer of their own, outside Punch's rim (2026-10-09): the rim lights the
+          night-side edge of everything drawn, and a black hole has none - it laid a grey crescent
+          INSIDE the black disc, which must be pure black. Same fade, scale and blur as the layer
+          above, and Punch's colour; only the rim and glow pass are left out. */}
+      {holesApart && (
+        <AbsoluteFill style={{
+          filter: [blur > 0 ? 'url(#scale-motion-blur)' : '', tone].filter(Boolean).join(' ') || undefined,
+          opacity: open && open.opacity < 1 ? open.opacity : undefined,
+          transform: open && open.scale !== 1 ? `scale(${open.scale})` : undefined,
+          transformOrigin: open ? `${open.cx}px ${open.cy}px` : undefined,
+        }}>
+          <Planets3D balls={ballsAt(drawnItems, camFor, drawStage).filter((b) => b.hole)} textures={textureUrls} spots={false} punch={pl.on} />
+        </AbsoluteFill>
+      )}
       </AbsoluteFill>
 
       {/* Speed lines along the top and bottom edges, only while the camera moves. */}

@@ -5,7 +5,7 @@
  * crosses the disc's plane between the inner edge and the outer edge it picks up the disc's
  * light; if it falls inside the horizon it is black. Nothing about the famous look is painted
  * on - it falls out of the bending:
- *  - the SHADOW, 2.6x the horizon, where light falls in;
+ *  - the SHADOW, where light falls in - pinned to `uShadowPx`, the size on the line (blackholes.ts);
  *  - the disc's FAR side, lifted over the top and under the bottom of the shadow;
  *  - the thin PHOTON RING hugging the shadow, from light that went round the hole first;
  *  - one side BRIGHTER: the disc turning towards you beams its light forward (Doppler);
@@ -24,6 +24,9 @@ const num = (x: number) => x.toFixed(5)
 const STEPS = 320
 /** Jets reach this many disc radii from the centre (in horizon radii, x the disc's size), then stop. */
 export const JET_REACH = 2.2
+/** The photon ring: its thickness as a share of the black disc's radius (brief: 1-2%), and how bright. */
+export const RING = 0.015
+export const RING_BRIGHT = 6
 
 const vertex = /* glsl */ `
 varying vec2 vXY;
@@ -65,6 +68,8 @@ void main() {
   const float PULSE = 1.8;    // seconds a breath of light takes
   const float PI = 3.14159265, TAU = 6.2831853;
   const float JET_REACH = ${num(JET_REACH)};
+  const float RING = ${num(RING)};
+  const float RING_BRIGHT = ${num(RING_BRIGHT)};
   // This pixel, in horizon radii from the centre, turned by the roll.
   vec2 q = vXY / uShadowPx * SHADOW;
   float cr = cos(uRoll), sr = sin(uRoll);
@@ -90,7 +95,10 @@ void main() {
   float pulse = pow(0.5 + 0.5 * sin(TAU * uTime / PULSE + uSeed * 10.0), 2.0);
   for (int i = 0; i < ${STEPS}; i++) {
     float r = length(pos);
-    if (r < 1.0) { alpha = 1.0; break; } // fell in: the rest of this pixel is black
+    // Fell in: the rest of this pixel is black - but only INSIDE the drawn disc. The stepping puts
+    // the capture edge a hair off 2.598, and the black disc must be exactly the size on the line,
+    // so the edge is decided by b below, never by where the stepping happened to lose a ray.
+    if (r < 1.0) { if (b < SHADOW) alpha = 1.0; break; }
     float dt = clamp(0.06 * r, 0.012, 2.0);
     vec3 nv = vel - 1.5 * h2 * pos / pow(r, 5.0) * dt;
     vec3 np = pos + nv * dt;
@@ -186,8 +194,24 @@ void main() {
   }
   // The light it gives off: a glow hugging the shadow's edge, breathing with the pulse. Added
   // light only (alpha untouched, the output is premultiplied), so it covers nothing behind it.
-  float rim = exp(-max(b - SHADOW, 0.0) / 1.4) * smoothstep(SHADOW * 0.9, SHADOW * 1.02, b);
+  // It starts AT the black disc's edge, never inside it (it used to start at 90%, greying the edge).
+  float px = SHADOW / uShadowPx;          // one screen pixel, in horizon radii
+  float rim = exp(-max(b - SHADOW, 0.0) / 1.4) * smoothstep(SHADOW, SHADOW + 0.08 * SHADOW, b);
   col += mix(mid, vec3(1.0), 0.3) * rim * (0.18 + 0.5 * pulse) * uBright;
+  // The black disc: exactly the size on the line, solid black wherever no disc light is in front.
+  // Anti-aliased over the one pixel just INSIDE the edge, so nothing outside it is ever darkened.
+  if (b < SHADOW) alpha = max(alpha, 1.0 - smoothstep(SHADOW - px, SHADOW, b));
+  // The photon ring: light that went round the hole, a thin very bright line hugging the black
+  // disc - RING of its radius thick (never under a pixel), starting exactly at its edge.
+  float ringW = max(RING * SHADOW, 1.2 * px);
+  float ring = smoothstep(SHADOW, SHADOW + px * 0.7, b) * (1.0 - smoothstep(SHADOW + ringW, SHADOW + ringW + px, b));
+  // It is BEHIND the disc's near side: only what the disc in front leaves uncovered (1 - alpha)
+  // shows - drawn over everything, the white circle cut across the bright band in front.
+  // Opaque where it shows: light with no alpha behind it is dropped when the page lays the 3D canvas
+  // over the picture (premultiplied colour above its alpha) - first render, the ring hardly showed.
+  float ringSeen = ring * (1.0 - alpha);
+  col += mix(ini, vec3(1.0), 0.6) * ringSeen * RING_BRIGHT * uBright;
+  alpha += ringSeen;
   // Light too faint to see counts as nothing (sRGB would lift it into a haze), and the square's
   // own edge is feathered so nothing ever ends in a straight line.
   col = max(col - 0.002, vec3(0.0));

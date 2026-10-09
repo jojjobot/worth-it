@@ -811,6 +811,15 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   The refactor was proved by a 11,619-frame travelling-camera snapshot diffing byte-identical.
   `npm run verify:slide` (also runs your own saved list); `node scripts/render-slide-test.mjs
   [--planets] [--leave]` renders through the running engine. **Beat sync (stage 5) NOT built yet.**
+- **2026-10-09 black holes, the user's calls**: the BLACK DISC on screen is EXACTLY the typed size
+  (holeBox w = metres; the traced picture is shrunk by SHADOW 2.598, disc and lensing in proportion) -
+  the old drawing showed the physical shadow at 2.6x the label. The shadow fact lives in a line's note.
+  Sharp photon ring (`RING` 1.5% of the radius, own alpha - light with no alpha was dropped when the
+  canvas composited - and BEHIND the disc's near side); the black disc's edge is decided by the impact
+  parameter, not by where the stepping lost the ray. Black holes sit on their OWN 3D layer when Punch is
+  on (`holesApart` in ScaleScene): Punch's rim lit a grey crescent INSIDE the black disc. Looks: `LOOKS`
+  in turn (colour, tilt, roll, spin, jets) but `HOLE.disc` the SAME for all, so no look reads as size.
+  (Same day the user first asked for one uniform look, then for every hole visibly different.)
 - **`blackhole` shape** (2026-10-01; `src/lib/blackholes.ts`, `src/video/blackHoleShader.ts`): the
   size = EVENT HORIZON diameter (label); footprint w = SHADOW (2.598) x that, h = TALL (1.75) x w for
   the bent light, pad = disc edge. Drawn by a fragment shader on a camera-facing square that RAY
@@ -1001,6 +1010,8 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   the rest under `more` (never the list, sounds, beats or camera styles). `rankly-default` is the user's.
   The first/last holds are `firstHoldExtra` / `lastHold` (null = same) -> TourOptions `firstExtra` /
   `lastHold` in BOTH styles; left out, both snapshots diff byte-identical. `npm run verify:presets`.
+  The last shot's pull-back length is `finalMoveSeconds` (null = FINAL.move 2.2 s) -> TourOptions
+  `finalMove` -> stored on the Tour (`moveOf(tour)`), read by every place that used FINAL.move.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.

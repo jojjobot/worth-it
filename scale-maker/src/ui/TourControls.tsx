@@ -139,6 +139,13 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
               {finalTiny && <span className="muted"> For this list the smallest shrinks to nothing in that last shot - which shows just how much bigger the biggest is.</span>}
             </span>
           </label>
+          {final && (
+            <label className="field wide">
+              <span>Pull-back to the line-up takes <b>{(settings.finalMoveSeconds ?? 2.2).toFixed(1)} s</b> <span className="muted">- then 0.8 s still</span></span>
+              <input type="range" min={1} max={10} step={0.1} value={settings.finalMoveSeconds ?? 2.2}
+                onChange={(e) => onChange({ finalMoveSeconds: Number(e.target.value) })} />
+            </label>
+          )}
         </>
       )}
 
@@ -213,11 +220,18 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
       <label className="check wide">
         <input type="checkbox" checked={final} onChange={(e) => setFinal(e.target.checked)} />
         <span>
-          <b>End on everything together</b> - a 3-second pull-back to the whole line-up after the {down ? 'smallest' : 'biggest'}.
+          <b>End on everything together</b> - a pull-back to the whole line-up after the {down ? 'smallest' : 'biggest'}.
           {down && <span className="muted"> Off by default going down: the video ends on the smallest.</span>}
           {finalTiny && <span className="muted"> For this list the smallest shrinks to nothing in that last shot - which shows just how much bigger the biggest is.</span>}
         </span>
       </label>
+      {final && (
+        <label className="field wide">
+          <span>Pull-back to the line-up takes <b>{(settings.finalMoveSeconds ?? 2.2).toFixed(1)} s</b> <span className="muted">- then 0.8 s still</span></span>
+          <input type="range" min={1} max={10} step={0.1} value={settings.finalMoveSeconds ?? 2.2}
+            onChange={(e) => onChange({ finalMoveSeconds: Number(e.target.value) })} />
+        </label>
+      )}
 
       <div className="save-look wide">
         <input

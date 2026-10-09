@@ -103,11 +103,11 @@ export default function App() {
       opening: hook.opening, instantStart: hook.instantStart, openingHold: settings.openingHold, peek: hook.peek, punch: hook.punch, drift: settings.drift,
       style: settings.moveStyle, slideSeconds: settings.slideSeconds, slideHold: settings.slideHold, slideEase: settings.slideEase, keepPrevious: settings.keepPrevious,
       zoomHold: settings.zoomHold, zoomPace: settings.zoomPace, zoomBack: settings.zoomBack, zoomCaption: settings.zoomCaption,
-      firstExtra: settings.firstHoldExtra, lastHold: settings.lastHold }),
+      firstExtra: settings.firstHoldExtra, lastHold: settings.lastHold, finalMove: settings.finalMoveSeconds }),
     [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.finalShotDown, settings.direction, settings.arriveFill, settings.keepInView, settings.layout, settings.centreLine,
       hook.opening, hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift,
       settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious,
-      settings.zoomHold, settings.zoomPace, settings.zoomBack, settings.zoomCaption, settings.firstHoldExtra, settings.lastHold],
+      settings.zoomHold, settings.zoomPace, settings.zoomBack, settings.zoomCaption, settings.firstHoldExtra, settings.lastHold, settings.finalMoveSeconds],
   )
 
   const scene = useMemo<SceneProps | null>(

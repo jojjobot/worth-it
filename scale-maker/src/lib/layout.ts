@@ -470,6 +470,9 @@ const RING_FRAMED = 1.3
 const TRAVEL = { base: 0.8, perDoubling: 1.2, min: 0.8, max: 7 }
 /** The optional last shot: a pull-back to everything, then a moment still. */
 const FINAL = { move: 2.2, still: 0.8, minPx: 3 }
+/** The pull-back's length for this tour, and the one an option asks for (held to 1-10 s). */
+const moveOf = (tour: Pick<Tour, 'finalMove'>) => tour.finalMove ?? FINAL.move
+const finalMoveFor = (opts: Pick<TourOptions, 'finalMove'>) => (opts.finalMove == null ? FINAL.move : Math.min(10, Math.max(1, opts.finalMove)))
 /** On arrival: the caption fades in, the size counts up; leaving, it fades out. */
 export const CAPTION = { fadeIn: 0.35, count: 0.9, fadeOut: 0.3 }
 /**
@@ -559,6 +562,8 @@ export type TourOptions = {
    */
   firstExtra?: number
   lastHold?: number | null
+  /** Seconds the last shot's pull-back to the whole row takes. Left out: FINAL.move (2.2). */
+  finalMove?: number | null
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Opening = 'static' | 'flyin'
@@ -591,6 +596,8 @@ export type Leg =
 
 export type Tour = {
   legs: Leg[]
+  /** Seconds the last shot's pull-back takes (see TourOptions.finalMove); missing = FINAL.move. */
+  finalMove?: number
   /** The arrival shot on each object. */
   cams: Camera[]
   /** The sneak peek: which object (the biggest) and the shot on it alone - or null, no peek. */
@@ -812,7 +819,7 @@ export function zoomBodyAt(row: Row, tour: Tour, t: number): { cam: Camera; alph
     return alpha > 0.002 ? { cam: camNow(), alpha, stage: landed } : null
   }
   if (leg.kind === 'final' && z.back) {
-    const u = (t - leg.start) / FINAL.move
+    const u = (t - leg.start) / moveOf(tour)
     const alpha = smooth01(clampTo((u - 0.15) / 0.7, 0, 1))
     if (alpha <= 0.002) return null
     if (tour.style === 'slide') {
@@ -926,7 +933,8 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   // there yet), then the dive, whose end is the first ARRIVAL like any other (beats, shake, counter).
   const entrance = zoom ? zoom.seconds : ((1 - from) * ENTRANCE.frames) / FPS
   const opening = (zoom ? zoom.hold : openHold + (peek ? PEEK.seconds : 0)) + entrance
-  const natural = opening + sum(holdLengths(n, opts.hold, opts)) + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
+  const finalMove = finalMoveFor(opts)
+  const natural = opening + sum(holdLengths(n, opts.hold, opts)) + travels.reduce((a, b) => a + b, 0) + (withFinal ? finalMove + FINAL.still : 0)
   const holds = holdLengths(n, opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, opts.hold)
 
   const legs: Leg[] = []
@@ -939,11 +947,11 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
     legs.push({ kind: 'hold', index: i, start: t, end: (t += holds[i]) })
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += travels[i]) })
   })
-  if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
+  if (withFinal) legs.push({ kind: 'final', start: t, end: (t += finalMove + FINAL.still) })
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch && !still
   const leaving = cams.map((_, i) => held({ cams, drift, punch, still }, row, i, holds[i]))
-  return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still }
+  return { legs, finalMove, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still }
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
@@ -1071,11 +1079,11 @@ export function tourCamera(row: Row, tour: Tour, t: number): Camera {
   // Each move starts where the drift of the hold before it left the camera.
   const last = tour.leaving[tour.leaving.length - 1]
   if (leg.kind === 'final') {
-    const u = Math.min(1, Math.max(0, (t - leg.start) / FINAL.move))
+    const u = Math.min(1, Math.max(0, (t - leg.start) / moveOf(tour)))
     if (u < 1) return between(last, tour.wide, centreX(row.items[row.items.length - 1]), ease(u))
     // The last still drifts too, around the middle of the row.
     const middle = (row.items[0].x + row.items[row.items.length - 1].x + row.items[row.items.length - 1].w) / 2
-    return drifted(tour.wide, middle, t - leg.start - FINAL.move, row.items.length, tour.drift)
+    return drifted(tour.wide, middle, t - leg.start - moveOf(tour), row.items.length, tour.drift)
   }
   const u = Math.min(1, Math.max(0, (t - leg.start) / (leg.end - leg.start)))
   // Going up, the one being LEFT glides across the screen and is seen to shrink. Going down
@@ -1376,8 +1384,9 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   // The static opening: no empty sky and no first slide - the first object is already centred.
   const still = !zoom && n > 0 && opts.opening === 'static'
   // The holds' own extra length (a longer first or last one) on top of n equal ones.
+  const finalMove = finalMoveFor(opts)
   const uneven = n ? Math.max(0, opts.firstExtra ?? 0) + (opts.lastHold != null ? Math.max(0, opts.lastHold) - baseHold : 0) : 0
-  const natural = uneven + (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : still ? n * baseHold + (n - 1) * slide : SLIDE.empty + n * (slide + baseHold)) + (withFinal ? FINAL.move + FINAL.still : 0)
+  const natural = uneven + (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : still ? n * baseHold + (n - 1) * slide : SLIDE.empty + n * (slide + baseHold)) + (withFinal ? finalMove + FINAL.still : 0)
   const holds = holdLengths(n, baseHold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, baseHold)
 
   const legs: Leg[] = []
@@ -1391,7 +1400,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     legs.push({ kind: 'hold', index: i, start: t, end: (t += holds[i]) })
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += slide) })
   })
-  if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
+  if (withFinal) legs.push({ kind: 'final', start: t, end: (t += finalMove + FINAL.still) })
 
   const arrive = cams.map((c) => Math.log(c.s))
   const most = Math.log(SLIDE.holdMost)
@@ -1413,7 +1422,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     down,
   }
   return {
-    legs, cams, peek: null, punch: !!opts.punch && !still, leaving: cams, drift: 0, wide, total: t,
+    legs, finalMove, cams, peek: null, punch: !!opts.punch && !still, leaving: cams, drift: 0, wide, total: t,
     finalTiny: withFinal && !finalFits(row, wide), style: 'slide', slide: plan, zoom, still,
   }
 }
@@ -1480,7 +1489,7 @@ export function slideZoom(tour: Tour, t: number): number {
   }
   if (leg.kind === 'final') {
     const a = slideHoldEnd(tour, tour.cams.length - 1)
-    return a + (p.wide - a) * ease(Math.min(1, (t - leg.start) / FINAL.move))
+    return a + (p.wide - a) * ease(Math.min(1, (t - leg.start) / moveOf(tour)))
   }
   return p.arrive[0]
 }
@@ -1538,7 +1547,7 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
     // the ones already gone come back in from the left, the side they left by.
     const last = n - 1
     const mid = row.start + row.width / 2
-    const e = ease(Math.min(1, (t - leg.start) / FINAL.move))
+    const e = ease(Math.min(1, (t - leg.start) / moveOf(tour)))
     // Where each starts from: queued off the left in order, never all on one spot - two
     // lined-up states have nothing on top of each other, so nothing is in between either.
     const from = items.map(() => C)

@@ -35,6 +35,8 @@ export type Settings = {
   /** Seconds added to the FIRST object's hold; the LAST object's own hold (null = the same as the rest). */
   firstHoldExtra: number
   lastHold: number | null
+  /** Seconds the last shot's pull-back to the whole row takes; null = the app's own 2.2 s. */
+  finalMoveSeconds: number | null
   travelSpeed: number
   finalShot: boolean
   /** Share of the frame an object fills on arrival; how many before it stay in view (99 = all). */
@@ -103,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   holdSeconds: 2,
   firstHoldExtra: 0,
   lastHold: null,
+  finalMoveSeconds: null,
   travelSpeed: 1,
   finalShot: true,
   arriveFill: 0.8,
