@@ -23,14 +23,14 @@ To play any game: open the `.html` file directly in a browser.
 | `shooter_game.html` | 2D side-scrolling Canvas shooter (800×450px). Player: cyan. 3 enemy types. Physics with gravity, 6 platforms, particle effects. Game states: start → playing → gameover. |
 | `hoops/index.html` | 3D basketball quick match (Three.js, NBA-2K-style). 3v3 full court; you control one MyPlayer. Timing-based shot meter, dunking, AI teammates/opponents, 3:00 + 24s shot clock. Block-primitive models. |
 | `fortnite-org-sim/` | **Exception to the single-file rule** — a React + Vite + TypeScript + Tailwind app (esports org management **DUOS** sim). Run with `START.bat` or `npm start`. See its own README.md / TUNING.md / MATCH-SIM.md. |
-| `ranking-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page and a small Express engine that shells out to system ffmpeg. Makes vertical ranking-countdown MP4s (1080x1920) for YouTube Shorts — the whole ranking PASTED IN as one block of text, music bed, a SPOKEN read-out, cut stingers, per-word title colours, push-in, breaks between clips, saved looks, a per-clip patch over burned-in subtitles, taking a finished video APART into the clips it was made from, and FINDING TikToks to use (keyword search, best five). Opens on a MY VIDEOS list — every video saved on its own — with take-apart and Find TikToks as places of their own along the top. Run with `Start Ranking Maker.bat` or `npm run dev`. See its own README.md. |
+| `video-analyser/` | **Exception to the single-file rule** — but zero npm dependencies: a Node command-line tool driving system ffmpeg. Drop a video in `input/`, run `npm run analyse -- input/x.mp4`, get `output/x/`: the exact first frame, cuts with statistics, a contact sheet, a waveform with the cuts drawn on, audio measurements, OCR'd on-screen text and a report — so someone else's Short can be studied by an AI. Built in 7 stages (see its README.md). Replaced ranking-maker on 2026-10-09. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
-| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), same shape as ranking-maker. Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export) and replaced by an arrive/hold/travel TOUR the same day; Remotion draws, system ffmpeg adds the sound. 2026-10-04: storm shapes, a `@zoomfrom` dive-in opening, and a Punch/Natural Style (Punch default). 2026-10-05: `ring` systems (a tilted band with a hole, optional body in the middle). Run with `Start Scale Maker.bat`. See its own README.md. |
+| `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export) and replaced by an arrive/hold/travel TOUR the same day; Remotion draws, system ffmpeg adds the sound. 2026-10-04: storm shapes, a `@zoomfrom` dive-in opening, and a Punch/Natural Style (Punch default). 2026-10-05: `ring` systems (a tilted band with a hole, optional body in the middle). Run with `Start Scale Maker.bat`. See its own README.md. |
 
 ## fortnite-org-sim (APEX ORG)
 
-One of the two projects here with a build step (see also `ranking-maker`), because
+One of the projects here with a build step, because
 the user asked for React + Vite + TypeScript + Tailwind explicitly. Key rule: **all balance numbers live in
 `src/data/*.json`** (commented with `__`-prefixed keys) so a non-developer can
 tune the game without touching code. Never hard-code balance in `src/engine/`.
@@ -127,328 +127,10 @@ tune the game without touching code. Never hard-code balance in `src/engine/`.
   individual rating scale. Team power ≈ 1.45 × player OVR − 8, so a DUO of
   50-OVR players is ~65 and a duo of real players (~90 OVR) is ~126.
 
-## ranking-maker (Ranking Video Maker)
-
-A local Top 5 countdown video maker for YouTube Shorts. Second project here with a
-build step, because it needs a backend to drive ffmpeg. Written for a
-non-technical user: one command (`npm run dev`), plain-English labels, plain-English
-errors, no jargon on screen.
-
-- `scripts/dev.mjs` is the single entry point — installs dependencies on first run,
-  checks for ffmpeg (printing per-OS install instructions if missing), then starts
-  the Express engine on **5190** and Vite on **5191**. Both ports are pinned so
-  `Start Ranking Maker.bat` / `Ranking Maker.url` in the main folder always work.
-- **Real system ffmpeg, never ffmpeg.wasm.** `server/ffmpeg.js` finds it on PATH and
-  also inside the winget package folder, so a fresh `winget install Gyan.FFmpeg`
-  works without restarting the shell.
-- **It is a multi-project app.** Every video is ONE file under `data/projects`
-  (`server/projects.js`), holding its clips, its wording AND its style — so an old
-  video reopens exactly as it was left. `data/style.json` is no longer "the" look,
-  only the look a BRAND NEW video starts from (the last one used). The shell has
-  three places (`App.tsx` → `Where`): the **My videos** list (`Library.tsx`, the home
-  screen), the open video (the seven steps), and **Take a video apart**, which is now a
-  place of its own reachable with or without a video open — its clips either join the
-  open video or start a new one. The page holds no video until one is picked; the
-  autosave writes to the open video's own file and is FLUSHED before switching or
-  closing, or the last keystrokes would go with the screen. The pre-existing single
-  `data/project.json` is READ once (`bringOldProjectAcross`) and becomes the first
-  video in the list — never written, never deleted, marker file stops a second import.
-  Deleting a video removes only clip/music files no OTHER video uses (duplicating
-  shares clip files rather than copying them). `npm run verify:projects` proves the
-  lot and cleans up after itself.
-- **The cold open (`style.intro`) is a segment in FRONT of the clips**, not a mode of clip
-  one: the picture scrambled, the title sharp over it, the hook spoken and written up as it
-  is said, then the video starts again from frame one (so the opening is seen twice). The
-  mosaic is `scale=...:flags=area` DOWN then `flags=neighbor` UP - sampling both ways leaves
-  detail readable - and the sum lives in `overlay.ts` (`mosaicSize`) AND `server/render.js`.
-  It is built from the same two layers as everything else: one still PNG (the title) plus a
-  run of PNGs for what moves (words + mark), `-framerate` before the `-i`. Its own audio is
-  silence. `introSeconds()` in playback.ts sets the length from the SPOKEN hook, so the
-  length is fed back from `useSpokenLines` into `buildTimeline` in ProjectContext; the hook
-  then moves into the intro and clip one gets its number line back. The opening mark belongs
-  to the intro whenever there is one (`markLife()`). `npm run verify:intro` for the clock and
-  the subtitle timings, `verify:render` for what the picture actually comes out like.
-  **WHICH moment it shows is the user's pick**: `Project.introFrom` = `{ clipId, at }`, on the
-  PROJECT and keyed by clip id (a look must not carry somebody else's footage; re-ordering
-  must not move the choice). `introShows` in ProjectContext resolves it once - a removed clip
-  quietly means "the opening" - and the preview, the export and the picker all read that one
-  answer. The page sends `from: { file, at, end }`; the engine only basenames it.
-  **Or the opening gets a CLIP OF ITS OWN** - `Project.introClip`, a whole `Clip` that lives
-  OUTSIDE `clips`: no number, no card, no rail row, no spoken line, and not counted towards
-  MAX_CLIPS. A top five with one is five clips plus an opening, never six, and that rule is
-  the whole design. It beats `introFrom` outright (`introShows.own`), its own trim IS the
-  choice of moment, and it is why the engine is sent `end` - that file is in no countdown,
-  so there is nothing there to look a trim up in. A `from` naming a file that has gone falls
-  back to clip one rather than failing the render. The preview gives it a `<video>` of its
-  own, for the same reason the export gives it its own input. `style.intro.scramble` can
-  switch the mosaic OFF (footage seen only here has nothing to give away); on is the default,
-  so an older page and an older save behave exactly as before. Its controls live
-  on the VOICE step, with the hook they are built round; the Title step only points at them.
-  `verify:render` proves it with a brightness ramp: picked 2s in reads 134 bright while the
-  video's own start reads 27.
-- **The words come from ONE PASTE, not a box per clip** (step 1 *Rankings*,
-  `src/lib/rankparse.ts` + `RankPaste.tsx` / `RankCards.tsx`). A whole ranking is pasted in
-  at once - `#5 - TITLE` with the fact on the line under it, entries split on blank lines -
-  and the app makes a card per entry with an empty slot for its clip. **Entries own the
-  words and the numbers; clips own the picture.** A `RankEntry` (`types.ts`) carries rank,
-  `order` (where it came in the paste, so "the order I pasted them" survives inline edits),
-  title, fact and `clipId | null`, and lives on the project beside the clips. Three
-  functions in ProjectContext are the ONLY place the two meet: `writeWords` (entry ->
-  clip's `label`/`caption`/`rank`), `inCardOrder`/`placed` (cards -> play order; `placed`
-  moves only the one clip, so a deliberate `mixUpOrder` scramble survives filling in a card
-  later) and `unclash` (no two clips may wear the same number - a clip whose card is
-  deleted keeps its own number and waits in the "on no card" tray). Everything downstream
-  reads clips exactly as before, which is why this cost the export nothing.
-  Parsing is stepwise, not one regex, and a number is a header only after a hash,
-  punctuation or a space - so `2026 was a bad year` stays a fact instead of becoming entry
-  202. **A paste is all-or-nothing**: `parseRankings` returns problems carrying the 1-based
-  LINE NUMBER and the line quoted back, and nothing is applied while one stands. Re-pasting
-  keeps each clip on its NUMBER, not on its card. `npm run verify:paste`.
-  `TITLE_COMFORT` (22) is the point past which the rail CUTS a name short - MEASURED off a
-  rendered frame on the proven look ("ASTEROID IMPACT" whole, "A PANDEMIC WE CAN'T STOP" cut
-  at 22), not guessed. It warns, on the card and on the paste; it never refuses.
-- **Nothing fitted is stored: `fitStyle()` runs inside `drawOverlay`.** The title's size,
-  the black band's height and the whole side list are worked out from the room left on
-  screen every time the overlay is drawn, by the file that draws it - so the preview and
-  the export cannot hold different numbers, and a longer title costs the user nothing.
-  The title only ever SHRINKS (switching the fitting on can never make a look bigger than
-  was asked for); the caption is allowed for at two lines whatever a clip says, or the
-  list would shuffle between clips; room is given up in a fixed order - row spacing, then
-  name size, then the numbers, and the numbers by no more than `WIDTH_GIVES`; the rank
-  badge is stepped around VERTICALLY when it leaves a tall enough piece of screen and
-  squeezed past on width only when it does not. `proven.ts` calls the same
-  `fitTitleSize` / `fitRailIntoRoom` and switches both fittings on. `npm run verify:fit`
-  bundles overlay.ts with esbuild against a stand-in canvas and proves the lot.
-- **All overlay drawing lives in `src/lib/overlay.ts` and nowhere else.** The preview
-  draws it to an on-screen canvas; the export draws the identical thing to an
-  off-screen 1080x1920 canvas per clip and posts it as a transparent PNG, which
-  ffmpeg composites with `overlay`. This is why the preview matches the export
-  exactly, and why per-word highlight colours are possible at all — `drawtext`
-  cannot measure text, so it cannot colour individual words.
-- Render: per clip `trim` -> `scale=…:force_original_aspect_ratio=increase` -> `crop`
-  -> `overlay`; audio `atrim` -> `loudnorm` -> `apad`/`atrim` to an exact length
-  (so concat can never drift), with an `anullsrc` input standing in for a clip that
-  has no sound. One `concat`, then H.264 High / yuv420p / 30fps / AAC 48k /
-  `+faststart`. Progress comes from ffmpeg's own `-progress pipe:1`.
-- The overlay has six parts, all in `overlay.ts`: the title (with `titleBox`, a solid
-  block drawn behind it, and **a colour per WORD** via `titleColors` — the old single
-  `highlightedWords` list is migrated on load), the **subtitle** (the curiosity teaser),
-  the **strap line** along the bottom, the rank badge, the caption, and **the side rail** — the
-  1-2-3-4-5 list down the edge. The rail gets every entry for the whole video and the
-  rank playing right now, so a name reveals beside its number as its clip starts; it
-  measures ALL names up front so the strip never changes width mid-video. Per-clip rail
-  names are `Clip.label`, seeded from the caption and only then the file name.
-  **The rail reveals by PLAY ORDER, never by rank** (`RailEntry.order` vs the playing
-  index) — that is what lets `mixUpOrder()` scramble the countdown (4, 2, 5, 3, 1) for
-  suspense while still lighting the right row. That action pins each number to its clip
-  (`rankMode: 'clip'`) first, or scrambling would only renumber the clips.
-- **The opening mark** (`style.opener`) is a hand-drawn ring or a tapered arrow over the
-  first second, to stop the scroll. It is the ONLY overlay part that is not on screen for a
-  whole clip, so it is NOT in the clip's overlay PNG: the page draws it alone and
-  `render.js` lays it over clip 0 with `overlay=...:enable='lt(t,SECONDS)'`, under the
-  writing. It **SPRINGS in** (`opener.pop`, on by default) — blob, overshoot, breath, duck
-  out — all of it worked out by `openerBeat()` in overlay.ts and nowhere else. A moving mark
-  cannot be one still, so the page sends a RUN of pictures (one per frame) and the engine
-  takes them as an image sequence: **`-framerate 30` must come BEFORE the `-i`** or ffmpeg
-  reads them at 25, and the overlay needs **`eof_action=pass`** (a still wants `repeat`; a
-  sequence told to repeat would stick its last frame for the rest of the clip). Spring off
-  still sends one still. In the preview the mark has **its own canvas** under the writing,
-  for the same reason the export gives it its own input — otherwise every word of the title
-  would be redrawn 30x a second; paused, it is drawn SETTLED or you could not place it. It
-  also lands on a sound (`opener.sound`), generated like the cut stingers, and **each sound's
-  file is named after a hash of its recipe** so changing a recipe cannot leave a stale wav
-  cached. `openerSeconds()` in playback.ts clamps it to the first clip's length and
-  render.js mirrors that. Drawn by hand on purpose (the ring overshoots and wobbles, the
-  arrow tapers into a proportional head) - a stamped circle reads as a watermark. Positioned
-  by TAPPING a little 9:16 pad in the Title step, not by two sliders, and every change jumps
-  the preview back to the opening so you see what you are setting.
-- The caption and the badge each have their own `show` switch, because the rail can
-  already be saying the same thing twice. The caption is the **per-clip "what is happening
-  here"** line (step 4, labelled *Describe*): optional per clip, up to 200 characters, and it
-  wraps by itself. Because `provenLook` used to switch it off unconditionally, a user could
-  write descriptions that silently never appeared - so **proven now KEEPS the caption
-  whenever any clip has one written**, fits it to the longest one (`fitCaption`, 54-34 on two
-  lines) along the bottom safe area, and fits the rail into the room ABOVE it; the Describe
-  step also warns, with a one-click fix, if writing exists while the switch is off.
-- Style settings live in `data/style.json` and the working video in
-  `data/project.json`, both written atomically. `loadStyle` merges section by section, so
-  a style file saved before a new option existed still comes back with that option's
-  default rather than `undefined`. `media/`, `data/` and `output/` are
-  git-ignored — a user's clips must never reach the public repo.
-- **All timing lives in `src/lib/playback.ts`** — clip lengths, the break after each clip,
-  and the ending. The preview and `server/render.js` both read it, so a break can never
-  land in one place on screen and somewhere else in the MP4.
-- The **push into a clip** is `zoompan` on the base picture only (after a 1.5× prescale, or
-  it judders), so the overlay stays ONE still PNG per clip. Amount 0 skips the filter.
-- **Breaks between clips are `tpad`**, not `xfade` — `stop_mode=clone` holds the frame,
-  `stop_mode=add:color=black` goes black — which keeps the single `concat` intact. The
-  overlay is composited AFTER the pad, so the title and rail stay solid while only the
-  picture sinks. The preview reproduces that by drawing its black UNDERNEATH the overlay
-  (`OverlayInput.dim`); the export must never pass `dim` or the writing would darken twice.
-- The two **zoom breaks** (`zoomin` / `zoomout`) are a second `zoompan` laid over the padded
-  tail, so they stack with the clip's own push. `zoompan` cannot zoom below 1, so zooming OUT
-  first pads the picture onto a black canvas big enough for the travel and eases back from
-  that canvas' own zoom. `zoomin` is a slow creep; **`zoomout` is a CapCut-style whip and is
-  three things at once** - a SQUARED magnification of the held frame (so it opens on the frame
-  it cut from and is fastest at the join), a SETTLE on the next clip (it opens `from` wider and
-  swooshes back out, which is the half people actually watch), and a `gblur` SMEAR stepped by
-  `sendcmd` (gblur takes no expression), which is why the sendcmd/gblur pair must sit at the END
-  of a clip's chain where the break's frames carry the clock. **Neither zoom ever goes below 1
-  - a zoom-out that SHRINKS the picture and leaves black down the sides was tried and rejected**
-  (the user wants the CapCut move: full-frame, rushing outward, going soft). Zoom out is also
-  deliberately NOT prescaled - magnifying the frame itself is what makes it go soft. The numbers
-  are `GAP_ZOOM` / `ZOOM_OUT` in `playback.ts` AND copied into `render.js` - change both.
-- **The app does NOT speak; every line is BROUGHT IN** (step 6, *Voice*). Two ways of making
-  it speak were built and then deleted on 2026-09-20 at the user's request: five presets
-  recreated from Windows' own voices (`voice.ps1`, the 12 kHz band + compression trick) and
-  ElevenLabs Snap via the user's key (`eleven.js`, the key store, the recipe-hash cache).
-  The Windows ones still sounded like Windows; the online one meant a key, an account and a
-  bill for what the user can download themselves in better quality. **Do not rebuild
-  either.** The step is now three parts: WRITE the lines (hook, outro, and the countdown
-  lines generated from the pasted list), COPY the script out to elevenlabs.io, BRING the
-  files back. `bringInOwnLine` re-makes each import at the app's own `loudnorm` into
-  `data/voice/own-<uuid>.wav`, so the render sees one kind of line, not two, and a file's
-  length is known as it lands - every timing exact with nothing spoken and no network.
-  `npm run verify:voice` measures the levelling and the ducking in dB.
-- **`src/lib/voice.ts` decides every line and every timing; the engine only renders them** —
-  the same discipline as `playback.ts`, so a line cannot land in one place in the preview and
-  somewhere else in the MP4. A written hook OWNS the first clip (no competing "number five"),
-  digits are spelled out (`numberWord`), lines never overlap (`BREATH`), and the outro is
-  aimed to finish on the last frame (`OUTRO_ROOM`). The ducking numbers live in
-  `src/lib/voice.ts` AND `server/render.js` — change both. `npm run verify:voice` brings a
-  real file in, measures in dB that it is levelled on the way in and that its length is
-  known with nothing spoken, then that the line reaches the mix, that the music ducks for it
-  and comes back up, and that a line whose FILE HAS GONE still yields a full-length video.
-- **The meme stingers are one of TWO things that come off the internet** (Find TikToks is the other) (`server/memes.js`,
-  step 8 *Memes*, `MemePanel.tsx`): **60 sounds** (40 on 2026-09-22, 20 more on 2026-09-25) from myinstants.com - vine boom, dun dun
-  dunnnn, metal pipe, emotional damage, sheeesh, wrong buzzer, to be continued... - fetched
-  ONCE on a press (five at a time: 40 one after another is most of a minute, five at a time
-  is ~3s, and forty at once is how a site decides it is being scraped), checked with ffprobe
-  before being kept, and cached in `data/memes` (git-ignored, because somebody else's audio
-  must never reach the public repo). **Every entry was fetched, measured and its source page
-  checked before it was written down** - a `from` page that does not itself play that `url`
-  is a wrong entry, and `scripts/` has no net access so that check is a manual one.
-  Each carries a `use` naming one of the six `MEME_GROUPS` (build / hit / react / bad / good
-  / end) and the group's LABEL travels with the sound out of `listMemes`, so the page joins
-  nothing up; `groupMemeSounds` in `src/lib/memes.ts` gathers them in the engine's order, not
-  the alphabet. Forty buttons in one grid is a wall - hence the headings and the search box,
-  which reads `what` as well as `label` so "wrong" finds the buzzer AND the clang. Lengths
-  are measured once and remembered against size+mtime (forty ffprobes per page load
-  otherwise), and are SHOWN, because a stinger is never trimmed: the 10s riser on a 4s clip
-  plays over the next one. **It has to be curl**: Cloudflare fingerprints the TLS
-  handshake, so node's `fetch` and ffmpeg's http reader both get 403 with byte-identical
-  browser headers. Nothing is fetched on page load and a render never waits on the network
-  (`readyMemes` drops a hit whose file is missing). WHERE each one lands is `placeMemes()`
-  in `src/lib/memes.ts`, read by the preview AND handed to the export - the `voice.ts`
-  discipline. A hit is kept by CLIP ID, so re-ordering carries it along, and one whose clip
-  has gone is dropped rather than slid onto its neighbour. They are mixed with `adelay` +
-  `volume` and neither duck nor are ducked: a stinger lands ON TOP, which is what makes it
-  read as an edit. `npm run verify:memes`, plus a `verify:render` check that a boom put
-  2.5s in measures -91 dB before it and -7.8 dB on it. The step sits after *Sound* and
-  BEFORE *Save video* (which is now 9) - a step past the save button is one nobody reaches.
-- **Find TikToks** (`server/tiktok.js`, `FindTikToks.tsx`, a top-level place like take-apart)
-  type what you want, get the five best TikToks. **It is the only thing here that can cost
-  money**: TikTok has no search a program may use and every FREE route was tried on
-  2026-09-25 and is shut (tiktok.com 403s all but its own signed web app; yt-dlp has no
-  TikTok search and `tiktok:tag` is marked broken; tikwm is behind a Cloudflare challenge;
-  DuckDuckGo "anomaly", Bing one result) - **do not reverse-engineer TikTok's signing**. So it
-  is ScrapeCreators `GET /v1/tiktok/search/keyword` (`x-api-key`, one credit a call, 100 free,
-  no card), via plain Node `fetch`. Key = env `SCRAPECREATORS_API_KEY`, else
-  `data/scrapecreators.json` pasted in from the page; only `last4` ever reaches the page.
-  Searches happen on a PRESS only; answers are kept 6h under their own words (not longer -
-  thumbnails are signed links that expire). The engine CHOOSES, the page only shows:
-  `rankVideos()` mixes relevance 0.55 / log-views 0.30 / recency 0.10 / likes-per-view 0.05,
-  gates out videos whose caption is about something else (a 90M cat video never shows for
-  "funny football"), caps two per creator, and returns FEWER than five rather than padding.
-  `video.duration` arrives in MILLISECONDS; `origin_cover` is often HEIC. The docs' example is
-  the flat "trim" shape while items are really `{ aweme_info }` - `normalise()` reads both.
-  `npm run verify:tiktok` runs against a stand-in server (no credit spent); the page can be
-  pointed at one too with `SCRAPECREATORS_URL`. **Never tested against the live API** - there
-  was no key on 2026-09-25.
-- **The cut sounds are generated by ffmpeg, not shipped** (`server/sfx.js`, cached in
-  `data/sfx`), and `/api/sfx/<name>.wav` serves that same file to the page — so what you
-  hear when choosing is what lands in the video. Music is a `-stream_loop -1` input; it and
-  the stingers meet the clip audio at one `amix` with **`normalize=0`**, without which a
-  quiet stinger would duck the whole video.
-- **One press puts every setting onto the proven format** (`src/lib/proven.ts`, shown by
-  `ProvenLook.tsx` at the top of the Title step). The format itself is fixed - black band,
-  block capitals, the side rail, caption and badge OFF so nothing is said twice, freeze +
-  whoosh on each cut, loop ending - but every SIZE and POSITION is measured, not guessed:
-  `measureTextLines` / `measureRail` are exported from `overlay.ts` (the drawing file) so a
-  fit and the drawing can never disagree. The title is the biggest size that stays on two
-  lines, the title box is fitted to it, and the rail is fitted into the room left between
-  the box and the bottom safe area. It returns `changed` and `notes` (the wording, the
-  music, the length - what it cannot do for the user) and the panel keeps the previous
-  style for a one-click undo.
-- **Saved looks** (`data/templates.json`) hold every setting plus the wording, never the
-  clips. `loadTemplates` runs each through `withDefaults`, so an old look does not blank
-  out settings added since.
-- **Writing burned into somebody else's clip** is hidden per clip (`Clip.subs`): **`clean`
-  (the default) TAKES THE LETTERS OUT** rather than smearing the strip — a top-hat/bottom-hat
-  letter mask (erosion/dilation opening and closing, `lighten`, threshold, grow, feather),
-  then `boxblur` → `alphamerge` → `overlay` five times over, so the picture creeps into the
-  letters and everything between them is left untouched. Measured against a known-clean
-  original: blur 20 dB, this 26 dB, and 50+ dB everywhere outside the band (`verify:clean`).
-  **Every picture branch is pinned `format=yuv420p`** — a `split` gives all its outputs one
-  format and the mask asks for `gray`, so without the pins the whole clip comes out black and
-  white. Normalised filling (divide by the blurred mask) is sharper but blows the band out to
-  white where letters cover most of it — tried and rejected. A browser can run none of this,
-  so `coverPreview()` renders a real before/after still and `measureCover()` says what share
-  of the band is being painted over. Also `blur`
-  (split → crop → boxblur power 2 → overlay back), `cut` (crop that end off, then re-fill
-  the frame) or `block` (`drawbox=t=fill`). The band is in shares of the FINISHED
-  1080x1920 frame, so the patch goes on AFTER framing and BEFORE the push — that is what
-  makes it travel with the writing instead of sliding off it, and what lets the preview
-  match by putting the picture and the patch in one moving `.stage`. The sums live in
-  `server/subtitles.js` AND `src/lib/subtitles.ts` — change both. A loop-back ending
-  re-renders clip 0, so it must get the same patch. `findBand()` (the "Find the writing for
-  me" button, `POST /api/clips/:id/subtitles`) scores rows by THIN STROKE — pixels
-  brighter, or darker, than what is on BOTH sides of them — which catches unoutlined text
-  and ignores the edge of a tree; a row must also leave both side margins alone; the bar is
-  set from the clip's own busyness; and it returns null rather than guessing.
-- **Taking a finished video APART** (`server/takeapart.js` + `src/lib/takeapart.ts`,
-  `TakeApart.tsx`, its own top-level place) gives back the clips a downloaded ranking Short
-  was made from. Two answers: WHICH PART OF THE SCREEN IS PICTURE — overlays do not move, so
-  each cell of a 27x48 grid is scored for change across 48 sampled frames plus letter-stroke
-  density, both relative to that video, and the biggest all-clean rectangle is the crop (a
-  full-width alternative is offered too) — and WHERE THE CUTS ARE. **The ffmpeg measurements
-  must run in SEPARATE `split` BRANCHES**: with blackdetect/freezedetect in the same chain, a
-  cut scoring 0.29 comes out at 0.02 and vanishes.
-- **Cuts are scored TWICE, and the screen map decides both**, so `lookThrough` maps the
-  screen BEFORE it scans. The PICTURE is scored inside the crop — scoring the whole screen
-  lets the never-changing overlay damp every real cut (0.23-0.32 whole-screen vs 0.33-0.42
-  inside, against a 0.25 bar: three real cuts missed). The WRITING is scored through a 27x48
-  PGM mask of the painted-on cells, because a rank badge/side list changes ONLY at a clip
-  boundary — the one signal that separates a ranking video's own cuts from cuts already
-  inside somebody's stock footage. Weighted x3 (`WRITING_COUNTS`); evidence, not proof.
-  ffmpeg runs with the scan folder as its **cwd** so `metadata=print:file=` takes a bare name
-  (a path in a filter graph must escape `:` `\` `,` — and this repo's folder is
-  `claude code !!!!!!!!!!!!!!!!!!` on `C:`).
-- **No detector can be right here** — a stock clip contains its own cuts, which look exactly
-  like clip boundaries. So the page offers three ways: SAY HOW MANY CLIPS (a top 5 is five —
-  takes the strongest, best-spread joins), the bar, and BY HAND (join/split, which wins).
-  Candidates are taken STRONGEST-FIRST, not in time order (the first of a swoosh/flash/join
-  burst is usually the swoosh), and with a count given the picking relaxes one rung at a
-  time: confident+spread, confident anywhere, anything.
-  Black/frozen break frames are trimmed off a piece ONLY when it begins or ends inside one
-  (slow footage holds still all the time). **Scene detection is about movement, not colour**
-  — two flat colours cut together score zero, which is why `verify:takeapart` uses a panning
-  test pattern. `npm run verify:takeapart` builds a finished video of known clips and takes
-  it apart again, checking the count, the joins and both measurements.
-- Every failure is mapped to a sentence in `server/errors.js`. A raw ffmpeg/ffprobe
-  error must never reach the screen.
-- `npm run verify:render` renders every combination the page can ask for against throwaway
-  clips and checks the length, that a black break IS black, that a push really zooms, and
-  that music and stingers reach the mix. Run it after touching `server/render.js`.
-- `npm run verify:clean` burns subtitles into a clip it kept a clean copy of, then measures
-  in dB how close each way of hiding them gets back to that copy — so "better" is a number,
-  not an opinion. Run it after touching `server/subtitles.js`. **Build the fixture over
-  MOVING, DETAILED picture**: over a flat or out-of-focus band a blur costs nothing and the
-  test agrees with anything.
 
 ## scale-maker (Scale Maker)
 
-Scale-comparison Shorts for the same non-technical user as ranking-maker. The brief says
+Scale-comparison Shorts for a non-technical user. The brief says
 **ONE visual metaphor only** (side by side on a ground line + a camera pull-back) - no
 layout library, no plugin system, until this one is proven. Built in six stages the user
 tests one by one: parsing, still picture, pull-back, labels, audio, export.
@@ -1015,16 +697,33 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.
-- `scripts/dev.mjs` is ranking-maker's launcher plus two changes: it reinstalls when
+- `scripts/dev.mjs` is the old ranking-maker launcher plus two changes: it reinstalls when
   package.json is newer than `node_modules/.package-lock.json` (so a stage that adds a
   package installs it), and it looks for leftovers with `netstat -ano`, not `-p TCP` -
   that flag lists IPv4 only and Vite often listens on [::1] alone, so a leftover page was
-  never found. **ranking-maker's dev.mjs still has that bug.**
+  never found.
+
+## video-analyser (Video Analyser)
+
+Studies OTHER people's Shorts so their structure can be rebuilt with our own visuals (for
+scale-maker ideas). A command, not an app: `npm run analyse -- input/whatever.mp4`.
+
+- **Reads only `input/`, writes only `output/<name>/`.** `pickInput` refuses a file outside
+  `input/`. Never downloads, never deletes from `input/`, and never makes reusable media (no
+  clip/segment/audio export) - descriptions and measurements only. Both folders git-ignored.
+- **ffmpeg is the only hard requirement**; missing = Windows install steps and stop
+  (`FFMPEG_HELP`). tesseract (OCR) and Python librosa (beats) are OPTIONAL: missing = every
+  other output still made, and the report names what is missing plus the one install command.
+- Each stage is `lib/stages/<name>.mjs`, returns `{ summary, ... }`, and is collected into
+  `output/<name>/analysis.json` - the report (stage 7) reads that, never re-measures.
+- **frame-0000.png is the first DECODED frame** (B-frames/edit lists: not always the first
+  packet), at stored size, with careful colour (`accurate_rnd+full_chroma_int`; an untagged
+  HD file is decoded as BT.709, not ffmpeg's BT.601 default).
 
 ## tiktok-saver (TikTok Saver)
 
 Paste a link, get an MP4, an MP3, or both, saved on this machine. Built for the same
-non-technical user as `ranking-maker`, so: plain-English labels, plain-English
+non-technical user as `scale-maker`, so: plain-English labels, plain-English
 errors, one double-click to start.
 
 - **Zero dependencies on purpose.** Plain `node:http` serving `public/index.html`,

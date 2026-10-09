@@ -1,0 +1,10 @@
+{
+  "name": "video-analyser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Turns a video file into pictures and text an AI can read: first frame, cuts, contact sheet, waveform, audio, on-screen text.",
+  "scripts": {
+    "analyse": "node analyse.mjs"
+  }
+}

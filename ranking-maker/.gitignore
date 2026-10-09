@@ -1,7 +1,0 @@
-node_modules/
-dist/
-
-# Your own stuff never goes to git:
-media/
-data/
-output/
