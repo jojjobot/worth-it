@@ -1,7 +1,7 @@
 // The engine: says whether ffmpeg is here, remembers your settings, serves the
 // silhouettes, holds your sound files and makes the video.
 import express from 'express'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findFfmpeg, installHelp } from './ffmpeg.js'
@@ -19,6 +19,8 @@ import { icyFile } from './icy.js'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'data')
 const SETTINGS = path.join(DATA, 'settings.json')
+/** Presets: readable JSON a person can edit by hand. NOT in data/ - they are meant to be found. */
+const PRESETS = path.join(ROOT, 'presets')
 const PORT = 5193
 
 /**
@@ -53,6 +55,9 @@ const DEFAULTS = {
   microGrid: false,
   /** The camera: seconds on each object, travel speed, and the last wide shot. */
   holdSeconds: 2,
+  /** Seconds added to the first object's hold, and the last object's own hold (null = the same as the rest). */
+  firstHoldExtra: 0,
+  lastHold: null,
   travelSpeed: 1,
   finalShot: true,
   /** How much of the frame an object fills on arrival, and how many before it stay in view (99 = all). */
@@ -142,6 +147,8 @@ const RULES = {
   microGrid: (v) => typeof v === 'boolean',
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
   travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
+  firstHoldExtra: (v) => Number.isFinite(v) && v >= 0 && v <= 4,
+  lastHold: (v) => v === null || (Number.isFinite(v) && v >= 0.5 && v <= 10),
   finalShot: (v) => typeof v === 'boolean',
   arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 0.9,
   keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,
@@ -223,6 +230,43 @@ app.put('/api/settings', (req, res) => {
     res.json(next)
   } catch {
     res.status(500).json({ error: 'Your settings could not be saved. Check the scale-maker folder is not read-only.' })
+  }
+})
+
+/**
+ * Every preset file, read fresh each time (so one edited in a text editor counts at once). The
+ * page reads the settings out of them (src/lib/presets.ts); a file that is not JSON comes back
+ * with a sentence saying so instead of being left out.
+ */
+app.get('/api/presets', (_req, res) => {
+  let files = []
+  try { files = readdirSync(PRESETS).filter((f) => f.toLowerCase().endsWith('.json')).sort() } catch { /* no folder yet */ }
+  res.json({
+    folder: PRESETS,
+    presets: files.map((file) => {
+      const name = file.replace(/\.json$/i, '')
+      try {
+        return { name, preset: JSON.parse(readFileSync(path.join(PRESETS, file), 'utf8')), error: null }
+      } catch (e) {
+        return { name, preset: null, error: `${file} could not be read: it is not written as JSON any more (${String(e.message).split('\n')[0]}). Open it in a text editor and check the commas and quotes.` }
+      }
+    }),
+  })
+})
+
+app.post('/api/presets', (req, res) => {
+  const { name, preset, overwrite } = req.body ?? {}
+  if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,59}$/.test(name)) return res.status(400).json({ error: 'Give the preset a name: letters, numbers and dashes.' })
+  if (!preset || typeof preset !== 'object' || Array.isArray(preset)) return res.status(400).json({ error: 'There was nothing to save.' })
+  const file = path.join(PRESETS, name + '.json')
+  if (existsSync(file) && overwrite !== true) return res.status(409).json({ error: `There is already a preset called ${name}.`, exists: true })
+  try {
+    mkdirSync(PRESETS, { recursive: true })
+    writeFileSync(file + '.tmp', JSON.stringify(preset, null, 2) + '\n')
+    renameSync(file + '.tmp', file)
+    res.json({ ok: true, name })
+  } catch {
+    res.status(500).json({ error: 'The preset could not be saved. Check the scale-maker folder is not read-only.' })
   }
 })
 

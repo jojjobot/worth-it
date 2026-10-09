@@ -240,3 +240,12 @@ h3 { margin: 0 0 6px; font-size: 16px; }
 .field.off select { cursor: not-allowed; }
 .check:has(input:disabled) b { opacity: 0.4; }
 .look-pick:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Presets: the picker and the save box line up with their buttons; the summary is a plain two-column list. */
+.presets .row { align-items: flex-end; margin-top: 0; margin-bottom: 10px; }
+.presets .row .field { flex: 1; min-width: 180px; }
+.preset-summary { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
+.preset-summary p { margin: 4px 0; }
+.preset-summary table { border-collapse: collapse; width: 100%; }
+.preset-summary td { padding: 3px 10px 3px 0; vertical-align: top; }
+.preset-summary tr.fill td b { color: #ffb84d; }

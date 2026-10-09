@@ -32,6 +32,9 @@ export type Settings = {
   microGrid: boolean
   /** The camera: seconds held on each object, travel speed (1 = normal), the last wide shot. */
   holdSeconds: number
+  /** Seconds added to the FIRST object's hold; the LAST object's own hold (null = the same as the rest). */
+  firstHoldExtra: number
+  lastHold: number | null
   travelSpeed: number
   finalShot: boolean
   /** Share of the frame an object fills on arrival; how many before it stay in view (99 = all). */
@@ -98,6 +101,8 @@ export const DEFAULT_SETTINGS: Settings = {
   planetLabels: false,
   microGrid: false,
   holdSeconds: 2,
+  firstHoldExtra: 0,
+  lastHold: null,
   travelSpeed: 1,
   finalShot: true,
   arriveFill: 0.8,
@@ -216,3 +221,21 @@ export const renderState = (id: string) => ask<RenderState>(`/api/render/${id}`)
 
 export const showInFolder = (file: string) =>
   ask<{ ok: true }>('/api/show', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }) })
+
+/** The preset files in scale-maker/presets, read fresh. `preset` is null when the file is not JSON. */
+export type PresetFile = { name: string; preset: unknown; error: string | null }
+export const loadPresets = () => ask<{ folder: string; presets: PresetFile[] }>('/api/presets')
+
+/** 409 (a preset of that name exists) comes back as `exists: true` so the page can ask first. */
+export async function savePreset(name: string, preset: object, overwrite = false): Promise<{ exists?: boolean }> {
+  let res: Response
+  try {
+    res = await fetch('/api/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, preset, overwrite }) })
+  } catch {
+    throw new Error(NOT_RUNNING)
+  }
+  const body = await res.json().catch(() => null)
+  if (res.status === 409 && body?.exists) return { exists: true }
+  if (!res.ok || !body) throw new Error(body?.error ?? NOT_RUNNING)
+  return {}
+}

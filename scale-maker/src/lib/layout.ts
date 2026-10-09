@@ -552,6 +552,13 @@ export type TourOptions = {
   zoomBack?: boolean
   /** The body's name and size written under it in the opening. Off when the video is about what is ON it. */
   zoomCaption?: boolean
+  /**
+   * Seconds ADDED to the first object's hold (the hook gets longer to land), and the LAST
+   * object's own hold in seconds (the end gets room). Left out: every hold the same, as before.
+   * In the slide style the rest hold `slideHold`, in the travel `hold`.
+   */
+  firstExtra?: number
+  lastHold?: number | null
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Opening = 'static' | 'flyin'
@@ -919,8 +926,8 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   // there yet), then the dive, whose end is the first ARRIVAL like any other (beats, shake, counter).
   const entrance = zoom ? zoom.seconds : ((1 - from) * ENTRANCE.frames) / FPS
   const opening = (zoom ? zoom.hold : openHold + (peek ? PEEK.seconds : 0)) + entrance
-  const natural = opening + n * opts.hold + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
-  const hold = opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n)
+  const natural = opening + sum(holdLengths(n, opts.hold, opts)) + travels.reduce((a, b) => a + b, 0) + (withFinal ? FINAL.move + FINAL.still : 0)
+  const holds = holdLengths(n, opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, opts.hold)
 
   const legs: Leg[] = []
   let t = 0
@@ -929,14 +936,28 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   if (peek) legs.push({ kind: 'peek', start: t, end: (t += PEEK.seconds) })
   legs.push({ kind: 'entrance', from, start: t, end: (t += entrance) })
   row.items.forEach((_, i) => {
-    legs.push({ kind: 'hold', index: i, start: t, end: (t += hold) })
+    legs.push({ kind: 'hold', index: i, start: t, end: (t += holds[i]) })
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += travels[i]) })
   })
   if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch && !still
-  const leaving = cams.map((_, i) => held({ cams, drift, punch, still }, row, i, hold))
+  const leaving = cams.map((_, i) => held({ cams, drift, punch, still }, row, i, holds[i]))
   return { legs, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still }
+}
+
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+
+/**
+ * Every object's hold: `base` each, the first `firstExtra` longer, the last `lastHold` (when
+ * given). A narration's stretch is already in `base`; it goes on the last one too, on top of
+ * its own length, so `natural` is the base the stretch was worked out from.
+ */
+function holdLengths(n: number, base: number, opts: Pick<TourOptions, 'firstExtra' | 'lastHold'>, natural = base): number[] {
+  const extra = Math.max(0, opts.firstExtra ?? 0)
+  const last = opts.lastHold ?? null
+  return Array.from({ length: n }, (_, i) =>
+    (i === n - 1 && last !== null ? Math.max(0, last) + (base - natural) : base) + (i === 0 ? extra : 0))
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
@@ -1354,8 +1375,10 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   const opening = zoom ? zoom.hold + zoom.seconds : SLIDE.empty + slide
   // The static opening: no empty sky and no first slide - the first object is already centred.
   const still = !zoom && n > 0 && opts.opening === 'static'
-  const natural = (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : still ? n * baseHold + (n - 1) * slide : SLIDE.empty + n * (slide + baseHold)) + (withFinal ? FINAL.move + FINAL.still : 0)
-  const hold = baseHold + Math.max(0, stretchTo - natural) / Math.max(1, n)
+  // The holds' own extra length (a longer first or last one) on top of n equal ones.
+  const uneven = n ? Math.max(0, opts.firstExtra ?? 0) + (opts.lastHold != null ? Math.max(0, opts.lastHold) - baseHold : 0) : 0
+  const natural = uneven + (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : still ? n * baseHold + (n - 1) * slide : SLIDE.empty + n * (slide + baseHold)) + (withFinal ? FINAL.move + FINAL.still : 0)
+  const holds = holdLengths(n, baseHold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, baseHold)
 
   const legs: Leg[] = []
   let t = 0
@@ -1365,7 +1388,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     legs.push({ kind: 'entrance', from: 0, start: t, end: (t += zoom ? zoom.seconds : slide) })
   }
   row.items.forEach((_, i) => {
-    legs.push({ kind: 'hold', index: i, start: t, end: (t += hold) })
+    legs.push({ kind: 'hold', index: i, start: t, end: (t += holds[i]) })
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += slide) })
   })
   if (withFinal) legs.push({ kind: 'final', start: t, end: (t += FINAL.move + FINAL.still) })

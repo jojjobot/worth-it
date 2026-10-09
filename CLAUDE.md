@@ -991,6 +991,16 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   onBeforeCompile's text), storms' base colour pushed off grey and a hurricane eye 1.45x, darker,
   crisper (`uPunch`). Sky and writing are untouched. Measured: Punch and Natural both 27 s for the
   same 749 frames. Sliders in the Look step (greyed in Natural). `npm run verify:punch`.
+- **Presets** (2026-10-09, `src/lib/presets.ts` + `PresetPanel.tsx`, top of the page): readable JSON in
+  `scale-maker/presets/` (NOT git-ignored, meant to be edited in Notepad), listed and saved by the engine
+  (`GET/POST /api/presets`, read fresh each time), READ only by presets.ts. Words the user wrote (`hold`,
+  `firstObjectExtra`, `lastObjectHold`, `backgroundColour`...) mapped onto settings; all or nothing like the
+  paste box; unknown keys are problems, `_` keys are notes. `lightDirection` / `resolution` / `fps` are FIXED
+  in this app - checked, shown as "matches", any other value refused. `premiseBanner` (= hook.titleText) and
+  `hookLine` (= hook.question) are per video: "" clears them and the summary says to type them. Saving puts
+  the rest under `more` (never the list, sounds, beats or camera styles). `rankly-default` is the user's.
+  The first/last holds are `firstHoldExtra` / `lastHold` (null = same) -> TourOptions `firstExtra` /
+  `lastHold` in BOTH styles; left out, both snapshots diff byte-identical. `npm run verify:presets`.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.

@@ -19,6 +19,31 @@ const secs = (s: number) => (s < 60 ? `${s.toFixed(1).replace(/\.0$/, '')} secon
  * then every setting underneath, and a way to save what you have as a style of your own.
  * The length comes from these and is shown as they change.
  */
+/** The first object's extra time and the last object's own time - the same two in either style. */
+function HoldEnds({ settings, onChange }: Pick<Props, 'settings' | 'onChange'>) {
+  const same = settings.lastHold === null
+  return (
+    <>
+      <label className="field wide">
+        <span>First object gets <b>+{settings.firstHoldExtra.toFixed(1)} s</b> <span className="muted">- extra, so the hook has time to land</span></span>
+        <input type="range" min={0} max={4} step={0.5} value={settings.firstHoldExtra}
+          onChange={(e) => onChange({ firstHoldExtra: Number(e.target.value) })} />
+      </label>
+      <label className="check wide">
+        <input type="checkbox" checked={!same} onChange={(e) => onChange({ lastHold: e.target.checked ? 5 : null })} />
+        <span>Hold the <b>last object</b> longer {same ? <span className="muted">- off: the same time as the others</span> : null}</span>
+      </label>
+      {!same && (
+        <label className="field wide">
+          <span>Time on the last object <b>{settings.lastHold!.toFixed(1)} s</b></span>
+          <input type="range" min={0.5} max={10} step={0.5} value={settings.lastHold!}
+            onChange={(e) => onChange({ lastHold: Number(e.target.value) })} />
+        </label>
+      )}
+    </>
+  )
+}
+
 export default function TourControls({ settings, onChange, tourSeconds, videoSeconds, finalTiny }: Props) {
   const [name, setName] = useState('')
   const now = lookOf(settings, '')
@@ -93,6 +118,7 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
             <input type="range" min={0.3} max={6} step={0.1} value={settings.slideHold}
               onChange={(e) => onChange({ slideHold: Number(e.target.value) })} />
           </label>
+          <HoldEnds settings={settings} onChange={onChange} />
           <label className="field wide">
             <span>Braking <b>{brakes[Math.round(settings.slideEase)]}</b> <span className="muted">- harder = faster at the edge, longer gliding to a stop</span></span>
             <input type="range" min={2} max={6} step={0.5} value={settings.slideEase}
@@ -165,6 +191,7 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
           onChange={(e) => onChange({ holdSeconds: Number(e.target.value) })}
         />
       </label>
+      <HoldEnds settings={settings} onChange={onChange} />
       <label className="field wide">
         <span>
           Travel speed <b>{settings.travelSpeed.toFixed(2).replace(/0$/, '')}x</b>

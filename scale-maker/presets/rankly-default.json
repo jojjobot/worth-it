@@ -1,0 +1,16 @@
+{
+  "_about": "Scale Maker preset. Edit it in any text editor. Times are in seconds. premiseBanner and hookLine are per video - leave them \"\" here and type them in the app after loading.",
+  "direction": "descending",
+  "hold": 2.0,
+  "firstObjectExtra": 1.0,
+  "lastObjectHold": 5.5,
+  "background": "plain",
+  "backgroundColour": "#000000",
+  "opening": "static",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": ""
+}

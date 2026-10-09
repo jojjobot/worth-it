@@ -8,6 +8,7 @@ import HookPanel from './ui/HookPanel'
 import TourControls from './ui/TourControls'
 import EffectsPanel from './ui/EffectsPanel'
 import BeatPanel from './ui/BeatPanel'
+import PresetPanel from './ui/PresetPanel'
 import {
   checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
   type EngineState, type Settings, type Silhouettes, type TextureList,
@@ -101,11 +102,12 @@ export default function App() {
     () => ({ hold: settings.holdSeconds, speed: settings.travelSpeed, finalShot: settings.direction === 'descending' ? settings.finalShotDown : settings.finalShot, direction: settings.direction, fill: settings.arriveFill, keep: settings.keepInView, layout: settings.layout, centre: settings.centreLine,
       opening: hook.opening, instantStart: hook.instantStart, openingHold: settings.openingHold, peek: hook.peek, punch: hook.punch, drift: settings.drift,
       style: settings.moveStyle, slideSeconds: settings.slideSeconds, slideHold: settings.slideHold, slideEase: settings.slideEase, keepPrevious: settings.keepPrevious,
-      zoomHold: settings.zoomHold, zoomPace: settings.zoomPace, zoomBack: settings.zoomBack, zoomCaption: settings.zoomCaption }),
+      zoomHold: settings.zoomHold, zoomPace: settings.zoomPace, zoomBack: settings.zoomBack, zoomCaption: settings.zoomCaption,
+      firstExtra: settings.firstHoldExtra, lastHold: settings.lastHold }),
     [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.finalShotDown, settings.direction, settings.arriveFill, settings.keepInView, settings.layout, settings.centreLine,
       hook.opening, hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift,
       settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious,
-      settings.zoomHold, settings.zoomPace, settings.zoomBack, settings.zoomCaption],
+      settings.zoomHold, settings.zoomPace, settings.zoomBack, settings.zoomCaption, settings.firstHoldExtra, settings.lastHold],
   )
 
   const scene = useMemo<SceneProps | null>(
@@ -190,6 +192,11 @@ export default function App() {
 
       <main className="columns">
         <div className="stack">
+          <section className="panel">
+            <h2>Presets - the settings every video shares</h2>
+            <PresetPanel settings={settings} onChange={change} />
+          </section>
+
           <section className="panel">
             <h2>1. Paste your objects</h2>
             <PasteBox value={settings.paste} onChange={(paste) => change({ paste })} problemLines={result.problems.map((p) => p.line)} />
