@@ -5,6 +5,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findFfmpeg, FFMPEG_HELP } from './lib/tools.mjs'
 import { metadataStage } from './lib/stages/metadata.mjs'
+import { cutsStage } from './lib/stages/cuts.mjs'
+import { contactStage } from './lib/stages/contact.mjs'
+import { waveformStage } from './lib/stages/waveform.mjs'
+import { audioStage } from './lib/stages/audio.mjs'
+import { textStage } from './lib/stages/text.mjs'
+import { reportStage } from './lib/stages/report.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const INPUT = path.join(HERE, 'input')
@@ -29,7 +35,15 @@ function pickInput(arg) {
   return file
 }
 
-const STAGES = [['Metadata + first frame', metadataStage]]
+const STAGES = [
+  ['Metadata + first frame', metadataStage],
+  ['Cuts', cutsStage],
+  ['Contact sheet', contactStage],
+  ['Waveform', waveformStage],
+  ['Audio', audioStage],
+  ['On-screen text', textStage],
+  ['Report', reportStage],
+]
 
 async function main() {
   const input = pickInput(process.argv[2])

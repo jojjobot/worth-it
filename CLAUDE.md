@@ -706,19 +706,41 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
 ## video-analyser (Video Analyser)
 
 Studies OTHER people's Shorts so their structure can be rebuilt with our own visuals (for
-scale-maker ideas). A command, not an app: `npm run analyse -- input/whatever.mp4`.
+scale-maker ideas). A command, not an app: `npm run analyse -- input/whatever.mp4`. All 7
+stages built 2026-10-09; ~8 s for a 105 s Short.
 
 - **Reads only `input/`, writes only `output/<name>/`.** `pickInput` refuses a file outside
   `input/`. Never downloads, never deletes from `input/`, and never makes reusable media (no
-  clip/segment/audio export) - descriptions and measurements only. Both folders git-ignored.
+  clip/segment/audio export) - descriptions and measurements only. input/, output/, models/
+  are git-ignored.
 - **ffmpeg is the only hard requirement**; missing = Windows install steps and stop
-  (`FFMPEG_HELP`). tesseract (OCR) and Python librosa (beats) are OPTIONAL: missing = every
-  other output still made, and the report names what is missing plus the one install command.
-- Each stage is `lib/stages/<name>.mjs`, returns `{ summary, ... }`, and is collected into
-  `output/<name>/analysis.json` - the report (stage 7) reads that, never re-measures.
-- **frame-0000.png is the first DECODED frame** (B-frames/edit lists: not always the first
-  packet), at stored size, with careful colour (`accurate_rnd+full_chroma_int`; an untagged
-  HD file is decoded as BT.709, not ffmpeg's BT.601 default).
+  (`FFMPEG_HELP`). OPTIONAL: tesseract (text.txt) and a whisper model file in `models/`
+  (speech.txt - ffmpeg 9's built-in `whisper` filter, no Python). Missing = everything else still
+  made, report.md names it with the one command. **Both optional paths were never run for real**
+  (nothing installed on 2026-10-09). Tempo needs NO librosa - the beat tracker is in lib/audio.mjs.
+- Each stage is `lib/stages/<name>.mjs`, returns `{ summary, ... }`, collected into
+  `analysis.json`; the report reads that and never re-measures.
+- **frame-0000.png is the first DECODED frame**, stored size, careful colour (`colourFilter`:
+  `accurate_rnd+full_chroma_int`; untagged HD decoded as BT.709, not ffmpeg's BT.601 default).
+- **Cuts** (`cuts.mjs`): ffmpeg scene score, a cut = a local peak over 0.3, or over 0.1 while
+  2.5x the STRONGEST other frame within 12 - against the median, low-frame-rate footage stretched
+  to 30 fps (picture changes every 5th frame) gave 81 false cuts. **Dissolves** have no spike:
+  found on 64-px greyscale frames as "middle frame = 50/50 blend of the ends" (blend error / nearer
+  end < 0.28, windows 0.25/0.5/1 s). Both shots moving defeats that; 4x4-averaged frames < 0.26
+  are listed as POSSIBLE only (a desert shadow sweep scores 0.19 there). **Flashes**: shapes
+  survive (correlation >= 0.35 on 2x2-averaged frames) with a >= 1.6x brightness change - listed,
+  not counted (only ONE lightning video measured). All transition kinds count in the stats.
+- **Contact sheet**: first frame at/after each multiple of the interval, labelled with that
+  frame's own time; interval widens in 0.25 s steps past 120 tiles; contact-pages/ (6x4) because
+  the whole sheet is unreadable once shrunk for an AI.
+- **Sound hits** (`lib/audio.mjs`): librosa-style mel-band flux PLUS plain loudness jumps (dB vs
+  the quietest of the previous ~46 ms) - flux alone let hiss drown a low thump. STRONG = 8 dB
+  jump within ~50 ms (relative-to-loudest gave a quiet intro none). Hits under -50 dBFS dropped.
+  Tempo from the mel flux ALONE by autocorrelation with a 120 BPM prior; reported only at repeat
+  strength >= 5 (beats 6.4-8.4, none 1.4-3.4). Cut alignment is judged against STRONG hits and
+  always against chance (binomial) - under a voice ~6 hits/s put half of all moments near a hit.
+- A per-second voice/music guess (syllable modulation) was built and DELETED: it scored music and
+  voice alike. Speech comes only from whisper.
 
 ## tiktok-saver (TikTok Saver)
 

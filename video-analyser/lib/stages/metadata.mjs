@@ -41,6 +41,11 @@ function rotationOf(stream) {
   return (((Math.round(deg) % 360) + 360) % 360)
 }
 
+/** YUV -> RGB done carefully, at the stored size. Every stage that saves a frame uses this. */
+export function colourFilter({ decodedAs, range }, size = '') {
+  return `scale=${size ? size + ':' : ''}in_color_matrix=${decodedAs}:in_range=${range}:flags=accurate_rnd+full_chroma_int+bitexact`
+}
+
 function pngSize(file) {
   const b = readFileSync(file)
   return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
@@ -107,7 +112,7 @@ export async function metadataStage({ tools, input, out }) {
     [
       '-v', 'error', '-i', input, '-map', '0:v:0', '-frames:v', '1',
       // Same size, no filtering: only the colour conversion done carefully.
-      '-vf', `scale=in_color_matrix=${matrix}:in_range=${range === 'full' ? 'pc' : 'tv'}:flags=accurate_rnd+full_chroma_int+bitexact`,
+      '-vf', colourFilter({ decodedAs: matrix, range: range === 'full' ? 'pc' : 'tv' }),
       '-y', framePng,
     ],
     'Saving the first frame',
@@ -136,7 +141,7 @@ export async function metadataStage({ tools, input, out }) {
       frames,
       bitrate: Number(v.bit_rate) || null,
       pixelFormat: v.pix_fmt,
-      colour: { space: v.color_space || null, range: v.color_range || null, transfer: v.color_transfer || null, hdr, decodedAs: matrix },
+      colour: { space: v.color_space || null, range: range === 'full' ? 'pc' : 'tv', transfer: v.color_transfer || null, hdr, decodedAs: matrix },
     },
     audio: a
       ? {
@@ -146,6 +151,7 @@ export async function metadataStage({ tools, input, out }) {
           layout: a.channel_layout || null,
           bitrate: Number(a.bit_rate) || null,
           duration: Number(a.duration) || null,
+          startTime: Number(a.start_time) || 0,
         }
       : null,
     firstFrame: {

@@ -2,3 +2,4 @@
 input/*
 !input/README.txt
 output/
+models/

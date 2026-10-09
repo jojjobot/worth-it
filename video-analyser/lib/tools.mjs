@@ -75,6 +75,24 @@ export function run(command, args, { cwd } = {}) {
   })
 }
 
+/** Runs a program and hands back its raw stdout bytes (decoded pictures, sound). Throws on a bad exit. */
+export function runBytes(command, args, what, { stdin } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { windowsHide: true })
+    if (stdin) child.stdin.end(stdin)
+    const out = []
+    const err = []
+    child.stdout.on('data', (d) => out.push(d))
+    child.stderr.on('data', (d) => err.push(d))
+    child.on('error', reject)
+    child.on('close', (code) => {
+      if (code === 0) return resolve(Buffer.concat(out))
+      const tail = Buffer.concat(err).toString('utf8').trim().split(/\r?\n/).slice(-3).join('\n')
+      reject(new Error(`${what} failed.\n${tail}`))
+    })
+  })
+}
+
 /** Runs and throws a short message if the exit code is not 0. */
 export async function mustRun(command, args, what, opts) {
   const r = await run(command, args, opts)
