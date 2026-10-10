@@ -697,7 +697,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
 - **`npm run today`** (2026-10-10, `scripts/today.mjs` + `src/lib/today.ts`): makes the day's video from
   `scale-maker/today.txt` (`BANNER:` / `HOOK:` / `PRESET:` then `OBJECTS:` and ordinary lines). Checks
   everything first and STOPS naming the today.txt line (parse problems, any parser NOTE - a note is
-  the app guessing - a size with no unit, a missing texture, 8-14 objects; the parser itself still
+  the app guessing - a size with no unit, a missing texture, 8-12 objects (the user's rule; the parser also
   caps at 12). Then asks (or `--accept-steps` / `--accept-rounding`) about steps under 1.35x and sizes
   the caption would ROUND (it drops decimals from 100 up: 304.8 m shows as 305 m). Loads the preset,
   writes preset + banner + hook + paste into the saved settings through the engine, renders with the

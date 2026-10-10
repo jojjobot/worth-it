@@ -13,8 +13,8 @@
 import { formatLike, readSize, type ParseResult, type Thing } from './parse.ts'
 import { missingBodies, missingPhotos, missingRings, missingTextures, starsWithoutSurface, type Shapes, type Textures } from './layout.ts'
 
-/** How many objects a daily video may hold (the user's rule; the parser itself stops at MAX_THINGS). */
-export const TODAY_COUNT = { min: 8, max: 14 }
+/** How many objects a daily video may hold (the user's rule, 2026-10-10: 8 to 12). */
+export const TODAY_COUNT = { min: 8, max: 12 }
 /** Each object must be at least this many times the one before it, or the runner asks first. */
 export const STEP_MIN = 1.35
 /** The same limits the preset reader puts on the banner and the hook line. */
