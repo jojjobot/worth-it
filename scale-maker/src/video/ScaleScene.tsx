@@ -13,7 +13,7 @@ import {
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
 import { sphereBackground } from '../lib/sphere'
-import { MOTTLE, mottleField, mottleGreys, mottleSeed } from '../lib/mottle'
+import { MOTTLE, mottleSeed, surfaceGreys, surfaceOf, type Surface } from '../lib/mottle'
 import { glowReach, haloShape, starBackground, starGlowBackground, starHex } from '../lib/stars'
 import { Planets3D, type Ball3D } from './Planets3D'
 import { SHADOW, type HoleLook } from '../lib/blackholes'
@@ -110,36 +110,37 @@ function useSilhouettesLoaded(shapes: Shapes) {
   }, [handle, urls])
 }
 
-/** Each circle's mottling, made once per name (a few ms) and kept for every frame after. */
-const mottles = new Map<number, ImageData>()
-function mottleImage(seed: number): ImageData {
-  let img = mottles.get(seed)
+/** Each circle's surface, made once per surface + name (0.1-0.3 s) and kept for every frame after. */
+const mottles = new Map<string, ImageData>()
+function mottleImage(kind: Surface, seed: number): ImageData {
+  const key = kind + ':' + seed
+  let img = mottles.get(key)
   if (!img) {
-    const greys = mottleGreys(mottleField(seed))
+    const greys = surfaceGreys(kind, seed)
     img = new ImageData(MOTTLE.size, MOTTLE.size)
     for (let i = 0; i < greys.length; i++) {
       img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = greys[i]
       img.data[i * 4 + 3] = 255
     }
-    mottles.set(seed, img)
+    mottles.set(key, img)
   }
   return img
 }
 
 /**
- * A plain circle's surface (step 4, 2026-10-07): fBm mottling laid over its shading with
- * soft-light, and a thin rim light on the edge facing the light (upper left, like the planets).
- * A small canvas stretched over the disc - the same cost at any size - painted in the ref
- * callback, i.e. during the commit and before the frame is captured (an effect can run too late).
+ * A plain circle's surface: one of six (mottle.ts, `surfaceOf` - in turn down the row) laid over
+ * its shading with soft-light, and a thin rim light on the edge facing the light (upper left, like
+ * the planets). A small canvas stretched over the disc - the same cost at any size - painted in the
+ * ref callback, i.e. during the commit and before the frame is captured (an effect can run too late).
  */
-function SphereSurface({ name }: { name: string }) {
-  const seed = mottleSeed(name)
+function SphereSurface({ name, kind }: { name: string; kind: Surface }) {
+  const key = kind + ':' + mottleSeed(name)
   return (
     <>
       <canvas
         width={MOTTLE.size} height={MOTTLE.size}
-        ref={(c) => { if (c && c.dataset.seed !== String(seed)) { c.getContext('2d')?.putImageData(mottleImage(seed), 0, 0); c.dataset.seed = String(seed) } }}
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: '50%', mixBlendMode: 'soft-light', opacity: MOTTLE.strength }}
+        ref={(c) => { if (c && c.dataset.surface !== key) { c.getContext('2d')?.putImageData(mottleImage(kind, mottleSeed(name)), 0, 0); c.dataset.surface = key } }}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: '50%', mixBlendMode: 'soft-light', opacity: MOTTLE.strength[kind] }}
       />
       <div style={{
         position: 'absolute', inset: 0, borderRadius: '50%',
@@ -567,6 +568,8 @@ export function ScaleScene(scene: SceneProps) {
   const open = still ? null : openingAt(row, tour, frame / FPS, stage)
   const opening = !!open
   const drawnItems = open ? [row.items[open.index]] : row.items
+  // The k-th plain sphere in the WHOLE row wears the k-th surface, so neighbours never share one.
+  const surfaceIndex = new Map(row.items.filter((it) => it.draw.kind === 'sphere').map((it, k) => [it, k]))
   const t = frame / FPS
   const k = look.fontSize / 46 // the caption scales with the label size setting
   const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
@@ -763,7 +766,7 @@ export function ScaleScene(scene: SceneProps) {
           <div style={{ position: 'absolute', left: box.left, top: topFor(height, drawStage), width, height, filter: filters.length ? filters.join(' ') : undefined }}>
             <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height), ...(item.draw.kind === 'sphere' ? { position: 'relative', isolation: 'isolate' } : {}) }}>
               {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
-              {item.draw.kind === 'sphere' && size >= 24 && <SphereSurface name={item.thing.name} />}
+              {item.draw.kind === 'sphere' && size >= 24 && <SphereSurface name={item.thing.name} kind={surfaceOf(surfaceIndex.get(item) ?? 0)} />}
             </div>
           </div>
           </Fragment>

@@ -242,6 +242,14 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   centred at 70%/72% so only the upper-left edge is far enough out to brighten - a `mask-image`
   crescent did NOT apply in the export browser (a ring all round). `npm run verify:mottle`.
   Octaves keep 0.68 of the one before (`MOTTLE.keep`; 0.5 read as fog).
+  **2026-10-10 (the user: "everything looks the exact same just with different colours"): SIX surfaces** -
+  marble, banded, cratered, swirl, cells, spotted - the k-th plain sphere in the ROW wears the k-th
+  (`surfaceOf`, like the black holes' palettes), so neighbours never match. Each is worked out on the
+  BALL (pixel -> point on the front of a sphere, tipped/turned by the name, 3D value noise) so features
+  crowd at the edge. Cratered = a height field lit by `emboss` (upper-left light) and levelled on 1-99%
+  (5-95% clipped its walls into flat blotches). A ridged-mountain surface was tried and dropped: lit
+  value noise showed its grid. Brightness only - the colour typed is the colour shown; near-white
+  colours show the pattern faintest. 0.1-0.3 s each, once per circle. `npm run verify:mottle`.
 - **Everyday-ball textures are MADE** (`scripts/ball-textures.mjs`, run by `npm run fetch-textures`,
   2026-10-07): `basketball.jpg` (pebbled orange via Worley bumps, seams x=0, y=0 and two bent curves
   round the left/right axis - they cross the horizontal seam, never the vertical) and `fast-dish.jpg`
