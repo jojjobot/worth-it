@@ -1,0 +1,15 @@
+BANNER: TELESCOPE APERTURE SIZE COMPARISON
+HOOK: THE MOST FAMOUS ONE IS THE SMALLEST
+PRESET: rankly-default
+
+OBJECTS:
+Hubble primary mirror | 2.4 m | circle | #c8ccd4
+JWST primary mirror | 6.5 m | circle | #d4b45a | note:18 hexagonal segments, 6.5 m across overall
+Keck primary mirror | 10 m | circle | #b8bcc4
+ELT primary mirror | 39.3 m | circle | #a8acb4 | note:Sources give 39 to 39.5 m
+Green Bank dish | 100 m | circle | #e8eaec | note:Offset design, unblocked aperture
+Arecibo dish | 304.8 m | circle | #cdd2d6 | note:Collapsed in 2020
+FAST dish | 500 m | circle | #b8c4cc | note:Only 300 m is used at any one time
+ALMA maximum baseline | 16 km | circle | #8fa8b8 | note:Disputed — sources give 14 to 16 km
+VLBA maximum baseline | 8611 km | circle | #6e8a9e | note:Not a dish — ten 25 m dishes spread this far apart
+Earth | 12742 km | sphere3d | earth.jpg

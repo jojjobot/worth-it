@@ -1,0 +1,157 @@
+// today.txt: the one file edited each day, read by `npm run today` (scripts/today.mjs).
+//
+//   BANNER: TELESCOPE APERTURE SIZE COMPARISON
+//   HOOK: THE MOST FAMOUS ONE IS THE SMALLEST
+//   PRESET: rankly-default
+//
+//   OBJECTS:
+//   Hubble primary mirror | 2.4 m | circle | #c8ccd4
+//
+// The header is read here; the object lines go to parse.ts UNCHANGED - the same reader as the
+// paste box. Nothing here ever corrects a line: every check either passes or names the line and
+// what is wrong with it. Plain TS with no enums, so node runs it directly.
+import { formatLike, readSize, type ParseResult, type Thing } from './parse.ts'
+import { missingBodies, missingPhotos, missingRings, missingTextures, starsWithoutSurface, type Shapes, type Textures } from './layout.ts'
+
+/** How many objects a daily video may hold (the user's rule; the parser itself stops at MAX_THINGS). */
+export const TODAY_COUNT = { min: 8, max: 14 }
+/** Each object must be at least this many times the one before it, or the runner asks first. */
+export const STEP_MIN = 1.35
+/** The same limits the preset reader puts on the banner and the hook line. */
+export const TEXT_MAX = { banner: 60, hook: 120 }
+
+const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
+type Key = (typeof KEYS)[number]
+
+/** A problem, pointing at a line of today.txt (0 = the file as a whole). */
+export type TodayProblem = { line: number; text: string; message: string }
+
+export type Today = {
+  banner: string
+  hook: string
+  preset: string
+  /** The lines after OBJECTS:, exactly as written - this becomes the paste box. */
+  objects: string
+  /** today.txt's line number of the first line after OBJECTS: (paste line n = file line objectsAt + n - 1). */
+  objectsAt: number
+}
+
+/** Splits today.txt into its header and its object lines. Every problem names its line. */
+export function readToday(text: string): { today: Today | null; problems: TodayProblem[] } {
+  const lines = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n')
+  const problems: TodayProblem[] = []
+  const found: Partial<Record<Key, { value: string; line: number }>> = {}
+  let objectsAt = 0
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i]
+    const line = i + 1
+    if (!raw.trim()) continue
+    if (/^\s*objects\s*:\s*$/i.test(raw)) {
+      objectsAt = line + 1
+      break
+    }
+    const m = /^\s*([A-Za-z]+)\s*:(.*)$/.exec(raw)
+    const key = m?.[1].toUpperCase() as Key | undefined
+    if (!m || !key || !(KEYS as readonly string[]).includes(key)) {
+      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')}. If this is an object, it goes under OBJECTS:.` })
+      continue
+    }
+    if (found[key]) {
+      problems.push({ line, text: raw.trim(), message: `${key} is already on line ${found[key]!.line}. Keep one.` })
+      continue
+    }
+    found[key] = { value: m[2].trim(), line }
+  }
+
+  if (!objectsAt) problems.push({ line: 0, text: '', message: 'There is no OBJECTS: line. Put OBJECTS: on its own line, and the objects under it.' })
+  for (const key of KEYS) {
+    const f = found[key]
+    if (!f) problems.push({ line: 0, text: '', message: `There is no ${key}: line. Add one above OBJECTS:.` })
+    else if (!f.value) problems.push({ line: f.line, text: `${key}:`, message: `${key} is empty. Write it after the colon.` })
+  }
+  const b = found.BANNER, h = found.HOOK
+  if (b && b.value.length > TEXT_MAX.banner) problems.push({ line: b.line, text: b.value, message: `The banner is ${b.value.length} characters; the most is ${TEXT_MAX.banner}. Make it shorter.` })
+  if (h && h.value.length > TEXT_MAX.hook) problems.push({ line: h.line, text: h.value, message: `The hook is ${h.value.length} characters; the most is ${TEXT_MAX.hook}. Make it shorter.` })
+
+  if (problems.length || !objectsAt) return { today: null, problems }
+  return {
+    today: { banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt },
+    problems,
+  }
+}
+
+/** The note field is cut off first, exactly as parse.ts does (NOTE_FIELD there). */
+const NOTE_FIELD = /\s*[|\t,]\s*note\s*:(.*)$/i
+/** A number with letters (or ' ") straight after it: "2.4 m", "12742km", "6'". */
+const WITH_UNIT = /^\s*(?:~|≈|about|around|roughly|approx\.?|approximately|ca\.?|c\.|circa)?\s*[0-9][0-9 ,.'’]*?\s*(?:[a-zµμ]|'|")/i
+const BARE_NUMBER = /^\s*(?:~|≈|about|around|roughly|approx\.?|approximately|ca\.?|c\.|circa)?\s*[0-9][0-9 ,.'’]*\s*$/i
+
+/** True when the line's size is written with a unit. Pipe and tab lines: the second field; comma lines: no field is a bare number. */
+export function sizeHasUnit(line: string): boolean {
+  const body = line.trim().replace(/^@\s*zoom\s*-?\s*from\b\s*/i, '').replace(NOTE_FIELD, '')
+  for (const sep of ['|', '\t']) {
+    if (body.includes(sep)) return WITH_UNIT.test(body.split(sep)[1] ?? '')
+  }
+  return !body.split(',').slice(1).some((f) => BARE_NUMBER.test(f)) && body.split(',').slice(1).some((f) => WITH_UNIT.test(f))
+}
+
+/**
+ * Every check before anything is changed or drawn. `result` is parse.ts's reading of today.objects;
+ * `textures` / `photos` are what is on disk. Problems point at today.txt's own line numbers.
+ */
+export function checkToday(today: Today, result: ParseResult, textures: Textures, photos: Shapes): TodayProblem[] {
+  const problems: TodayProblem[] = []
+  const fileLine = (pasteLine: number) => (pasteLine > 0 ? today.objectsAt + pasteLine - 1 : 0)
+  for (const p of result.problems) problems.push({ line: fileLine(p.line), text: p.text, message: p.message })
+  // A note is the parser interpreting or guessing something. The runner does not guess: the line must say it.
+  for (const n of result.notes) problems.push({ line: fileLine(n.line), text: n.text, message: `The app would have to interpret this line: ${n.message} Write the line so it says exactly what is meant.` })
+
+  const pasteLines = today.objects.split('\n')
+  pasteLines.forEach((text, i) => {
+    if (!text.trim()) return
+    if (!sizeHasUnit(text)) problems.push({ line: fileLine(i + 1), text: text.trim(), message: 'The size has no unit. Write it with one, like 2.4 m or 12742 km.' })
+  })
+
+  const all: Thing[] = result.zoomFrom ? [...result.things, result.zoomFrom] : result.things
+  const missing = (things: Thing[], why: (t: Thing) => string) => things.forEach((t) => problems.push({ line: fileLine(t.line), text: pasteLines[t.line - 1]?.trim() ?? t.name, message: why(t) }))
+  missing(missingTextures(all, textures), (t) => `The texture is not in assets/textures: ${t.texture ? `"${t.texture}"` : `nothing named after "${t.name}" (no texture is named on the line)`}.`)
+  missing(missingRings(all, textures), (t) => `The rings picture "${t.rings?.file}" is not in assets/textures.`)
+  missing(missingBodies(all, textures), (t) => `The body "${t.ringSystem?.body?.file}" is not in assets/textures.`)
+  missing(starsWithoutSurface(all, textures), () => 'Stars are drawn with sun.jpg, which is not in assets/textures.')
+  missing(missingPhotos(all, photos), (t) => `There is no picture for it in assets/objects (looked for ${t.slug}.png and ${t.slug}.svg).`)
+
+  // Counted only when every line read: a broken line already says what is wrong with it.
+  const n = result.things.length
+  if (!result.problems.length && (n < TODAY_COUNT.min || n > TODAY_COUNT.max)) {
+    problems.push({ line: 0, text: '', message: `There are ${n} objects. A daily video has ${TODAY_COUNT.min} to ${TODAY_COUNT.max}.` })
+  }
+  return problems.sort((a, b) => a.line - b.line)
+}
+
+/**
+ * Objects whose size the caption would show ROUNDED (the caption drops decimals from 100 up, so
+ * "304.8 m" is shown as "305 m"). Read back through the same reader: a figure shown exactly reads
+ * back to exactly the metres typed.
+ */
+export function roundedOnScreen(things: Thing[]): { thing: Thing; shown: string }[] {
+  return things
+    .map((thing) => ({ thing, shown: formatLike(thing.metres, thing.metres, thing.unit) }))
+    .filter(({ thing, shown }) => {
+      const back = readSize(shown)
+      return !back.ok || Math.abs(back.metres / thing.metres - 1) > 1e-9
+    })
+}
+
+export type SmallStep = { from: Thing; to: Thing; ratio: number }
+
+/** Sorted smallest first, every neighbour pair under STEP_MIN apart. */
+export function smallSteps(things: Thing[]): SmallStep[] {
+  const sorted = [...things].sort((a, b) => a.metres - b.metres)
+  const out: SmallStep[] = []
+  for (let i = 1; i < sorted.length; i++) {
+    const ratio = sorted[i].metres / sorted[i - 1].metres
+    if (ratio < STEP_MIN) out.push({ from: sorted[i - 1], to: sorted[i], ratio })
+  }
+  return out
+}

@@ -694,6 +694,17 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   `lastHold` in BOTH styles; left out, both snapshots diff byte-identical. `npm run verify:presets`.
   The last shot's pull-back length is `finalMoveSeconds` (null = FINAL.move 2.2 s) -> TourOptions
   `finalMove` -> stored on the Tour (`moveOf(tour)`), read by every place that used FINAL.move.
+- **`npm run today`** (2026-10-10, `scripts/today.mjs` + `src/lib/today.ts`): makes the day's video from
+  `scale-maker/today.txt` (`BANNER:` / `HOOK:` / `PRESET:` then `OBJECTS:` and ordinary lines). Checks
+  everything first and STOPS naming the today.txt line (parse problems, any parser NOTE - a note is
+  the app guessing - a size with no unit, a missing texture, 8-14 objects; the parser itself still
+  caps at 12). Then asks (or `--accept-steps` / `--accept-rounding`) about steps under 1.35x and sizes
+  the caption would ROUND (it drops decimals from 100 up: 304.8 m shows as 305 m). Loads the preset,
+  writes preset + banner + hook + paste into the saved settings through the engine, renders with the
+  SAME tour/look as the page (`src/lib/scene.ts`, shared with App.tsx), then reports the MP4's
+  ffprobe length and, per object at mid-hold, its box, caption, white-bar overlap and how much of the
+  box is really drawn in a frame pulled from the MP4 (saved in `output/<video>-check/`). It never
+  writes today.txt and never fetches anything. Needs the engine running.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.

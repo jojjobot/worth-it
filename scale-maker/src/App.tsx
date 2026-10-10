@@ -4,6 +4,7 @@ import { icyLook, icyQuery } from './lib/icy'
 import { is3D, MIN_THINGS, parseThings } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import { hookOf } from './lib/hook'
+import { lookOf, tourOf } from './lib/scene'
 import HookPanel from './ui/HookPanel'
 import TourControls from './ui/TourControls'
 import EffectsPanel from './ui/EffectsPanel'
@@ -99,11 +100,7 @@ export default function App() {
 
   const hook = useMemo(() => hookOf(settings.hook), [settings.hook])
   const tour = useMemo<TourOptions>(
-    () => ({ hold: settings.holdSeconds, speed: settings.travelSpeed, finalShot: settings.direction === 'descending' ? settings.finalShotDown : settings.finalShot, direction: settings.direction, fill: settings.arriveFill, keep: settings.keepInView, layout: settings.layout, centre: settings.centreLine,
-      opening: hook.opening, instantStart: hook.instantStart, openingHold: settings.openingHold, peek: hook.peek, punch: hook.punch, drift: settings.drift,
-      style: settings.moveStyle, slideSeconds: settings.slideSeconds, slideHold: settings.slideHold, slideEase: settings.slideEase, keepPrevious: settings.keepPrevious,
-      zoomHold: settings.zoomHold, zoomPace: settings.zoomPace, zoomBack: settings.zoomBack, zoomCaption: settings.zoomCaption,
-      firstExtra: settings.firstHoldExtra, lastHold: settings.lastHold, finalMove: settings.finalMoveSeconds }),
+    () => tourOf(settings, hook),
     [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.finalShotDown, settings.direction, settings.arriveFill, settings.keepInView, settings.layout, settings.centreLine,
       hook.opening, hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift,
       settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious,
@@ -121,7 +118,7 @@ export default function App() {
             textures,
             threeD,
             tour,
-            look: { background: settings.background, objectColor: settings.objectColor, fontSize: settings.fontSize, backdrop: settings.backdrop, backdropBrightness: settings.backdropBrightness, glow: settings.glow, starspots: settings.starspots, planetLabels: settings.planetLabels, microGrid: settings.microGrid, style: settings.style, punch: settings.punch },
+            look: lookOf(settings),
             fx: settings.effects,
             hook,
             still: false,

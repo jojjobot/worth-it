@@ -27,7 +27,8 @@
     "fetch-textures": "node scripts/fetch-textures.mjs",
     "verify:opening": "node scripts/verify-opening.mjs",
     "verify:mottle": "node scripts/verify-mottle.mjs",
-    "verify:presets": "node scripts/verify-presets.mjs"
+    "verify:presets": "node scripts/verify-presets.mjs",
+    "today": "node scripts/today.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "8.18.0",
