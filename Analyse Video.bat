@@ -6,6 +6,8 @@ REM   Double-click it: every video in video-analyser\input that has no results y
 setlocal
 set "VA=%~dp0video-analyser"
 set "DONE=0"
+REM Every start is written down, so a window that closes by itself leaves a trace.
+>>"%VA%\launcher.log" echo(%date% %time% started with: [%*]
 
 if "%~1"=="" goto everything
 

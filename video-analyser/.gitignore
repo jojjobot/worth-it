@@ -3,3 +3,4 @@ input/*
 !input/README.txt
 output/
 models/
+launcher.log
