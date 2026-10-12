@@ -19,7 +19,7 @@ import { KELVIN_RANGE, SUN_KELVIN } from './stars.ts'
 import { guessStormKind, isBandsFlag, readStormKind, STORM_KINDS, type StormKind } from './storm.ts'
 import { CRATER_STYLES, readCraterStyle, type CraterStyle } from './crater.ts'
 import { ICY_STYLES, readIcyStyle, RUBBLE_DEFAULT, type IcyStyle } from './icy.ts'
-import { BODY_FILL, RING_HOLE, RING_TILT, type RingSpec as RingSystemSpec } from './ring.ts'
+import { BODY_FILL, bodyName, RING_HOLE, RING_TILT, type RingSpec as RingSystemSpec } from './ring.ts'
 
 export const MIN_THINGS = 2
 export const MAX_THINGS = 12
@@ -279,6 +279,13 @@ export function readRings(raw: string): { ok: true; rings: RingSpec } | { ok: fa
   return { ok: true, rings: { file, inner, outer, tilt } }
 }
 
+/** A ring's small body is not to scale: the caption says so after the note (the note itself is kept as typed). */
+function smallBodyCaption(caption: string | null, sys: RingSystemSpec | null): string | null {
+  if (!sys?.body?.small) return caption
+  const line = `${bodyName(sys.body.file)} not to scale`
+  return caption ? `${caption} · ${line}` : line
+}
+
 /** "body:saturn.jpg" or "body:saturn.jpg 116460 km" - the planet in the middle of a ring. */
 export const isBodyField = (raw: string) => /^body\s*:/i.test(raw.trim())
 /** "tilt:40", "tilt: 40°", "tilt:40deg" */
@@ -297,13 +304,14 @@ export function readHole(raw: string): number | null {
   return m ? Number(m[1].replace(',', '.')) : null
 }
 
-function readBody(raw: string): { ok: true; file: string; metres: number | null } | { ok: false; message: string } {
-  const how = 'Write it like: body:saturn.jpg 116460 km'
+function readBody(raw: string): { ok: true; file: string; metres: number | null; small?: boolean } | { ok: false; message: string } {
+  const how = 'Write it like: body:saturn.jpg 116460 km (true size) or body:saturn.jpg small (drawn small, not to scale)'
   const m = /^body\s*:\s*(\S+)(.*)$/i.exec(raw.trim())
   if (!m) return { ok: false, message: `There is no picture after body:. ${how}` }
   if (!TEXTURE_FILE.test(m[1])) return { ok: false, message: `"${m[1]}" is not a picture file. The body in the middle wears a texture like saturn.jpg. ${how}` }
   const rest = m[2].trim()
   if (!rest) return { ok: true, file: m[1], metres: null }
+  if (/^small$/i.test(rest)) return { ok: true, file: m[1], metres: null, small: true }
   const size = readSize(rest)
   if (!size.ok) return { ok: false, message: `The body's size: ${size.message} ${how}` }
   return { ok: true, file: m[1], metres: size.metres }
@@ -413,7 +421,7 @@ function readExtras(parts: string[]): Extras {
       if (body) return { ok: false, message: `This line has body: twice. A ring has one body in the middle.` }
       const b = readBody(part)
       if (!b.ok) return b
-      body = { file: b.file, metres: b.metres }
+      body = { file: b.file, metres: b.metres, ...(b.small ? { small: true } : {}) }
       continue
     }
     if (isTiltField(part)) {
@@ -842,7 +850,9 @@ export function parseThings(paste: string): ParseResult {
     const sys = r.ringSystem
     if (sys?.body) {
       const b = sys.body
-      if (b.metres === null) {
+      if (b.small) {
+        // Asked for by name, so no note - the caption says it instead (see read.push below).
+      } else if (b.metres === null) {
         notes.push({ line, text: text.trim(), message: `No size given for ${b.file}, so it fills ${Math.round(BODY_FILL * 100)}% of the hole - which is NOT its true size. Give its real size, like body:${b.file} 116460 km.` })
       } else if (b.metres >= r.metres) {
         problems.push({ line, text: text.trim(), message: `The body in the middle (${formatMetres(b.metres)}) is as big as the whole ring (${formatMetres(r.metres, r.unit)}) or bigger - it has to fit inside the hole. Check the two sizes.` })
@@ -851,7 +861,7 @@ export function parseThings(paste: string): ParseResult {
         notes.push({ line, text: text.trim(), message: `${b.file} at ${formatMetres(b.metres)} is wider than the hole (${formatMetres(sys.hole * r.metres, r.unit)}), so it reaches into the rings. Drawn at its true size anyway.` })
       }
     }
-    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys, crater: r.shape === 'crater' ? r.crater ?? 'fresh' : null, caption: r.caption ?? null, icy: r.shape === 'icy' ? r.icy ?? 'cratered' : null, axes })
+    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys, crater: r.shape === 'crater' ? r.crater ?? 'fresh' : null, caption: smallBodyCaption(r.caption ?? null, sys), icy: r.shape === 'icy' ? r.icy ?? 'cratered' : null, axes })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

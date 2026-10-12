@@ -22,6 +22,12 @@ export const RING_TILT = { default: 25, min: 5, max: 80 }
 export const RING_HOLE = { min: 0.05, max: 0.95 }
 /** No size given for the body in the middle: it fills this much of the hole (and the list says so). */
 export const BODY_FILL = 0.9
+/**
+ * `body:neptune.jpg small` (2026-10-12, the user's call for orbit rings): a planet in the middle drawn
+ * SMALL, deliberately not to scale - at true size inside an orbit it is far under a pixel. It is this
+ * share of the OUTER width, and the caption says "<planet> not to scale" under the note.
+ */
+export const BODY_SMALL = 0.1
 /** One turn in the ring plane every this many seconds - barely perceptible, never frozen. */
 export const RING_TURN_SECONDS = 150
 /** Samples in the profile, inner edge to outer edge. */
@@ -32,6 +38,8 @@ export type RingBody = {
   file: string
   /** Its true diameter in metres, or null = none given: it then fills BODY_FILL of the hole. */
   metres: number | null
+  /** `small`: drawn at BODY_SMALL of the width, not to scale (the caption says so). */
+  small?: boolean
 }
 
 /** What the paste gave for a `ring` line. */
@@ -83,7 +91,13 @@ export function ringLook(spec: RingSpec, name: string, colour: string | null): R
 }
 
 /** The body's true diameter: the one given, or BODY_FILL of the hole. */
-export const bodyMetres = (spec: RingSpec, outer: number): number => spec.body?.metres ?? BODY_FILL * spec.hole * outer
+export const bodyMetres = (spec: RingSpec, outer: number): number =>
+  spec.body?.small ? BODY_SMALL * outer : spec.body?.metres ?? BODY_FILL * spec.hole * outer
+/** "neptune.jpg" / "2k_neptune.jpg" -> "Neptune": how the caption names a small body. */
+export const bodyName = (file: string): string => {
+  const base = file.replace(/\.[a-z]+$/i, '').replace(/^2k_/i, '').split(/[-_]/)[0]
+  return base.charAt(0).toUpperCase() + base.slice(1)
+}
 
 /**
  * The room a ring takes, in metres. w IS the outer diameter - the tilt never touches it. h is how
