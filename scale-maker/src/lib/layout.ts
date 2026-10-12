@@ -564,6 +564,21 @@ export type TourOptions = {
   lastHold?: number | null
   /** Seconds the last shot's pull-back to the whole row takes. Left out: FINAL.move (2.2). */
   finalMove?: number | null
+  /**
+   * The @zoomfrom body stays on screen from frame 0 to the last frame and never fades - not
+   * after the first object too big to fit on it, not in the last shot. Left out: it fades (bodyWindow).
+   */
+  keepBody?: boolean
+  /**
+   * BEAT SYNC (stage 3): the second each object ARRIVES, by row order (the beat grid turned into
+   * seconds by beatSeconds). Arrivals are the ordinary ones - the end of the entrance (the zoom
+   * dive with a @zoomfrom line) and of every travel - only their lengths change: a travel keeps its
+   * own length where the gap allows and the hold before it takes the rest, never under
+   * BEAT_HOLD_SHARE of the gap. Travel style only. Left out / null: the tour's own timing.
+   */
+  arriveAt?: number[] | null
+  /** With arriveAt: the video ends at this second (the last hold takes up the difference). */
+  endAt?: number | null
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Opening = 'static' | 'flyin'
@@ -633,6 +648,8 @@ export type Tour = {
  */
 export type ZoomPlan = {
   cam: Camera; hold: number; seconds: number; doublings: number; coverAt: number; back: boolean
+  /** Never fades: on screen from frame 0 to the end (TourOptions.keepBody). Implies `back`. */
+  keep: boolean
   /** Its name and size written under it in the opening (zoomCaption). */
   caption: boolean
   target: { lat: number; lon: number }
@@ -730,7 +747,7 @@ function planZoom(row: Row, opts: TourOptions, fontSize: number, arrive: Camera)
   if (coverAt < 0) coverAt = 1
   return {
     cam, hold: clampTo(opts.zoomHold ?? ZOOM.hold, 0, 6), seconds, doublings, coverAt,
-    back: opts.zoomBack !== false, caption: opts.zoomCaption !== false, from, to, target: diveTarget(first.thing),
+    back: opts.zoomBack !== false || !!opts.keepBody, keep: !!opts.keepBody, caption: opts.zoomCaption !== false, from, to, target: diveTarget(first.thing),
   }
 }
 
@@ -790,7 +807,7 @@ export function bodyWindow(row: Row, tour: Tour): { holdEnd: number; fadeEnd: nu
   if (j < 0) return never
   const at = tour.legs.findIndex((l) => l.kind === 'hold' && l.index === j)
   const next = tour.legs[at + 1]
-  if (at < 0 || !next || (next.kind === 'final' && tour.zoom.back)) return never
+  if (tour.zoom.keep || at < 0 || !next || (next.kind === 'final' && tour.zoom.back)) return never
   return { holdEnd: tour.legs[at].end, fadeEnd: next.start + BODY_FADE * (next.end - next.start) }
 }
 /** The share of the move after the first too-big object over which the body fades out. */
@@ -852,7 +869,7 @@ export function zoomCaptionAt(tour: Tour, t: number): { opacity: number; count: 
  * means the new one comes out SMALLER than `fill` whenever they would not all fit.
  */
 export function arrivalCamera(
-  row: Row, i: number, opts: Pick<TourOptions, 'fill' | 'keep' | 'direction'> & Partial<Stage> = DEFAULT_TOUR, fontSize = 46,
+  row: Row, i: number, opts: Pick<TourOptions, 'fill' | 'keep' | 'direction' | 'keepBody'> & Partial<Stage> = DEFAULT_TOUR, fontSize = 46,
 ): Camera {
   const item = row.items[i]
   const alone = aloneScale(item, opts, fontSize)
@@ -863,7 +880,10 @@ export function arrivalCamera(
     // spare-to-the-left put it off to one side, with the one before showing beside it).
     return { s: alone, left: WIDTH / 2 - (item.x + item.w / 2) * alone }
   }
-  const from = first.x - framedPad(first)
+  // Keeping the @zoomfrom body on screen with everyone in view: once something too big to sit on
+  // it arrives, the body is counted in the span too - otherwise it hung half off the left edge.
+  const body = opts.keepBody && keep >= KEEP_ALL && row.zoom && item.thing.metres >= row.zoom.thing.metres ? row.zoom : null
+  const from = Math.min(first.x - framedPad(first), body ? body.x : Infinity)
   const right = item.x + item.w + framedPad(item)
   const span = right - from
   const fitsAll = (SPAN_FILL * WIDTH) / span
@@ -910,9 +930,16 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
     const c = arrivalCamera(row, 0, { ...opts, keep: 0, fill: Math.max(opts.fill, FIRST_FILL) }, fontSize)
     cams[0] = { s: c.s, left: WIDTH / 2 - centreX(row.items[0]) * c.s }
   }
-  const zoom = n ? planZoom(row, opts, fontSize, cams[0]) : null
+  let zoom = n ? planZoom(row, opts, fontSize, cams[0]) : null
   const wide = wideCamera(rowForWide(row, zoom), fontSize, stageOf(opts))
   const travels = row.items.slice(1).map((b, i) => travelSeconds(row.items[i], b, opts.speed))
+  // Beat sync: the dive lands on the first beat asked for - the hold on the body keeps its own
+  // length where it can, the dive takes the rest (the zoom IS the build-up to the first arrival).
+  const beatsAt = arrivalsFor(opts, n)
+  if (beatsAt && zoom) {
+    const hold = Math.min(zoom.hold, Math.max(0, beatsAt[0] - ZOOM.min))
+    zoom = { ...zoom, hold, seconds: Math.max(1 / FPS, beatsAt[0] - hold) }
+  }
   const wantFinal = opts.finalShot && n > 1
   // Kept even when the smallest shrinks to nothing: that IS the point - the viewer sees how
   // big the difference is. The page only says so.
@@ -933,9 +960,16 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   // there yet), then the dive, whose end is the first ARRIVAL like any other (beats, shake, counter).
   const entrance = zoom ? zoom.seconds : ((1 - from) * ENTRANCE.frames) / FPS
   const opening = (zoom ? zoom.hold : openHold + (peek ? PEEK.seconds : 0)) + entrance
-  const finalMove = finalMoveFor(opts)
+  let finalMove = finalMoveFor(opts)
+  // Beat sync with a set end: the pull-back gives way first (down to 1 s), so the last object
+  // keeps its own hold and its caption can be read before the video ends.
+  if (beatsAt && opts.endAt != null && withFinal) {
+    finalMove = clampTo(opts.endAt - beatsAt[n - 1] - FINAL.still - (opts.lastHold ?? opts.hold), 1, finalMove)
+  }
   const natural = opening + sum(holdLengths(n, opts.hold, opts)) + travels.reduce((a, b) => a + b, 0) + (withFinal ? finalMove + FINAL.still : 0)
-  const holds = holdLengths(n, opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, opts.hold)
+  const holds = beatsAt
+    ? beatHolds(beatsAt, opening, travels, holdLengths(n, opts.hold, opts)[n - 1], opts.endAt ?? null, withFinal ? finalMove + FINAL.still : 0, stretchTo)
+    : holdLengths(n, opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, opts.hold)
 
   const legs: Leg[] = []
   let t = 0
@@ -955,6 +989,38 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+
+/** Beat n of a steady grid, in seconds: the first beat at `offset`, `bpm` a minute. */
+export const beatSeconds = (bpm: number, offset: number, beat: number) => offset + (beat * 60) / bpm
+/** A synced hold never shrinks under this share of the gap between two arrivals - the travel gives way first. */
+export const BEAT_HOLD_SHARE = 0.4
+/** The beat-sync arrival seconds when they can be used: travel style, one per object, each later than the one before. */
+function arrivalsFor(opts: TourOptions, n: number): number[] | null {
+  const at = opts.arriveAt
+  if (!at || opts.style === 'slide' || at.length < n || n === 0) return null
+  const used = at.slice(0, n)
+  return used.every((t, i) => Number.isFinite(t) && t >= 0 && (i === 0 || t > used[i - 1])) ? used : null
+}
+/**
+ * Beat sync's holds. `travels` is changed IN PLACE: between two arrivals the travel keeps its own
+ * length when the gap allows, the hold before it takes the rest, and on a short gap the travel
+ * shrinks so the hold keeps BEAT_HOLD_SHARE of it. The first arrival is wherever the opening ends
+ * (with a @zoomfrom line, the dive was already fitted to its beat). The last hold runs to `endAt`
+ * (less the last shot), else it is the usual last hold; any stretch goes on it alone, so no arrival moves.
+ */
+function beatHolds(at: number[], opening: number, travels: number[], lastHold: number, endAt: number | null, finalPart: number, stretchTo: number): number[] {
+  const holds: number[] = []
+  let arrived = opening
+  for (let i = 0; i < at.length - 1; i++) {
+    const gap = Math.max(2 / FPS, at[i + 1] - arrived)
+    holds.push(Math.max(gap - travels[i], BEAT_HOLD_SHARE * gap))
+    travels[i] = gap - holds[i]
+    arrived += gap
+  }
+  const last = endAt !== null ? Math.max(0.3, endAt - arrived - finalPart) : lastHold
+  holds.push(last + Math.max(0, stretchTo - (arrived + last + finalPart)))
+  return holds
+}
 
 /**
  * Every object's hold: `base` each, the first `firstExtra` longer, the last `lastHold` (when

@@ -83,6 +83,13 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
                   object's. Untick when the video is about what is ON {zoomFrom.name}, not {zoomFrom.name} itself.
                 </span>
               </label>
+              <label className="check">
+                <input type="checkbox" checked={settings.zoomKeep} onChange={(e) => onChange({ zoomKeep: e.target.checked })} />
+                <span>
+                  <b>Keep {zoomFrom.name} on screen the whole way</b> - from the first frame to the last, never fading, even
+                  once bigger things arrive beside it. Off: it fades after the first object too big to fit on it.
+                </span>
+              </label>
               <label className="check" style={finalOn ? undefined : { opacity: 0.5 }}>
                 <input type="checkbox" checked={settings.zoomBack && finalOn} disabled={!finalOn} onChange={(e) => onChange({ zoomBack: e.target.checked })} />
                 <span>

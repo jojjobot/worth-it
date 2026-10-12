@@ -702,6 +702,15 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   `lastHold` in BOTH styles; left out, both snapshots diff byte-identical. `npm run verify:presets`.
   The last shot's pull-back length is `finalMoveSeconds` (null = FINAL.move 2.2 s) -> TourOptions
   `finalMove` -> stored on the Tour (`moveOf(tour)`), read by every place that used FINAL.move.
+- **Beat sync, stage 3** (2026-10-12, `settings.beatSync` {on, bpm, offset, arrivals, end}, `BeatSyncPanel.tsx` under
+  the camera): one beat NUMBER per object in arrival order -> `TourOptions.arriveAt` seconds (`beatTimes` in scene.ts).
+  ONE timing path: arrivals are the ordinary ends of the entrance / travels, only leg lengths change (`beatHolds`): a travel
+  keeps its own length where the gap allows, the hold before it takes the rest, never under `BEAT_HOLD_SHARE` 0.4 of the
+  gap. With @zoomfrom the DIVE is stretched to the first beat (zoomHold kept). `end` = last second: the pull-back shrinks
+  first (to 1 s), the last hold takes the rest; stretch goes on the last hold only. Travel style only (greyed in slide).
+  No music file needed - the user adds the song at upload. **`zoomKeep`** (Hook panel, off): the @zoomfrom body never
+  fades (bodyWindow = never, implies zoomBack); with Everyone in view the arrival shots of things too big to sit on it
+  also frame the body whole (`arrivalCamera`). Both off = snapshot-tour byte-identical.
 - **`npm run today`** (2026-10-10, `scripts/today.mjs` + `src/lib/today.ts`): makes the day's video from
   `scale-maker/today.txt` (`BANNER:` / `HOOK:` / `PRESET:` then `OBJECTS:` and ordinary lines). Checks
   everything first and STOPS naming the today.txt line (parse problems, any parser NOTE - a note is

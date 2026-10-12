@@ -64,6 +64,10 @@ export type Settings = {
   zoomBack: boolean
   /** The body's name and size under it in the opening. */
   zoomCaption: boolean
+  /** The body stays on screen from frame 0 to the end, never fading (off by default). */
+  zoomKeep: boolean
+  /** Beat sync: arrivals on beats of a steady grid (BPM + first beat), one beat per object in list order. */
+  beatSync: BeatSync
   /** The first seconds: seven switches and their words (src/lib/hook.ts). */
   hook: Hook
   /** Played at the punch-in, if one is brought in. */
@@ -85,6 +89,9 @@ export type Settings = {
 }
 
 export type Sound = { file: string; name: string; seconds: number }
+/** `arrivals`: the beat number each object arrives on, in list order; `end`: the video's last second, or null. */
+export type BeatSync = { on: boolean; bpm: number; offset: number; arrivals: number[]; end: number | null }
+export const DEFAULT_BEAT_SYNC: BeatSync = { on: false, bpm: 120, offset: 0, arrivals: [], end: null }
 
 export const DEFAULT_SETTINGS: Settings = {
   paste: '',
@@ -122,6 +129,8 @@ export const DEFAULT_SETTINGS: Settings = {
   zoomPace: 1,
   zoomBack: true,
   zoomCaption: true,
+  zoomKeep: false,
+  beatSync: DEFAULT_BEAT_SYNC,
   hook: DEFAULT_HOOK,
   whoosh: null,
   drift: 20,

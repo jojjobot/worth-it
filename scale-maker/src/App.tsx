@@ -21,6 +21,7 @@ import Preview from './ui/Preview'
 import LookControls from './ui/LookControls'
 import SoundPanel from './ui/SoundPanel'
 import SavePanel from './ui/SavePanel'
+import BeatSyncPanel from './ui/BeatSyncPanel'
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
@@ -104,7 +105,7 @@ export default function App() {
     [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.finalShotDown, settings.direction, settings.arriveFill, settings.keepInView, settings.layout, settings.centreLine,
       hook.opening, hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift,
       settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious,
-      settings.zoomHold, settings.zoomPace, settings.zoomBack, settings.zoomCaption, settings.firstHoldExtra, settings.lastHold, settings.finalMoveSeconds],
+      settings.zoomHold, settings.zoomPace, settings.zoomBack, settings.zoomCaption, settings.firstHoldExtra, settings.lastHold, settings.finalMoveSeconds, settings.zoomKeep, settings.beatSync],
   )
 
   const scene = useMemo<SceneProps | null>(
@@ -238,6 +239,8 @@ export default function App() {
               tourSeconds={tourPlan?.total ?? null} videoSeconds={videoSeconds}
               finalTiny={!!tourPlan?.finalTiny}
             />
+            <BeatSyncPanel settings={settings} onChange={change} zoomName={result.zoomFrom?.name ?? null}
+              names={(settings.direction === 'descending' ? [...result.things].sort((a, b) => b.metres - a.metres) : result.things).map((t) => t.name)} />
             <div className="subsection">
               <h3>Movement effects</h3>
               <EffectsPanel

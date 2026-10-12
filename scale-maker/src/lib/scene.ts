@@ -1,7 +1,8 @@
 // Saved settings -> what the video is drawn with. The page (App.tsx) and `npm run today` both
 // call these, so a video made from the command line is made exactly as the page would make it.
 // Plain TS with no enums, so node runs it directly.
-import type { Settings } from './api.ts'
+import type { BeatSync, Settings } from './api.ts'
+import { beatSeconds } from './layout.ts'
 import type { Hook } from './hook.ts'
 import type { TourOptions } from './layout.ts'
 
@@ -13,7 +14,14 @@ export function tourOf(s: Settings, hook: Hook): TourOptions {
     style: s.moveStyle, slideSeconds: s.slideSeconds, slideHold: s.slideHold, slideEase: s.slideEase, keepPrevious: s.keepPrevious,
     zoomHold: s.zoomHold, zoomPace: s.zoomPace, zoomBack: s.zoomBack, zoomCaption: s.zoomCaption,
     firstExtra: s.firstHoldExtra, lastHold: s.lastHold, finalMove: s.finalMoveSeconds,
+    keepBody: s.zoomKeep, ...beatTimes(s.beatSync),
   }
+}
+
+/** Beat sync's beats as seconds for the tour - nothing when it is off or has no beats. */
+export function beatTimes(b: BeatSync | undefined): { arriveAt: number[] | null; endAt: number | null } {
+  if (!b || !b.on || !b.arrivals.length) return { arriveAt: null, endAt: null }
+  return { arriveAt: b.arrivals.map((n) => beatSeconds(b.bpm, b.offset, n)), endAt: b.end }
 }
 
 /** The look: colours, text size, sky, glow, style. */

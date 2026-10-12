@@ -83,6 +83,10 @@ const DEFAULTS = {
   zoomPace: 1,
   zoomBack: true,
   zoomCaption: true,
+  /** The body on screen from frame 0 to the end, never fading. */
+  zoomKeep: false,
+  /** Beat sync: BPM, first beat (s), the beat each object arrives on in list order, the video's end (s) or null. */
+  beatSync: { on: false, bpm: 120, offset: 0, arrivals: [], end: null },
   /** The first seconds - seven switches and their words. Mirrors DEFAULT_HOOK in src/lib/hook.ts. */
   hook: {
     opening: 'static',
@@ -167,6 +171,11 @@ const RULES = {
   zoomPace: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2.5,
   zoomBack: (v) => typeof v === 'boolean',
   zoomCaption: (v) => typeof v === 'boolean',
+  zoomKeep: (v) => typeof v === 'boolean',
+  beatSync: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' &&
+    Number.isFinite(v.bpm) && v.bpm >= 30 && v.bpm <= 300 && Number.isFinite(v.offset) && v.offset >= 0 && v.offset <= 10 &&
+    Array.isArray(v.arrivals) && v.arrivals.length <= 50 && v.arrivals.every((b) => Number.isFinite(b) && b >= 0 && b <= 2000) &&
+    (v.end === null || (Number.isFinite(v.end) && v.end > 0 && v.end <= 180)),
   hook: (v) => !!v && typeof v === 'object' &&
     ['instantStart', 'hookText', 'peek', 'counter', 'sizeNumber', 'punch', 'tease'].every((k) => typeof v[k] === 'boolean') &&
     ['question', 'peekText', 'teaseText'].every((k) => typeof v[k] === 'string' && v[k].length <= 120) &&
