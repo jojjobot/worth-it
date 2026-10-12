@@ -237,6 +237,9 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   from the FRAME number (seeded, so preview == export), fixed to the screen like the stars, three depths (far small/slow,
   near big/quick), each swaying. `settings.snowWind` -100..100 (default -35 = from the upper right drifting left).
   Under the brightness layer like the pictures. Presets accept `"background": "snow"`. Not a picture: backdropIn = null.
+  **Warp** (same day, "snowfall looks different while switching planets"): while the camera zooms the snow fades and
+  170 streaks fly out from the middle (in, when pulling back) - `WARP` in Snow.tsx, driven by log(camera scale) and its
+  change per frame, so it shows only during moves and lands calm. Measured: a 26.8 s render 46 s -> ~70 s with it.
 - **Plain `circle` surface** (2026-10-07, `src/lib/mottle.ts`, `SphereSurface` in ScaleScene.tsx): fBm
   value-noise mottling seeded by the NAME, normalised by its own spread (raw fBm's contrast varied 2x
   between names), as a 384 px CANVAS (7 octaves) stretched over the disc with soft-light at 0.45 - a bitmap, so it
