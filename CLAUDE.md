@@ -717,6 +717,8 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   also frame the body whole (`arrivalCamera`). Both off = snapshot-tour byte-identical.
   Short holds: the caption's count-up finishes within `COUNT_SHARE` 0.6 of the hold (a 0.83 s beat hold showed
   7,767,392,712 for 9,000,000,000 at full strength); holds of 1.5 s and more are unchanged.
+- **Beat-placed last pull-back** (2026-10-12): `beatSync.pullAt` (beat) + `pullBeats` -> TourOptions `pullAt` (s) +
+  `finalMove`: the last object holds until pullAt, the pull-back lands on a beat, the still runs to `end`. Both left out = as before.
 - **`body:<file> small`** on a ring (2026-10-12, orbit rings): the planet in the middle drawn at `BODY_SMALL` 0.1 of the
   outer width, deliberately NOT to scale (true size in an orbit is far under a pixel); no parser note, instead the
   caption gets "· <Planet> not to scale" after the typed note (`smallBodyCaption`, name from the file by `bodyName`).

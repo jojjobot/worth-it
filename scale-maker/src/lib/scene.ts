@@ -19,9 +19,12 @@ export function tourOf(s: Settings, hook: Hook): TourOptions {
 }
 
 /** Beat sync's beats as seconds for the tour - nothing when it is off or has no beats. */
-export function beatTimes(b: BeatSync | undefined): { arriveAt: number[] | null; endAt: number | null } {
+export function beatTimes(b: BeatSync | undefined): { arriveAt: number[] | null; endAt: number | null; pullAt?: number | null; finalMove?: number } {
   if (!b || !b.on || !b.arrivals.length) return { arriveAt: null, endAt: null }
-  return { arriveAt: b.arrivals.map((n) => beatSeconds(b.bpm, b.offset, n)), endAt: b.end }
+  const times = { arriveAt: b.arrivals.map((n) => beatSeconds(b.bpm, b.offset, n)), endAt: b.end }
+  // The last pull-back on beats: starts on beat pullAt, takes pullBeats beats (it overrides the pull-back length).
+  if (b.pullAt == null || !b.pullBeats) return times
+  return { ...times, pullAt: beatSeconds(b.bpm, b.offset, b.pullAt), finalMove: (b.pullBeats * 60) / b.bpm }
 }
 
 /** The look: colours, text size, sky, glow, style. */

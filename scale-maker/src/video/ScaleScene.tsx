@@ -520,7 +520,7 @@ export function ScaleScene(scene: SceneProps) {
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, videoSeconds) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.zoomHold, opts.zoomPace, opts.zoomBack, opts.zoomCaption, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, opts.firstExtra, opts.lastHold, opts.finalMove, opts.keepBody, opts.endAt, String(opts.arriveAt), look.fontSize, videoSeconds],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.zoomHold, opts.zoomPace, opts.zoomBack, opts.zoomCaption, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, opts.firstExtra, opts.lastHold, opts.finalMove, opts.keepBody, opts.endAt, opts.pullAt, String(opts.arriveAt), look.fontSize, videoSeconds],
   )
   const stage = stageOf(opts)
   // Anything for the 3D layer to draw: a textured planet or a star.

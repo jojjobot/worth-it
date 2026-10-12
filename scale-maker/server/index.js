@@ -178,7 +178,9 @@ const RULES = {
   beatSync: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' &&
     Number.isFinite(v.bpm) && v.bpm >= 30 && v.bpm <= 300 && Number.isFinite(v.offset) && v.offset >= 0 && v.offset <= 10 &&
     Array.isArray(v.arrivals) && v.arrivals.length <= 50 && v.arrivals.every((b) => Number.isFinite(b) && b >= 0 && b <= 2000) &&
-    (v.end === null || (Number.isFinite(v.end) && v.end > 0 && v.end <= 180)),
+    (v.end === null || (Number.isFinite(v.end) && v.end > 0 && v.end <= 180)) &&
+    (v.pullAt == null || (Number.isFinite(v.pullAt) && v.pullAt >= 0 && v.pullAt <= 2000)) &&
+    (v.pullBeats == null || (Number.isFinite(v.pullBeats) && v.pullBeats > 0 && v.pullBeats <= 64)),
   hook: (v) => !!v && typeof v === 'object' &&
     ['instantStart', 'hookText', 'peek', 'counter', 'sizeNumber', 'punch', 'tease'].every((k) => typeof v[k] === 'boolean') &&
     ['question', 'peekText', 'teaseText'].every((k) => typeof v[k] === 'string' && v[k].length <= 120) &&

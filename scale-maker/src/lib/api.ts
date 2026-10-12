@@ -92,7 +92,7 @@ export type Settings = {
 
 export type Sound = { file: string; name: string; seconds: number }
 /** `arrivals`: the beat number each object arrives on, in list order; `end`: the video's last second, or null. */
-export type BeatSync = { on: boolean; bpm: number; offset: number; arrivals: number[]; end: number | null }
+export type BeatSync = { on: boolean; bpm: number; offset: number; arrivals: number[]; end: number | null; pullAt?: number | null; pullBeats?: number | null }
 export const DEFAULT_BEAT_SYNC: BeatSync = { on: false, bpm: 120, offset: 0, arrivals: [], end: null }
 
 export const DEFAULT_SETTINGS: Settings = {

@@ -581,6 +581,12 @@ export type TourOptions = {
   arriveAt?: number[] | null
   /** With arriveAt: the video ends at this second (the last hold takes up the difference). */
   endAt?: number | null
+  /**
+   * With arriveAt and endAt: the second the last shot's pull-back STARTS and how long it takes (finalMove),
+   * both on beats - the last object holds until then, the pull-back lands on a beat, and the still runs to
+   * endAt. Left out: the pull-back gives way to the last hold as before.
+   */
+  pullAt?: number | null
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Opening = 'static' | 'flyin'
@@ -965,12 +971,13 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   let finalMove = finalMoveFor(opts)
   // Beat sync with a set end: the pull-back gives way first (down to 1 s), so the last object
   // keeps its own hold and its caption can be read before the video ends.
-  if (beatsAt && opts.endAt != null && withFinal) {
+  const pullAt = beatsAt && opts.endAt != null && withFinal && opts.pullAt != null && opts.pullAt > beatsAt[n - 1] ? opts.pullAt : null
+  if (beatsAt && opts.endAt != null && withFinal && pullAt === null) {
     finalMove = clampTo(opts.endAt - beatsAt[n - 1] - FINAL.still - (opts.lastHold ?? opts.hold), 1, finalMove)
   }
   const natural = opening + sum(holdLengths(n, opts.hold, opts)) + travels.reduce((a, b) => a + b, 0) + (withFinal ? finalMove + FINAL.still : 0)
   const holds = beatsAt
-    ? beatHolds(beatsAt, opening, travels, holdLengths(n, opts.hold, opts)[n - 1], opts.endAt ?? null, withFinal ? finalMove + FINAL.still : 0, stretchTo)
+    ? beatHolds(beatsAt, opening, travels, holdLengths(n, opts.hold, opts)[n - 1], opts.endAt ?? null, pullAt !== null ? opts.endAt! - pullAt : withFinal ? finalMove + FINAL.still : 0, stretchTo)
     : holdLengths(n, opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, opts.hold)
 
   const legs: Leg[] = []
@@ -983,7 +990,8 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
     legs.push({ kind: 'hold', index: i, start: t, end: (t += holds[i]) })
     if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += travels[i]) })
   })
-  if (withFinal) legs.push({ kind: 'final', start: t, end: (t += finalMove + FINAL.still) })
+  // A beat-placed pull-back: the still after it runs on to the set end.
+  if (withFinal) legs.push({ kind: 'final', start: t, end: (t += Math.max(finalMove + FINAL.still, pullAt !== null ? opts.endAt! - t : 0)) })
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch && !still
   const leaving = cams.map((_, i) => held({ cams, drift, punch, still }, row, i, holds[i]))
