@@ -711,6 +711,8 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   No music file needed - the user adds the song at upload. **`zoomKeep`** (Hook panel, off): the @zoomfrom body never
   fades (bodyWindow = never, implies zoomBack); with Everyone in view the arrival shots of things too big to sit on it
   also frame the body whole (`arrivalCamera`). Both off = snapshot-tour byte-identical.
+  Short holds: the caption's count-up finishes within `COUNT_SHARE` 0.6 of the hold (a 0.83 s beat hold showed
+  7,767,392,712 for 9,000,000,000 at full strength); holds of 1.5 s and more are unchanged.
 - **`npm run today`** (2026-10-10, `scripts/today.mjs` + `src/lib/today.ts`): makes the day's video from
   `scale-maker/today.txt` (`BANNER:` / `HOOK:` / `PRESET:` then `OBJECTS:` and ordinary lines). Checks
   everything first and STOPS naming the today.txt line (parse problems, any parser NOTE - a note is

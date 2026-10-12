@@ -1175,6 +1175,10 @@ export function captionAt(tour: Tour, t: number): { index: number; opacity: numb
   // The last one stays up to the end, unless the wide shot pulls away from it.
   const leaving = isLast && !tour.legs.some((l) => l.kind === 'final') ? -1 : t - hold.end
   const fadeOut = leaving < 0 ? 1 : Math.max(0, 1 - leaving / CAPTION.fadeOut)
+  // The size must reach the number TYPED while the caption is fully up: on a short (beat-synced)
+  // hold the count-up finishes within COUNT_SHARE of it. Holds of 1.5 s and more are unchanged.
+  const short = COUNT_SHARE * (hold.end - hold.start)
+  const count = short < CAPTION.count - 1e-6 ? short : CAPTION.count
   // The static opening: written in full from frame 0, the size already at its number.
   if (hold.index === 0 && tour.still) return { index: 0, opacity: fadeOut, count: 1, rise: 0 }
   if (hold.index === 0) {
@@ -1182,11 +1186,13 @@ export function captionAt(tour: Tour, t: number): { index: number; opacity: numb
     const since0 = since - FIRST_CAPTION.delay
     if (since0 < 0) return null
     const e = easeOut(since0 / FIRST_CAPTION.fade)
-    return { index: 0, opacity: e * fadeOut, count: easeOut(since0 / CAPTION.count), rise: FIRST_CAPTION.rise * (1 - e) }
+    return { index: 0, opacity: e * fadeOut, count: easeOut(since0 / (count < CAPTION.count ? Math.max(1e-9, count - FIRST_CAPTION.delay) : CAPTION.count)), rise: FIRST_CAPTION.rise * (1 - e) }
   }
   const fadeIn = Math.min(1, since / CAPTION.fadeIn)
-  return { index: hold.index, opacity: fadeIn * fadeOut, count: easeOut(since / CAPTION.count), rise: 0 }
+  return { index: hold.index, opacity: fadeIn * fadeOut, count: easeOut(since / count), rise: 0 }
 }
+/** On a short hold the count-up takes at most this share of it (see captionAt). */
+const COUNT_SHARE = 0.6
 
 /**
  * `now` against the one `before` it: "5% bigger than Venus", "3.9 times bigger than Earth",
