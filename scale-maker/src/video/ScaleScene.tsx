@@ -628,13 +628,7 @@ export function ScaleScene(scene: SceneProps) {
         </>
       )}
       {/* Snowfall: drawn from the frame number, fixed to the screen like the stars. */}
-      {look.backdrop === 'snow' && (() => {
-        // The snow turns to warp streaks while the camera moves between objects (Snow.tsx, WARP).
-        const lead = still ? null : leadAt(tour, t)
-        const zoomLog = lead === null ? 0 : Math.log(cams[lead].s)
-        const before = lead === null || frame === 0 ? null : camerasAt(row, tour, (frame - 1) / FPS)[lead]
-        return <Snow frame={frame} wind={look.snowWind ?? -35} zoomLog={zoomLog} dLog={before ? zoomLog - Math.log(before.s) : 0} />
-      })()}
+      {look.backdrop === 'snow' && <Snow frame={frame} wind={look.snowWind ?? -35} />}
       {(stars || look.backdrop === 'snow') && dim > 0 && <div style={{ position: 'absolute', inset: 0, background: '#000', opacity: dim }} />}
       {/* The microscope grid: fixed to the screen like an eyepiece's, under the objects. */}
       {grid > 0 && (
