@@ -26,5 +26,5 @@ export function beatTimes(b: BeatSync | undefined): { arriveAt: number[] | null;
 
 /** The look: colours, text size, sky, glow, style. */
 export function lookOf(s: Settings) {
-  return { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, glow: s.glow, starspots: s.starspots, planetLabels: s.planetLabels, microGrid: s.microGrid, style: s.style, punch: s.punch }
+  return { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, snowWind: s.snowWind, glow: s.glow, starspots: s.starspots, planetLabels: s.planetLabels, microGrid: s.microGrid, style: s.style, punch: s.punch }
 }

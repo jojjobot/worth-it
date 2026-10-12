@@ -3,6 +3,7 @@
  * very same component frame by frame into the MP4. Everything about WHERE comes from
  * layout.ts - this file only draws.
  */
+import Snow from './Snow'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
@@ -32,7 +33,7 @@ import { TeaseText } from './hook/TeaseText'
 import { TitleBox } from './hook/TitleBox'
 
 export type Look = {
-  background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number
+  background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number; snowWind?: number
   /** 0 = none, 100 = brightest: a soft glow round every object and every piece of writing. */
   glow?: number
   /** Starspots on the cool stars (under 4500K). Off unless ticked. */
@@ -626,7 +627,9 @@ export function ScaleScene(scene: SceneProps) {
           }} />
         </>
       )}
-      {stars && dim > 0 && <div style={{ position: 'absolute', inset: 0, background: '#000', opacity: dim }} />}
+      {/* Snowfall: drawn from the frame number, fixed to the screen like the stars. */}
+      {look.backdrop === 'snow' && <Snow frame={frame} wind={look.snowWind ?? -35} />}
+      {(stars || look.backdrop === 'snow') && dim > 0 && <div style={{ position: 'absolute', inset: 0, background: '#000', opacity: dim }} />}
       {/* The microscope grid: fixed to the screen like an eyepiece's, under the objects. */}
       {grid > 0 && (
         <div style={{

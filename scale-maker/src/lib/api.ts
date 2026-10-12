@@ -18,6 +18,8 @@ export type Settings = {
   backdrop: Backdrop
   /** How bright that picture is, 0-100. Low by default so it never competes with the objects. */
   backdropBrightness: number
+  /** The snow background's wind: -100 (from the upper right, drifting left) to 100 (drifting right); 0 = straight down. */
+  snowWind: number
   /** 0 = off, 100 = brightest: a glow round the objects and the writing. */
   glow: number
   /** 'punch' = built to grab the eye (saturated, contrasty, rim light, glow); 'natural' = as before. */
@@ -103,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   attribution: 'Planet textures by Solar System Scope, CC BY 4.0',
   backdrop: 'plain',
   backdropBrightness: 35,
+  snowWind: -35,
   glow: 0,
   style: 'punch',
   punch: DEFAULT_PUNCH,

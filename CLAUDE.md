@@ -233,6 +233,10 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   `backdropBrightness` (0-100, new default 35) is a black layer OVER the sky and its streak,
   UNDER the objects. **The pictures are dark already**: measured mean luma (of 255) Milky Way
   1.5 at 100%, 0.29 at 35%; the starfield at 35% only 0.09 - at 35% it barely shows.
+- **`backdrop: 'snow'`** (2026-10-12, `src/video/Snow.tsx`, Look step "Snowfall"): 150 soft flakes drawn in an SVG
+  from the FRAME number (seeded, so preview == export), fixed to the screen like the stars, three depths (far small/slow,
+  near big/quick), each swaying. `settings.snowWind` -100..100 (default -35 = from the upper right drifting left).
+  Under the brightness layer like the pictures. Presets accept `"background": "snow"`. Not a picture: backdropIn = null.
 - **Plain `circle` surface** (2026-10-07, `src/lib/mottle.ts`, `SphereSurface` in ScaleScene.tsx): fBm
   value-noise mottling seeded by the NAME, normalised by its own spread (raw fBm's contrast varied 2x
   between names), as a 384 px CANVAS (7 octaves) stretched over the disc with soft-light at 0.45 - a bitmap, so it

@@ -59,17 +59,19 @@ export type Texture = { url: string; average: string | null }
 export type Textures = Record<string, Texture>
 
 /** What is behind the objects: the plain colour, or one of two pictures of the sky. */
-export type Backdrop = 'plain' | 'stars' | 'milkyway'
+/** 'snow' is drawn in code (src/video/Snow.tsx), not a picture. */
+export type Backdrop = 'plain' | 'stars' | 'milkyway' | 'snow'
+export type PictureBackdrop = Exclude<Backdrop, 'plain' | 'snow'>
 /**
  * The pictures, from the same folder as the planet textures: the short names that
  * `npm run fetch-textures` saves, then the names of the set as it downloads by hand.
  */
-export const BACKDROP_FILES: Record<Exclude<Backdrop, 'plain'>, string[]> = {
+export const BACKDROP_FILES: Record<PictureBackdrop, string[]> = {
   stars: ['stars.jpg', '2k_stars.jpg'],
   milkyway: ['milkyway.jpg', '8k_stars_milky_way.jpg', '2k_stars_milky_way.jpg'],
 }
 export const backdropIn = (textures: Textures, backdrop: Backdrop): Texture | null =>
-  backdrop === 'plain' ? null : BACKDROP_FILES[backdrop].map((f) => textures[f]).find(Boolean) ?? null
+  backdrop === 'plain' || backdrop === 'snow' ? null : BACKDROP_FILES[backdrop].map((f) => textures[f]).find(Boolean) ?? null
 
 /**
  * What an object is drawn as. `box` is also the fallback for an `image` whose picture is

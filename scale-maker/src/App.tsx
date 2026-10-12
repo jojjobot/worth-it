@@ -131,7 +131,7 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, result.zoomFrom, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.glow, settings.starspots, settings.planetLabels, settings.microGrid, settings.style, settings.punch, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
+    [ready, result.things, result.zoomFrom, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.snowWind, settings.glow, settings.starspots, settings.planetLabels, settings.microGrid, settings.style, settings.punch, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
   )
 
   // The length comes from the tour; a longer narration stretches the holds to fit it.

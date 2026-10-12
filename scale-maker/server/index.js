@@ -42,6 +42,8 @@ const DEFAULTS = {
    */
   backdrop: 'plain',
   backdropBrightness: 35,
+  /** The snow background's wind, -100 (drifting left) to 100 (drifting right). */
+  snowWind: -35,
   /** 0 = off, 100 = brightest: a glow round the objects and the writing, to catch the eye. */
   glow: 0,
   /** 'punch' (saturated, contrasty, rim light, glow - the default) or 'natural', and Punch's sliders. */
@@ -139,7 +141,8 @@ const RULES = {
   duration: (v) => Number.isFinite(v) && v >= 5 && v <= 180,
   musicDb: (v) => Number.isFinite(v) && v >= -40 && v <= 0,
   attribution: (v) => typeof v === 'string' && v.length <= 500,
-  backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway',
+  backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway' || v === 'snow',
+  snowWind: (v) => Number.isFinite(v) && v >= -100 && v <= 100,
   backdropBrightness: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   glow: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   style: (v) => v === 'punch' || v === 'natural',

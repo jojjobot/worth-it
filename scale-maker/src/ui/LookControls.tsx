@@ -1,24 +1,25 @@
 import type { Settings } from '../lib/api'
 import { DEFAULT_SETTINGS } from '../lib/api'
-import { BACKDROP_FILES, type Backdrop } from '../lib/layout'
+import { BACKDROP_FILES, type Backdrop, type PictureBackdrop } from '../lib/layout'
 import { DEFAULT_PUNCH, PUNCH_LIMITS, type PunchLevels } from '../lib/punch'
 
 type Props = {
   settings: Settings
   onChange: (patch: Partial<Settings>) => void
   /** Which of the two sky pictures are in assets/textures. */
-  found: Record<Exclude<Backdrop, 'plain'>, boolean>
+  found: Record<PictureBackdrop, boolean>
 }
 
 const SKIES: { value: Backdrop; name: string }[] = [
   { value: 'plain', name: 'Plain' },
   { value: 'stars', name: 'Stars' },
   { value: 'milkyway', name: 'Milky Way' },
+  { value: 'snow', name: 'Snowfall' },
 ]
 
 export default function LookControls({ settings, onChange, found }: Props) {
   const sky = settings.backdrop
-  const missing = sky !== 'plain' && !found[sky]
+  const missing = sky !== 'plain' && sky !== 'snow' && !found[sky]
   const changed =
     settings.background !== DEFAULT_SETTINGS.background ||
     settings.objectColor !== DEFAULT_SETTINGS.objectColor ||
@@ -135,6 +136,7 @@ export default function LookControls({ settings, onChange, found }: Props) {
           {sky === 'plain' && 'The background colour above, and nothing else.'}
           {sky === 'stars' && 'A starfield behind everything. It stays still while the camera moves - stars are that far away.'}
           {sky === 'milkyway' && 'The band of the Milky Way behind everything. It stays still while the camera moves.'}
+          {sky === 'snow' && 'Soft snow drifting down the whole video, far flakes small and slow, near ones big and quick. It stays put while the camera moves.'}
         </span>
         {missing && (
           <span className="warn-text small">
@@ -150,6 +152,13 @@ export default function LookControls({ settings, onChange, found }: Props) {
             type="range" min={0} max={100} step={5} value={settings.backdropBrightness}
             onChange={(e) => onChange({ backdropBrightness: Number(e.target.value) })}
           />
+        </label>
+      )}
+      {sky === 'snow' && (
+        <label className="field wide">
+          <span>Wind <b>{settings.snowWind === 0 ? 'none - straight down' : settings.snowWind < 0 ? `${-settings.snowWind}, from the upper right` : `${settings.snowWind}, from the upper left`}</b></span>
+          <input type="range" min={-100} max={100} step={5} value={settings.snowWind}
+            onChange={(e) => onChange({ snowWind: Number(e.target.value) })} />
         </label>
       )}
       <button

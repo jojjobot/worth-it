@@ -12,7 +12,7 @@ export type Preset = {
   firstObjectExtra?: number
   /** Seconds on the last object, or "same" for the same as the rest. */
   lastObjectHold?: number | 'same'
-  background?: 'plain' | 'stars' | 'milkyway'
+  background?: 'plain' | 'stars' | 'milkyway' | 'snow'
   backgroundColour?: string
   opening?: 'static' | 'flyin'
   /** Fixed in this app - kept in the file so a preset says everything, checked on loading. */
@@ -119,10 +119,10 @@ export function readPreset(raw: unknown, current: Settings): { loaded: Loaded | 
     }
   }
   if (p.background !== undefined) {
-    if (p.background === 'plain' || p.background === 'stars' || p.background === 'milkyway') {
+    if (p.background === 'plain' || p.background === 'stars' || p.background === 'milkyway' || p.background === 'snow') {
       patch.backdrop = p.background
-      summary.push({ label: 'Background', value: { plain: 'Plain colour', stars: 'Stars', milkyway: 'Milky Way' }[p.background] })
-    } else bad('background', `background is ${said(p.background)} - it must be "plain", "stars" or "milkyway".`)
+      summary.push({ label: 'Background', value: { plain: 'Plain colour', stars: 'Stars', milkyway: 'Milky Way', snow: 'Snowfall' }[p.background] })
+    } else bad('background', `background is ${said(p.background)} - it must be "plain", "stars", "milkyway" or "snow".`)
   }
   if (p.backgroundColour !== undefined) {
     if (typeof p.backgroundColour === 'string' && /^#[0-9a-f]{6}$/i.test(p.backgroundColour)) {
