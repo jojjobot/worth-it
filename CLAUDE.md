@@ -237,6 +237,9 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   from the FRAME number (seeded, so preview == export), fixed to the screen like the stars, three depths (far small/slow,
   near big/quick), each swaying. `settings.snowWind` -100..100 (default -35 = from the upper right drifting left).
   Under the brightness layer like the pictures. Presets accept `"background": "snow"`. Not a picture: backdropIn = null.
+  **Faster while the camera moves** (same day; a warp-streak version was tried and REVERTED at the user's request): the
+  snow falls up to `SNOW.rushTimes` 6x as fast while the camera zooms (`rushSeconds` adds up the zoom speed per frame
+  once per video, so the fall distance never jumps). No measurable render cost (45 s for 26.8 s).
 - **Plain `circle` surface** (2026-10-07, `src/lib/mottle.ts`, `SphereSurface` in ScaleScene.tsx): fBm
   value-noise mottling seeded by the NAME, normalised by its own spread (raw fBm's contrast varied 2x
   between names), as a 384 px CANVAS (7 octaves) stretched over the disc with soft-light at 0.45 - a bitmap, so it

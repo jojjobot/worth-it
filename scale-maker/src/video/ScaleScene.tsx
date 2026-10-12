@@ -3,7 +3,7 @@
  * very same component frame by frame into the MP4. Everything about WHERE comes from
  * layout.ts - this file only draws.
  */
-import Snow from './Snow'
+import Snow, { rushSeconds } from './Snow'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
@@ -523,6 +523,11 @@ export function ScaleScene(scene: SceneProps) {
     [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.zoomHold, opts.zoomPace, opts.zoomBack, opts.zoomCaption, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, opts.firstExtra, opts.lastHold, opts.finalMove, opts.keepBody, opts.endAt, opts.pullAt, String(opts.arriveAt), look.fontSize, videoSeconds],
   )
   const stage = stageOf(opts)
+  // The snow falls faster while the camera moves: how much "full rush" has built up by each frame (Snow.tsx).
+  const snowRush = useMemo(
+    () => (look.backdrop === 'snow' && tour && !still ? rushSeconds((f) => { const c = camerasAt(row, tour, f / FPS); return c[leadAt(tour, f / FPS)].s }, durationInFrames) : [0]),
+    [look.backdrop, row, tour, still, durationInFrames],
+  )
   // Anything for the 3D layer to draw: a textured planet or a star.
   const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole' || p.draw.kind === 'micro' || p.draw.kind === 'storm' || p.draw.kind === 'ring')
   // When each object first comes into view. Worked out once, not on every frame.
@@ -628,7 +633,7 @@ export function ScaleScene(scene: SceneProps) {
         </>
       )}
       {/* Snowfall: drawn from the frame number, fixed to the screen like the stars. */}
-      {look.backdrop === 'snow' && <Snow frame={frame} wind={look.snowWind ?? -35} />}
+      {look.backdrop === 'snow' && <Snow frame={frame} wind={look.snowWind ?? -35} rush={snowRush[Math.min(frame, snowRush.length - 1)] ?? 0} />}
       {(stars || look.backdrop === 'snow') && dim > 0 && <div style={{ position: 'absolute', inset: 0, background: '#000', opacity: dim }} />}
       {/* The microscope grid: fixed to the screen like an eyepiece's, under the objects. */}
       {grid > 0 && (

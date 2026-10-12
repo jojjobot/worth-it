@@ -21,6 +21,27 @@ export const SNOW = {
   /** A flake's own sway: px, and cycles a second. */
   sway: [4, 16],
   swayHz: [0.15, 0.5],
+  /**
+   * FASTER WHILE THE CAMERA MOVES (2026-10-12, the user: "fall faster while it's changing"): at full camera speed
+   * the snow falls `rushTimes` times as fast; full speed = the camera's scale changing `rushFullAt` (log) a frame.
+   */
+  rushTimes: 6,
+  rushFullAt: 0.02,
+}
+
+/**
+ * Seconds of "full rush" up to each frame: the sum of how fast the camera zooms, frame by frame (0-1 each, /FPS).
+ * Worked out once per video from the camera scale at every frame, so every frame of the snow follows from it.
+ */
+export function rushSeconds(scaleAt: (frame: number) => number, frames: number): number[] {
+  const out = [0]
+  let prev = Math.log(scaleAt(0))
+  for (let f = 1; f < frames; f++) {
+    const now = Math.log(scaleAt(f))
+    out.push(out[f - 1] + Math.min(1, Math.abs(now - prev) / SNOW.rushFullAt) / FPS)
+    prev = now
+  }
+  return out
 }
 
 /** mulberry32: the same flakes every time, so every render of a frame is identical. */
@@ -48,15 +69,17 @@ const FLAKES: Flake[] = (() => {
 })()
 
 /** Where every flake is at a frame: x, y, radius, strength. */
-export function snowAt(frame: number, wind: number): { x: number; y: number; r: number; a: number }[] {
+export function snowAt(frame: number, wind: number, rush = 0): { x: number; y: number; r: number; a: number }[] {
   const t = frame / FPS
+  // Distance fallen is time plus the extra from the camera's moves - faster while it changes, never jumping.
+  const tFall = t + (SNOW.rushTimes - 1) * rush
   const slant = (Math.max(-100, Math.min(100, wind)) / 100) * SNOW.windSlant
   const pad = 20
   const w = WIDTH + 2 * pad
   const h = HEIGHT + 2 * pad
   const wrap = (v: number, m: number) => ((v % m) + m) % m
   return FLAKES.map((f) => {
-    const fall = lerp(SNOW.speed, f.depth) * t
+    const fall = lerp(SNOW.speed, f.depth) * tFall
     const sway = lerp(SNOW.sway, f.depth) * Math.sin(f.phase + 2 * Math.PI * f.hz * t)
     return {
       x: wrap(f.x * w + fall * slant + sway, w) - pad,
@@ -67,8 +90,8 @@ export function snowAt(frame: number, wind: number): { x: number; y: number; r: 
   })
 }
 
-export default function Snow({ frame, wind }: { frame: number; wind: number }) {
-  const flakes = snowAt(frame, wind)
+export default function Snow({ frame, wind, rush = 0 }: { frame: number; wind: number; rush?: number }) {
+  const flakes = snowAt(frame, wind, rush)
   return (
     <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
       <defs>
