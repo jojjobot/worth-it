@@ -587,6 +587,11 @@ export type TourOptions = {
    * endAt. Left out: the pull-back gives way to the last hold as before.
    */
   pullAt?: number | null
+  /**
+   * With arriveAt: every hold is this long (s) and each travel takes the REST of its gap (never under
+   * BEAT_TRAVEL_SHARE of it), so a jump given more beats is seen to take longer. Left out: as before.
+   */
+  beatHold?: number | null
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Opening = 'static' | 'flyin' | 'flyleft'
@@ -979,7 +984,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   }
   const natural = opening + sum(holdLengths(n, opts.hold, opts)) + travels.reduce((a, b) => a + b, 0) + (withFinal ? finalMove + FINAL.still : 0)
   const holds = beatsAt
-    ? beatHolds(beatsAt, opening, travels, holdLengths(n, opts.hold, opts)[n - 1], opts.endAt ?? null, pullAt !== null ? opts.endAt! - pullAt : withFinal ? finalMove + FINAL.still : 0, stretchTo)
+    ? beatHolds(beatsAt, opening, travels, holdLengths(n, opts.hold, opts)[n - 1], opts.endAt ?? null, pullAt !== null ? opts.endAt! - pullAt : withFinal ? finalMove + FINAL.still : 0, stretchTo, opts.beatHold ?? null)
     : holdLengths(n, opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, opts.hold)
 
   const legs: Leg[] = []
@@ -1006,6 +1011,8 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 export const beatSeconds = (bpm: number, offset: number, beat: number) => offset + (beat * 60) / bpm
 /** A synced hold never shrinks under this share of the gap between two arrivals - the travel gives way first. */
 export const BEAT_HOLD_SHARE = 0.4
+/** With a fixed beat hold (beatHold), a travel never gets under this share of its gap. */
+export const BEAT_TRAVEL_SHARE = 0.3
 /** The beat-sync arrival seconds when they can be used: travel style, one per object, each later than the one before. */
 function arrivalsFor(opts: TourOptions, n: number): number[] | null {
   const at = opts.arriveAt
@@ -1020,12 +1027,12 @@ function arrivalsFor(opts: TourOptions, n: number): number[] | null {
  * (with a @zoomfrom line, the dive was already fitted to its beat). The last hold runs to `endAt`
  * (less the last shot), else it is the usual last hold; any stretch goes on it alone, so no arrival moves.
  */
-function beatHolds(at: number[], opening: number, travels: number[], lastHold: number, endAt: number | null, finalPart: number, stretchTo: number): number[] {
+function beatHolds(at: number[], opening: number, travels: number[], lastHold: number, endAt: number | null, finalPart: number, stretchTo: number, fixed: number | null = null): number[] {
   const holds: number[] = []
   let arrived = opening
   for (let i = 0; i < at.length - 1; i++) {
     const gap = Math.max(2 / FPS, at[i + 1] - arrived)
-    holds.push(Math.max(gap - travels[i], BEAT_HOLD_SHARE * gap))
+    holds.push(fixed !== null ? Math.min(fixed, (1 - BEAT_TRAVEL_SHARE) * gap) : Math.max(gap - travels[i], BEAT_HOLD_SHARE * gap))
     travels[i] = gap - holds[i]
     arrived += gap
   }

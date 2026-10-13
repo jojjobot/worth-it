@@ -724,6 +724,8 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   7,767,392,712 for 9,000,000,000 at full strength); holds of 1.5 s and more are unchanged.
 - **Beat-placed last pull-back** (2026-10-12): `beatSync.pullAt` (beat) + `pullBeats` -> TourOptions `pullAt` (s) +
   `finalMove`: the last object holds until pullAt, the pull-back lands on a beat, the still runs to `end`. Both left out = as before.
+- **`beatSync.holdBeats`** (2026-10-13, the universe video): every hold is that many beats and each travel takes the REST of its gap
+  (never under `BEAT_TRAVEL_SHARE` 0.3), so beats given out by orders of magnitude make big jumps visibly longer. Left out = as before (snapshot-tour identical).
 - **`body:<file> small`** on a ring (2026-10-12, orbit rings): the planet in the middle drawn at `BODY_SMALL` 0.1 of the
   outer width, deliberately NOT to scale (true size in an orbit is far under a pixel); no parser note, instead the
   caption gets "· <Planet> not to scale" after the typed note (`smallBodyCaption`, name from the file by `bodyName`).
