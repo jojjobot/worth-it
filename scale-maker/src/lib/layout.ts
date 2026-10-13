@@ -589,7 +589,7 @@ export type TourOptions = {
   pullAt?: number | null
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
-export type Opening = 'static' | 'flyin'
+export type Opening = 'static' | 'flyin' | 'flyleft'
 export type Direction = 'ascending' | 'descending'
 export const isDescending = (o?: { direction?: Direction }) => o?.direction === 'descending'
 /**
@@ -645,6 +645,8 @@ export type Tour = {
   zoom?: ZoomPlan | null
   /** The static opening: the first hold starts at 0 and its camera never moves (see TourOptions.opening). */
   still?: boolean
+  /** The 'flyleft' opening: the first object slides in from the LEFT edge instead of the right. */
+  fromLeft?: boolean
 }
 
 /**
@@ -995,7 +997,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch && !still
   const leaving = cams.map((_, i) => held({ cams, drift, punch, still }, row, i, holds[i]))
-  return { legs, finalMove, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still }
+  return { legs, finalMove, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still, fromLeft: opts.opening === 'flyleft' }
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
@@ -1135,7 +1137,11 @@ export function openingAt(row: Row, tour: Tour, t: number, stage: Stage = DEFAUL
 function enteringCam(row: Row, tour: Tour, u: number): Camera {
   const cam = tour.cams[0]
   const it = row.items[0]
-  const away = WIDTH - (cam.left + (it.x - it.pad) * cam.s) + (it.draw.kind === 'star' ? 260 : 24)
+  const margin = it.draw.kind === 'star' ? 260 : 24
+  // From the left (2026-10-13, the user's call for the ring video): wholly off the LEFT edge instead.
+  const away = tour.fromLeft
+    ? -(cam.left + (it.x + it.w + it.pad) * cam.s + margin)
+    : WIDTH - (cam.left + (it.x - it.pad) * cam.s) + margin
   const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), ENTRANCE.power)
   return { s: cam.s, left: cam.left + away * (1 - e) }
 }

@@ -468,6 +468,8 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   HANGING at frame 0 under Static (`still` on `titleBoxAt`/`hookTextAt`, fed `Tour.still`) and leave
   on the same frames as before; Fly in keeps the drop. Checked descending too (a descending row is
   stored biggest-first, so the first shown is always item 0). `npm run verify:opening`; `node scripts/render-opening-test.mjs [--flyin]`.
+- **`flyleft` opening** (2026-10-13, the ring video): a third `hook.opening` value - the Fly in entrance mirrored, the first
+  object starts wholly off the LEFT edge (`Tour.fromLeft`, `enteringCam`). Fly in / Static unchanged (snapshot-tour identical).
 - **The opening** (rebuilt 2026-09-30; the fly-in from the left is GONE - its slide,
   settle-back and the blur/streak it set off read as messy): legs `empty` (only with Instant
   start off, `openingHold` s), `peek` (optional) and `entrance`. The entrance never moves the

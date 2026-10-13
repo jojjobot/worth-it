@@ -14,7 +14,7 @@ export type Preset = {
   lastObjectHold?: number | 'same'
   background?: 'plain' | 'stars' | 'milkyway' | 'snow'
   backgroundColour?: string
-  opening?: 'static' | 'flyin'
+  opening?: 'static' | 'flyin' | 'flyleft'
   /** Fixed in this app - kept in the file so a preset says everything, checked on loading. */
   lightDirection?: 'upper-left'
   style?: 'punch' | 'natural'
@@ -131,10 +131,10 @@ export function readPreset(raw: unknown, current: Settings): { loaded: Loaded | 
     } else bad('backgroundColour', `backgroundColour is ${said(p.backgroundColour)} - it must be a colour like "#000000".`)
   }
   if (p.opening !== undefined) {
-    if (p.opening === 'static' || p.opening === 'flyin') {
+    if (p.opening === 'static' || p.opening === 'flyin' || p.opening === 'flyleft') {
       hook.opening = p.opening
-      summary.push({ label: 'Opening', value: p.opening === 'static' ? 'Static - the first object is already there at frame 0' : 'Fly in' })
-    } else bad('opening', `opening is ${said(p.opening)} - it must be "static" or "flyin".`)
+      summary.push({ label: 'Opening', value: p.opening === 'static' ? 'Static - the first object is already there at frame 0' : p.opening === 'flyleft' ? 'Fly in from the left' : 'Fly in' })
+    } else bad('opening', `opening is ${said(p.opening)} - it must be "static", "flyin" or "flyleft".`)
   }
   if (p.style !== undefined) {
     if (p.style === 'punch' || p.style === 'natural') {

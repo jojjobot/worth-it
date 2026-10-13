@@ -11,7 +11,7 @@ import { FPS, inOpening, legAt, PEEK, type Opening, type Tour } from './layout.t
 export type Hook = {
   /**
    * 'static' (the default since 2026-10-06): frame 0 already shows the first object at full size with
-   * its caption - the user's swipe-away rate was 50-55%. 'flyin' = the old slide in from the right.
+   * its caption - the user's swipe-away rate was 50-55%. 'flyin' = the old slide in from the right; 'flyleft' = the same from the left.
    */
   opening: Opening
   /** Something visible and moving on frame 1 - no empty sky first. */

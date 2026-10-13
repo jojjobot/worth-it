@@ -1,0 +1,16 @@
+{
+  "_about": "Copy of rankly-default going SMALLEST to biggest (made 2026-10-13 for the ring-systems video). Scale Maker preset. Edit it in any text editor. Times are in seconds. premiseBanner and hookLine are per video - leave them \"\" here and type them in the app after loading.",
+  "direction": "ascending",
+  "hold": 2,
+  "firstObjectExtra": 1,
+  "lastObjectHold": 5.5,
+  "background": "plain",
+  "backgroundColour": "#000000",
+  "opening": "flyleft",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": ""
+}

@@ -122,6 +122,7 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
           <select value={hook.opening} disabled={!!zoomOff} onChange={(e) => set({ opening: e.target.value as Hook['opening'] })}>
             <option value="static">Static - the first object is already there on frame 1</option>
             <option value="flyin">Fly in (the old way) - it slides in from the right over 2 seconds</option>
+            <option value="flyleft">Fly in from the left - it slides in from the left over 2 seconds</option>
           </select>
         </label>
         <p className="muted small" style={{ margin: '4px 0 0' }}>
