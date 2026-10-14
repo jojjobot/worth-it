@@ -14,6 +14,7 @@ import { SUN_KELVIN, SURFACE_FILES } from './stars.ts'
 import { holeBox, holeLook, type HoleLook } from './blackholes.ts'
 import { MICRO_ASPECT, microLook, type MicroLook } from './micro.ts'
 import { aspectOf, stormLook, type StormLook } from './storm.ts'
+import { cosmicLook, type CosmicLook } from './cosmic.ts'
 import { bodyMetres, ringBox, ringLook, type RingLook } from './ring.ts'
 import { CRATER_BALL, craterLook, type CraterLook } from './crater.ts'
 import { icyBox, icyLook, type IcyLook } from './icy.ts'
@@ -92,6 +93,8 @@ export type Draw =
   | { kind: 'micro'; look: MicroLook }
   /** A storm (storm): hurricane, oval, hexagon or funnel, drawn - and kept moving - by its own shader. */
   | { kind: 'storm'; look: StormLook }
+  /** Neon line-work (cosmic): burst, wire, web or rings in turn, shimmering and pulsing, by its own shader. */
+  | { kind: 'cosmic'; look: CosmicLook }
   /**
    * A ring system (ring): a tilted band with a hole, drawn by its own shader - and the body in its
    * middle if the line names one (`metres` = its true size, or 90% of the hole; `url` null = its
@@ -237,6 +240,8 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
   }
   if (thing.shape === 'crater') return { draw: { kind: 'crater', look: craterLook(thing.crater ?? 'fresh', thing.name, thing.colour, thing.metres / 1000) }, aspect: 1 }
   if (thing.shape === 'blackhole') return { draw: { kind: 'hole', look: holeLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
+  // The k-th cosmic object wears the k-th look (counted like the black holes), so neighbours never match.
+  if (thing.shape === 'cosmic') return { draw: { kind: 'cosmic', look: cosmicLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
   if (thing.shape === 'micro') {
     const kind = thing.micro ?? 'cell'
     return { draw: { kind: 'micro', look: microLook(kind, thing.name, thing.colour) }, aspect: MICRO_ASPECT[kind] }
@@ -308,11 +313,12 @@ function placeZoomBody(row: Row, body: Thing, shapes: Shapes, photos: Shapes, te
 
 function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing, surface = 0): Row {
   let holes = 0
+  let cosmics = 0
   // Descending: biggest first, so everything that walks the row by index (the camera, the
   // slides, captions, counter, beats) goes from the biggest down without knowing it.
   const ordered = isDescending(camera?.opts) ? [...things].sort((a, b) => b.metres - a.metres || a.order - b.order) : things
   const sized = ordered.map((thing) => {
-    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : 0, thing.metres < surface)
+    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : thing.shape === 'cosmic' ? cosmics++ : 0, thing.metres < surface)
     // A black hole's room is its shadow (2.6x the horizon), the bent light above and below,
     // and its disc out to the sides - the label still says the horizon's size.
     if (draw.kind === 'hole') return { thing, ...holeBox(thing.metres, draw.look), draw }

@@ -23,6 +23,8 @@ import { makeStormMaterial, setStormFrame } from './stormShader'
 import { makeFaceMaterial, setFaceFrame } from './faceShader'
 import { PUNCH_LIGHT, PUNCH_RINGS, tintFor } from '../lib/punch'
 import type { StormLook } from '../lib/storm'
+import type { CosmicLook } from '../lib/cosmic'
+import { makeCosmicMaterial, setCosmicFrame } from './cosmicShader'
 import { RING_TURN_SECONDS, type RingLook } from '../lib/ring'
 import { makeProfileTexture, makeRingMaterial, setRingFrame } from './ringShader'
 import { isSaturn, lifeVertex, planetLifeFragment, ringLifeFragment } from './saturnLife'
@@ -52,6 +54,8 @@ export type Ball3D = {
   micro?: { look: MicroLook; body: number; half: number }
   /** A storm: its look, half its box on screen (px) and half the rectangle drawn (px). */
   storm?: { look: StormLook; half: { x: number; y: number }; rect: { x: number; y: number } }
+  /** Neon line-work (cosmic): its look, and half its drawn square (px). `r` is the shape's radius. */
+  cosmic?: { look: CosmicLook; half: number; alpha: number }
   /**
    * A ring system: its look, and the body in the middle (radius px; `texture` null = plain ball,
    * its picture not found). `r` is the ring's OUTER radius on screen.
@@ -88,6 +92,19 @@ function StormMesh({ ball, seconds, punch }: { ball: Ball3D; seconds: number; pu
   return (
     <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
       <planeGeometry args={[2 * ball.storm!.rect.x, 2 * ball.storm!.rect.y]} />
+    </mesh>
+  )
+}
+
+/** Neon line-work: one camera-facing square, drawn - and kept moving, pulsing on the beat - by the cosmic shader. */
+function CosmicMesh({ ball, seconds, beat }: { ball: Ball3D; seconds: number; beat: { period: number; offset: number } | null }) {
+  const look = ball.cosmic!.look
+  const material = useMemo(() => makeCosmicMaterial(look), [look])
+  useEffect(() => () => material.dispose(), [material])
+  setCosmicFrame(material, seconds, ball.r, beat, ball.cosmic!.alpha)
+  return (
+    <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
+      <planeGeometry args={[2 * ball.cosmic!.half, 2 * ball.cosmic!.half]} />
     </mesh>
   )
 }
@@ -460,8 +477,10 @@ function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => void })
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null }: {
   balls: Ball3D[]; textures: string[]; filter?: string
+  /** Beat sync's beat (seconds a beat, first beat), for the cosmic shapes' pulse; null = none. */
+  beat?: { period: number; offset: number } | null
   /** The Style is Punch: the harder lamp, the tinted planets, the brighter rings (src/lib/punch.ts). */
   punch?: boolean
   /** The Look step's "Starspots on cool stars" tick. */
@@ -498,6 +517,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         if (b.hole) return <HoleMesh key={b.key} ball={b} seconds={frame / fps} />
         if (b.micro) return <MicroMesh key={b.key} ball={b} seconds={frame / fps} />
         if (b.storm) return <StormMesh key={b.key} ball={b} seconds={frame / fps} punch={punch} />
+        if (b.cosmic) return <CosmicMesh key={b.key} ball={b} seconds={frame / fps} beat={beat} />
         if (b.ringSystem) {
           const bodyMap = b.ringSystem.body?.texture ? maps.get(b.ringSystem.body.texture) ?? null : null
           // Its picture still on its way: wait for it rather than draw a plain ball for a frame.

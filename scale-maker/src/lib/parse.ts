@@ -74,10 +74,10 @@ export type Thing = {
 export type RingSpec = { file: string; inner: number | null; outer: number | null; tilt: number | null }
 export const RING_LIMITS = { outerMax: 5, tiltMax: 180 }
 
-export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole' | 'micro' | 'storm' | 'ring' | 'crater' | 'icy'
-export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole', 'micro', 'storm', 'ring', 'crater', 'icy']
+export type ShapeKind = 'rect' | 'circle' | 'image' | 'sphere3d' | 'star3d' | 'blackhole' | 'micro' | 'storm' | 'ring' | 'crater' | 'icy' | 'cosmic'
+export const SHAPES: ShapeKind[] = ['rect', 'circle', 'image', 'sphere3d', 'star3d', 'blackhole', 'micro', 'storm', 'ring', 'crater', 'icy', 'cosmic']
 /** Drawn by the 3D layer in the export (and in the preview with "3D preview" ticked). */
-export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'micro' || t.shape === 'storm' || t.shape === 'ring'
+export const is3D = (t: Pick<Thing, 'shape'>) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'micro' || t.shape === 'storm' || t.shape === 'ring' || t.shape === 'cosmic'
 
 export type Problem = {
   /** 1-based line number; 0 means the paste as a whole. */
@@ -232,6 +232,7 @@ const SHAPE_WORDS: Record<string, ShapeKind> = {
   blackhole: 'blackhole', 'black-hole': 'blackhole', 'black hole': 'blackhole', hole: 'blackhole',
   micro: 'micro', microscopic: 'micro',
   storm: 'storm',
+  cosmic: 'cosmic', neon: 'cosmic',
   crater: 'crater', 'impact crater': 'crater',
   icy: 'icy', 'icy moon': 'icy',
   ring: 'ring', 'ring system': 'ring', 'ring-system': 'ring', ringsystem: 'ring',
@@ -508,7 +509,7 @@ function readExtras(parts: string[]): Extras {
     } else {
       return {
         ok: false,
-        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d, blackhole, micro, storm, ring, crater or icy) and a colour (like blue or #4a90d9). After micro: ${MICRO_KINDS.join(', ')}. After storm: ${STORM_KINDS.join(', ')}. After crater: ${CRATER_STYLES.join(', ')}. After icy: ${ICY_STYLES.join(', ')}.`,
+        message: `I don't know "${part}". After the size you can put a shape (rect, circle, image, sphere3d, star3d, blackhole, micro, storm, ring, crater, icy or cosmic) and a colour (like blue or #4a90d9). After micro: ${MICRO_KINDS.join(', ')}. After storm: ${STORM_KINDS.join(', ')}. After crater: ${CRATER_STYLES.join(', ')}. After icy: ${ICY_STYLES.join(', ')}.`,
       }
     }
   }

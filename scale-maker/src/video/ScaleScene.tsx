@@ -8,6 +8,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
+import { COSMIC_REACH } from '../lib/cosmic'
 import {
   camerasAt, captionAt, isNested, nestedAlpha, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
@@ -40,6 +41,8 @@ export type Look = {
   starspots?: boolean
   /** Plain spheres turn slowly on the spot (TURN). */
   turn?: boolean
+  /** Beat sync's beat, for the cosmic shapes' pulse (null = none). */
+  beat?: { period: number; offset: number } | null
   /** The small name tags next to each object. Off unless ticked: they could name an object
    *  that had not been shown yet, so the big caption at the bottom does the naming. */
   planetLabels?: boolean
@@ -435,7 +438,7 @@ function glowColour(item: Placed, fallback: string): string {
 }
 
 /** The textured spheres on screen at this frame, in pixels. */
-function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage): Ball3D[] {
+function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage, alphaOf?: (item: Placed) => number): Ball3D[] {
   const out: Ball3D[] = []
   for (const item of items) {
     if (item.draw.kind === 'hole') {
@@ -469,6 +472,15 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
       const cx = box.left + box.width / 2
       if (cx - rect.x > WIDTH || cx + rect.x < 0 || Math.max(half.x, half.y) < 0.4) continue
       out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: topFor(box.height, stage) + half.y, r: Math.max(half.x, half.y), texture: null, ring: null, kelvin: null, storm: { look: item.draw.look, half, rect } })
+      continue
+    }
+    if (item.draw.kind === 'cosmic') {
+      const box = onScreen(item, camFor(item), stage)
+      const r = box.width / 2
+      const half = r * COSMIC_REACH
+      const cx = box.left + r
+      if (cx - half > WIDTH || cx + half < 0 || r < 0.4) continue
+      out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: topFor(box.height, stage) + r, r, texture: null, ring: null, kelvin: null, cosmic: { look: item.draw.look, half, alpha: alphaOf ? alphaOf(item) : 1 } })
       continue
     }
     if (item.draw.kind === 'ring') {
@@ -575,7 +587,7 @@ export function ScaleScene(scene: SceneProps) {
     [look.backdrop, row, tour, still, durationInFrames],
   )
   // Anything for the 3D layer to draw: a textured planet or a star.
-  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole' || p.draw.kind === 'micro' || p.draw.kind === 'storm' || p.draw.kind === 'ring')
+  const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole' || p.draw.kind === 'micro' || p.draw.kind === 'storm' || p.draw.kind === 'ring' || p.draw.kind === 'cosmic')
   // When each object first comes into view. Worked out once, not on every frame.
   const seen = useMemo(
     () => (tour && !still ? firstSeen(row, (f) => camerasAt(row, tour, f / FPS), durationInFrames) : row.items.map(() => 0)),
@@ -627,7 +639,9 @@ export function ScaleScene(scene: SceneProps) {
   // The 3D layer is one picture: it takes the strongest fade of what it draws (two globes only ever
   // cross when one is a dot inside the other), and a globe faded out is not drawn at all.
   const shown3D = nestA ? drawnItems.filter((it) => alphaOf(it) > 0.03) : drawnItems
-  const alpha3D = nestA ? Math.max(0, ...shown3D.filter((it) => it.draw.kind === 'globe' || it.draw.kind === 'star').map(alphaOf)) : 1
+  // (Cosmic shapes fade one by one in their own shader, so they do not count here.)
+  const globesShown = shown3D.filter((it) => it.draw.kind === 'globe' || it.draw.kind === 'star')
+  const alpha3D = nestA && globesShown.length ? Math.max(...globesShown.map(alphaOf)) : 1
   // The k-th plain sphere in the WHOLE row wears the k-th surface, so neighbours never share one.
   const surfaceIndex = new Map(row.items.filter((it) => it.draw.kind === 'sphere').map((it, k) => [it, k]))
   const t = frame / FPS
@@ -784,6 +798,8 @@ export function ScaleScene(scene: SceneProps) {
         // Microscopic: drawn by the 3D layer with its own faint glow; without 3D, a flat sketch.
         if (item.draw.kind === 'micro') return threeD ? null : <FlatMicro key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, drawStage) }} />
         // A storm: drawn (and kept turning) by the 3D layer; without 3D, a flat sketch.
+        // Neon line-work: the 3D layer draws (and moves) it; without 3D, a soft glow of its colour.
+        if (item.draw.kind === 'cosmic') return threeD ? null : <div key={key} style={{ position: 'absolute', left: box.left, top: topFor(height, drawStage), width, height, borderRadius: '50%', background: `radial-gradient(circle, #fff 0%, ${item.thing.colour ?? look.objectColor} 18%, transparent 70%)` }} />
         if (item.draw.kind === 'storm') return threeD ? null : <FlatStorm key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, drawStage) }} />
         // A ring system: the 3D layer draws it, with its own edge glow (a round halo behind a
         // flat band would look wrong); without 3D, a flat sketch.
@@ -837,7 +853,7 @@ export function ScaleScene(scene: SceneProps) {
         )
       })()))}
 
-      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={ballsAt(shown3D, camFor, drawStage).filter((b) => !(holesApart && b.hole))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} />)}
+      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={ballsAt(shown3D, camFor, drawStage, nestA ? (it) => alphaOf(it) : undefined).filter((b) => !(holesApart && b.hole))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} beat={look.beat ?? null} />)}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}

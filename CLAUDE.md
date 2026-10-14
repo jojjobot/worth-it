@@ -739,6 +739,14 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
 - **`settings.turn`** (Look step tick "Plain spheres turn", default off, 2026-10-14): every plain `circle` sphere's
   surface turns on the spot, one turn in `TURN_SECONDS` 24 s, every other one the other way - a CSS rotate of the
   SphereSurface canvas; the shading and rim light stay put, so the light stays upper left. From the frame number.
+- **`cosmic` shape** (2026-10-14, `src/lib/cosmic.ts`, `src/video/cosmicShader.ts`; the user: "not a solid sphere ... vibrating
+  colours, doesn't have to be realistic, just as catching as possible", after An-Ki's universe Short): `Name | size | cosmic |
+  <colour>` (also `neon`). Neon line-work on one camera-facing square, the k-th cosmic object in the row wearing the k-th of
+  burst / wire / web / rings, hue shimmering either side of the colour and PULSING ON THE BEAT (`look.beat` from beatSync's bpm
+  + offset; measured 18 ms after each song beat). Size = the shape's diameter; glow reaches COSMIC_REACH 1.35. Fades one by
+  one in its own shader (`uAlpha`) for one-inside-the-next. Dimmed while flying in screen-sized (a near-white one flooded the
+  frame). **draw-worker.mjs must list it among the GPU shapes** - without `gl: 'angle'` the shaders ran on the CPU (>10 min
+  instead of 59 s for 56 s of video).
 - **The caption fits itself** (2026-10-14, `fitCaption` in ScaleScene.tsx): the size line never wraps and shrinks to the
   frame's width (a 23-digit km number ran off the right edge, so the number on screen was WRONG), and the name shrinks
   (to 60% at most) when name + size + note + comparison would run past 24 px from the bottom. Measured with a canvas

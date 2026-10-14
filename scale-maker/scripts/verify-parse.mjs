@@ -108,7 +108,7 @@ G | 7 | circle
 H | 8 |`)
 check('extras: six bad lines, two good', r.things.length === 2 && r.problems.length === 6, r)
 check('extras: problems on lines 1-6', r.problems.map((p) => p.line).join(',') === '1,2,3,4,5,6', r.problems)
-check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle, image, sphere3d, star3d, blackhole, micro, storm, ring, crater or icy'), r.problems[0])
+check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle, image, sphere3d, star3d, blackhole, micro, storm, ring, crater, icy or cosmic'), r.problems[0])
 check('extras: bad hex says how to write one', r.problems[1].message.includes('#4a90d9'), r.problems[1])
 check('extras: the comma form points at the word too', r.problems[5].message.includes('sphre'), r.problems[5])
 r = parseThings(`Jupiter | 139820 km | sphere3d | 2k_jupiter.jpg
