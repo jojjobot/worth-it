@@ -729,6 +729,10 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
 - **`body:<file> small`** on a ring (2026-10-12, orbit rings): the planet in the middle drawn at `BODY_SMALL` 0.1 of the
   outer width, deliberately NOT to scale (true size in an orbit is far under a pixel); no parser note, instead the
   caption gets "· <Planet> not to scale" after the typed note (`smallBodyCaption`, name from the file by `bodyName`).
+- **The caption fits itself** (2026-10-14, `fitCaption` in ScaleScene.tsx): the size line never wraps and shrinks to the
+  frame's width (a 23-digit km number ran off the right edge, so the number on screen was WRONG), and the name shrinks
+  (to 60% at most) when name + size + note + comparison would run past 24 px from the bottom. Measured with a canvas
+  during render, so preview == export. `npm run today -- --first` renders 1 s planned as the whole video + frame 0 PNG.
 - **`npm run today`** (2026-10-10, `scripts/today.mjs` + `src/lib/today.ts`): makes the day's video from
   `scale-maker/today.txt` (`BANNER:` / `HOOK:` / `PRESET:` then `OBJECTS:` and ordinary lines). Checks
   everything first and STOPS naming the today.txt line (parse problems, any parser NOTE - a note is

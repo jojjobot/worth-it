@@ -89,6 +89,40 @@ export type SceneProps = {
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
 
+// ---------- the caption fits itself ----------
+// A 23-digit size ran off the right edge (the number on screen was WRONG), and a three-line name
+// pushed the note and the comparison off the bottom. Measured with a canvas in the drawing browser,
+// worked out during render (no effect), so preview == export.
+const CAPTION_WIDTH = WIDTH - 80
+const CAPTION_BOTTOM = HEIGHT - 24
+let measurer: CanvasRenderingContext2D | null = null
+function textWidth(text: string, px: number, weight: number): number {
+  measurer ??= document.createElement('canvas').getContext('2d')
+  if (!measurer) return text.length * px * 0.55
+  measurer.font = `${weight} ${px}px ${FONT}`
+  return measurer.measureText(text).width
+}
+/** Lines a centred block of this text wraps to at this size (greedy, by words). */
+function linesOf(text: string, px: number, weight: number): number {
+  let lines = 1
+  let line = ''
+  for (const word of text.split(/\s+/)) {
+    const next = line ? line + ' ' + word : word
+    if (line && textWidth(next, px, weight) > CAPTION_WIDTH) { lines++; line = word } else line = next
+  }
+  return lines
+}
+/** Font sizes for the caption: the size line on ONE line, the name shrunk only if it all would not fit. */
+function fitCaption(k: number, name: string, finalSize: string | null, note: string | undefined, compare: boolean) {
+  const sizePx = finalSize ? Math.min(64 * k, (64 * k * CAPTION_WIDTH * 0.97) / textWidth(finalSize, 64 * k, 700)) : 0
+  const rest = (finalSize ? 10 * k + sizePx * 1.1 : 0)
+    + (note ? 8 * k + Math.min(2, linesOf(note, 36 * k, 500)) * 36 * k * 1.2 : 0)
+    + (compare ? 12 * k + 42 * k * 1.1 : 0)
+  let namePx = 104 * k
+  while (namePx > 104 * k * 0.6 && captionTop(46 * k) + linesOf(name, namePx, 900) * namePx * 1.1 + rest > CAPTION_BOTTOM) namePx *= 0.96
+  return { namePx, sizePx }
+}
+
 /**
  * Silhouettes are drawn as a MASK filled with the object colour, so any picture - black,
  * white or coloured - comes out in the colour you chose. A mask image is not something
@@ -578,6 +612,8 @@ export function ScaleScene(scene: SceneProps) {
   const surfaceIndex = new Map(row.items.filter((it) => it.draw.kind === 'sphere').map((it, k) => [it, k]))
   const t = frame / FPS
   const k = look.fontSize / 46 // the caption scales with the label size setting
+  const fitThing = caption ? row.items[caption.index].thing : null
+  const fit = fitThing ? fitCaption(k, fitThing.name, hook.sizeNumber ? formatLike(fitThing.metres, fitThing.metres, fitThing.unit) : null, fitThing.caption ?? undefined, caption!.index > 0) : null
   const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
   const fx = fxOf(scene.fx)
   // The Style: one pass over everything the objects layer draws (flat, 3D, every shape alike).
@@ -843,11 +879,11 @@ export function ScaleScene(scene: SceneProps) {
             transform: caption.rise ? `translateY(${caption.rise.toFixed(1)}px)` : undefined,
           }}
         >
-          <div style={{ fontSize: 104 * k, fontWeight: 900, letterSpacing: -1, textShadow: textGlow('#fff', glowColour(row.items[caption.index], look.objectColor), 104 * k, g) }}>
+          <div style={{ fontSize: fit!.namePx, fontWeight: 900, letterSpacing: -1, textShadow: textGlow('#fff', glowColour(row.items[caption.index], look.objectColor), fit!.namePx, g) }}>
             {row.items[caption.index].thing.name}
           </div>
           {hook.sizeNumber && (
-            <div style={{ fontSize: 64 * k, fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166', textShadow: textGlow('#ffd166', '#ffd166', 64 * k, g) }}>
+            <div style={{ fontSize: fit!.sizePx, whiteSpace: 'nowrap', fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166', textShadow: textGlow('#ffd166', '#ffd166', fit!.sizePx, g) }}>
               {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres, row.items[caption.index].thing.unit)}
             </div>
           )}
