@@ -729,6 +729,13 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
 - **`body:<file> small`** on a ring (2026-10-12, orbit rings): the planet in the middle drawn at `BODY_SMALL` 0.1 of the
   outer width, deliberately NOT to scale (true size in an orbit is far under a pixel); no parser note, instead the
   caption gets "· <Planet> not to scale" after the typed note (`smallBodyCaption`, name from the file by `bodyName`).
+- **Layout 'One inside the next'** (`settings.layout: 'nested'`, 2026-10-14, the user: "like the video i showed u ... in the
+  middle and then zoom out into each other"): every object on ONE centre (placeRow returns x = -w/2), so a move is a pure
+  zoom. `nestedAlpha` (layout.ts, numbers in `NESTED`): only the held object shows; on a move the one left dissolves (late
+  in the travel, or once it is a dot under 20 px) and the next comes in (early in the travel, but only once it is under
+  2.6 screen heights, or it floods the frame). Bigger drawn first, so the shrinking one stays on top. The 3D layer is one
+  picture, so it takes the strongest fade of its globes. Travel style only; scene.ts maps it to stage 'centred' + `nested`.
+  Off = snapshot-tour byte-identical. Measured on the 12-object universe video: longest empty screen 0.43 s.
 - **The caption fits itself** (2026-10-14, `fitCaption` in ScaleScene.tsx): the size line never wraps and shrinks to the
   frame's width (a 23-digit km number ran off the right edge, so the number on screen was WRONG), and the name shrinks
   (to 60% at most) when name + size + note + comparison would run past 24 px from the bottom. Measured with a canvas

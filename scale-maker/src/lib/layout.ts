@@ -346,6 +346,11 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
   }
   const gap = (i: number) => Math.max(GAP * Math.min(sized[i - 1].w + 2 * sized[i - 1].pad, sized[i].w + 2 * sized[i].pad), clear(sized[i - 1], i - 1), clear(sized[i], i))
   const tallest = Math.max(0, ...sized.map((p) => p.h))
+  // One inside the next: every centre at 0, so the camera only ever zooms.
+  if (isNested(camera?.opts)) {
+    const reach = Math.max(...sized.map((p) => p.w / 2 + p.pad))
+    return { items: sized.map((p) => ({ ...p, x: -p.w / 2 })), width: 2 * reach, start: -reach, tallest }
+  }
   if (isDescending(camera?.opts)) {
     // Laid out from the RIGHT, the smallest ending at 0: every gap is then added at the size of
     // the small things beside it. Built from the left, an atom after a grain of sand sat 5e-4 m
@@ -374,7 +379,7 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
 export type Camera = { s: number; left: number }
 
 /** What placeRow needs to space a Close-up so no neighbour shows: the camera's size settings. */
-export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep' | 'style' | 'direction'> & Partial<Stage>; fontSize: number }
+export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep' | 'style' | 'direction' | 'nested'> & Partial<Stage>; fontSize: number }
 /** How far past the screen edge a Close-up neighbour is kept, as a share of the screen width. */
 const CLOSE_UP_CLEAR = 0.06
 
@@ -505,6 +510,12 @@ export const PUNCH = { zoom: 0.05, seconds: 0.12 }
 const DRIFT = { per: 20, zoomPerSecond: 0.0025, pxPerSecond: 2 }
 
 export type TourOptions = {
+  /**
+   * 'One inside the next' (settings.layout 'nested', 2026-10-14, like An-Ki's universe Short): every
+   * object on ONE centre, so a move is a pure zoom; only the one held shows, the one left shrinks to
+   * a dot and dissolves while the next comes in round it (`nestedAlpha`). Travel style only.
+   */
+  nested?: boolean
   hold: number
   speed: number
   finalShot: boolean
@@ -1542,6 +1553,37 @@ export function microShare(row: Row, tour: Tour, t: number): number {
 }
 
 /** The object in front: the one sliding in, or the one held. */
+/** One inside the next is on (never with the slide style, which moves things sideways). */
+export const isNested = (o?: Pick<TourOptions, 'nested' | 'style'>) => !!o?.nested && o.style !== 'slide'
+
+/** The one-inside-the-next fades (see NESTED). */
+export const NESTED = {
+  /** The one being left dissolves between these shares of its travel... */
+  outFrom: 0.6, outTo: 0.95,
+  /** ...and as it shrinks from this many px across to this many: a dot that goes. */
+  dotFrom: 20, dotTo: 3,
+  /** The next comes in between these shares of the travel... */
+  inFrom: 0.05, inTo: 0.5,
+  /** ...and only once it is under this many screen HEIGHTS across (full at the second), or it would flood the frame. */
+  bigFrom: 2.6, bigTo: 1.3,
+}
+
+/**
+ * How strongly each object shows, one inside the next: only the one held; on a move the one left
+ * (shrinking to a dot in the middle) and the next (coming in round it). Every other leg - the
+ * opening, the last shot - shows them all, as before.
+ */
+export function nestedAlpha(row: Row, tour: Tour, t: number, cams: Camera[]): number[] {
+  const leg = legAt(tour, t)
+  if (leg.kind === 'hold') return row.items.map((_, i) => (i === leg.index ? 1 : 0))
+  if (leg.kind !== 'travel') return row.items.map(() => 1)
+  const u = (t - leg.start) / Math.max(1e-9, leg.end - leg.start)
+  const px = (i: number) => (row.items[i].w + 2 * row.items[i].pad) * cams[i].s
+  const out = Math.min(1 - smooth(NESTED.outFrom, NESTED.outTo, u), 1 - smooth(NESTED.dotFrom, NESTED.dotTo, px(leg.from)))
+  const into = Math.min(smooth(NESTED.inFrom, NESTED.inTo, u), 1 - smooth(NESTED.bigTo * HEIGHT, NESTED.bigFrom * HEIGHT, px(leg.to)))
+  return row.items.map((_, i) => (i === leg.from ? out : i === leg.to ? into : 0))
+}
+
 export function leadAt(tour: Tour, t: number): number {
   const leg = legAt(tour, t)
   if (leg.kind === 'hold') return leg.index

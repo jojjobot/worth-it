@@ -9,7 +9,7 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame,
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import {
-  camerasAt, captionAt, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, captionAt, isNested, nestedAlpha, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -88,6 +88,13 @@ export type SceneProps = {
 }
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
+
+/** An object faded by one-inside-the-next: wrapped only when it is, so every other video draws as before. */
+function faded(key: string, alpha: number, el: JSX.Element | null): JSX.Element | null {
+  if (!el || alpha >= 1) return el
+  if (alpha < 0.01) return null
+  return <div key={key} style={{ opacity: alpha }}>{el}</div>
+}
 
 // ---------- the caption fits itself ----------
 // A 23-digit size ran off the right edge (the number on screen was WRONG), and a three-line name
@@ -607,7 +614,15 @@ export function ScaleScene(scene: SceneProps) {
   // and growing in - and no writing of the objects' own until it has settled.
   const open = still ? null : openingAt(row, tour, frame / FPS, stage)
   const opening = !!open
-  const drawnItems = open ? [row.items[open.index]] : row.items
+  // One inside the next: the bigger ones are drawn FIRST, so the one shrinking into the middle stays on top.
+  const nested = isNested(opts)
+  const drawnItems = open ? [row.items[open.index]] : nested ? [...row.items].sort((a, b) => b.w - a.w) : row.items
+  const nestA = nested && !still ? nestedAlpha(row, tour, frame / FPS, cams) : null
+  const alphaOf = (item: Placed) => (nestA ? nestA[row.items.indexOf(item)] : 1)
+  // The 3D layer is one picture: it takes the strongest fade of what it draws (two globes only ever
+  // cross when one is a dot inside the other), and a globe faded out is not drawn at all.
+  const shown3D = nestA ? drawnItems.filter((it) => alphaOf(it) > 0.03) : drawnItems
+  const alpha3D = nestA ? Math.max(0, ...shown3D.filter((it) => it.draw.kind === 'globe' || it.draw.kind === 'star').map(alphaOf)) : 1
   // The k-th plain sphere in the WHOLE row wears the k-th surface, so neighbours never share one.
   const surfaceIndex = new Map(row.items.filter((it) => it.draw.kind === 'sphere').map((it, k) => [it, k]))
   const t = frame / FPS
@@ -740,7 +755,7 @@ export function ScaleScene(scene: SceneProps) {
         transform: open && open.scale !== 1 ? `scale(${open.scale})` : undefined,
         transformOrigin: open ? `${open.cx}px ${open.cy}px` : undefined,
       }}>
-      {drawnItems.map((item, i) => {
+      {drawnItems.map((item, i) => faded(item.thing.line + ':' + item.thing.name, alphaOf(item), (() => {
         const box = onScreen(item, camFor(item), drawStage)
         // Off to the side: nothing to draw (a star's glow reaches further than the star).
         const reach = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2
@@ -815,9 +830,9 @@ export function ScaleScene(scene: SceneProps) {
           </div>
           </Fragment>
         )
-      })}
+      })()))}
 
-      {threeD && any3D && !depth && <Planets3D balls={ballsAt(drawnItems, camFor, drawStage).filter((b) => !(holesApart && b.hole))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} />}
+      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={ballsAt(shown3D, camFor, drawStage).filter((b) => !(holesApart && b.hole))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} />)}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}

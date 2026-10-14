@@ -189,7 +189,7 @@ const RULES = {
     (v.opening === undefined || v.opening === 'static' || v.opening === 'flyin' || v.opening === 'flyleft') &&
     (v.barTop === undefined || (Number.isFinite(v.barTop) && v.barTop >= 0 && v.barTop <= 700)),
   drift: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
-  layout: (v) => v === 'centred' || v === 'grounded',
+  layout: (v) => v === 'centred' || v === 'grounded' || v === 'nested',
   effects: (v) => !!v && typeof v === 'object' && Number.isFinite(v.master) && v.master >= 0 && v.master <= 150 &&
     ['blur', 'streak', 'lines', 'shake', 'focus'].every((k) =>
       v[k] && typeof v[k].on === 'boolean' && Number.isFinite(v[k].amount) && v[k].amount >= 0 && v[k].amount <= 100),

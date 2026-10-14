@@ -77,7 +77,8 @@ export type Settings = {
   /** The slow drift while holding on an object: 0 = still, 20 = the default. */
   drift: number
   /** Centres on one line (space) or bottoms on the ground (buildings); the centre line, share of the height down. */
-  layout: 'centred' | 'grounded'
+  /** 'nested' = one inside the next: every object on one centre, a move is a pure zoom (centred otherwise). */
+  layout: 'centred' | 'grounded' | 'nested'
   centreLine: number
   /** The movement effects on the travels, each on/off with a strength, plus a master. */
   effects: Effects
