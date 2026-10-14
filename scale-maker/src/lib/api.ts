@@ -28,6 +28,8 @@ export type Settings = {
   punch: PunchLevels
   /** A few big darker patches on the cool stars (star3d under 4500K). */
   starspots: boolean
+  /** Plain spheres turn slowly on the spot, neighbours opposite ways (2026-10-14). */
+  turn: boolean
   /** The small name tags next to each object. Off: only the big caption at the bottom names it. */
   planetLabels: boolean
   /** A faint microscope grid and a scale bar while micro objects are on screen. Off by default. */
@@ -111,6 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
   style: 'punch',
   punch: DEFAULT_PUNCH,
   starspots: false,
+  turn: false,
   planetLabels: false,
   microGrid: false,
   holdSeconds: 2,

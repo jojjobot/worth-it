@@ -100,6 +100,13 @@ export default function LookControls({ settings, onChange, found }: Props) {
         />
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.turn} onChange={(e) => onChange({ turn: e.target.checked })} />
+        <span>
+          <b>Plain spheres turn</b> - every plain coloured ball turns slowly on the spot (one turn in 24 s),
+          neighbours opposite ways, so nothing ever stands completely still. Costs nothing measurable.
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.starspots} onChange={(e) => onChange({ starspots: e.target.checked })} />
         <span>
           <b>Starspots on cool stars</b> - a few big darker patches drifting slowly across stars under

@@ -736,6 +736,9 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   2.6 screen heights, or it floods the frame). Bigger drawn first, so the shrinking one stays on top. The 3D layer is one
   picture, so it takes the strongest fade of its globes. Travel style only; scene.ts maps it to stage 'centred' + `nested`.
   Off = snapshot-tour byte-identical. Measured on the 12-object universe video: longest empty screen 0.43 s.
+- **`settings.turn`** (Look step tick "Plain spheres turn", default off, 2026-10-14): every plain `circle` sphere's
+  surface turns on the spot, one turn in `TURN_SECONDS` 24 s, every other one the other way - a CSS rotate of the
+  SphereSurface canvas; the shading and rim light stay put, so the light stays upper left. From the frame number.
 - **The caption fits itself** (2026-10-14, `fitCaption` in ScaleScene.tsx): the size line never wraps and shrinks to the
   frame's width (a 23-digit km number ran off the right edge, so the number on screen was WRONG), and the name shrinks
   (to 60% at most) when name + size + note + comparison would run past 24 px from the bottom. Measured with a canvas

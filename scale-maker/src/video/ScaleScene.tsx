@@ -38,6 +38,8 @@ export type Look = {
   glow?: number
   /** Starspots on the cool stars (under 4500K). Off unless ticked. */
   starspots?: boolean
+  /** Plain spheres turn slowly on the spot (TURN). */
+  turn?: boolean
   /** The small name tags next to each object. Off unless ticked: they could name an object
    *  that had not been shown yet, so the big caption at the bottom does the naming. */
   planetLabels?: boolean
@@ -175,14 +177,17 @@ function mottleImage(kind: Surface, seed: number): ImageData {
  * the planets). A small canvas stretched over the disc - the same cost at any size - painted in the
  * ref callback, i.e. during the commit and before the frame is captured (an effect can run too late).
  */
-function SphereSurface({ name, kind }: { name: string; kind: Surface }) {
+/** With `look.turn`, a plain sphere's surface turns on the spot: one turn in this many seconds, every other one the other way. */
+const TURN_SECONDS = 24
+
+function SphereSurface({ name, kind, turn = 0 }: { name: string; kind: Surface; turn?: number }) {
   const key = kind + ':' + mottleSeed(name)
   return (
     <>
       <canvas
         width={MOTTLE.size} height={MOTTLE.size}
         ref={(c) => { if (c && c.dataset.surface !== key) { c.getContext('2d')?.putImageData(mottleImage(kind, mottleSeed(name)), 0, 0); c.dataset.surface = key } }}
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: '50%', mixBlendMode: 'soft-light', opacity: MOTTLE.strength[kind] }}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: '50%', mixBlendMode: 'soft-light', opacity: MOTTLE.strength[kind], transform: turn ? `rotate(${turn.toFixed(2)}deg)` : undefined }}
       />
       <div style={{
         position: 'absolute', inset: 0, borderRadius: '50%',
@@ -825,7 +830,7 @@ export function ScaleScene(scene: SceneProps) {
           <div style={{ position: 'absolute', left: box.left, top: topFor(height, drawStage), width, height, filter: filters.length ? filters.join(' ') : undefined }}>
             <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height), ...(item.draw.kind === 'sphere' ? { position: 'relative', isolation: 'isolate' } : {}) }}>
               {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
-              {item.draw.kind === 'sphere' && size >= 24 && <SphereSurface name={item.thing.name} kind={surfaceOf(surfaceIndex.get(item) ?? 0)} />}
+              {item.draw.kind === 'sphere' && size >= 24 && <SphereSurface name={item.thing.name} kind={surfaceOf(surfaceIndex.get(item) ?? 0)} turn={look.turn ? ((surfaceIndex.get(item) ?? 0) % 2 ? -1 : 1) * (frame / FPS) * (360 / TURN_SECONDS) : 0} />}
             </div>
           </div>
           </Fragment>
