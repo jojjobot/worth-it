@@ -1,15 +1,15 @@
-BANNER: TELESCOPE APERTURE SIZE COMPARISON
-HOOK: THE MOST FAMOUS ONE IS THE SMALLEST
-PRESET: rankly-default
+BANNER: BIGGER THAN GALAXIES
+HOOK: THE SOLAR SYSTEM IS THE SMALLEST THING HERE
+PRESET: rankly-default-ascending
 
 OBJECTS:
-Hubble primary mirror | 2.4 m | circle | #c8ccd4
-JWST primary mirror | 6.5 m | circle | #d4b45a | note:18 hexagonal segments, 6.5 m across overall
-Keck primary mirror | 10 m | circle | #b8bcc4
-ELT primary mirror | 39.3 m | circle | #a8acb4 | note:Sources give 39 to 39.5 m
-Green Bank dish | 100 m | circle | #e8eaec | note:Offset dish, 100 × 110 m surface
-Arecibo dish | 304.8 m | circle | #cdd2d6 | note:Collapsed in 2020
-FAST dish | 500 m | circle | #b8c4cc | note:Only 300 m is used at any one time
-ALMA maximum baseline | 16 km | circle | #8fa8b8 | note:Disputed — sources give 14 to 16 km
-VLBA maximum baseline | 8611 km | circle | #6e8a9e | note:Not a dish — ten 25 m dishes spread this far apart
-Earth | 12742 km | sphere3d | earth.jpg
+Solar System | 9000000000 km | cosmic | #ffd23f | note:Across Neptune's orbit
+Milky Way | 827000000000000000 km | cosmic | #c77dff | note:87,400 +/- 3,600 light years
+Andromeda Galaxy | 1440000000000000000 km | cosmic | #ff5d8f | note:152,000 light years — the stellar halo reaches 220,000
+IC 1101 | 4490000000000000000 km | cosmic | #ff9f1c | note:One of the largest galaxies — 400,000 to 550,000 light years, and ESO 383-76 measures larger
+Local Group | 158000000000000000000 km | cosmic | #2ec4b6 | note:Extent, not diameter — 16.7 million light years across its major axis
+Virgo Supercluster | 1040000000000000000000 km | cosmic | #4cc9f0 | note:Disputed extent — 110 million light years in one source, 147 million in another
+Laniakea Supercluster | 4920000000000000000000 km | cosmic | #7bff6b | note:Disputed extent — 520 million light years, or 404 million by major axis
+Quipu | 13200000000000000000000 km | cosmic | #ff3b30 | note:Extent 1.4 billion light years — identified in 2025
+Hercules-Corona Borealis Great Wall | 94600000000000000000000 km | cosmic | #4361ee | note:Length 10 billion light years — existence disputed, may be a statistical artefact
+Observable universe | 880000000000000000000000 km | cosmic | #e0e1dd | note:93 billion light years — the limit of what light has had time to reach us from
