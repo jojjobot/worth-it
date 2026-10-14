@@ -26,6 +26,9 @@ const FILE = path.join(ROOT, 'today.txt')
 const ENGINE = 'http://127.0.0.1:5193'
 const acceptSteps = process.argv.includes('--accept-steps')
 const acceptRounding = process.argv.includes('--accept-rounding')
+// --first renders only the first second (planned as the full video) and saves frame 0 as a PNG - to look
+// at the opening frame before spending a whole render.
+const firstOnly = process.argv.includes('--first')
 
 const say = (s = '') => console.log(s)
 const stop = (s) => { say(s); process.exit(1) }
@@ -174,7 +177,10 @@ if (made.length) {
 }
 const scene = { things, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: tourOpts, look, fx: saved.effects, hook, still: false }
 const started = Date.now()
-const { id } = await engine('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene, durationInFrames, whooshAt: punchAt(firstPlan) }) })
+const body = firstOnly
+  ? { scene: { ...scene, planSeconds: durationInFrames / FPS }, durationInFrames: FPS, firstOnly: true, whooshAt: punchAt(firstPlan) }
+  : { scene, durationInFrames, whooshAt: punchAt(firstPlan) }
+const { id } = await engine('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 let st
 let lastShown = ''
 do {
@@ -186,6 +192,14 @@ do {
 if (st.error) stop(`The render failed: ${st.error}`)
 const file = path.join(st.folder, st.file)
 say(`Made ${file} in ${Math.round((Date.now() - started) / 1000)} s of processing.`)
+if (firstOnly) {
+  const ff = findFfmpeg()
+  const png = file.replace(/\.mp4$/i, '') + ' frame0.png'
+  const r = spawnSync(ff.ffmpegPath, ['-v', 'error', '-y', '-i', file, '-frames:v', '1', png])
+  say(r.status === 0 ? `Frame 0: ${png}` : `Could not pull frame 0: ${r.stderr}`)
+  say(`The full video would be ${(durationInFrames / FPS).toFixed(2)} s. Only the first second was made.`)
+  process.exit(0)
+}
 
 // ---------- 7. report ----------
 heading('7. Report')
