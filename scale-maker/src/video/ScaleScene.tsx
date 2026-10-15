@@ -623,7 +623,9 @@ export function ScaleScene(scene: SceneProps) {
   // One camera per object: all the same while travelling, each its own while sliding.
   const cams = still ? row.items.map(() => tour.wide) : camerasAt(row, tour, frame / FPS)
   const camFor = (item: Placed) => cams[row.items.indexOf(item)]
-  const caption = still ? null : captionAt(tour, frame / FPS)
+  // "Caption already there": the newest object to have shown up owns the caption, in full, from its first frame.
+  const newest = seen.reduce((at, f, i) => (f <= frame ? i : at), -1)
+  const caption = still ? null : hook.instantCaption ? (newest < 0 ? null : { index: newest, opacity: 1, count: 1, rise: 0 }) : captionAt(tour, frame / FPS)
   const bodyCaption = still || !body ? null : zoomCaptionAt(tour, frame / FPS)
   // The zoom-from body: where it is and how strongly it shows - in the opening, and in the last
   // shot when it comes back (the still picture IS the last shot).

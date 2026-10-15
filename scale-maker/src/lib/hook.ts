@@ -27,6 +27,12 @@ export type Hook = {
   counter: boolean
   /** The size under the name in the caption, counting up. Off: the name alone. */
   sizeNumber: boolean
+  /**
+   * The caption is already up - name and the FULL size, no fade, no count-up - from the moment its
+   * object first shows on screen, like the labels in An-Ki's Shorts (the user, 2026-10-15). Off: it
+   * comes in once the object has arrived, as before.
+   */
+  instantCaption: boolean
   /** A quick 5% push-in (and the whoosh, if one is set) as the first object settles. */
   punch: boolean
   /** "the last one is insane" around the halfway point. */
@@ -52,6 +58,7 @@ export const DEFAULT_HOOK: Hook = {
   peekText: '…but let’s start small',
   counter: true,
   sizeNumber: true,
+  instantCaption: false,
   punch: false,
   tease: false,
   teaseText: 'the last one is insane',

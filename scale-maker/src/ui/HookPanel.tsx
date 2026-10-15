@@ -219,6 +219,11 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
         the real size under each name, counting up as it appears. Off: the name only.
       </Switch>
 
+      <Switch on={hook.instantCaption} onToggle={(v) => set({ instantCaption: v })} title="Caption already there">
+        the name and the full size are up the moment each object first shows on screen -
+        no fade, no counting up. Off: they come in once it has arrived.
+      </Switch>
+
       <Switch
         on={hook.punch} onToggle={(v) => set({ punch: v })} title="Punch-in on the first beat" off={zoomOff ? null : staticOff && 'the Static opening keeps the first shot still'}
         extra={hook.punch && (

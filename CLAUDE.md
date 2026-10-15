@@ -651,6 +651,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   planets' sun so the lower right is night. Ground = a REAL map's brightness (`GROUND_MAP`: moon / mercury /
   callisto, decoded by ffmpeg in `server/ground.js`) tinted by the crater's colour; the map file is part of the
   saved picture's name. Known trade-off: Valhalla's ball (5,700 km) is nearly Mars-sized next to Mars.
+- **`hook.instantCaption`** (2026-10-15, Hook panel "Caption already there", default off): the caption belongs to the newest object to have SHOWN UP (`seen`/firstSeen), in full - final number, no fade, no count-up - from its first frame on screen, like An-Ki's labels. Off = captionAt as before.
 - **Every Earth is drawn in detail** (2026-10-15, `withEarth` / `EARTH_MAP` / `EARTH_SIDE` in ScaleScene.tsx): a sphere3d wearing earth.jpg (or 2k_earth_daymap.jpg), no rings, goes through the @zoomfrom body's per-pixel `faceShader` - 8k day map, its own clouds, city lights, ocean glint, blue limb - turned so Africa/Europe (10N 20E) face the camera mid-hold, one turn per 60 s. Needs earth-clouds.jpg; without it, the plain ball as before.
 - **`@zoomfrom` opening** (2026-10-04): `@zoomfrom Earth | 12742 km | sphere3d | earth.jpg` anywhere in
   the paste - read by parse.ts as an ordinary line, kept in `ParseResult.zoomFrom`, NOT counted in
