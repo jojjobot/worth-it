@@ -680,6 +680,8 @@ export function ScaleScene(scene: SceneProps) {
     return { ...b, texture: earthMaps.day ?? b.texture, face: { turn, tilt: side.tilt, cloud: ((2 * Math.PI) / BODY_SPIN.cloudSeconds) * t, clouds: earthMaps.clouds, night: earthMaps.night } }
   })
   const k = look.fontSize / 46 // the caption scales with the label size setting
+  // The first object's own hold ends here: until then its glued caption stays put (see followCaption below).
+  const firstHoldEnd = tour.legs.find((l) => l.kind === 'hold' && l.index === 0)?.end ?? 0
   /** The caption's lines for object `ci` (name, size counting to `count` of it, note, comparison), at font sizes `f`. */
   const captionLines = (ci: number, f: { namePx: number; sizePx: number }, count: number) => (
     <>
@@ -981,27 +983,33 @@ export function ScaleScene(scene: SceneProps) {
         </div>
       )}
       {hook.followCaption && !still && row.items.map((item, ci) => {
-        // Glued to its object: laid out exactly as the fixed caption is at the object's ARRIVAL, then
-        // moved and scaled with the object - so it is cut off by the frame while the object slides in,
-        // and shrinks with it as the camera pulls back (An-Ki's labels).
-        if (seen[ci] > frame) return null
+        // Glued to its object like An-Ki's labels: always JUST UNDER the object's bottom edge, centred
+        // on it, growing and shrinking with it - so a huge object sliding in has its label down in the
+        // bottom-right corner, cut off by the frame, and never on top of it. At the object's arrival it
+        // sits exactly where the fixed caption would. The FIRST object's label is already there, in
+        // place, from frame 0 (the user's call) - it only starts moving when its object leaves.
+        const first = ci === 0
+        if (!first && seen[ci] > frame) return null
         const now = onScreen(item, cams[ci], drawStage)
         const arrived = onScreen(item, tour.cams[ci], stage)
-        const sc = Math.min(FOLLOW.most, now.width / Math.max(1e-9, arrived.width))
-        if (sc * 104 * k < FOLLOW.leastPx) return null
-        const dx = now.left + now.width / 2 - WIDTH / 2
-        const dy = now.top + now.height / 2 - (arrived.top + arrived.height / 2)
-        const cx = WIDTH / 2 + dx
-        if (cx - (WIDTH / 2) * sc > WIDTH || cx + (WIDTH / 2) * sc < 0) return null
         const top = captionTop(look.fontSize)
+        const settled = first && t < firstHoldEnd
+        const fs = settled ? 1 : Math.min(FOLLOW.most, now.width / Math.max(1e-9, arrived.width))
+        if (fs * 104 * k < FOLLOW.leastPx) return null
+        // How far below the object's bottom the caption hangs on arrival, scaled with the object.
+        const gap = top - (arrived.top + arrived.height)
+        const dx = settled ? 0 : now.left + now.width / 2 - WIDTH / 2
+        const dy = settled ? 0 : now.top + now.height + gap * fs - top
+        const cx = WIDTH / 2 + dx
+        if (cx - (WIDTH / 2) * fs > WIDTH || cx + (WIDTH / 2) * fs < 0 || top + dy > HEIGHT) return null
         const f = fitCaption(k, item.thing.name, hook.sizeNumber ? formatLike(item.thing.metres, item.thing.metres, item.thing.unit) : null, item.thing.caption ?? undefined, ci > 0)
         return (
           <div
             key={'follow:' + item.thing.line}
             style={{
               position: 'absolute', left: 40, right: 40, top, textAlign: 'center', color: '#fff', lineHeight: 1.1,
-              transformOrigin: `${WIDTH / 2 - 40}px ${arrived.top + arrived.height / 2 - top}px`,
-              transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${sc.toFixed(4)})`,
+              transformOrigin: `${WIDTH / 2 - 40}px 0px`,
+              transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${fs.toFixed(4)})`,
             }}
           >
             {captionLines(ci, f, 1)}
