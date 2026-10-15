@@ -224,6 +224,11 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
         no fade, no counting up. Off: they come in once it has arrived.
       </Switch>
 
+      <Switch on={hook.followCaption} onToggle={(v) => set({ followCaption: v })} title="Caption moves with its object">
+        every object carries its own caption, glued under it: cut off by the edge as it slides in,
+        shrinking with it as the camera pulls back. Always in full, like "Caption already there".
+      </Switch>
+
       <Switch
         on={hook.punch} onToggle={(v) => set({ punch: v })} title="Punch-in on the first beat" off={zoomOff ? null : staticOff && 'the Static opening keeps the first shot still'}
         extra={hook.punch && (

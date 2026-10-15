@@ -33,6 +33,14 @@ export type Hook = {
    * comes in once the object has arrived, as before.
    */
   instantCaption: boolean
+  /**
+   * Every object carries its OWN caption, glued to it like the labels in An-Ki's Shorts (the user,
+   * 2026-10-15: "while travelling you might see a part of Saturn and already see the Satur... and the
+   * rest will come"): it moves with the object, is cut off by the frame edge as it slides in, and grows
+   * and shrinks with it. At the object's arrival it sits exactly where the fixed caption would.
+   * Implies instantCaption (always in full, no fade, no count-up).
+   */
+  followCaption: boolean
   /** A quick 5% push-in (and the whoosh, if one is set) as the first object settles. */
   punch: boolean
   /** "the last one is insane" around the halfway point. */
@@ -59,6 +67,7 @@ export const DEFAULT_HOOK: Hook = {
   counter: true,
   sizeNumber: true,
   instantCaption: false,
+  followCaption: false,
   punch: false,
   tease: false,
   teaseText: 'the last one is insane',

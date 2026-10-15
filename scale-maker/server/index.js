@@ -101,6 +101,7 @@ const DEFAULTS = {
     counter: true,
     sizeNumber: true,
     instantCaption: false,
+    followCaption: false,
     punch: false,
     tease: false,
     teaseText: 'the last one is insane',
@@ -191,7 +192,8 @@ const RULES = {
     (v.titleBox === undefined || typeof v.titleBox === 'boolean') && (v.titleText === undefined || (typeof v.titleText === 'string' && v.titleText.length <= 60)) &&
     (v.opening === undefined || v.opening === 'static' || v.opening === 'flyin' || v.opening === 'flyleft') &&
     (v.barTop === undefined || (Number.isFinite(v.barTop) && v.barTop >= 0 && v.barTop <= 700)) &&
-    (v.instantCaption === undefined || typeof v.instantCaption === 'boolean'),
+    (v.instantCaption === undefined || typeof v.instantCaption === 'boolean') &&
+    (v.followCaption === undefined || typeof v.followCaption === 'boolean'),
   drift: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   layout: (v) => v === 'centred' || v === 'grounded' || v === 'nested',
   effects: (v) => !!v && typeof v === 'object' && Number.isFinite(v.master) && v.master >= 0 && v.master <= 150 &&
