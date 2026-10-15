@@ -11,3 +11,8 @@ assets/objects/*
 !assets/objects/README.txt
 assets/textures/*
 globes-preview.jpg
+
+# Your published videos' numbers (views, likes) stay on this computer:
+results.csv
+results.csv.bak
+results.csv.tmp

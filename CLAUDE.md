@@ -762,6 +762,13 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   ffprobe length and, per object at mid-hold, its box, caption, white-bar overlap and how much of the
   box is really drawn in a frame pulled from the MP4 (saved in `output/<video>-check/`). It never
   writes today.txt and never fetches anything. Needs the engine running.
+- **`npm run log`** (2026-10-15, `scripts/log.mjs`): the results log `results.csv` (git-ignored - their view
+  counts; the repo is public). `--new --topic ... --demand N` adds a row for the NEWEST MP4 in output/ (slug = its
+  name less date/time, title = first line under TITLE in `output/<BANNER> - title and description.txt`, objects =
+  today.txt's object lines less @zoomfrom, duration = ffprobe); `--slug s --views-48h ...` fills given columns only,
+  refuses blanks, no match or several matches; `--report` = table + median + Spearman (8-row minimum), no advice.
+  Untouched rows are written back byte for byte; a `.bak` of the previous file is kept. Every figure comes from the
+  command line or a file on disk - never invent one.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.
