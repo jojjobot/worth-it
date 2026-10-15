@@ -1,14 +1,13 @@
-BANNER: BLACK HOLES, TO SCALE
-HOOK: THE LAST ONE WAS THE FIRST EVER FOUND
-PRESET: rankly-default
+BANNER: RING SYSTEMS, TO SCALE
+HOOK: THE LAST ONE MIGHT NOT EXIST
+PRESET: anki-rings-copy
 
 OBJECTS:
-Cygnus X-1 | 125 km | blackhole | nojets | note:The first black hole ever found — 21.2 solar masses in 2021, but its own page's 44 km radius implies 15
-Earth | 12742 km | sphere3d | earth.jpg | note:Mean — equatorial is 12,756 km
-Neptune | 49244 km | sphere3d | neptune.jpg | note:Mean diameter
-Jupiter | 139772 km | sphere3d | jupiter.jpg | note:Mean — equatorial is 142,976 km
-Sun | 1391400 km | star3d | 5777K | note:109 times Earth's width
-Sagittarius A* | 25352300 km | blackhole | nojets | note:Our galaxy's black hole — 4.297 million solar masses
-Stephenson 2 DFK 1 | 2560176000 km | star3d | 3200K | note:One of the largest known stars — 1,840 solar radii in 2026, about 2,150 in 2013
-M87* | 38350000000 km | blackhole | nojets | note:The one in the famous photo — but the photo shows its shadow, about 1.3 times wider than this
-TON 618 | 240130000000 km | blackhole | nojets | note:40.7 billion solar masses on the 2019 measurement, 66 billion on the older one
+HIP 41378 f | 117276 km | ring | 0.5 | #c8bcd0 | tilt:20 | body:neptune-purple.jpg 47000 km
+Neptune's rings | 125864 km | ring | 0.45 | #5a7fc0 | tilt:20 | body:neptune.jpg 49244 km
+Uranus's rings | 195400 km | ring | 0.35 | #d8ecec | tilt:40 | body:uranus.jpg 50724 km
+Saturn's main rings | 280536 km | ring | 0.48 | #d9c08a | tilt:25 | body:saturn.jpg 116464 km
+Jupiter's rings | 452000 km | ring | 0.35 | #b8a890 | tilt:15 | body:jupiter.jpg 139772 km
+Proxima Centauri c | 699110 km | ring | 0.3 | #c8b8a0 | tilt:30 | body:planet-proxima.jpg small
+Sun | 1391400 km | star3d | 5777K
+J1407b's rings | 180000000 km | ring | 0.33 | #e0a868 | busy | tilt:28 | body:j1407b.jpg small | note:Hypothesised — inferred from one 2007 eclipse, never directly seen
