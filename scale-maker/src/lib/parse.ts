@@ -65,6 +65,8 @@ export type Thing = {
   icy?: IcyStyle | null
   /** icy rubble only: the three real axes in metres, longest first (`axes:137x81x56`); null = a made-up potato. */
   axes?: [number, number, number] | null
+  /** blackhole only: `| nojets` - its look's jets switched off. Absent = the look decides. */
+  noJets?: boolean
 }
 
 /**
@@ -395,7 +397,10 @@ function readAxes(raw: string): { ok: true; axes: AxesSpec } | { ok: false; mess
   return { ok: true, axes: { values, unit } }
 }
 
-type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null; icy?: IcyStyle | null; axes?: AxesSpec | null } | { ok: false; message: string }
+type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null; icy?: IcyStyle | null; axes?: AxesSpec | null; noJets?: boolean } | { ok: false; message: string }
+
+/** `| nojets` on a blackhole line: no jets, whichever look it gets in turn (a jet reads as size). */
+const NO_JETS = /^no[\s-]?jets$/i
 
 /** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
 function readExtras(parts: string[]): Extras {
@@ -415,9 +420,14 @@ function readExtras(parts: string[]): Extras {
   let body: { file: string; metres: number | null } | null = null
   let faint = false
   let busy = false
+  let noJets = false
   for (const raw of parts) {
     const part = raw.trim()
     if (!part) continue // "Bus | 12 |" - an empty field is just nothing
+    if (NO_JETS.test(part)) {
+      noJets = true
+      continue
+    }
     if (isBodyField(part)) {
       if (body) return { ok: false, message: `This line has body: twice. A ring has one body in the middle.` }
       const b = readBody(part)
@@ -565,6 +575,9 @@ function readExtras(parts: string[]): Extras {
   if (shape === 'star3d' && colour) {
     return { ok: false, message: `A star's colour comes from its temperature, so leave the colour off (like: star3d | 3500K). For a colour of your own, use circle.` }
   }
+  if (noJets && shape !== 'blackhole') {
+    return { ok: false, message: `nojets only goes with blackhole (it switches off the glow out of the poles). Write it like: M87* | 38350000000 km | blackhole | nojets` }
+  }
   if (rings && shape === 'blackhole') {
     return { ok: false, message: `A black hole's glowing disc is drawn for it - leave the rings: field off.` }
   }
@@ -592,7 +605,7 @@ function readExtras(parts: string[]): Extras {
   if (rings && shape !== 'sphere3d') {
     return { ok: false, message: `Rings only go with sphere3d: they pass BEHIND the planet, which a flat shape cannot do. Write it like: Saturn | 116460 km | sphere3d | saturn.jpg | rings:${rings.file}` }
   }
-  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro, storm, bands, ringSystem: null, crater: null }
+  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro, storm, bands, ringSystem: null, crater: null, ...(noJets ? { noJets } : {}) }
 }
 
 /**
@@ -647,7 +660,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; unit: string | null; note?: string; caption?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null; icy?: IcyStyle | null; axes?: AxesSpec | null }
+  | { ok: true; name: string; metres: number; unit: string | null; note?: string; caption?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null; icy?: IcyStyle | null; axes?: AxesSpec | null; noJets?: boolean }
   | { ok: false; message: string }
 
 /**
@@ -686,7 +699,7 @@ function readFields(line: string): Read {
     const extras = readExtras(parts.slice(2))
     if (!extras.ok) return extras
     const r = readNameAndSize(parts[0], parts[1])
-    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro, storm: extras.storm, bands: extras.bands, ringSystem: extras.ringSystem, crater: extras.crater, icy: extras.icy ?? null, axes: extras.axes ?? null } : r
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro, storm: extras.storm, bands: extras.bands, ringSystem: extras.ringSystem, crater: extras.crater, icy: extras.icy ?? null, axes: extras.axes ?? null, ...(extras.noJets ? { noJets: true } : {}) } : r
   }
 
   if (text.includes(',')) return commaLine(text)
@@ -862,7 +875,7 @@ export function parseThings(paste: string): ParseResult {
         notes.push({ line, text: text.trim(), message: `${b.file} at ${formatMetres(b.metres)} is wider than the hole (${formatMetres(sys.hole * r.metres, r.unit)}), so it reaches into the rings. Drawn at its true size anyway.` })
       }
     }
-    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys, crater: r.shape === 'crater' ? r.crater ?? 'fresh' : null, caption: smallBodyCaption(r.caption ?? null, sys), icy: r.shape === 'icy' ? r.icy ?? 'cratered' : null, axes })
+    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys, crater: r.shape === 'crater' ? r.crater ?? 'fresh' : null, caption: smallBodyCaption(r.caption ?? null, sys), icy: r.shape === 'icy' ? r.icy ?? 'cratered' : null, axes, ...(r.noJets ? { noJets: true } : {}) })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

@@ -519,6 +519,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   on (`holesApart` in ScaleScene): Punch's rim lit a grey crescent INSIDE the black disc. Looks: `LOOKS`
   in turn (colour, tilt, roll, spin, jets) but `HOLE.disc` the SAME for all, so no look reads as size.
   (Same day the user first asked for one uniform look, then for every hole visibly different.)
+- **`| nojets`** on a blackhole line (2026-10-15, `NO_JETS` in parse.ts -> `Thing.noJets` -> look.jets 0 in `drawFor`): the looks hand out jets in turn (quasar 1, ember 0.7) and a jet reads as size. Refused on any other shape.
 - **`blackhole` shape** (2026-10-01; `src/lib/blackholes.ts`, `src/video/blackHoleShader.ts`): the
   size = EVENT HORIZON diameter (label); footprint w = SHADOW (2.598) x that, h = TALL (1.75) x w for
   the bent light, pad = disc edge. Drawn by a fragment shader on a camera-facing square that RAY

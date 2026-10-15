@@ -239,7 +239,10 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
     return { draw: { kind: 'icy', look: icyLook(style, thing.name, thing.colour, thing.metres, thing.axes ?? null) }, aspect: box.w / box.h }
   }
   if (thing.shape === 'crater') return { draw: { kind: 'crater', look: craterLook(thing.crater ?? 'fresh', thing.name, thing.colour, thing.metres / 1000) }, aspect: 1 }
-  if (thing.shape === 'blackhole') return { draw: { kind: 'hole', look: holeLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
+  if (thing.shape === 'blackhole') {
+    const look = holeLook(holeIndex, thing.name, thing.colour)
+    return { draw: { kind: 'hole', look: thing.noJets ? { ...look, jets: 0 } : look }, aspect: 1 }
+  }
   // The k-th cosmic object wears the k-th look (counted like the black holes), so neighbours never match.
   if (thing.shape === 'cosmic') return { draw: { kind: 'cosmic', look: cosmicLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
   if (thing.shape === 'micro') {
