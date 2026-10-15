@@ -10,7 +10,7 @@ import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import { COSMIC_REACH } from '../lib/cosmic'
 import {
-  camerasAt, captionAt, isNested, nestedAlpha, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, captionAt, isNested, nestedAlpha, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -100,6 +100,14 @@ function faded(key: string, alpha: number, el: JSX.Element | null): JSX.Element 
   if (alpha < 0.01) return null
   return <div key={key} style={{ opacity: alpha }}>{el}</div>
 }
+
+// ---------- Earth, drawn in detail ----------
+/** The texture names that ARE Earth's day map (as on a line: earth.jpg, or the set's own name). */
+const EARTH_MAP = /(^|\/)(earth|2k_earth_daymap)\.jpg$/i
+/** The side an Earth shows on its hold: Africa and Europe (lat 10 N, lon 20 E), land and city lights, not the empty Pacific. */
+const EARTH_SIDE = { lat: 10, lon: 20 }
+/** One turn in this many seconds - slow, so the side shown stays recognisable while it is on screen. */
+const EARTH_TURN_SECONDS = 60
 
 // ---------- the caption fits itself ----------
 // A 23-digit size ran off the right edge (the number on screen was WRONG), and a three-line name
@@ -565,12 +573,22 @@ export function ScaleScene(scene: SceneProps) {
       : []),
     [body, bodyMaps],
   )
+  // Every Earth in the row is drawn like the zoom-from body (faceShader.ts) - the 8k day map, its own
+  // clouds, city lights on the night side, ocean glint, the blue limb - instead of a plain textured
+  // ball (the user, 2026-10-15: "more detailed ... show the more active side of the earth and add clouds").
+  // Needs earth-clouds.jpg (fetch-textures); without it an Earth stays the plain ball it was.
+  const earthMaps = useMemo(() => {
+    const clouds = textures['earth-clouds.jpg']?.url ?? null
+    return clouds ? { day: textures['earth-8k.jpg']?.url ?? null, clouds, night: textures['earth-night.jpg']?.url ?? null } : null
+  }, [textures])
+  const isEarth = (url: string) => !!earthMaps && EARTH_MAP.test(decodeURIComponent(url))
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
-    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : [])]
+    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : []), ...(!p.draw.ring && isEarth(p.draw.url) ? [earthMaps!.day, earthMaps!.clouds, earthMaps!.night].filter((u): u is string => !!u) : [])]
       : p.draw.kind === 'star' && p.draw.surface ? [p.draw.surface]
       : p.draw.kind === 'ring' && p.draw.body?.url ? [p.draw.body.url] : [])))],
-    [row],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [row, earthMaps],
   )
   const hook = hookOf(scene.hook)
   const videoSeconds = scene.planSeconds ?? durationInFrames / FPS
@@ -645,6 +663,17 @@ export function ScaleScene(scene: SceneProps) {
   // The k-th plain sphere in the WHOLE row wears the k-th surface, so neighbours never share one.
   const surfaceIndex = new Map(row.items.filter((it) => it.draw.kind === 'sphere').map((it, k) => [it, k]))
   const t = frame / FPS
+  // An Earth turns so that EARTH_SIDE faces the camera in the middle of its own hold.
+  const earthMid = new Map(row.items.map((it, i) => {
+    const hold = tour.legs.find((l) => l.kind === 'hold' && l.index === i)
+    return [it.thing.line + ':' + it.thing.name, hold ? (hold.start + hold.end) / 2 : 0] as const
+  }))
+  const withEarth = (balls: Ball3D[]): Ball3D[] => balls.map((b) => {
+    if (!earthMaps || !b.texture || b.ring || b.face || b.kelvin !== null || !isEarth(b.texture)) return b
+    const side = facing(EARTH_SIDE)
+    const turn = side.turn + ((2 * Math.PI) / EARTH_TURN_SECONDS) * (t - (earthMid.get(b.key) ?? 0))
+    return { ...b, texture: earthMaps.day ?? b.texture, face: { turn, tilt: side.tilt, cloud: ((2 * Math.PI) / BODY_SPIN.cloudSeconds) * t, clouds: earthMaps.clouds, night: earthMaps.night } }
+  })
   const k = look.fontSize / 46 // the caption scales with the label size setting
   const fitThing = caption ? row.items[caption.index].thing : null
   const fit = fitThing ? fitCaption(k, fitThing.name, hook.sizeNumber ? formatLike(fitThing.metres, fitThing.metres, fitThing.unit) : null, fitThing.caption ?? undefined, caption!.index > 0) : null
@@ -853,12 +882,12 @@ export function ScaleScene(scene: SceneProps) {
         )
       })()))}
 
-      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={ballsAt(shown3D, camFor, drawStage, nestA ? (it) => alphaOf(it) : undefined).filter((b) => !(holesApart && b.hole))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} beat={look.beat ?? null} />)}
+      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={withEarth(ballsAt(shown3D, camFor, drawStage, nestA ? (it) => alphaOf(it) : undefined).filter((b) => !(holesApart && b.hole)))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} beat={look.beat ?? null} />)}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
       {threeD && any3D && depth && focusLayers(drawnItems, focus, camFor, drawStage, fx).map((layer, n) => (
-        <Planets3D key={'focus' + n} balls={layer.balls} textures={textureUrls} spots={!!look.starspots} punch={pl.on} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
+        <Planets3D key={'focus' + n} balls={withEarth(layer.balls)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>
       {/* Black holes on a layer of their own, outside Punch's rim (2026-10-09): the rim lights the
