@@ -687,7 +687,8 @@ export function ScaleScene(scene: SceneProps) {
   })
   const k = look.fontSize / 46 // the caption scales with the label size setting
   // The first object's own hold ends here: until then its glued caption stays put (see followCaption below).
-  const firstHoldEnd = tour.legs.find((l) => l.kind === 'hold' && l.index === 0)?.end ?? 0
+  const firstHold = tour.legs.find((l) => l.kind === 'hold' && l.index === 0)
+  const firstHoldEnd = firstHold?.end ?? 0
   /** The caption's lines for object `ci` (name, size counting to `count` of it, note, comparison), at font sizes `f`. */
   /**
    * The caption's lines for object `ci` (name, size counting to `count` of it, note, comparison), at font
@@ -1004,9 +1005,10 @@ export function ScaleScene(scene: SceneProps) {
         // on it, growing and shrinking with it - so a huge object sliding in has its label down in the
         // bottom-right corner, cut off by the frame, and never on top of it. At the object's arrival it
         // sits exactly where the fixed caption would. The FIRST object's label is already there, in
-        // place, from frame 0 (the user's call) - it only starts moving when its object leaves.
+        // place, the moment its object has slid in (the user's call) - it only moves when its object leaves.
         const first = ci === 0
-        if (!first && seen[ci] > frame) return null
+        // The first object's label shows the moment it has slid into place (the user's call), not before.
+        if (first ? t < (firstHold?.start ?? 0) : seen[ci] > frame) return null
         const now = onScreen(item, cams[ci], drawStage)
         const arrived = onScreen(item, tour.cams[ci], stage)
         // On arrival it hangs FOLLOW.gap px under the object's bottom edge; that gap scales with the object.
