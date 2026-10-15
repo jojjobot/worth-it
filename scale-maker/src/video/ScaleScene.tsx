@@ -110,7 +110,13 @@ const EARTH_SIDE = { lat: 10, lon: 20 }
 const EARTH_TURN_SECONDS = 60
 
 /** Captions glued to their objects (hook.followCaption): at most this much bigger than at arrival, and gone once the NAME would be under this many px. */
-const FOLLOW = { most: 1.6, leastPx: 10 }
+const FOLLOW = {
+  most: 1.6, leastPx: 8,
+  /** Their size against the fixed caption's, and how far (px, at arrival) under the object's bottom edge they hang. */
+  text: 0.5, gap: 18,
+  /** A soft dark shadow, so white writing still reads over a bright disc - no coloured glow. */
+  shadow: '0 2px 6px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.6)',
+}
 
 // ---------- the caption fits itself ----------
 // A 23-digit size ran off the right edge (the number on screen was WRONG), and a three-line name
@@ -683,33 +689,44 @@ export function ScaleScene(scene: SceneProps) {
   // The first object's own hold ends here: until then its glued caption stays put (see followCaption below).
   const firstHoldEnd = tour.legs.find((l) => l.kind === 'hold' && l.index === 0)?.end ?? 0
   /** The caption's lines for object `ci` (name, size counting to `count` of it, note, comparison), at font sizes `f`. */
-  const captionLines = (ci: number, f: { namePx: number; sizePx: number }, count: number) => (
-    <>
-      <div style={{ fontSize: f.namePx, fontWeight: 900, letterSpacing: -1, textShadow: textGlow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
-        {row.items[ci].thing.name}
-      </div>
-      {hook.sizeNumber && (
-        <div style={{ fontSize: f.sizePx, whiteSpace: 'nowrap', fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166', textShadow: textGlow('#ffd166', '#ffd166', f.sizePx, g) }}>
-          {formatLike(row.items[ci].thing.metres * count, row.items[ci].thing.metres, row.items[ci].thing.unit)}
+  /**
+   * The caption's lines for object `ci` (name, size counting to `count` of it, note, comparison), at font
+   * sizes `f`. `quiet` = the glued labels' look (2026-10-15, the user: "smaller and just white ... the viewer
+   * should focus on the object, not the text"): every line white, FOLLOW.text of the size, a soft dark
+   * shadow for legibility instead of the glow.
+   */
+  const captionLines = (ci: number, f: { namePx: number; sizePx: number }, count: number, quiet = false) => {
+    const m = quiet ? FOLLOW.text : 1
+    const gold = quiet ? '#fff' : '#ffd166'
+    const glow = (core: string, outer: string, px: number, strength: number) => (quiet ? FOLLOW.shadow : textGlow(core, outer, px, strength))
+    return (
+      <>
+        <div style={{ fontSize: f.namePx * m, fontWeight: quiet ? 800 : 900, letterSpacing: quiet ? 0 : -1, textShadow: glow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
+          {row.items[ci].thing.name}
         </div>
-      )}
-      {row.items[ci].thing.caption && (
-        // The line's `note:` - small print qualifying the size, as typed, never more than two lines.
-        <div style={{
-          fontSize: 36 * k, fontWeight: 500, marginTop: 8 * k, lineHeight: 1.2, color: '#ffd166', opacity: 0.62,
-          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-          textShadow: textGlow('#ffd166', '#ffd166', 36 * k, 0.4 * g),
-        }}>
-          {row.items[ci].thing.caption}
-        </div>
-      )}
-      {ci > 0 && (
-        <div style={{ fontSize: 42 * k, fontWeight: 600, marginTop: 12 * k, opacity: 0.85, textShadow: textGlow('#fff', '#fff', 42 * k, 0.6 * g) }}>
-          {compareLine(row.items[ci].thing, row.items[ci - 1].thing)}
-        </div>
-      )}
-    </>
-  )
+        {hook.sizeNumber && (
+          <div style={{ fontSize: f.sizePx * m, whiteSpace: 'nowrap', fontWeight: quiet ? 600 : 700, marginTop: 10 * k * m, fontVariantNumeric: 'tabular-nums', color: gold, textShadow: glow('#ffd166', '#ffd166', f.sizePx, g) }}>
+            {formatLike(row.items[ci].thing.metres * count, row.items[ci].thing.metres, row.items[ci].thing.unit)}
+          </div>
+        )}
+        {row.items[ci].thing.caption && (
+          // The line's `note:` - small print qualifying the size, as typed, never more than two lines.
+          <div style={{
+            fontSize: 36 * k * m, fontWeight: 500, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: quiet ? 0.75 : 0.62,
+            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+            textShadow: glow('#ffd166', '#ffd166', 36 * k, 0.4 * g),
+          }}>
+            {row.items[ci].thing.caption}
+          </div>
+        )}
+        {ci > 0 && (
+          <div style={{ fontSize: 42 * k * m, fontWeight: 600, marginTop: 12 * k * m, opacity: quiet ? 0.75 : 0.85, textShadow: glow('#fff', '#fff', 42 * k, 0.6 * g) }}>
+            {compareLine(row.items[ci].thing, row.items[ci - 1].thing)}
+          </div>
+        )}
+      </>
+    )
+  }
   const fitThing = caption ? row.items[caption.index].thing : null
   const fit = fitThing ? fitCaption(k, fitThing.name, hook.sizeNumber ? formatLike(fitThing.metres, fitThing.metres, fitThing.unit) : null, fitThing.caption ?? undefined, caption!.index > 0) : null
   const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
@@ -992,14 +1009,13 @@ export function ScaleScene(scene: SceneProps) {
         if (!first && seen[ci] > frame) return null
         const now = onScreen(item, cams[ci], drawStage)
         const arrived = onScreen(item, tour.cams[ci], stage)
-        const top = captionTop(look.fontSize)
+        // On arrival it hangs FOLLOW.gap px under the object's bottom edge; that gap scales with the object.
+        const top = arrived.top + arrived.height + FOLLOW.gap
         const settled = first && t < firstHoldEnd
         const fs = settled ? 1 : Math.min(FOLLOW.most, now.width / Math.max(1e-9, arrived.width))
-        if (fs * 104 * k < FOLLOW.leastPx) return null
-        // How far below the object's bottom the caption hangs on arrival, scaled with the object.
-        const gap = top - (arrived.top + arrived.height)
+        if (fs * 104 * k * FOLLOW.text < FOLLOW.leastPx) return null
         const dx = settled ? 0 : now.left + now.width / 2 - WIDTH / 2
-        const dy = settled ? 0 : now.top + now.height + gap * fs - top
+        const dy = settled ? 0 : now.top + now.height + FOLLOW.gap * fs - top
         const cx = WIDTH / 2 + dx
         if (cx - (WIDTH / 2) * fs > WIDTH || cx + (WIDTH / 2) * fs < 0 || top + dy > HEIGHT) return null
         const f = fitCaption(k, item.thing.name, hook.sizeNumber ? formatLike(item.thing.metres, item.thing.metres, item.thing.unit) : null, item.thing.caption ?? undefined, ci > 0)
@@ -1012,7 +1028,7 @@ export function ScaleScene(scene: SceneProps) {
               transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${fs.toFixed(4)})`,
             }}
           >
-            {captionLines(ci, f, 1)}
+            {captionLines(ci, f, 1, true)}
           </div>
         )
       })}
