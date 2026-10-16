@@ -113,9 +113,9 @@ const EARTH_TURN_SECONDS = 60
 const FOLLOW = {
   most: 1.6, leastPx: 8,
   /** Their size against the fixed caption's, and how far (px, at arrival) under the object's bottom edge they hang. */
-  text: 0.5, gap: 18,
+  text: 0.6, gap: 18,
   /** A soft dark shadow, so white writing still reads over a bright disc - no coloured glow. */
-  shadow: '0 2px 6px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.6)',
+  shadow: '0 2px 8px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.75), 0 1px 1px rgba(0,0,0,0.6)',
 }
 
 // ---------- the caption fits itself ----------
@@ -702,18 +702,18 @@ export function ScaleScene(scene: SceneProps) {
     const glow = (core: string, outer: string, px: number, strength: number) => (quiet ? FOLLOW.shadow : textGlow(core, outer, px, strength))
     return (
       <>
-        <div style={{ fontSize: f.namePx * m, fontWeight: quiet ? 800 : 900, letterSpacing: quiet ? 0 : -1, textShadow: glow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
+        <div style={{ fontSize: f.namePx * m, fontWeight: 900, letterSpacing: quiet ? 0.3 : -1, textShadow: glow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
           {row.items[ci].thing.name}
         </div>
         {hook.sizeNumber && (
-          <div style={{ fontSize: f.sizePx * m, whiteSpace: 'nowrap', fontWeight: quiet ? 600 : 700, marginTop: 10 * k * m, fontVariantNumeric: 'tabular-nums', color: gold, textShadow: glow('#ffd166', '#ffd166', f.sizePx, g) }}>
+          <div style={{ fontSize: f.sizePx * m, whiteSpace: 'nowrap', fontWeight: quiet ? 800 : 700, marginTop: 10 * k * m, fontVariantNumeric: 'tabular-nums', color: gold, textShadow: glow('#ffd166', '#ffd166', f.sizePx, g) }}>
             {formatLike(row.items[ci].thing.metres * count, row.items[ci].thing.metres, row.items[ci].thing.unit)}
           </div>
         )}
         {row.items[ci].thing.caption && (
           // The line's `note:` - small print qualifying the size, as typed, never more than two lines.
           <div style={{
-            fontSize: 36 * k * m, fontWeight: 500, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: quiet ? 0.75 : 0.62,
+            fontSize: 36 * k * m, fontWeight: quiet ? 600 : 500, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: quiet ? 0.75 : 0.62,
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             textShadow: glow('#ffd166', '#ffd166', 36 * k, 0.4 * g),
           }}>
@@ -721,7 +721,7 @@ export function ScaleScene(scene: SceneProps) {
           </div>
         )}
         {ci > 0 && (
-          <div style={{ fontSize: 42 * k * m, fontWeight: 600, marginTop: 12 * k * m, opacity: quiet ? 0.75 : 0.85, textShadow: glow('#fff', '#fff', 42 * k, 0.6 * g) }}>
+          <div style={{ fontSize: 42 * k * m, fontWeight: quiet ? 700 : 600, marginTop: 12 * k * m, opacity: quiet ? 0.8 : 0.85, textShadow: glow('#fff', '#fff', 42 * k, 0.6 * g) }}>
             {compareLine(row.items[ci].thing, row.items[ci - 1].thing)}
           </div>
         )}

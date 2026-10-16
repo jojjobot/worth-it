@@ -306,6 +306,35 @@ function ringMaterial(map: THREE.Texture, u: ShadowUniforms, punch = false, life
   return m
 }
 
+/**
+ * Rocky worlds get more to look at (2026-10-16, the user: the Moon and Mars opening was "kinda boring"):
+ * RELIEF from their own map (bump-lit, so craters and canyons catch the low sun), a turn you can SEE
+ * (`turnSeconds`, not the gas giants' slow 30 s), and a thin glowing ATMOSPHERE where they have one.
+ * Found by the texture's file name; nothing else changes.
+ */
+const ROCKY: { match: RegExp; bump: number; turnSeconds: number; air: [number, number, number] | null }[] = [
+  { match: /(^|[^a-z])(2k_)?moon\.jpg/i, bump: 0.7, turnSeconds: 14, air: null },
+  { match: /(^|[^a-z])(2k_)?mars\.jpg/i, bump: 0.8, turnSeconds: 14, air: [1.0, 0.48, 0.24] },
+  { match: /(^|[^a-z])(2k_)?mercury\.jpg/i, bump: 0.7, turnSeconds: 14, air: null },
+]
+const rockyOf = (texture: string | null) => (texture ? ROCKY.find((r) => r.match.test(texture)) ?? null : null)
+/** The atmosphere: a shell AIR.size x the radius, bright at the limb (fresnel), only on the sunlit side. */
+const AIR = { size: 1.045, power: 3.0, strength: 1.4 }
+function airMaterial(colour: [number, number, number]) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
+    uniforms: { uColour: { value: new THREE.Vector3(...colour) }, uSun: { value: SUN_DIR.clone() } },
+    vertexShader: `varying vec3 vN; void main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uColour; uniform vec3 uSun; varying vec3 vN;
+      void main() {
+        float rim = pow(1.0 - clamp(vN.z, 0.0, 1.0), ${AIR.power.toFixed(2)});
+        float day = smoothstep(-0.25, 0.6, dot(vN, uSun));
+        float a = clamp(rim * day * ${AIR.strength.toFixed(2)}, 0.0, 1.0);
+        gl_FragColor = vec4(uColour * a, a);
+      }`,
+  })
+}
+
 /** A textured planet, and its rings if it has them, each shading the other. */
 function Globe({ ball, map, ringMap, turn, seconds, punch }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number; seconds: number; punch: boolean }) {
   const ring = ringMap ? ball.ring : null
@@ -323,11 +352,16 @@ function Globe({ ball, map, ringMap, turn, seconds, punch }: { ball: Ball3D; map
   uniforms.uTime.value = seconds
   // Punch: the planets whose look IS their colour pushed further (Mars redder, ice giants cyan).
   const tint = tintFor(ball.texture, punch)
+  const rocky = rockyOf(ball.texture)
+  const spin = rocky ? (seconds / rocky.turnSeconds) * 2 * Math.PI : turn
   const planet = useMemo(() => {
     const m = ring || life ? planetMaterial(map, uniforms, life) : new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })
+    if (rocky && !ring && !life) { m.bumpMap = map; m.bumpScale = rocky.bump }
     m.color.setRGB(...tint)
     return m
-  }, [map, !!ring, life, uniforms, tint.join()])
+  }, [map, !!ring, life, uniforms, tint.join(), rocky])
+  const air = useMemo(() => (rocky?.air ? airMaterial(rocky.air) : null), [rocky])
+  useEffect(() => () => air?.dispose(), [air])
   const rings = useMemo(() => (ring && ringMap ? ringMaterial(ringMap, uniforms, punch, life) : null), [ringMap, !!ring, uniforms, punch, life])
   useEffect(() => () => { planet.dispose(); rings?.dispose() }, [planet, rings])
   const at = new THREE.Vector3(ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0)
@@ -345,10 +379,15 @@ function Globe({ ball, map, ringMap, turn, seconds, punch }: { ball: Ball3D; map
       {/* A ringed planet is tipped with its rings, so its bands run parallel to them (and the
           flowing bands and the spin can be SEEN curving round it). */}
       <group rotation={[tilt, 0, 0]}>
-        <mesh rotation={[0, turn, 0]} material={planet}>
+        <mesh rotation={[0, spin, 0]} material={planet}>
           <sphereGeometry args={[ball.r, 64, 64]} />
         </mesh>
       </group>
+      {air && (
+        <mesh material={air} renderOrder={1}>
+          <sphereGeometry args={[ball.r * AIR.size, 64, 64]} />
+        </mesh>
+      )}
       {ring && rings && (
         <mesh geometry={ringGeometry(ring.inner / ring.outer)} scale={[ball.r * ring.outer, ball.r * ring.outer, 1]} rotation={rotation} material={rings} />
       )}
