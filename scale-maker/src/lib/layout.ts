@@ -1402,6 +1402,8 @@ export const SLIDE = {
   holdMost: 1.25,
   /** Px between a parked object (rings and all) and the one beside it. */
   gap: 32,
+  /** A step up bigger than this many times slides the new one's EDGE in, not its centre (see slideCameras). */
+  revealOver: 20,
 }
 
 export type SlidePlan = {
@@ -1680,6 +1682,19 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
     const i = leg.index
     cx[i] = C
     if (p.keepPrevious && i > 0) cx[i - 1] = park(i - 1, i, C)
+  } else if (leg.kind === 'travel' && !p.down && p.arrive[leg.from] - p.arrive[leg.from + 1] > Math.log(SLIDE.revealOver)) {
+    // A HUGE step up (Sun -> UY Scuti, 909x): centred on its own giant size the new one starts
+    // hundreds of screens off the right, the one before is shoved off the left at once, and the
+    // screen was black for ~1 s (the user, 2026-10-16: "sun disappears, big star appears out of
+    // nowhere"). So its EDGE is what slides: in from just off the right to where it ends up,
+    // a curved wall coming in, and the one before is pushed along in front of it, shrinking.
+    const i = leg.from
+    const final = (items[i + 1].w / 2 + items[i + 1].pad) * Math.exp(p.arrive[i + 1])
+    cx[i + 1] = lerp(WIDTH + reach(i + 1), C - final, out) + half(i + 1)
+    // On the same curve towards where it ends up parked (at the final zoom), so it moves at once.
+    const parked = C - final - SLIDE.gap - (items[i].w / 2 + items[i].pad) * Math.exp(p.arrive[i + 1])
+    cx[i] = p.keepPrevious ? lerp(C, parked, out) : lerp(C, left(i), into)
+    if (p.keepPrevious && i > 0) cx[i - 1] = lerp(park(i - 1, i, C), left(i - 1), into)
   } else if (leg.kind === 'travel') {
     const i = leg.from
     cx[i + 1] = lerp(right(i + 1), C, out)
