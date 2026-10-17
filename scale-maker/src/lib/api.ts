@@ -59,6 +59,8 @@ export type Settings = {
   slideHold: number
   slideEase: number
   keepPrevious: boolean
+  /** Slide: seconds of empty sky before the first object slides in (0 = it is already sliding at frame 0). */
+  slideEmpty: number
   /**
    * The @zoomfrom opening (only used when the paste has that line): seconds on the body first,
    * the zoom's length x this (1 = worked out from the distance), and the body back in the last shot.
@@ -132,6 +134,7 @@ export const DEFAULT_SETTINGS: Settings = {
   slideHold: 1.5,
   slideEase: 4,
   keepPrevious: true,
+  slideEmpty: 0.2,
   zoomHold: 1.5,
   zoomPace: 1,
   zoomBack: true,

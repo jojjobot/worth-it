@@ -11,7 +11,7 @@ export function tourOf(s: Settings, hook: Hook): TourOptions {
   return {
     hold: s.holdSeconds, speed: s.travelSpeed, finalShot: s.direction === 'descending' ? s.finalShotDown : s.finalShot, direction: s.direction, fill: s.arriveFill, keep: s.keepInView, layout: s.layout === 'nested' ? 'centred' : s.layout, nested: s.layout === 'nested', centre: s.centreLine,
     opening: hook.opening, instantStart: hook.instantStart, openingHold: s.openingHold, peek: hook.peek, punch: hook.punch, drift: s.drift,
-    style: s.moveStyle, slideSeconds: s.slideSeconds, slideHold: s.slideHold, slideEase: s.slideEase, keepPrevious: s.keepPrevious,
+    style: s.moveStyle, slideSeconds: s.slideSeconds, slideHold: s.slideHold, slideEase: s.slideEase, keepPrevious: s.keepPrevious, slideEmpty: s.slideEmpty,
     zoomHold: s.zoomHold, zoomPace: s.zoomPace, zoomBack: s.zoomBack, zoomCaption: s.zoomCaption,
     firstExtra: s.firstHoldExtra, lastHold: s.lastHold, finalMove: s.finalMoveSeconds,
     keepBody: s.zoomKeep, ...beatTimes(s.beatSync),

@@ -107,7 +107,7 @@ const EARTH_MAP = /(^|\/)(earth|2k_earth_daymap)\.jpg$/i
 /** The side an Earth shows on its hold: Africa and Europe (lat 10 N, lon 20 E), land and city lights, not the empty Pacific. */
 const EARTH_SIDE = { lat: 10, lon: 20 }
 /** One turn in this many seconds - slow, so the side shown stays recognisable while it is on screen. */
-const EARTH_TURN_SECONDS = 60
+const EARTH_TURN_SECONDS = 16
 
 /** Captions glued to their objects (hook.followCaption): at most this much bigger than at arrival, and gone once the NAME would be under this many px. */
 const FOLLOW = {
@@ -605,7 +605,7 @@ export function ScaleScene(scene: SceneProps) {
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, videoSeconds) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.zoomHold, opts.zoomPace, opts.zoomBack, opts.zoomCaption, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, opts.firstExtra, opts.lastHold, opts.finalMove, opts.keepBody, opts.endAt, opts.pullAt, String(opts.arriveAt), look.fontSize, videoSeconds],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.zoomHold, opts.zoomPace, opts.zoomBack, opts.zoomCaption, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, opts.slideEmpty, opts.firstExtra, opts.lastHold, opts.finalMove, opts.keepBody, opts.endAt, opts.pullAt, String(opts.arriveAt), look.fontSize, videoSeconds],
   )
   const stage = stageOf(opts)
   // The snow falls faster while the camera moves: how much "full rush" has built up by each frame (Snow.tsx).

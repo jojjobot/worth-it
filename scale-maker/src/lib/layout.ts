@@ -562,6 +562,8 @@ export type TourOptions = {
   slideEase?: number
   /** Slide: the one before stays parked at the left edge (on), or leaves completely (off). */
   keepPrevious?: boolean
+  /** Slide: seconds of empty sky before the first slide (left out = SLIDE.empty). */
+  slideEmpty?: number
   /**
    * 'ascending' (smallest first, the camera pulls back - the original) or 'descending' (biggest
    * first, the camera pushes in to ever smaller things). Older settings have none: ascending.
@@ -1497,20 +1499,21 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   const slide = clampTo(opts.slideSeconds ?? DEFAULT_TOUR.slideSeconds!, 0.3, 3)
   const baseHold = clampTo(opts.slideHold ?? DEFAULT_TOUR.slideHold!, 0.3, 6)
   // With a zoom-in opening the zoom replaces the empty sky and the first slide.
-  const opening = zoom ? zoom.hold + zoom.seconds : SLIDE.empty + slide
+  const empty = clampTo(opts.slideEmpty ?? SLIDE.empty, 0, 2)
+  const opening = zoom ? zoom.hold + zoom.seconds : empty + slide
   // The static opening: no empty sky and no first slide - the first object is already centred.
   const still = !zoom && n > 0 && opts.opening === 'static'
   // The holds' own extra length (a longer first or last one) on top of n equal ones.
   const finalMove = finalMoveFor(opts)
   const uneven = n ? Math.max(0, opts.firstExtra ?? 0) + (opts.lastHold != null ? Math.max(0, opts.lastHold) - baseHold : 0) : 0
-  const natural = uneven + (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : still ? n * baseHold + (n - 1) * slide : SLIDE.empty + n * (slide + baseHold)) + (withFinal ? finalMove + FINAL.still : 0)
+  const natural = uneven + (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : still ? n * baseHold + (n - 1) * slide : empty + n * (slide + baseHold)) + (withFinal ? finalMove + FINAL.still : 0)
   const holds = holdLengths(n, baseHold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, baseHold)
 
   const legs: Leg[] = []
   let t = 0
   if (still) legs.push({ kind: 'entrance', from: 1, start: 0, end: 0 })
   else {
-    legs.push({ kind: 'empty', start: t, end: (t += zoom ? zoom.hold : SLIDE.empty) })
+    legs.push({ kind: 'empty', start: t, end: (t += zoom ? zoom.hold : empty) })
     legs.push({ kind: 'entrance', from: 0, start: t, end: (t += zoom ? zoom.seconds : slide) })
   }
   row.items.forEach((_, i) => {
@@ -1655,7 +1658,8 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
   // Half its width, rings included; a star's glow reaches up to 240 px further (stars.ts maxPx).
   // A black hole's disc reaches far past the next one - side by side they would never both
   // show - so beside a neighbour only its framed room counts and the discs pass behind.
-  const half = (j: number) => (items[j].w / 2 + (items[j].draw.kind === 'hole' ? framedPad(items[j]) : items[j].pad)) * s
+  const halfAt = (j: number, zoom: number) => (items[j].w / 2 + (items[j].draw.kind === 'hole' ? framedPad(items[j]) : items[j].pad)) * zoom
+  const half = (j: number) => halfAt(j, s)
   const whole = (j: number) => (items[j].w / 2 + items[j].pad) * s
   const reach = (j: number) => (items[j].draw.kind === 'star' ? 260 : 4)
   const right = (j: number) => WIDTH + whole(j) + reach(j)
@@ -1688,11 +1692,14 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
     // screen was black for ~1 s (the user, 2026-10-16: "sun disappears, big star appears out of
     // nowhere"). So its EDGE is what slides: in from just off the right to where it ends up,
     // a curved wall coming in, and the one before is pushed along in front of it, shrinking.
+    // Measured with `half` like everything else here: with a black hole's whole disc (pad) the
+    // slide ended 616 px left of centre and the hold then snapped it there (2026-10-17).
     const i = leg.from
-    const final = (items[i + 1].w / 2 + items[i + 1].pad) * Math.exp(p.arrive[i + 1])
-    cx[i + 1] = lerp(WIDTH + reach(i + 1), C - final, out) + half(i + 1)
+    const final = halfAt(i + 1, Math.exp(p.arrive[i + 1]))
+    // It starts where it waited (its whole disc just off the right), so nothing pops in at u = 0.
+    cx[i + 1] = lerp(WIDTH + reach(i + 1) + whole(i + 1) - half(i + 1), C - final, out) + half(i + 1)
     // On the same curve towards where it ends up parked (at the final zoom), so it moves at once.
-    const parked = C - final - SLIDE.gap - (items[i].w / 2 + items[i].pad) * Math.exp(p.arrive[i + 1])
+    const parked = C - final - SLIDE.gap - halfAt(i, Math.exp(p.arrive[i + 1]))
     cx[i] = p.keepPrevious ? lerp(C, parked, out) : lerp(C, left(i), into)
     if (p.keepPrevious && i > 0) cx[i - 1] = lerp(park(i - 1, i, C), left(i - 1), into)
   } else if (leg.kind === 'travel') {

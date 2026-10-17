@@ -118,6 +118,11 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
             <input type="range" min={0.3} max={6} step={0.1} value={settings.slideHold}
               onChange={(e) => onChange({ slideHold: Number(e.target.value) })} />
           </label>
+          <label className="field wide">
+            <span>Empty sky first <b>{settings.slideEmpty.toFixed(1)} s</b> <span className="muted">- 0 = the first one is already sliding in at the first frame (not used by the Static opening)</span></span>
+            <input type="range" min={0} max={1} step={0.1} value={settings.slideEmpty}
+              onChange={(e) => onChange({ slideEmpty: Number(e.target.value) })} />
+          </label>
           <HoldEnds settings={settings} onChange={onChange} />
           <label className="field wide">
             <span>Braking <b>{brakes[Math.round(settings.slideEase)]}</b> <span className="muted">- harder = faster at the edge, longer gliding to a stop</span></span>

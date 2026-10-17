@@ -28,8 +28,8 @@ export const BODY_FILL = 0.9
  * share of the OUTER width, and the caption says "<planet> not to scale" under the note.
  */
 export const BODY_SMALL = 0.1
-/** One turn in the ring plane every this many seconds - barely perceptible, never frozen. */
-export const RING_TURN_SECONDS = 150
+/** One turn in the ring plane every this many seconds. 150 s was barely perceptible; since 2026-10-17 it must be obvious. */
+export const RING_TURN_SECONDS = 30
 /** Samples in the profile, inner edge to outer edge. */
 export const PROFILE_SIZE = 1024
 

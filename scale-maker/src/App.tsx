@@ -104,7 +104,7 @@ export default function App() {
     () => tourOf(settings, hook),
     [settings.holdSeconds, settings.travelSpeed, settings.finalShot, settings.finalShotDown, settings.direction, settings.arriveFill, settings.keepInView, settings.layout, settings.centreLine,
       hook.opening, hook.instantStart, settings.openingHold, hook.peek, hook.punch, settings.drift,
-      settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious,
+      settings.moveStyle, settings.slideSeconds, settings.slideHold, settings.slideEase, settings.keepPrevious, settings.slideEmpty,
       settings.zoomHold, settings.zoomPace, settings.zoomBack, settings.zoomCaption, settings.firstHoldExtra, settings.lastHold, settings.finalMoveSeconds, settings.zoomKeep, settings.beatSync],
   )
 

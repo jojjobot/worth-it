@@ -33,8 +33,8 @@ import { isSaturn, lifeVertex, planetLifeFragment, ringLifeFragment } from './sa
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
 /** The lamp for the Style: Punch lights harder with less fill, so the terminator is a clear line. */
 const lightFor = (punch: boolean) => (punch ? { ...LIGHT, ...PUNCH_LIGHT } : LIGHT)
-/** One full turn every this many seconds - slow, not spinning. */
-const TURN_SECONDS = 30
+/** One full turn every this many seconds. 30 s was invisible in a 2-5 s hold (2026-10-17, the user: movement that is obviously noticeable); 10 s = 36 degrees a second. */
+const TURN_SECONDS = 10
 
 export type Ball3D = {
   key: string
@@ -313,9 +313,9 @@ function ringMaterial(map: THREE.Texture, u: ShadowUniforms, punch = false, life
  * Found by the texture's file name; nothing else changes.
  */
 const ROCKY: { match: RegExp; bump: number; turnSeconds: number; air: [number, number, number] | null }[] = [
-  { match: /(^|[^a-z])(2k_)?moon\.jpg/i, bump: 0.7, turnSeconds: 14, air: null },
-  { match: /(^|[^a-z])(2k_)?mars\.jpg/i, bump: 0.8, turnSeconds: 14, air: [1.0, 0.48, 0.24] },
-  { match: /(^|[^a-z])(2k_)?mercury\.jpg/i, bump: 0.7, turnSeconds: 14, air: null },
+  { match: /(^|[^a-z])(2k_)?moon\.jpg/i, bump: 0.7, turnSeconds: 10, air: null },
+  { match: /(^|[^a-z])(2k_)?mars\.jpg/i, bump: 0.8, turnSeconds: 10, air: [1.0, 0.48, 0.24] },
+  { match: /(^|[^a-z])(2k_)?mercury\.jpg/i, bump: 0.7, turnSeconds: 10, air: null },
 ]
 const rockyOf = (texture: string | null) => (texture ? ROCKY.find((r) => r.match.test(texture)) ?? null : null)
 /** The atmosphere: a shell AIR.size x the radius, bright at the limb (fresnel), only on the sunlit side. */

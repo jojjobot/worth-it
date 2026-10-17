@@ -44,7 +44,7 @@ console.log('\nNo two stars alike')
 const faces = [1.1, 22.7, 35.2, 48.9, 63.3, 71.0, 88.4].map(starVariety)
 check('each star is turned to its own longitude', new Set(faces.map((f) => f.offset.toFixed(3))).size === faces.length)
 check('flipped both ways across the set', faces.some((f) => f.flipU) && faces.some((f) => !f.flipU) && faces.some((f) => f.flipV) && faces.some((f) => !f.flipV))
-check('each turns slowly, 40-80 s a turn', faces.every((f) => f.turnSeconds >= 40 && f.turnSeconds <= 80))
+check('each turns visibly, 10-16 s a turn', faces.every((f) => f.turnSeconds >= 10 && f.turnSeconds <= 16))
 check('the same star gets the same face every render', JSON.stringify(starVariety(22.7)) === JSON.stringify(faces[1]))
 
 console.log('\nLimb darkening')

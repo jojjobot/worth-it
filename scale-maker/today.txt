@@ -1,13 +1,13 @@
-BANNER: BLACK HOLES, TO SCALE
-HOOK: EARTH IS THE SMALLEST THING HERE
+BANNER: BLACK HOLES VS THE BIGGEST STARS
+HOOK: THE BIGGEST STAR IS NOT EVEN CLOSE
 PRESET: anki-rings-copy
 
 OBJECTS:
-Earth | 12742 km | sphere3d | earth.jpg
-Jupiter | 139772 km | sphere3d | jupiter.jpg
-Saturn's main rings | 280536 km | ring | 0.48 | #d9c08a | tilt:25 | body:saturn.jpg 116464 km
+Saturn's main rings | 273540 km | ring | 0.48 | #d9c08a | tilt:25 | body:saturn.jpg 116464 km
 Sun | 1391400 km | star3d | 5777K
-Sagittarius A* | 25352300 km | blackhole | nojets
-Stephenson 2 DFK 1 | 2560176000 km | star3d | 3200K
-M87* | 38350000000 km | blackhole | nojets | note:The famous photo shows its shadow, 1.3x wider
-TON 618 | 240130000000 km | blackhole | nojets
+Sagittarius A* | 25378000 km | blackhole | nojets
+Aldebaran | 62752000 km | star3d | 3900K
+Rigel | 103103000 km | star3d | 12100K
+Betelgeuse | 1063030000 km | star3d | 3779K
+M87* | 38390000000 km | blackhole | nojets | note:The famous photo shows its shadow, 2.6x wider
+TON 618 | 240374000000 km | blackhole | nojets

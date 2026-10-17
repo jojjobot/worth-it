@@ -110,7 +110,7 @@ const darken = (rgb: Rgb, light: number): Rgb => rgb.map((c) => toSrgb(toLinear(
 export type StarVariety = { offset: number; flipU: boolean; flipV: boolean; turnSeconds: number }
 export function starVariety(seed: number): StarVariety {
   const r = (n: number) => { const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x) }
-  return { offset: r(1), flipU: r(2) < 0.5, flipV: r(3) < 0.5, turnSeconds: 40 + 40 * r(4) }
+  return { offset: r(1), flipU: r(2) < 0.5, flipV: r(3) < 0.5, turnSeconds: 10 + 6 * r(4) }
 }
 
 /**
