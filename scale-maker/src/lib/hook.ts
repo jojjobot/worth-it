@@ -125,10 +125,13 @@ export function droppedAt(t: number, drop: number, total: number, rise: number, 
   return away * u * u * u
 }
 
-/** Roughly how tall a white box of `text` is, wrapped to `maxWidth` (bold runs ~0.58 of its size a letter). */
+/** Letter spacing of the white bars' writing, in em (2026-10-17: "make the text wider on everything"). */
+export const BAR_TRACK = 0.04
+
+/** Roughly how tall a white box of `text` is, wrapped to `maxWidth` (bold runs ~0.58 of its size a letter, plus the spacing). */
 export function boxHeight(text: string, fontSize: number, padX: number, padY: number, maxWidth = TITLE_BOX.maxWidth): number {
   if (!text) return 0
-  const perLine = Math.max(1, Math.floor((maxWidth - 2 * padX) / (fontSize * 0.58)))
+  const perLine = Math.max(1, Math.floor((maxWidth - 2 * padX) / (fontSize * (0.58 + BAR_TRACK))))
   return Math.ceil(text.length / perLine) * fontSize * 1.1 + 2 * padY
 }
 

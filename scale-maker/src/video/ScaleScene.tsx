@@ -125,30 +125,35 @@ const FOLLOW = {
 const CAPTION_WIDTH = WIDTH - 80
 const CAPTION_BOTTOM = HEIGHT - 24
 let measurer: CanvasRenderingContext2D | null = null
-function textWidth(text: string, px: number, weight: number): number {
+/**
+ * Letter spacing of the caption lines, in em (2026-10-17, the user: "make the text wider on
+ * everything"). Counted in textWidth, so the fit below still keeps every line inside the frame.
+ */
+const TRACK = { name: 0.08, size: 0.06, small: 0.04 }
+function textWidth(text: string, px: number, weight: number, track = 0): number {
   measurer ??= document.createElement('canvas').getContext('2d')
-  if (!measurer) return text.length * px * 0.55
+  if (!measurer) return text.length * px * (0.55 + track)
   measurer.font = `${weight} ${px}px ${FONT}`
-  return measurer.measureText(text).width
+  return measurer.measureText(text).width + text.length * track * px
 }
 /** Lines a centred block of this text wraps to at this size (greedy, by words). */
-function linesOf(text: string, px: number, weight: number): number {
+function linesOf(text: string, px: number, weight: number, track = 0): number {
   let lines = 1
   let line = ''
   for (const word of text.split(/\s+/)) {
     const next = line ? line + ' ' + word : word
-    if (line && textWidth(next, px, weight) > CAPTION_WIDTH) { lines++; line = word } else line = next
+    if (line && textWidth(next, px, weight, track) > CAPTION_WIDTH) { lines++; line = word } else line = next
   }
   return lines
 }
 /** Font sizes for the caption: the size line on ONE line, the name shrunk only if it all would not fit. */
 function fitCaption(k: number, name: string, finalSize: string | null, note: string | undefined, compare: boolean) {
-  const sizePx = finalSize ? Math.min(64 * k, (64 * k * CAPTION_WIDTH * 0.97) / textWidth(finalSize, 64 * k, 700)) : 0
+  const sizePx = finalSize ? Math.min(64 * k, (64 * k * CAPTION_WIDTH * 0.97) / textWidth(finalSize, 64 * k, 700, TRACK.size)) : 0
   const rest = (finalSize ? 10 * k + sizePx * 1.1 : 0)
-    + (note ? 8 * k + Math.min(2, linesOf(note, 36 * k, 500)) * 36 * k * 1.2 : 0)
+    + (note ? 8 * k + Math.min(2, linesOf(note, 36 * k, 500, TRACK.small)) * 36 * k * 1.2 : 0)
     + (compare ? 12 * k + 42 * k * 1.1 : 0)
   let namePx = 104 * k
-  while (namePx > 104 * k * 0.6 && captionTop(46 * k) + linesOf(name, namePx, 900) * namePx * 1.1 + rest > CAPTION_BOTTOM) namePx *= 0.96
+  while (namePx > 104 * k * 0.6 && captionTop(46 * k) + linesOf(name, namePx, 900, TRACK.name) * namePx * 1.1 + rest > CAPTION_BOTTOM) namePx *= 0.96
   return { namePx, sizePx }
 }
 
@@ -702,18 +707,18 @@ export function ScaleScene(scene: SceneProps) {
     const glow = (core: string, outer: string, px: number, strength: number) => (quiet ? FOLLOW.shadow : textGlow(core, outer, px, strength))
     return (
       <>
-        <div style={{ fontSize: f.namePx * m, fontWeight: 900, letterSpacing: quiet ? 0.3 : -1, textShadow: glow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
+        <div style={{ fontSize: f.namePx * m, fontWeight: 900, letterSpacing: `${TRACK.name}em`, textShadow: glow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
           {row.items[ci].thing.name}
         </div>
         {hook.sizeNumber && (
-          <div style={{ fontSize: f.sizePx * m, whiteSpace: 'nowrap', fontWeight: quiet ? 800 : 700, marginTop: 10 * k * m, fontVariantNumeric: 'tabular-nums', color: gold, textShadow: glow('#ffd166', '#ffd166', f.sizePx, g) }}>
+          <div style={{ fontSize: f.sizePx * m, whiteSpace: 'nowrap', fontWeight: quiet ? 800 : 700, letterSpacing: `${TRACK.size}em`, marginTop: 10 * k * m, fontVariantNumeric: 'tabular-nums', color: gold, textShadow: glow('#ffd166', '#ffd166', f.sizePx, g) }}>
             {formatLike(row.items[ci].thing.metres * count, row.items[ci].thing.metres, row.items[ci].thing.unit)}
           </div>
         )}
         {row.items[ci].thing.caption && (
           // The line's `note:` - small print qualifying the size, as typed, never more than two lines.
           <div style={{
-            fontSize: 36 * k * m, fontWeight: quiet ? 600 : 500, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: quiet ? 0.75 : 0.62,
+            fontSize: 36 * k * m, fontWeight: quiet ? 600 : 500, letterSpacing: `${TRACK.small}em`, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: quiet ? 0.75 : 0.62,
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             textShadow: glow('#ffd166', '#ffd166', 36 * k, 0.4 * g),
           }}>
@@ -721,7 +726,7 @@ export function ScaleScene(scene: SceneProps) {
           </div>
         )}
         {ci > 0 && (
-          <div style={{ fontSize: 42 * k * m, fontWeight: quiet ? 700 : 600, marginTop: 12 * k * m, opacity: quiet ? 0.8 : 0.85, textShadow: glow('#fff', '#fff', 42 * k, 0.6 * g) }}>
+          <div style={{ fontSize: 42 * k * m, fontWeight: quiet ? 700 : 600, letterSpacing: `${TRACK.small}em`, marginTop: 12 * k * m, opacity: quiet ? 0.8 : 0.85, textShadow: glow('#fff', '#fff', 42 * k, 0.6 * g) }}>
             {compareLine(row.items[ci].thing, row.items[ci - 1].thing)}
           </div>
         )}
@@ -1006,8 +1011,10 @@ export function ScaleScene(scene: SceneProps) {
         // bottom-right corner, cut off by the frame, and never on top of it. At the object's arrival it
         // sits exactly where the fixed caption would. The FIRST object's label is already there, in
         // place, the moment its object has slid in (the user's call) - it only moves when its object leaves.
-        const first = ci === 0
-        // The first object's label shows the moment it has slid into place (the user's call), not before.
+        // The first object's label comes in WITH it, glued under it like every other one (2026-10-17,
+        // the user: it "just pops up" when it appeared once the slide-in was over). Only the zoom-in
+        // opening still holds it back until its hold, and keeps it put through that hold.
+        const first = ci === 0 && !!tour.zoom
         if (first ? t < (firstHold?.start ?? 0) : seen[ci] > frame) return null
         const now = onScreen(item, cams[ci], drawStage)
         const arrived = onScreen(item, tour.cams[ci], stage)

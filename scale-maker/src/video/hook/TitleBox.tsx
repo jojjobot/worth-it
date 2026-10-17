@@ -1,4 +1,4 @@
-import { barTopOf, TITLE_BOX, titleBoxAt, titleFor, type Hook } from '../../lib/hook'
+import { BAR_TRACK, barTopOf, TITLE_BOX, titleBoxAt, titleFor, type Hook } from '../../lib/hook'
 import { WIDTH } from '../../lib/layout'
 import { HOOK_FONT } from './safe'
 
@@ -15,7 +15,7 @@ export function TitleBox({ hook, t, still = false }: { hook: Hook; t: number; st
       <div style={{
         width: WIDTH, boxSizing: 'border-box', padding: `${TITLE_BOX.padY}px ${TITLE_BOX.padX}px`, background: '#fff', color: '#0b0d12',
         boxShadow: '0 10px 30px rgba(0,0,0,0.45)', textAlign: 'center',
-        fontFamily: HOOK_FONT, fontSize: TITLE_BOX.fontSize, fontWeight: 900, lineHeight: 1.1, letterSpacing: -0.5,
+        fontFamily: HOOK_FONT, fontSize: TITLE_BOX.fontSize, fontWeight: 900, lineHeight: 1.1, letterSpacing: `${BAR_TRACK}em`,
       }}>
         {text}
       </div>

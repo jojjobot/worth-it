@@ -1,4 +1,4 @@
-import { HOOK_TEXT, hookBoxTop, hookTextAt, TITLE_BOX, type Hook } from '../../lib/hook'
+import { BAR_TRACK, HOOK_TEXT, hookBoxTop, hookTextAt, TITLE_BOX, type Hook } from '../../lib/hook'
 import { WIDTH } from '../../lib/layout'
 import { HOOK_FONT } from './safe'
 
@@ -16,7 +16,7 @@ export function HookText({ hook, text, t, still = false }: { hook: Hook; text: s
       <div style={{
         width: WIDTH, boxSizing: 'border-box', padding: `${HOOK_TEXT.padY}px ${HOOK_TEXT.padX}px`, background: '#fff', color: '#0b0d12',
         boxShadow: '0 10px 30px rgba(0,0,0,0.45)', textAlign: 'center',
-        fontFamily: HOOK_FONT, fontSize: HOOK_TEXT.fontSize, fontWeight: 800, lineHeight: 1.1, letterSpacing: -0.3,
+        fontFamily: HOOK_FONT, fontSize: HOOK_TEXT.fontSize, fontWeight: 800, lineHeight: 1.1, letterSpacing: `${BAR_TRACK}em`,
       }}>
         {text}
       </div>
