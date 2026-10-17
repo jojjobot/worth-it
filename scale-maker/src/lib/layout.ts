@@ -1406,6 +1406,8 @@ export const SLIDE = {
   gap: 32,
   /** A step up bigger than this many times slides the new one's EDGE in, not its centre (see slideCameras). */
   revealOver: 20,
+  /** The first object starts its slide-in at this share of its arrival size and grows into it. */
+  entryFrom: 0.3,
 }
 
 export type SlidePlan = {
@@ -1642,6 +1644,9 @@ export function slideZoom(tour: Tour, t: number): number {
     const a = slideHoldEnd(tour, tour.cams.length - 1)
     return a + (p.wide - a) * ease(Math.min(1, (t - leg.start) / moveOf(tour)))
   }
+  // The first slide comes in from DEEP - growing from SLIDE.entryFrom on the slide's own curve.
+  // At one size all the way it read as "a screenshot pushed across" (the user, 2026-10-17).
+  if (leg.kind === 'entrance' && !tour.zoom) return p.arrive[0] + Math.log(SLIDE.entryFrom) * (1 - slideOut(u, p.ease))
   return p.arrive[0]
 }
 
