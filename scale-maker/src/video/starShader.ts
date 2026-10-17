@@ -7,6 +7,8 @@
  *    regions, darker patches - in its own colours, and the Sun looks exactly like its texture.
  *    Each star is turned to its own longitude and flipped its own way (starVariety), so no two
  *    show the same face, and a faint slow wobble of the texture makes the surface seethe.
+ *  - ITS CHARACTER (starCharacter): huge cells / granules / filaments / swirl bands worked out in
+ *    3D noise on the sphere and mixed over the texture, churning visibly with the time.
  *  - LIMB DARKENING - dimmer towards the edge of the disc. It depends on the angle to the VIEWER,
  *    not on any light, and it is what makes a glowing ball read as a sphere. The camera is
  *    orthographic and looks straight down -z, so that angle is just the view-space normal's z.
@@ -17,7 +19,7 @@
  * and the export are the same.
  */
 import * as THREE from 'three'
-import { GLOW, LIMB_U, RAMP_MID, SPOTS, SURFACE, type HaloShape, type StarLook, type StarVariety } from '../lib/stars'
+import { GLOW, LIMB_U, RAMP_MID, SPOTS, SURFACE, type HaloShape, type StarCharacter, type StarLook, type StarVariety } from '../lib/stars'
 
 const num = (x: number) => x.toFixed(5)
 
@@ -109,6 +111,10 @@ uniform float uTime;         // seconds, from the frame number
 uniform float uSeed;
 uniform float uLimb;         // I(mu) = 1 - u (1 - mu)
 uniform float uSpots;        // 1 = starspots (a cool star with the Look step's tick on)
+uniform float uStyle;        // its character: 0 cells, 1 granules, 2 filaments, 3 swirl (starCharacter)
+uniform float uScale;        // features across, as noise frequency on the unit sphere
+uniform float uMix;          // how much of the character shows over the texture
+uniform float uBoil;         // how fast it churns, radians a second
 varying vec3 vNormal;
 varying vec3 vPos;
 varying vec2 vUv;
@@ -126,9 +132,8 @@ vec3 toLinear(vec3 c) {
   return mix(lo, hi, step(vec3(0.04045), c));
 }
 
-// Where on the ramp this point of the surface sits: 0 dark .. middle .. 1 light.
-float rampPlace() {
-  if (uHasSurface < 0.5) return ${num(RAMP_MID)};
+// The texture's own place on the ramp (before the contrast squeeze).
+float texturePlace() {
   vec2 uv = vec2(0.5 + (vUv.x - 0.5) * uFlip.x + uOffset, 0.5 + (vUv.y - 0.5) * uFlip.y);
   // A faint, slow wobble of the picture: the surface seethes instead of sitting still.
   float t = uTime * 0.08;
@@ -136,7 +141,71 @@ float rampPlace() {
   // three hands the picture over in linear light: back to screen values, as it was measured.
   vec3 texel = toSrgb(texture2D(uSurface, uv).rgb);
   float luma = dot(texel, vec3(0.2126, 0.7152, 0.0722)) * 255.0;
-  float place = (luma - ${num(SURFACE.lo)}) / ${num(SURFACE.hi - SURFACE.lo)};
+  return (luma - ${num(SURFACE.lo)}) / ${num(SURFACE.hi - SURFACE.lo)};
+}
+
+vec3 hash3(vec3 p) {
+  p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+  return fract(sin(p) * 43758.5453123);
+}
+// Cellular noise in 3D: distance to the nearest and second-nearest feature point. The points
+// wander on their own little loops with t, so the cells churn - they change shape, not just move.
+vec2 cells(vec3 p, float t) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  for (int x = -1; x <= 1; x++)
+  for (int y = -1; y <= 1; y++)
+  for (int z = -1; z <= 1; z++) {
+    vec3 g = vec3(float(x), float(y), float(z));
+    vec3 h = hash3(i + g);
+    vec3 r = g + 0.5 + 0.38 * sin(t + 6.2831 * h) - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+  }
+  return sqrt(vec2(d1, d2));
+}
+float fbm(vec3 p, float t) {
+  return 0.55 * snoise(vec4(p, t)) + 0.3 * snoise(vec4(p * 2.1, t * 1.3)) + 0.15 * snoise(vec4(p * 4.3, t * 1.7));
+}
+
+// This star's character (starCharacter in stars.ts) as a place on the ramp, 0..1.
+float characterPlace() {
+  vec3 p = vPos * uScale + uSeed;
+  float t = uTime * uBoil;
+  if (uStyle < 0.5) {
+    // cells: huge convection cells, bright middles, dark lanes, a little fine grain on top
+    // Bent by noise first: straight-edged cells read as cracked tiles (the old Voronoi look, rejected).
+    vec3 w = p + 0.45 * vec3(fbm(p * 0.9, t * 0.15), fbm(p * 0.9 + 7.0, t * 0.15), fbm(p * 0.9 + 13.0, t * 0.15));
+    vec2 c = cells(w, t);
+    float lane = smoothstep(0.0, 0.35, c.y - c.x);
+    return 0.15 + 0.5 * lane + 0.35 * (1.0 - c.x) + 0.12 * snoise(vec4(vPos * 18.0, t));
+  }
+  if (uStyle < 1.5) {
+    // granules: fine boiling cells, brighter where big slow active regions are
+    vec3 w = p + 0.5 * vec3(fbm(p * 0.6, t * 0.2), fbm(p * 0.6 + 7.0, t * 0.2), fbm(p * 0.6 + 13.0, t * 0.2));
+    vec2 c = cells(w, t);
+    float busy = 0.5 + 0.5 * snoise(vec4(vPos * 2.0 + uSeed, t * 0.1));
+    return 0.1 + 0.55 * smoothstep(0.0, 0.45, c.y - c.x) * (0.6 + 0.6 * busy) + 0.2 * busy;
+  }
+  if (uStyle < 2.5) {
+    // filaments: two layers of ridged noise = bright veins twisting through a darker surface
+    float a = 1.0 - abs(snoise(vec4(p, t * 0.25)));
+    float b = 1.0 - abs(snoise(vec4(p * 2.3 + 11.0, t * 0.35)));
+    return 0.15 + 0.6 * pow(a, 5.0) + 0.35 * pow(b, 4.0) + 0.15 * fbm(p * 1.5, t * 0.2);
+  }
+  // swirl: bands along the latitude, the equator turning ahead of the poles
+  float lat = vPos.y;
+  float ang = 1.6 * (1.0 - lat * lat) + 0.12 * t;
+  vec3 q = vec3(cos(ang) * vPos.x - sin(ang) * vPos.z, vPos.y, sin(ang) * vPos.x + cos(ang) * vPos.z) * uScale + uSeed;
+  float n = fbm(vec3(q.x * 0.7, q.y * 3.2, q.z * 0.7), t * 0.15);
+  return 0.5 + 0.55 * n + 0.15 * sin(lat * uScale * 4.0 + 2.0 * n);
+}
+
+// Where on the ramp this point of the surface sits: 0 dark .. middle .. 1 light.
+float rampPlace() {
+  float place = uHasSurface > 0.5 ? mix(texturePlace(), characterPlace(), uMix) : characterPlace();
   return clamp(${num(RAMP_MID)} + (place - ${num(RAMP_MID)}) * uContrast, 0.0, 1.0);
 }
 
@@ -164,8 +233,8 @@ void main() {
 }
 `
 
-/** One material per star: its colours, its own face of the texture, its seed. */
-export function makeStarMaterial(look: StarLook, variety: StarVariety, seed: number, surface: THREE.Texture | null): THREE.ShaderMaterial {
+/** One material per star: its colours, its own face of the texture, its character, its seed. */
+export function makeStarMaterial(look: StarLook, variety: StarVariety, character: StarCharacter, seed: number, surface: THREE.Texture | null): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uSurface: { value: surface },
@@ -173,13 +242,17 @@ export function makeStarMaterial(look: StarLook, variety: StarVariety, seed: num
       uDark: { value: new THREE.Vector3(...look.dark) },
       uMid: { value: new THREE.Vector3(...look.mid) },
       uLight: { value: new THREE.Vector3(...look.light) },
-      uContrast: { value: look.contrast },
+      uContrast: { value: Math.min(1.3, look.contrast * character.contrast) },
       uOffset: { value: variety.offset },
       uFlip: { value: new THREE.Vector2(variety.flipU ? -1 : 1, variety.flipV ? -1 : 1) },
       uTime: { value: 0 },
       uSeed: { value: seed },
       uLimb: { value: LIMB_U },
       uSpots: { value: 0 },
+      uStyle: { value: character.style },
+      uScale: { value: character.scale },
+      uMix: { value: character.mix },
+      uBoil: { value: character.boil },
     },
     vertexShader: vertex,
     fragmentShader: fragment,

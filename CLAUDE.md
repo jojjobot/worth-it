@@ -296,6 +296,11 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   Planets3D -> `hasSpots(kelvin, on)`: only under `SPOTS.maxKelvin` (4500K). One low-frequency
   4D noise, 25% darker on screen, soft-edged; first try (size 1.6) gave cell-sized dirt, so
   0.9 - a few big patches. 3D only: the flat preview shows no spots (nor the texture).
+  **Characters** (2026-10-17, the user: "make the textures vary more and more interesting" - Antares and RW Cephei
+  looked the same): `starCharacter(k, seed)` in stars.ts, k = the star's LINE (from its 3D key), in turn cells (huge
+  convection cells) / granules / filaments (ridged veins) / swirl (sheared latitude bands), 3D noise on the sphere mixed
+  over the texture (`mix` 0.45-0.7), churning with time (`boil`). Cell edges are BENT by fbm first - straight-edged
+  cells read as the rejected Voronoi tiles. Never name a GLSL variable `active` (reserved: the stars drew black).
 - **Rings on any sphere3d (step 5)**: `rings:<file.png> [inner-outer] [tilt deg]` on the line
   (`readRings` in parse.ts; a pipe line may now have 5 fields). Refused on star3d ("stars do
   not get rings") and on circle/rect (a ring must pass BEHIND the planet; a flat CSS shape

@@ -13,7 +13,7 @@ import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 're
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { HEIGHT, WIDTH, type RingDraw } from '../lib/layout'
-import { glowReach, haloShape, hasSpots, starColour, starLook, starVariety } from '../lib/stars'
+import { glowReach, haloShape, hasSpots, starCharacter, starColour, starLook, starVariety } from '../lib/stars'
 import { makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
 import { makeHoleMaterial, setHoleFrame } from './blackHoleShader'
 import type { HoleLook } from '../lib/blackholes'
@@ -152,10 +152,12 @@ function StarMesh({ ball, surface, seconds, spots }: { ball: Ball3D; surface: TH
   const kelvin = ball.kelvin!
   const seed = seedOf(ball.key)
   const variety = useMemo(() => starVariety(seed), [seed])
+  // Its character goes in turn down the list: the key starts with the star's line number.
+  const character = useMemo(() => starCharacter(parseInt(ball.key, 10) || 0, seed), [ball.key, seed])
   const { material, glow } = useMemo(() => {
     if (surface) { surface.wrapS = THREE.RepeatWrapping; surface.needsUpdate = true } // its own longitude wraps round
-    return { material: makeStarMaterial(starLook(kelvin), variety, seed, surface), glow: makeGlowMaterial(starColour(kelvin)) }
-  }, [kelvin, seed, variety, surface])
+    return { material: makeStarMaterial(starLook(kelvin), variety, character, seed, surface), glow: makeGlowMaterial(starColour(kelvin)) }
+  }, [kelvin, seed, variety, character, surface])
   useEffect(() => () => { material.dispose(); glow.dispose() }, [material, glow])
   setStarFrame(material, seconds, hasSpots(kelvin, spots))
   const shape = haloShape(kelvin, ball.r)

@@ -114,6 +114,34 @@ export function starVariety(seed: number): StarVariety {
 }
 
 /**
+ * Every star also gets a CHARACTER worked out in the shader on top of the texture (2026-10-17, the
+ * user: "make the textures vary a bit more and just more interesting" - recoloured, every star
+ * showed the same bright patch). Taken IN TURN down the list (by its line, `k`), so two neighbours
+ * never share one, each jittered from the seed:
+ *  - cells:     a few HUGE convection cells, bright middles, dark lanes (what Betelgeuse looks like)
+ *  - granules:  fine boiling granulation over the texture's active regions
+ *  - filaments: bright twisting veins, like magnetic loops
+ *  - swirl:     latitude bands sheared by the star turning faster at its equator
+ * `scale` = how many features across (noise frequency on the unit sphere), `mix` = how much of the
+ * character shows over the texture, `boil` = how fast it churns (radians a second - 1 = a cell
+ * changes shape visibly within ~2 s), `contrast` multiplies the temperature's own contrast.
+ */
+export const STAR_CHARACTERS = ['cells', 'granules', 'filaments', 'swirl'] as const
+export type StarCharacter = { style: number; scale: number; mix: number; boil: number; contrast: number }
+const CHARACTER = {
+  cells: { scale: [2.2, 3.2], mix: 0.7, boil: 1.1 },
+  granules: { scale: [7, 10], mix: 0.45, boil: 1.8 },
+  filaments: { scale: [1.8, 2.6], mix: 0.6, boil: 0.9 },
+  swirl: { scale: [2.4, 3.4], mix: 0.65, boil: 0.7 },
+}
+export function starCharacter(k: number, seed: number): StarCharacter {
+  const r = (n: number) => { const x = Math.sin(seed * 41.17 + n * 19.31) * 24634.6345; return x - Math.floor(x) }
+  const style = ((k % STAR_CHARACTERS.length) + STAR_CHARACTERS.length) % STAR_CHARACTERS.length
+  const c = CHARACTER[STAR_CHARACTERS[style]]
+  return { style, scale: c.scale[0] + (c.scale[1] - c.scale[0]) * r(1), mix: c.mix, boil: c.boil * (0.8 + 0.4 * r(2)), contrast: 1.15 + 0.25 * r(3) }
+}
+
+/**
  * Starspots: a few big darker patches that drift slowly. Off unless the Look step's tick is on,
  * and even then only on stars cooler than `maxKelvin` - right on a red supergiant, wrong on a hot
  * blue star.
