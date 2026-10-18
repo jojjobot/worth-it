@@ -48,6 +48,11 @@ export type Ball3D = {
   ring: RingDraw | null
   /** A star's temperature. Drawn self-lit by the star shader, not by the lamp. */
   kelvin: number | null
+  /**
+   * A colour typed on a sphere3d line, 0-1 with its brightest channel at 1: it MULTIPLIES the texture, so
+   * the bands stay and take its colour (2026-10-18: three exoplanets all wore jupiter.jpg). None = as is.
+   */
+  colour?: [number, number, number]
   /** A black hole: its look, and how far (px) its square reaches each way from the centre. `r` is the shadow's radius. */
   hole?: { look: HoleLook; half: number }
   /** Something microscopic: its look, half its body's bigger side (px) and half its square (px). */
@@ -353,7 +358,8 @@ function Globe({ ball, map, ringMap, turn, seconds, punch }: { ball: Ball3D; map
   const life = isSaturn(ball.texture)
   uniforms.uTime.value = seconds
   // Punch: the planets whose look IS their colour pushed further (Mars redder, ice giants cyan).
-  const tint = tintFor(ball.texture, punch)
+  const own = ball.colour ?? [1, 1, 1]
+  const tint = tintFor(ball.texture, punch).map((v, i) => v * own[i]) as [number, number, number]
   const rocky = rockyOf(ball.texture)
   const spin = rocky ? (seconds / rocky.turnSeconds) * 2 * Math.PI : turn
   const planet = useMemo(() => {

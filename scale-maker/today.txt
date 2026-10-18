@@ -9,7 +9,7 @@ Mars | 6779 km | sphere3d | mars.jpg
 Earth | 12742 km | sphere3d | earth.jpg
 Neptune | 49244 km | sphere3d | neptune.jpg
 Jupiter | 139772 km | sphere3d | jupiter.jpg
-HAT-P-67b | 305986 km | sphere3d | jupiter.jpg | note:2.140 Jupiter radii — one of the largest known
-GQ Lupi b | 529041 km | sphere3d | jupiter.jpg | note:Candidate — may be a brown dwarf, not a planet
-2M0535-05 B | 751381 km | sphere3d | jupiter.jpg | note:A brown dwarf, not a planet — shown for scale
+HAT-P-67b | 305986 km | sphere3d | jupiter.jpg | #ff6a3d | note:2.140 Jupiter radii — one of the largest known
+GQ Lupi b | 529041 km | sphere3d | planet-proxima.jpg | note:Candidate — may be a brown dwarf, not a planet
+2M0535-05 B | 751381 km | sphere3d | neptune-purple.jpg | note:A brown dwarf, not a planet — shown for scale
 Sun | 1391377 km | star3d | 5777K

@@ -147,6 +147,19 @@ function textWidth(text: string, px: number, weight: number, track = 0): number 
   measurer.font = `${weight} ${px}px ${FONT}`
   return measurer.measureText(text).width + text.length * track * px
 }
+/** A typed colour (#hex or any CSS name) as 0-1 RGB with its brightest channel at 1, for tinting a texture; null if unreadable. */
+function tintOf(colour: string): [number, number, number] | null {
+  measurer ??= document.createElement('canvas').getContext('2d')
+  if (!measurer) return null
+  measurer.fillStyle = '#000'
+  measurer.fillStyle = colour
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(measurer.fillStyle))
+  if (!m) return null
+  const rgb = [m[1], m[2], m[3]].map((h) => parseInt(h, 16) / 255)
+  const top = Math.max(...rgb)
+  return top > 0 ? (rgb.map((v) => v / top) as [number, number, number]) : null
+}
+
 /** Lines a centred block of this text wraps to at this size (greedy, by words). */
 function linesOf(text: string, px: number, weight: number, track = 0): number {
   let lines = 1
@@ -537,7 +550,7 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
     const at = { key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: topFor(2 * r, stage) + r, r }
     out.push(item.draw.kind === 'star'
       ? { ...at, texture: item.draw.surface, ring: null, kelvin: item.draw.kelvin }
-      : { ...at, texture: item.draw.url, ring: item.draw.ring, kelvin: null })
+      : { ...at, texture: item.draw.url, ring: item.draw.ring, kelvin: null, colour: item.thing.colour ? tintOf(item.thing.colour) ?? undefined : undefined })
   }
   return out
 }
