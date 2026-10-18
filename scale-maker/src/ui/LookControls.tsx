@@ -58,6 +58,7 @@ export default function LookControls({ settings, onChange, found }: Props) {
         <select value={settings.layout} onChange={(e) => onChange({ layout: e.target.value as Settings['layout'] })}>
           <option value="centred">Centred - for planets and anything in space</option>
           <option value="grounded">Grounded - for buildings, people, mountains</option>
+          <option value="mirror">Mirror floor - standing on a shiny floor, reflected underneath</option>
           <option value="nested">One inside the next - pure zoom out, like a universe Short</option>
         </select>
         <span className="muted small">
@@ -65,10 +66,12 @@ export default function LookControls({ settings, onChange, found }: Props) {
             ? 'Every object sits on one centre line, so a big one reaches above AND below a small one.'
             : settings.layout === 'nested'
               ? 'Every object in the middle: the camera only zooms out - the old one shrinks to a dot and the next one comes in round it. Travel style only.'
-              : 'Every object stands on the ground line and grows upward.'}
+              : settings.layout === 'mirror'
+                ? 'Every object stands on one line with a soft, blurred reflection under it, like a shiny floor. Glued labels sit ABOVE the objects, so they never cover a reflection.'
+                : 'Every object stands on the ground line and grows upward.'}
         </span>
       </label>
-      {settings.layout !== 'grounded' && (
+      {settings.layout !== 'grounded' && settings.layout !== 'mirror' && (
         <label className="field wide">
           <span>Centre line <b>{Math.round(settings.centreLine * 100)}%</b> down from the top <span className="muted">- the name and size stay underneath</span></span>
           <input

@@ -37,6 +37,8 @@ export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number; snowWind?: number
   /** 0 = none, 100 = brightest: a soft glow round every object and every piece of writing. */
   glow?: number
+  /** The Mirror floor layout: everything drawn is reflected, blurred and fading, under the ground line (MIRROR). */
+  mirror?: boolean
   /** Starspots on the cool stars (under 4500K). Off unless ticked. */
   starspots?: boolean
   /** Plain spheres turn slowly on the spot (TURN). */
@@ -117,6 +119,15 @@ const FOLLOW = {
   /** A soft dark shadow, so white writing still reads over a bright disc - no coloured glow. */
   shadow: '0 2px 8px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.75), 0 1px 1px rgba(0,0,0,0.6)',
 }
+
+/**
+ * The Mirror floor (2026-10-18, copied from An-Ki's exoplanet Short): the objects layer is cut at the
+ * ground line and reflected under it by Chrome's own -webkit-box-reflect - the FINAL pixels, so every
+ * shape (flat, 3D, black holes, Punch's rim) is mirrored alike without drawing anything twice - then a
+ * backdrop blur over the floor softens the reflection. `top` = its strength right under the line,
+ * gone `reach` px further down; `blur` in px.
+ */
+const MIRROR = { top: 0.5, reach: 620, blur: 12 }
 
 // ---------- the caption fits itself ----------
 // A 23-digit size ran off the right edge (the number on screen was WRONG), and a three-line name
@@ -835,7 +846,7 @@ export function ScaleScene(scene: SceneProps) {
       </div>
       {/* the ground - only when things stand on it; centred, they float in space. With a zoom
           opening it is not there on the body, and comes in over the dive. */}
-      {stage.layout === 'grounded' && (zoomStage === null || legAt(tour, frame / FPS).kind === 'entrance') && (
+      {stage.layout === 'grounded' && !look.mirror && (zoomStage === null || legAt(tour, frame / FPS).kind === 'entrance') && (
         <div style={{ opacity: zoomStage ? Math.max(0, (frame / FPS - legAt(tour, frame / FPS).start) / Math.max(1e-9, legAt(tour, frame / FPS).end - legAt(tour, frame / FPS).start)) ** 2 : undefined }}>
           <div style={{ position: 'absolute', left: 0, top: GROUND_Y, width: WIDTH, height: HEIGHT - GROUND_Y, background: 'rgba(255,255,255,0.05)' }} />
           <div style={{ position: 'absolute', left: 0, top: GROUND_Y - 2, width: WIDTH, height: 4, background: 'rgba(255,255,255,0.55)' }} />
@@ -845,6 +856,12 @@ export function ScaleScene(scene: SceneProps) {
       {/* Motion blur: one sideways SVG blur over the objects (and the 3D layer) - never over
           the writing. Only there on frames that move, which is what keeps its cost down. */}
       {pl.on && <PunchFilter rim={pl.rim} glow={pl.glow} />}
+      {/* Mirror floor: everything above the ground line, reflected under it (MIRROR). Plain otherwise. */}
+      <div style={look.mirror ? {
+        position: 'absolute', left: 0, top: 0, width: WIDTH, height: GROUND_Y, overflow: 'hidden',
+        WebkitBoxReflect: `below 0px linear-gradient(to bottom, transparent ${GROUND_Y - MIRROR.reach}px, rgba(0,0,0,${MIRROR.top}) ${GROUND_Y}px)`,
+      } as React.CSSProperties : { display: 'contents' }}>
+      <div style={look.mirror ? { position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT } : { display: 'contents' }}>
       {blur > 0 && (
         <svg width={0} height={0} style={{ position: 'absolute' }}>
           <filter id="scale-motion-blur" x="-5%" y="0" width="110%" height="100%" colorInterpolationFilters="sRGB">
@@ -962,6 +979,10 @@ export function ScaleScene(scene: SceneProps) {
           <Planets3D balls={ballsAt(drawnItems, camFor, drawStage).filter((b) => b.hole)} textures={textureUrls} spots={false} punch={pl.on} />
         </AbsoluteFill>
       )}
+      </div>
+      </div>
+      {/* ...and the floor's blur over the reflection (and the sky under it): a soft, glossy floor, not a sharp mirror. */}
+      {look.mirror && <div style={{ position: 'absolute', left: 0, top: GROUND_Y, width: WIDTH, height: HEIGHT - GROUND_Y, backdropFilter: `blur(${MIRROR.blur}px)`, WebkitBackdropFilter: `blur(${MIRROR.blur}px)` }} />}
       </AbsoluteFill>
 
       {/* Speed lines along the top and bottom edges, only while the camera moves. */}
@@ -1019,21 +1040,23 @@ export function ScaleScene(scene: SceneProps) {
         const now = onScreen(item, cams[ci], drawStage)
         const arrived = onScreen(item, tour.cams[ci], stage)
         // On arrival it hangs FOLLOW.gap px under the object's bottom edge; that gap scales with the object.
-        const top = arrived.top + arrived.height + FOLLOW.gap
+        // On a mirror floor it stands FOLLOW.gap px ABOVE the object instead (like An-Ki's) - under it is the reflection.
+        const above = !!look.mirror
+        const top = above ? arrived.top - FOLLOW.gap : arrived.top + arrived.height + FOLLOW.gap
         const settled = first && t < firstHoldEnd
         const fs = settled ? 1 : Math.min(FOLLOW.most, now.width / Math.max(1e-9, arrived.width))
         if (fs * 104 * k * FOLLOW.text < FOLLOW.leastPx) return null
         const dx = settled ? 0 : now.left + now.width / 2 - WIDTH / 2
-        const dy = settled ? 0 : now.top + now.height + FOLLOW.gap * fs - top
+        const dy = settled ? 0 : (above ? now.top - FOLLOW.gap * fs : now.top + now.height + FOLLOW.gap * fs) - top
         const cx = WIDTH / 2 + dx
-        if (cx - (WIDTH / 2) * fs > WIDTH || cx + (WIDTH / 2) * fs < 0 || top + dy > HEIGHT) return null
+        if (cx - (WIDTH / 2) * fs > WIDTH || cx + (WIDTH / 2) * fs < 0 || (above ? top + dy < 0 : top + dy > HEIGHT)) return null
         const f = fitCaption(k, item.thing.name, hook.sizeNumber ? formatLike(item.thing.metres, item.thing.metres, item.thing.unit) : null, item.thing.caption ?? undefined, ci > 0)
         return (
           <div
             key={'follow:' + item.thing.line}
             style={{
-              position: 'absolute', left: 40, right: 40, top, textAlign: 'center', color: '#fff', lineHeight: 1.1,
-              transformOrigin: `${WIDTH / 2 - 40}px 0px`,
+              position: 'absolute', left: 40, right: 40, ...(above ? { bottom: HEIGHT - top } : { top }), textAlign: 'center', color: '#fff', lineHeight: 1.1,
+              transformOrigin: `${WIDTH / 2 - 40}px ${above ? '100%' : '0px'}`,
               transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${fs.toFixed(4)})`,
             }}
           >

@@ -198,7 +198,7 @@ const RULES = {
     (v.instantCaption === undefined || typeof v.instantCaption === 'boolean') &&
     (v.followCaption === undefined || typeof v.followCaption === 'boolean'),
   drift: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
-  layout: (v) => v === 'centred' || v === 'grounded' || v === 'nested',
+  layout: (v) => v === 'centred' || v === 'grounded' || v === 'nested' || v === 'mirror',
   effects: (v) => !!v && typeof v === 'object' && Number.isFinite(v.master) && v.master >= 0 && v.master <= 150 &&
     ['blur', 'streak', 'lines', 'shake', 'focus'].every((k) =>
       v[k] && typeof v[k].on === 'boolean' && Number.isFinite(v[k].amount) && v[k].amount >= 0 && v[k].amount <= 100),
