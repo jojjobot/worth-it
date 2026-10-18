@@ -346,7 +346,7 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
   const closeUp = camera && keptInView(camera.opts) === 0 && camera.opts.style !== 'slide'
   const clear = (s: (typeof sized)[number], i: number) => {
     if (!closeUp) return 0
-    const fill = i === 0 ? Math.max(camera.opts.fill, FIRST_FILL) : camera.opts.fill
+    const fill = i === 0 ? firstFill(camera.opts) : camera.opts.fill
     const scale = aloneScale(s, { ...camera.opts, fill }, camera.fontSize)
     const framed = framedPad(s)
     // From its framed edge to the screen's edge, less the ring it already keeps clear; a
@@ -388,7 +388,7 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
 export type Camera = { s: number; left: number }
 
 /** What placeRow needs to space a Close-up so no neighbour shows: the camera's size settings. */
-export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep' | 'style' | 'direction' | 'nested'> & Partial<Stage>; fontSize: number }
+export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep' | 'style' | 'direction' | 'nested' | 'firstSame'> & Partial<Stage>; fontSize: number }
 /** How far past the screen edge a Close-up neighbour is kept, as a share of the screen width. */
 const CLOSE_UP_CLEAR = 0.06
 
@@ -504,6 +504,8 @@ export const CAPTION = { fadeIn: 0.35, count: 0.9, fadeOut: 0.3 }
 export const ENTRANCE = { frames: 60, power: 4, instantSkip: 2 }
 /** The first object arrives at least this big (of the width), and centred. */
 export const FIRST_FILL = 0.8
+/** The fill the first object arrives at: FIRST_FILL at least, unless `firstSame` (the Mirror floor) keeps it like the rest. */
+const firstFill = (o: Pick<TourOptions, 'fill' | 'firstSame'>) => (o.firstSame ? o.fill : Math.max(o.fill, FIRST_FILL))
 /** The first caption waits this long after the entrance, then fades in over `fade` while rising `rise` px. */
 export const FIRST_CAPTION = { delay: 0.12, fade: 0.3, rise: 36 }
 /** The sneak peek: the biggest object, alone, for `seconds`; its last `fadeOut` sinks to the sky. */
@@ -519,6 +521,11 @@ export const PUNCH = { zoom: 0.05, seconds: 0.12 }
 const DRIFT = { per: 20, zoomPerSecond: 0.0025, pxPerSecond: 2 }
 
 export type TourOptions = {
+  /**
+   * The first object arrives at `fill` like every other, not at least FIRST_FILL (the Mirror floor, 2026-10-18:
+   * as An-Ki's, and a first object 80% wide put its label above it under the white bars). Left out = FIRST_FILL.
+   */
+  firstSame?: boolean
   /**
    * 'One inside the next' (settings.layout 'nested', 2026-10-14, like An-Ki's universe Short): every
    * object on ONE centre, so a move is a pure zoom; only the one held shows, the one left shrinks to
@@ -964,7 +971,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const cams = row.items.map((_, i) => arrivalCamera(row, i, opts, fontSize))
   if (n) {
     // The first shot is the hook: at least FIRST_FILL of the width, and dead centre.
-    const c = arrivalCamera(row, 0, { ...opts, keep: 0, fill: Math.max(opts.fill, FIRST_FILL) }, fontSize)
+    const c = arrivalCamera(row, 0, { ...opts, keep: 0, fill: firstFill(opts) }, fontSize)
     cams[0] = { s: c.s, left: WIDTH / 2 - centreX(row.items[0]) * c.s }
   }
   let zoom = n ? planZoom(row, opts, fontSize, cams[0]) : null
@@ -1492,7 +1499,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   const stage = stageOf(opts)
   // Every arrival is the object ALONE, dead centre; the first at least FIRST_FILL, as in the tour.
   const cams = row.items.map((item, i) => {
-    const s = aloneScale(item, { ...opts, fill: i === 0 ? Math.max(opts.fill, FIRST_FILL) : opts.fill }, fontSize)
+    const s = aloneScale(item, { ...opts, fill: i === 0 ? firstFill(opts) : opts.fill }, fontSize)
     return { s, left: WIDTH / 2 - centreX(item) * s }
   })
   const zoom = n ? planZoom(row, opts, fontSize, cams[0]) : null

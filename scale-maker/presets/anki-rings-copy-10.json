@@ -1,0 +1,26 @@
+{
+  "_about": "10-object copy of An-Ki Scale's 'THE LARGEST EXOPLANET SIZE COMPARISON' Short (made 2026-10-18): smallest first, each object SLIDES in from the right on a 2.5 s braking slide + 1.5 s hold = one move every 4.0 s = 8 beats at 120 BPM (their song, 'Darkness Below' by Red Moth, measured 120.0 BPM). Moves start at 0, 4, 8 ... 36 s; the tenth arrives at 38.5 s, holds 4 s, then the camera pulls back to the whole row (about 45.5 s in all). Mirror floor layout (a blurred reflection under every object, labels above), objects 60% of the width so the labels stay clear of the white bars.",
+  "direction": "ascending",
+  "hold": 1.5,
+  "firstObjectExtra": 0,
+  "lastObjectHold": 4,
+  "background": "plain",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 2.5,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.6,
+    "finalShot": true,
+    "layout": "mirror",
+    "slideEmpty": 0
+  }
+}

@@ -128,11 +128,32 @@ export function droppedAt(t: number, drop: number, total: number, rise: number, 
 /** Letter spacing of the white bars' writing, in em (2026-10-17: "make the text wider on everything"). */
 export const BAR_TRACK = 0.04
 
-/** Roughly how tall a white box of `text` is, wrapped to `maxWidth` (bold runs ~0.58 of its size a letter, plus the spacing). */
+/**
+ * Roughly how wide a letter of the bars' heavy writing is, in em - pure (runs under node, no canvas), so
+ * it errs WIDE: guessing one line too many only hangs the question a little lower under the white, while
+ * guessing too few hid it behind the title box (2026-10-18: "HOW BIG CAN A PLANET GET?" was counted as
+ * one line by letters x 0.58 and drew as two, covering the hook line).
+ */
+function letterEm(c: string): number {
+  if (c === ' ') return 0.3
+  if (/[A-Z]/.test(c)) return /[IJ]/.test(c) ? 0.4 : /[MW]/.test(c) ? 0.95 : 0.74
+  if (/[0-9]/.test(c)) return 0.62
+  if (/[a-z]/.test(c)) return /[ijlft]/.test(c) ? 0.35 : /[mw]/.test(c) ? 0.9 : 0.6
+  return /[.,:;'!|]/.test(c) ? 0.32 : 0.62
+}
+
+/** Roughly how tall a white box of `text` is, wrapped by words to `maxWidth` (letterEm, plus the spacing). */
 export function boxHeight(text: string, fontSize: number, padX: number, padY: number, maxWidth = TITLE_BOX.maxWidth): number {
   if (!text) return 0
-  const perLine = Math.max(1, Math.floor((maxWidth - 2 * padX) / (fontSize * (0.58 + BAR_TRACK))))
-  return Math.ceil(text.length / perLine) * fontSize * 1.1 + 2 * padY
+  const room = maxWidth - 2 * padX
+  const width = (w: string) => [...w].reduce((sum, c) => sum + (letterEm(c) + BAR_TRACK) * fontSize, 0)
+  let lines = 1
+  let line = ''
+  for (const word of text.trim().split(/\s+/)) {
+    const next = line ? line + ' ' + word : word
+    if (line && width(next) > room) { lines++; line = word } else line = next
+  }
+  return lines * fontSize * 1.1 + 2 * padY
 }
 
 /** Where the hook question's box hangs from: the top, or just under the title box when that shows. */

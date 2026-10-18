@@ -580,7 +580,7 @@ export function ScaleScene(scene: SceneProps) {
   const opts = { ...DEFAULT_TOUR, ...scene.tour }
   const row = useMemo(
     () => placeRow(things, shapes, photos, textures, { opts, fontSize: look.fontSize }, scene.zoomFrom ?? null),
-    [things, shapes, photos, textures, opts.fill, opts.keep, opts.layout, opts.centre, opts.style, opts.direction, look.fontSize, scene.zoomFrom],
+    [things, shapes, photos, textures, opts.fill, opts.keep, opts.layout, opts.centre, opts.style, opts.direction, opts.firstSame, look.fontSize, scene.zoomFrom],
   )
   // The zoom-from body's own pictures (its texture, its rings), loaded up front like the rest.
   const body = row.zoom ?? null
@@ -621,7 +621,7 @@ export function ScaleScene(scene: SceneProps) {
   // is shared out over the holds by planTour.
   const tour = useMemo(
     () => (row.items.length ? planTour(row, opts, look.fontSize, videoSeconds) : null),
-    [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.zoomHold, opts.zoomPace, opts.zoomBack, opts.zoomCaption, opts.fill, opts.keep, opts.layout, opts.centre, opts.opening, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, opts.slideEmpty, opts.firstExtra, opts.lastHold, opts.finalMove, opts.keepBody, opts.endAt, opts.pullAt, String(opts.arriveAt), look.fontSize, videoSeconds],
+    [row, opts.hold, opts.speed, opts.finalShot, opts.direction, opts.zoomHold, opts.zoomPace, opts.zoomBack, opts.zoomCaption, opts.fill, opts.keep, opts.layout, opts.centre, opts.firstSame, opts.opening, opts.instantStart, opts.openingHold, opts.peek, opts.punch, opts.drift, opts.style, opts.slideSeconds, opts.slideHold, opts.slideEase, opts.keepPrevious, opts.slideEmpty, opts.firstExtra, opts.lastHold, opts.finalMove, opts.keepBody, opts.endAt, opts.pullAt, String(opts.arriveAt), look.fontSize, videoSeconds],
   )
   const stage = stageOf(opts)
   // The snow falls faster while the camera moves: how much "full rush" has built up by each frame (Snow.tsx).

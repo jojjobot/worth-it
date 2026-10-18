@@ -1,13 +1,15 @@
-BANNER: BLACK HOLES VS THE BIGGEST STARS
-HOOK: THE BIGGEST STAR IS NOT EVEN CLOSE
-PRESET: anki-rings-copy
+BANNER: HOW BIG CAN A PLANET GET?
+HOOK: THE BIGGEST ONES AREN'T PLANETS
+PRESET: anki-rings-copy-10
 
 OBJECTS:
-Saturn's main rings | 273540 km | ring | 0.48 | #d9c08a | tilt:25 | body:saturn.jpg 116464 km
-Sun | 1391400 km | star3d | 5777K
-Sagittarius A* | 25378000 km | blackhole | nojets
-Aldebaran | 62752000 km | star3d | 3900K
-Rigel | 103103000 km | star3d | 12100K
-Betelgeuse | 1063030000 km | star3d | 3779K
-M87* | 38390000000 km | blackhole | nojets | note:The famous photo shows its shadow, 2.6x wider
-TON 618 | 240374000000 km | blackhole | nojets
+Moon | 3475 km | sphere3d | moon.jpg
+Mercury | 4879 km | sphere3d | mercury.jpg
+Mars | 6779 km | sphere3d | mars.jpg
+Earth | 12742 km | sphere3d | earth.jpg
+Neptune | 49244 km | sphere3d | neptune.jpg
+Jupiter | 139772 km | sphere3d | jupiter.jpg
+HAT-P-67b | 305986 km | sphere3d | jupiter.jpg | note:2.140 Jupiter radii — one of the largest known
+GQ Lupi b | 529041 km | sphere3d | jupiter.jpg | note:Candidate — may be a brown dwarf, not a planet
+2M0535-05 B | 751381 km | sphere3d | jupiter.jpg | note:A brown dwarf, not a planet — shown for scale
+Sun | 1391377 km | star3d | 5777K
