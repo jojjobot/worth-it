@@ -32,6 +32,9 @@ const DEFAULTS = {
   /** Distance videos (a @from line, src/lib/distance.ts): the small print at the bottom ('' = none), and seconds per object. */
   distanceFooter: '',
   distanceStep: 3.2,
+  /** ...or the second each line connects (one per object, [] = use the step) and the length then (null = worked out). */
+  distanceAt: [],
+  distanceEnd: null,
   background: '#0b0d12',
   objectColor: '#3ec5ff',
   fontSize: 46,
@@ -145,6 +148,8 @@ const RULES = {
   paste: (v) => typeof v === 'string' && v.length < 20000,
   distanceFooter: (v) => typeof v === 'string' && v.length <= 80,
   distanceStep: (v) => Number.isFinite(v) && v >= 1 && v <= 10,
+  distanceAt: (v) => Array.isArray(v) && v.length <= 20 && v.every((x) => Number.isFinite(x) && x >= 0 && x < 300),
+  distanceEnd: (v) => v === null || (Number.isFinite(v) && v >= 5 && v <= 180),
   background: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v),
   objectColor: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v),
   fontSize: (v) => Number.isFinite(v) && v >= 20 && v <= 110,

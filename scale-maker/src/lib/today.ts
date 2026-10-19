@@ -21,8 +21,8 @@ export const STEP_MIN = 1.35
 export const TEXT_MAX = { banner: 60, hook: 120 }
 
 const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
-/** Only for distance videos (a @from line): the small print at the bottom, and seconds per object. */
-const OPTIONAL = ['FOOTER', 'STEP'] as const
+/** Only for distance videos (a @from line): the small print at the bottom, seconds per object - or the second each line connects, and the length. */
+const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END'] as const
 type Key = (typeof KEYS)[number] | (typeof OPTIONAL)[number]
 
 /** A problem, pointing at a line of today.txt (0 = the file as a whole). */
@@ -39,6 +39,9 @@ export type Today = {
   /** Distance videos only: FOOTER: and STEP: (seconds per object), when given. */
   footer?: string
   step?: number
+  /** CONNECT: the second each object's line connects (one per object), and END: the length - to land on a soundtrack's sounds. */
+  connect?: number[]
+  end?: number
 }
 
 /** Splits today.txt into its header and its object lines. Every problem names its line. */
@@ -82,12 +85,18 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   const st = found.STEP
   const step = st ? Number(st.value.replace(/\s*s(ec(onds?)?)?$/i, '').replace(',', '.')) : undefined
   if (st && !(step! >= 1 && step! <= 10)) problems.push({ line: st.line, text: st.value, message: 'STEP is the seconds per object, from 1 to 10 - like STEP: 3.2' })
+  const co = found.CONNECT
+  const connect = co ? co.value.split(/[\s,;]+/).filter(Boolean).map((x) => Number(x.replace(/s$/i, ''))) : undefined
+  if (co && (!connect!.length || connect!.some((x) => !(x >= 0 && x < 300)))) problems.push({ line: co.line, text: co.value, message: 'CONNECT is the second each line connects, one per object, like CONNECT: 2.22 5.07 10.03' })
+  const en = found.END
+  const end = en ? Number(en.value.replace(/\s*s$/i, '').replace(',', '.')) : undefined
+  if (en && !(end! >= 5 && end! <= 180)) problems.push({ line: en.line, text: en.value, message: 'END is the video length in seconds, like END: 35.69' })
 
   if (problems.length || !objectsAt) return { today: null, problems }
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}),
     },
     problems,
   }

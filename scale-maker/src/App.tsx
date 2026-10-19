@@ -146,7 +146,7 @@ export default function App() {
 
   // A DISTANCE video (a @from line in the paste, src/lib/distance.ts): its own reading, scene and length.
   const dist = useMemo(() => (isDistancePaste(settings.paste) ? parseDistance(settings.paste) : null), [settings.paste])
-  const distTiming = useMemo(() => timingOf({ step: settings.distanceStep }), [settings.distanceStep])
+  const distTiming = useMemo(() => timingOf({ step: settings.distanceStep, at: settings.distanceAt, end: settings.distanceEnd }), [settings.distanceStep, settings.distanceAt, settings.distanceEnd])
   const distScene = useMemo<SceneProps | null>(() => {
     if (!dist || dist.problems.length || !dist.hub || dist.items.length < 1) return null
     return {
@@ -226,7 +226,8 @@ export default function App() {
                 <label className="field"><span>Small print at the bottom (empty = none)</span>
                   <input type="text" value={settings.distanceFooter} maxLength={80} onChange={(e) => change({ distanceFooter: e.target.value })} /></label>
                 <label className="field"><span>Seconds per object: {settings.distanceStep.toFixed(1)}</span>
-                  <input type="range" min={1.5} max={8} step={0.1} value={settings.distanceStep} onChange={(e) => change({ distanceStep: Number(e.target.value) })} /></label>
+                  <input type="range" min={1.5} max={8} step={0.1} value={settings.distanceStep} disabled={settings.distanceAt.length > 0} onChange={(e) => change({ distanceStep: Number(e.target.value) })} /></label>
+                {settings.distanceAt.length > 0 && <p className="muted small">Not used: each line connects at a set second (today.txt CONNECT: {settings.distanceAt.join(', ')} s, video {settings.distanceEnd} s), to land on the soundtrack's sounds.</p>}
               </div>
             ) : <ThingList result={result} empty={!settings.paste.trim()} pictures={shapes} photos={photos} textures={textures} colour={settings.objectColor} />}
           </section>

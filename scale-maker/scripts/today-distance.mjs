@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DISTANCE, parseDistance, startOf, timingOf, totalSeconds } from '../src/lib/distance.ts'
+import { connectProblem, DISTANCE, parseDistance, startOf, timingOf, totalSeconds } from '../src/lib/distance.ts'
 import { framesFor, FPS, missingTextures, starsWithoutSurface } from '../src/lib/layout.ts'
 import { TODAY_COUNT } from '../src/lib/today.ts'
 import { lookOf } from '../src/lib/scene.ts'
@@ -30,6 +30,10 @@ export async function runDistance(today, { firstOnly, say, stop, heading, showPr
   for (const t of starsWithoutSurface(things, textures)) problems.push({ line: fileLine(t.line), text: t.name, message: 'Stars are drawn with sun.jpg, which is not in assets/textures.' })
   const n = read.items.length
   if (!read.problems.length && (n < TODAY_COUNT.min || n > TODAY_COUNT.max)) problems.push({ line: 0, text: '', message: `There are ${n} objects (not counting the @from one). A daily video has ${TODAY_COUNT.min} to ${TODAY_COUNT.max}.` })
+  if (today.connect && !read.problems.length) {
+    const bad = connectProblem(today.connect, n, today.end ?? null)
+    if (bad) problems.push({ line: 0, text: 'CONNECT: ' + today.connect.join(' '), message: bad })
+  }
   if (problems.length) {
     say(`Stopped - ${problems.length === 1 ? '1 thing' : `${problems.length} things`} to fix in today.txt. Nothing was changed or made.`)
     showProblems(problems.sort((a, b) => a.line - b.line))
@@ -49,15 +53,15 @@ export async function runDistance(today, { firstOnly, say, stop, heading, showPr
 
   heading('3. Title, footer, timing')
   const current = await engine('/api/settings')
-  const wanted = { ...current, hook: { ...current.hook, titleBox: true, titleText: today.banner, hookText: true, question: today.hook }, paste: today.objects, distanceFooter: today.footer ?? '', distanceStep: today.step ?? DISTANCE.step }
+  const wanted = { ...current, hook: { ...current.hook, titleBox: true, titleText: today.banner, hookText: true, question: today.hook }, paste: today.objects, distanceFooter: today.footer ?? '', distanceStep: today.step ?? DISTANCE.step, distanceAt: today.connect ?? [], distanceEnd: today.end ?? null }
   const saved = await engine('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
-  if (saved.distanceFooter !== wanted.distanceFooter || saved.distanceStep !== wanted.distanceStep) stop('The engine did not keep the footer / step - restart Scale Maker (it needs the newest engine) and run this again.')
-  const timing = timingOf({ step: saved.distanceStep })
+  if (saved.distanceFooter !== wanted.distanceFooter || saved.distanceStep !== wanted.distanceStep || JSON.stringify(saved.distanceAt) !== JSON.stringify(wanted.distanceAt) || saved.distanceEnd !== wanted.distanceEnd) stop('The engine did not keep the footer / step - restart Scale Maker (it needs the newest engine) and run this again.')
+  const timing = timingOf({ step: saved.distanceStep, at: saved.distanceAt, end: saved.distanceEnd })
   const seconds = totalSeconds(n, timing)
   say(`  Title:  ${today.banner}`)
   say(`  Line 2: ${today.hook}`)
   say(`  Footer: ${today.footer ?? '(none)'}`)
-  say(`  ${timing.step} s per object${today.step ? '' : ' (STEP: not given, the default)'}; ${seconds.toFixed(2)} s in all`)
+  say(timing.at ? `  Lines connect at ${timing.at.join(', ')} s (CONNECT:); ${seconds.toFixed(2)} s in all (END:)` : `  ${timing.step} s per object${today.step ? '' : ' (STEP: not given, the default)'}; ${seconds.toFixed(2)} s in all`)
   say(`  Music: ${saved.music ? `${saved.music.name} - it WILL be in the video` : 'none - the video is silent'}`)
   if (today.preset) say(`  PRESET: ${today.preset} is not used - a distance video has its own look.`)
 

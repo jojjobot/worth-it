@@ -10,6 +10,9 @@ export type Settings = {
   /** Distance videos: the footer ('' = none) and seconds per object. */
   distanceFooter: string
   distanceStep: number
+  /** ...or the second each line connects ([] = use the step) and the length then. */
+  distanceAt: number[]
+  distanceEnd: number | null
   background: string
   objectColor: string
   fontSize: number
@@ -108,6 +111,8 @@ export const DEFAULT_SETTINGS: Settings = {
   paste: '',
   distanceFooter: '',
   distanceStep: 3.2,
+  distanceAt: [],
+  distanceEnd: null,
   background: '#0b0d12',
   objectColor: '#3ec5ff',
   fontSize: 46,

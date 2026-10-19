@@ -810,7 +810,9 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   ScaleScene hands any scene with `distance` to DistanceView. Globes/stars/holes are the size videos' Planets3D (holes: whole disc
   = the drawn size, jets off - a jet ran over the title); `galaxy | spiral|barred|elliptical|irregular` = painted from noise in a
   canvas (name-seeded, tilted/turned by CSS); `spacecraft` = an SVG probe. today.txt: optional FOOTER: and STEP: (s per object, default
-  3.2), PRESET ignored; settings `distanceFooter` / `distanceStep`. Measured: 8 objects, 31.4 s, rendered in 49 s.
+  3.2), PRESET ignored; settings `distanceFooter` / `distanceStep`. **CONNECT: + END:** (settings `distanceAt` / `distanceEnd`) give the second
+  each line connects + the length, so the lines land on a soundtrack's own sounds: ZENITH's track has a high sweep at every connection
+  (found by a 6 kHz high-pass peak search: 2.22 5.07 10.03 12.84 16.44 22.87 26.41 31.35, END 35.69); their 8 = our 8. Measured: 8 objects, 31.4 s, rendered in 49 s.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.

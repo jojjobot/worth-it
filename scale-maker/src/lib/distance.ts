@@ -150,8 +150,13 @@ export const DISTANCE = {
   drift: 0.006,
 } as const
 
-export type Timing = { firstHold: number; step: number; lastHold: number; fadeOut: number }
-export const timingOf = (t?: Partial<Timing>): Timing => ({ firstHold: t?.firstHold ?? DISTANCE.firstHold, step: t?.step ?? DISTANCE.step, lastHold: t?.lastHold ?? DISTANCE.lastHold, fadeOut: t?.fadeOut ?? DISTANCE.fadeOut })
+/**
+ * `at` (optional): the second each object's line CONNECTS, one per object - so the lines land on a soundtrack's own
+ * sounds (2026-10-19: ZENITH's track has a sweep at every connection; their 8 = our 8). `end` = the video's length then.
+ * Without them: firstHold, then one object every `step`.
+ */
+export type Timing = { firstHold: number; step: number; lastHold: number; fadeOut: number; at?: number[] | null; end?: number | null }
+export const timingOf = (t?: Partial<Timing>): Timing => ({ firstHold: t?.firstHold ?? DISTANCE.firstHold, step: t?.step ?? DISTANCE.step, lastHold: t?.lastHold ?? DISTANCE.lastHold, fadeOut: t?.fadeOut ?? DISTANCE.fadeOut, at: t?.at?.length ? t.at : null, end: t?.end ?? null })
 
 /** The drawn diameter (world px) of a thing. */
 export function sizeOf(f: Far): number {
@@ -199,9 +204,19 @@ export function spotsOf(items: Far[]): Spot[] {
   })
 }
 
-export const totalSeconds = (n: number, t: Timing) => t.firstHold + n * t.step + t.lastHold + t.fadeOut
+export const totalSeconds = (n: number, t: Timing) => (t.at && t.end ? t.end : t.firstHold + n * t.step + t.lastHold + t.fadeOut)
 /** When object i starts to come in. */
-export const startOf = (i: number, t: Timing) => t.firstHold + i * t.step
+export const startOf = (i: number, t: Timing) => (t.at && t.at[i] != null ? t.at[i] - DISTANCE.lineTo : t.firstHold + i * t.step)
+
+/** CONNECT: times that cannot work: one per object, rising, each line able to finish drawing before the next starts. Empty = fine. */
+export function connectProblem(at: number[], n: number, end: number | null): string | null {
+  if (at.length !== n) return `CONNECT has ${at.length} times but there are ${n} objects - give one per object.`
+  if (at[0] < DISTANCE.lineTo) return `The first line cannot connect before ${DISTANCE.lineTo} s (it takes that long to fly in and draw).`
+  for (let i = 1; i < n; i++) if (at[i] - at[i - 1] < DISTANCE.labelTo) return `Lines ${i} and ${i + 1} connect only ${(at[i] - at[i - 1]).toFixed(2)} s apart; they need ${DISTANCE.labelTo} s at least.`
+  if (end === null) return "With CONNECT, give END: too - the video's length in seconds."
+  if (end < at[n - 1] + 2) return `END (${end} s) is too soon after the last line connects (${at[n - 1]} s).`
+  return null
+}
 
 export type Cam = { s: number; x: number; y: number }
 const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2)
