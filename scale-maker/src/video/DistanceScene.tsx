@@ -210,7 +210,9 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   const words: JSX.Element[] = []
   const place = (f: Far, at: { x: number; y: number }, drawnPx: number) => {
     // Pushed far apart for drama, the near ones would shrink to specks: never under MIN_PX.
-    const px = Math.max(MIN_PX, drawnPx)
+    // Planets, stars and the hub a little bigger even when far back (the user, 2026-10-19: "make the planets and earth a little bit bigger").
+    const round = !f.galaxy && !f.spacecraft && drawn.get(f)?.draw.kind !== 'hole'
+    const px = Math.max(round ? (f === hub ? MIN_PX * 1.6 : MIN_PX * 1.3) : MIN_PX, drawnPx)
     // A soft halo in its own colour, like the glow round everything in theirs.
     const glow = glowOf(f)
     halos.push(<div key={'h' + f.thing.line} style={{ position: 'absolute', left: at.x - px * 1.1, top: at.y - px * 1.1, width: px * 2.2, height: px * 2.2, borderRadius: '50%', background: `radial-gradient(circle, ${glow}55 0%, ${glow}22 32%, ${glow}00 68%)` }} />)
@@ -243,7 +245,8 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     const natural = toScreen(cam, o.x, o.y)
     const dx = natural.x - hubAt.x, dy = natural.y - hubAt.y
     const dist = Math.hypot(dx, dy) || 1
-    const least = hubPx / 2 + MIN_PX * 0.75 + i * MIN_PX * 0.95
+    // The hub's and its own drawn radius plus a gap, so the bigger planets never touch Earth.
+    const least = Math.max(hubPx, MIN_PX * 1.6) / 2 + Math.max(px, MIN_PX * 1.3) / 2 + 40 + i * MIN_PX * 0.9
     const at = dist >= least ? natural : { x: hubAt.x + (dx / dist) * least, y: hubAt.y + (dy / dist) * least }
     if (o.line > 0) {
       // From the hub's centre into the object's centre, OVER both, like theirs.

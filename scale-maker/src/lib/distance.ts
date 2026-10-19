@@ -132,10 +132,10 @@ export function parseDistance(paste: string): DistanceRead {
 
 export const DISTANCE = {
   /** Drawn sizes (world px, diameters) - NOT to scale, like theirs. */
-  hubSize: 320,
-  size: { globe: 150, star: 170, hole: 240, galaxy: 300, spacecraft: 190 },
+  hubSize: 420,
+  size: { globe: 200, star: 210, hole: 240, galaxy: 300, spacecraft: 190 },
   /** The first line's length and how much longer each next one is. */
-  firstLine: 300, grow: 1.55,
+  firstLine: 430, grow: 1.55,
   /** The fan reaches this many degrees up and down from straight right (fanAngles spreads the lines over it). */
   fan: 62,
   /** Seconds: the hub alone first, then one object every `step`; the end holds, then fades to black. */
@@ -145,7 +145,7 @@ export const DISTANCE = {
   /** Where the picture may go: under the title, above the footer. */
   box: { left: 70, right: 1010, top: 330, bottom: 1400 },
   /** The hub alone is drawn at most this wide on screen. */
-  hubMaxPx: 520,
+  hubMaxPx: 640,
   /** The whole fan keeps slowly pulling back (share of zoom lost a second), so nothing sits still. */
   drift: 0.006,
 } as const
