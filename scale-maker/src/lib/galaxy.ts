@@ -39,6 +39,30 @@ function noise(seed: number) {
   }
 }
 
+/**
+ * The distance videos' sky haze (theirs has faint blue-violet dust over the stars): `w` x `h` px RGBA,
+ * meant to be stretched over the frame and blurred. Brightest towards the bottom, where their sky is bluest.
+ */
+export function drawNebula(w: number, h: number, seed = 7): Uint8ClampedArray {
+  const fbm = noise(seed)
+  const out = new Uint8ClampedArray(w * h * 4)
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const x = i / w, y = j / h
+      const n = fbm(x * 3.2 + 1.7, y * 5.6 - 2.3, 5)
+      const m = fbm(x * 6.1 - 4.2, y * 9.3 + 0.7, 4)
+      const dust = smooth(0.45, 0.85, n) * (0.35 + 0.65 * y)
+      const violet = smooth(0.55, 0.9, m) * 0.5
+      const k = (j * w + i) * 4
+      out[k] = Math.round(70 + 90 * violet)
+      out[k + 1] = Math.round(110 + 40 * (1 - violet))
+      out[k + 2] = 255
+      out[k + 3] = Math.round(Math.min(1, dust * 0.42 + violet * dust * 0.3) * 255)
+    }
+  }
+  return out
+}
+
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
 /** How it is shown: inclination (0 = face-on) and position angle in degrees, and seconds per turn - from the name. */

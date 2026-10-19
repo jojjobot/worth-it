@@ -132,10 +132,10 @@ export function parseDistance(paste: string): DistanceRead {
 
 export const DISTANCE = {
   /** Drawn sizes (world px, diameters) - NOT to scale, like theirs. */
-  hubSize: 300,
-  size: { globe: 120, star: 150, hole: 210, galaxy: 250, spacecraft: 170 },
+  hubSize: 320,
+  size: { globe: 150, star: 170, hole: 240, galaxy: 300, spacecraft: 190 },
   /** The first line's length and how much longer each next one is. */
-  firstLine: 330, grow: 1.21,
+  firstLine: 300, grow: 1.55,
   /** The fan reaches this many degrees up and down from straight right (fanAngles spreads the lines over it). */
   fan: 62,
   /** Seconds: the hub alone first, then one object every `step`; the end holds, then fades to black. */
@@ -182,7 +182,9 @@ export function fanAngles(n: number): number[] {
     }
     taken.push(best)
   }
-  return taken.map(slot)
+  // Handed out BACKWARDS: the longest lines take the first picks (steep, far apart), so the finished fan fills the tall frame
+  // instead of two near-flat long lines making it wide and short.
+  return taken.map(slot).reverse()
 }
 
 export type Spot = { x: number; y: number; size: number; angle: number; length: number }

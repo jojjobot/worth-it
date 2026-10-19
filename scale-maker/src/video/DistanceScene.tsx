@@ -7,8 +7,15 @@
 import { useMemo } from 'react'
 import { AbsoluteFill, Audio, useCurrentFrame } from 'remotion'
 import { cameraAt, DISTANCE, fadeAt, objectAt, spotsOf, startOf, timingOf, toScreen, type DistanceRead, type Far, type Timing } from '../lib/distance'
-import { drawGalaxy, tiltOf } from '../lib/galaxy'
-import { FPS, HEIGHT, placeRow, WIDTH, type Placed, type Textures } from '../lib/layout'
+import { drawGalaxy, drawNebula, tiltOf } from '../lib/galaxy'
+import { BODY_SPIN, facing, FPS, HEIGHT, placeRow, WIDTH, type Placed, type Textures } from '../lib/layout'
+import { starHex } from '../lib/stars'
+
+/** Objects never drawn smaller than this (px): spread far apart, the near ones would otherwise become specks. */
+const MIN_PX = 62
+/** The texture names that ARE Earth's day map, and its turn (s) - quick enough to see it turn. */
+const EARTH_MAP = /(^|\/)(earth|2k_earth_daymap)\.jpg$/i
+const EARTH_TURN = 24
 
 
 import { Planets3D, type Ball3D } from './Planets3D'
@@ -20,21 +27,35 @@ export type DistanceScene = {
   footer?: string
 }
 
-const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
-const YELLOW = '#f2e35b'
-const SHADOW_TEXT = '0 2px 6px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9)'
+// Closer to theirs (2026-10-19, the user: "make the overall graphics better, more like the original"):
+// lighter writing with a soft shadow, a thicker glowing line drawn OVER the objects into their centres,
+// a soft halo round every object, a hazy star field.
+const FONT = '"Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif'
+const YELLOW = '#f6e85c'
+const SHADOW_TEXT = '0 1px 3px rgba(0,0,0,0.75), 0 0 10px rgba(0,0,0,0.45)'
 
-/** The sky: black at the top into deep blue at the bottom, like theirs, with fixed faint stars. */
-function Sky() {
+/** The sky: black at the top into deep blue at the bottom, like theirs - faint dust, many fine stars, a few bright ones. */
+function Sky({ t }: { t: number }) {
   const stars = useMemo(() => {
     let a = 12345
     const r = () => ((a = (a * 1103515245 + 12345) >>> 0) / 4294967296)
-    return Array.from({ length: 260 }, () => ({ x: r() * WIDTH, y: r() * HEIGHT, s: 0.6 + r() * r() * 2.2, o: 0.25 + r() * 0.6 }))
+    return Array.from({ length: 900 }, () => ({ x: r() * WIDTH, y: r() * HEIGHT, s: 0.5 + r() * r() * r() * 3.2, o: 0.2 + r() * 0.65, tw: r() * 6.28 }))
   }, [])
+  const haze = useMemo(() => drawNebula(135, 240), [])
+  const paint = (el: HTMLCanvasElement | null) => {
+    if (!el || el.dataset.painted) return
+    el.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(haze), 135, 240), 0, 0)
+    el.dataset.painted = '1'
+  }
   return (
-    <AbsoluteFill style={{ background: 'linear-gradient(180deg, #000000 0%, #02040c 22%, #06102a 55%, #0f2654 82%, #1a3c7c 100%)' }}>
+    <AbsoluteFill style={{ background: 'linear-gradient(180deg, #000000 0%, #01030a 18%, #040c22 45%, #0a1d48 72%, #15336e 90%, #1d4389 100%)' }}>
+      <canvas ref={paint} width={135} height={240} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, filter: 'blur(14px)', opacity: 0.55 }} />
+      <AbsoluteFill style={{ background: 'radial-gradient(120% 45% at 50% 100%, rgba(70,120,220,0.35), rgba(70,120,220,0) 70%)' }} />
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
-        {stars.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.s / 2} fill="#fff" opacity={s.o} />)}
+        {stars.map((s, i) => (
+          <circle key={i} cx={s.x} cy={s.y} r={s.s / 2} fill="#fff" opacity={s.s > 2.4 ? s.o * (0.75 + 0.25 * Math.sin(t * 2 + s.tw)) : s.o}
+            style={s.s > 2.4 ? { filter: 'drop-shadow(0 0 3px rgba(190,215,255,0.9))' } : undefined} />
+        ))}
       </svg>
     </AbsoluteFill>
   )
@@ -130,9 +151,37 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     const row = placeRow(things.length > 1 ? things : [...things, { ...things[0], name: 'filler', line: -1, metres: 2 }], {}, {}, textures)
     return new Map(three.map((f, i) => [f, row.items.find((p) => p.thing.line === things[i].line && p.thing.name === things[i].name)!] as const))
   }, [hub, items, textures])
-  const urls = useMemo(() => [...new Set([...drawn.values()].flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url] : p.draw.kind === 'star' && p.draw.surface ? [p.draw.surface] : [])))], [drawn])
+  // An Earth hub is drawn like the size videos' detailed Earth (faceShader): 8k day map, clouds, city lights.
+  const earth = useMemo(() => {
+    const clouds = textures['earth-clouds.jpg']?.url ?? null
+    return clouds ? { day: textures['earth-8k.jpg']?.url ?? null, clouds, night: textures['earth-night.jpg']?.url ?? null } : null
+  }, [textures])
+  const urls = useMemo(() => [...new Set([
+    ...[...drawn.values()].flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url] : p.draw.kind === 'star' && p.draw.surface ? [p.draw.surface] : [])),
+    ...(earth ? [earth.day, earth.clouds, earth.night].filter((u): u is string => !!u) : []),
+  ])], [drawn, earth])
 
   if (!hub) return <AbsoluteFill style={{ background: '#000' }} />
+
+  const earthFace = (b: Ball3D): Ball3D => {
+    if (!earth || !b.texture || b.kelvin !== null || !EARTH_MAP.test(decodeURIComponent(b.texture))) return b
+    const side = facing({ lat: 12, lon: 15 })
+    return { ...b, texture: earth.day ?? b.texture, face: { turn: side.turn + ((2 * Math.PI) / EARTH_TURN) * (t - 3), tilt: side.tilt, cloud: ((2 * Math.PI) / BODY_SPIN.cloudSeconds) * t, clouds: earth.clouds, night: earth.night } }
+  }
+  /** The halo's colour: a star's own, a planet's texture's average, warm for a black hole, blue-white for galaxies. */
+  const glowOf = (f: Far): string => {
+    if (f.galaxy) return f.thing.colour ?? (f.galaxy === 'elliptical' ? '#ffe2b0' : '#9cbcff')
+    if (f.spacecraft) return '#d8e2f0'
+    const p = drawn.get(f)
+    if (p?.draw.kind === 'star') return starHex(p.draw.kelvin)
+    if (p?.draw.kind === 'hole') return '#ffd08a'
+    if (p?.draw.kind === 'globe') {
+      const url = p.draw.url
+      const avg = Object.values(textures).find((x) => x.url === url)?.average
+      return EARTH_MAP.test(decodeURIComponent(url)) ? '#6fa8ff' : avg && /^#[0-9a-f]{6}$/i.test(avg) ? avg : '#b8c4d8'
+    }
+    return '#b8c4d8'
+  }
 
   /** A 3D ball for one thing at screen (cx, cy), `px` across. */
   const ballOf = (f: Far, cx: number, cy: number, px: number): Ball3D | null => {
@@ -156,23 +205,29 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   const hubPx = DISTANCE.hubSize * cam.s
   const balls: Ball3D[] = []
   const flat: JSX.Element[] = []
+  const halos: JSX.Element[] = []
   const lines: JSX.Element[] = []
   const words: JSX.Element[] = []
-  const place = (f: Far, at: { x: number; y: number }, px: number) => {
+  const place = (f: Far, at: { x: number; y: number }, drawnPx: number) => {
+    // Pushed far apart for drama, the near ones would shrink to specks: never under MIN_PX.
+    const px = Math.max(MIN_PX, drawnPx)
+    // A soft halo in its own colour, like the glow round everything in theirs.
+    const glow = glowOf(f)
+    halos.push(<div key={'h' + f.thing.line} style={{ position: 'absolute', left: at.x - px * 1.1, top: at.y - px * 1.1, width: px * 2.2, height: px * 2.2, borderRadius: '50%', background: `radial-gradient(circle, ${glow}55 0%, ${glow}22 32%, ${glow}00 68%)` }} />)
     if (f.galaxy || f.spacecraft) {
       flat.push(
-        <div key={'o' + f.thing.line} style={{ position: 'absolute', left: at.x, top: at.y }}>
-          {f.galaxy ? <Galaxy far={f} px={px * 1.25} t={t} /> : <Spacecraft px={px} t={t} />}
+        <div key={'o' + f.thing.line} style={{ position: 'absolute', left: at.x, top: at.y, mixBlendMode: f.galaxy ? 'screen' : undefined }}>
+          {f.galaxy ? <Galaxy far={f} px={px * 1.3} t={t} /> : <Spacecraft px={px} t={t} />}
         </div>,
       )
     } else {
       const b = ballOf(f, at.x, at.y, px)
-      if (b) balls.push(b)
+      if (b) balls.push(f === hub ? earthFace(b) : b)
     }
-    // Its name above it, scaled with the picture.
-    const fs = Math.max(13, px * (f === hub ? 0.17 : 0.21))
+    // Its name above it, scaled with the picture - lighter and smaller than before, like theirs.
+    const fs = Math.max(17, Math.min(54, px * (f === hub ? 0.13 : 0.17)))
     words.push(
-      <div key={'n' + f.thing.line} style={{ position: 'absolute', left: at.x - 400, width: 800, top: at.y - px * 0.62 - fs * 1.1, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 600, color: '#fff', textShadow: SHADOW_TEXT, whiteSpace: 'nowrap' }}>
+      <div key={'n' + f.thing.line} style={{ position: 'absolute', left: at.x - 400, width: 800, top: at.y - px * 0.6 - fs * 1.15, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', textShadow: SHADOW_TEXT, whiteSpace: 'nowrap', letterSpacing: '0.01em' }}>
         {f.thing.name}
       </div>,
     )
@@ -182,24 +237,34 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   items.forEach((f, i) => {
     const o = objectAt(spots[i], i, t, timing)
     if (!o) return
-    const at = toScreen(cam, o.x, o.y)
     const px = spots[i].size * cam.s
+    // A ladder near the hub: once pulled far back, the near ones would sit on top of it and of each
+    // other, so on screen object i is never closer than the hub's edge plus i steps of MIN_PX.
+    const natural = toScreen(cam, o.x, o.y)
+    const dx = natural.x - hubAt.x, dy = natural.y - hubAt.y
+    const dist = Math.hypot(dx, dy) || 1
+    const least = hubPx / 2 + MIN_PX * 0.75 + i * MIN_PX * 0.95
+    const at = dist >= least ? natural : { x: hubAt.x + (dx / dist) * least, y: hubAt.y + (dy / dist) * least }
     if (o.line > 0) {
+      // From the hub's centre into the object's centre, OVER both, like theirs.
       const end = { x: hubAt.x + (at.x - hubAt.x) * o.line, y: hubAt.y + (at.y - hubAt.y) * o.line }
-      lines.push(<line key={'l' + i} x1={hubAt.x} y1={hubAt.y} x2={end.x} y2={end.y} stroke={YELLOW} strokeWidth={2.6} strokeLinecap="round" opacity={0.92} />)
+      lines.push(<line key={'l' + i} x1={hubAt.x} y1={hubAt.y} x2={end.x} y2={end.y} stroke={YELLOW} strokeWidth={3.4} strokeLinecap="round" />)
     }
     if (o.label > 0) {
       // Along the line, a little past halfway, standing on it; bigger for longer lines on screen.
       const len = Math.hypot(at.x - hubAt.x, at.y - hubAt.y)
       // ...but never longer than 60% of the line ("2.5 million light-years" ran into Andromeda's name); ~0.55 em a letter.
-      const fs = Math.min(64, Math.max(13, Math.min(len * 0.062, (len * 0.6) / (f.label.length * 0.55))))
+      const fit = (len * 0.6) / (f.label.length * 0.55)
+      const fs = Math.min(64, Math.max(13, Math.min(len * 0.062, fit)))
+      // A line too short on screen for its label at the smallest size: the label fades away instead of piling up by the hub.
+      const room = Math.min(1, Math.max(0, (fit - 9) / 4))
       const mid = { x: hubAt.x + (at.x - hubAt.x) * 0.5, y: hubAt.y + (at.y - hubAt.y) * 0.5 }
       const ang = Math.atan2(at.y - hubAt.y, at.x - hubAt.x)
       words.push(
         <div key={'d' + i} style={{
           position: 'absolute', left: mid.x - 600, top: mid.y - fs * 1.25, width: 1200, textAlign: 'center',
           transform: `rotate(${((ang * 180) / Math.PI).toFixed(3)}deg)`, transformOrigin: `600px ${(fs * 1.25).toFixed(2)}px`,
-          fontFamily: FONT, fontSize: fs, fontWeight: 600, color: '#fff', opacity: o.label, textShadow: SHADOW_TEXT, whiteSpace: 'nowrap',
+          fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', opacity: o.label * room, textShadow: SHADOW_TEXT, whiteSpace: 'nowrap',
         }}>
           {f.label}
         </div>,
@@ -211,12 +276,13 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   const fade = fadeAt(t, items.length, timing)
   return (
     <AbsoluteFill style={{ background: '#000', overflow: 'hidden' }}>
-      <Sky />
-      <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>{lines}</svg>
+      <Sky t={t} />
+      {halos}
       {flat}
       <Planets3D balls={balls} textures={urls} />
+      <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, filter: 'drop-shadow(0 0 4px rgba(246,232,92,0.55))' }}>{lines}</svg>
       {words}
-      <div style={{ position: 'absolute', left: 48, top: 200, fontFamily: FONT, fontSize: 40, fontWeight: 600, lineHeight: 1.25, textShadow: SHADOW_TEXT }}>
+      <div style={{ position: 'absolute', left: 48, top: 200, fontFamily: FONT, fontSize: 40, fontWeight: 500, lineHeight: 1.25, textShadow: SHADOW_TEXT }}>
         <div style={{ color: '#fff' }}>{title}</div>
         <div style={{ color: YELLOW }}>{question}</div>
       </div>
