@@ -805,7 +805,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   line is a distance video - `Name | 384,400 km | sphere3d | moon.jpg`, distances in km / AU / ly with million/billion words,
   SHOWN AS TYPED ("ly" written out). Hub left, each object flies in, a yellow line draws out to it, the distance fades in along
   the line (bigger on longer lines, never over 60% of it), the camera pulls back to fit everything shown, fade to black at the end.
-  **Lines and objects are NOT to scale** (the user's call: "like theirs"): line i = 330 x 1.21^i world px; angles spread evenly over
+  **Lines and objects are NOT to scale** (the user's call: "like theirs"): line i = 300 x 1.55^i world px (the user: "farther away from each other ... for dramatic effect"; on screen a ladder keeps the near ones off the hub, objects never under 62 px); angles spread evenly over
   +-62 deg, each new line in the free slot farthest from the taken ones (`fanAngles`; a fixed list put a label over a star).
   ScaleScene hands any scene with `distance` to DistanceView. Globes/stars/holes are the size videos' Planets3D (holes: whole disc
   = the drawn size, jets off - a jet ran over the title); `galaxy | spiral|barred|elliptical|irregular` = painted from noise in a
