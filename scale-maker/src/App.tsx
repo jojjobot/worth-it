@@ -5,6 +5,7 @@ import { is3D, MIN_THINGS, parseThings } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import { hookOf } from './lib/hook'
 import { lookOf, tourOf } from './lib/scene'
+import { isDistancePaste, parseDistance, totalSeconds, timingOf } from './lib/distance'
 import HookPanel from './ui/HookPanel'
 import TourControls from './ui/TourControls'
 import EffectsPanel from './ui/EffectsPanel'
@@ -141,7 +142,22 @@ export default function App() {
     return planTour(row, tour, settings.fontSize)
   }, [ready, result.things, result.zoomFrom, shapes, photos, textures, tour, settings.fontSize])
   const videoSeconds = tourPlan ? Math.max(tourPlan.total, settings.voice?.seconds ?? 0) : null
-  const durationInFrames = framesFor(videoSeconds ?? 10)
+  const sizeFrames = framesFor(videoSeconds ?? 10)
+
+  // A DISTANCE video (a @from line in the paste, src/lib/distance.ts): its own reading, scene and length.
+  const dist = useMemo(() => (isDistancePaste(settings.paste) ? parseDistance(settings.paste) : null), [settings.paste])
+  const distTiming = useMemo(() => timingOf({ step: settings.distanceStep }), [settings.distanceStep])
+  const distScene = useMemo<SceneProps | null>(() => {
+    if (!dist || dist.problems.length || !dist.hub || dist.items.length < 1) return null
+    return {
+      things: [dist.hub, ...dist.items].map((f) => f.thing), shapes, photos, textures, threeD: true, look: lookOf(settings), hook, still: false,
+      distance: { read: dist, timing: distTiming, ...(settings.distanceFooter ? { footer: settings.distanceFooter } : {}) },
+      audio: { voice: settings.voice ? soundUrl(settings.voice) : null, music: settings.music ? soundUrl(settings.music) : null, musicVolume: 1 },
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dist, distTiming, settings.distanceFooter, shapes, photos, textures, hook, settings.voice, settings.music])
+  const durationInFrames = dist ? framesFor(totalSeconds(dist.items.length, distTiming)) : sizeFrames
+  const shownScene = dist ? distScene : scene
 
   // A sound upload answers with the whole settings file, but only the sounds are taken from
   // it - anything typed in the last moment and not yet saved must not be overwritten.
@@ -197,12 +213,22 @@ export default function App() {
 
           <section className="panel">
             <h2>1. Paste your objects</h2>
-            <PasteBox value={settings.paste} onChange={(paste) => change({ paste })} problemLines={result.problems.map((p) => p.line)} />
+            <PasteBox value={settings.paste} onChange={(paste) => change({ paste })} problemLines={(dist ? dist.problems : result.problems).map((p) => p.line)} />
           </section>
 
           <section className="panel">
             <h2>What the app read</h2>
-            <ThingList result={result} empty={!settings.paste.trim()} pictures={shapes} photos={photos} textures={textures} colour={settings.objectColor} />
+            {dist ? (
+              <div className="small">
+                <p className="muted">A <b>distance video</b> (there is a @from line): {dist.hub ? <>everything is measured from <b>{dist.hub.thing.name}</b>.</> : 'no @from line read yet.'} The lines are not to scale - only the numbers are.</p>
+                {dist.problems.map((p, i) => <div key={i} className="problem">{p.line ? `Line ${p.line}: ` : ''}{p.message}</div>)}
+                <ol>{dist.items.map((f) => <li key={f.thing.line}>{f.thing.name} - {f.label} ({f.galaxy ? `galaxy, ${f.galaxy}` : f.spacecraft ? 'spacecraft' : f.thing.shape})</li>)}</ol>
+                <label className="field"><span>Small print at the bottom (empty = none)</span>
+                  <input type="text" value={settings.distanceFooter} maxLength={80} onChange={(e) => change({ distanceFooter: e.target.value })} /></label>
+                <label className="field"><span>Seconds per object: {settings.distanceStep.toFixed(1)}</span>
+                  <input type="range" min={1.5} max={8} step={0.1} value={settings.distanceStep} onChange={(e) => change({ distanceStep: Number(e.target.value) })} /></label>
+              </div>
+            ) : <ThingList result={result} empty={!settings.paste.trim()} pictures={shapes} photos={photos} textures={textures} colour={settings.objectColor} />}
           </section>
 
           <section className="panel">
@@ -270,7 +296,7 @@ export default function App() {
 
           <section className="panel">
             <h2>6. Save the video</h2>
-            <SavePanel scene={scene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} whooshAt={whooshAt} />
+            <SavePanel scene={shownScene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} whooshAt={whooshAt} />
             {result.things.some((t) => t.shape === 'sphere3d') && (
               <div className="credit">
                 <label className="field">
@@ -287,7 +313,7 @@ export default function App() {
         <div className="stick">
           <section className="panel">
             <h2>Preview</h2>
-            <Preview scene={scene} durationInFrames={durationInFrames} mode={mode} onMode={setMode} firstOnly={firstOnly} onFirstOnly={setFirstOnly} />
+            <Preview scene={shownScene} durationInFrames={durationInFrames} mode={mode} onMode={setMode} firstOnly={firstOnly} onFirstOnly={setFirstOnly} />
             {result.things.some(is3D) && (
               <label className="check">
                 <input type="checkbox" checked={threeD} onChange={(e) => setThreeD(e.target.checked)} />

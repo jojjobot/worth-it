@@ -7,6 +7,9 @@ import { DEFAULT_PUNCH, type PunchLevels, type Style } from './punch'
 
 export type Settings = {
   paste: string
+  /** Distance videos: the footer ('' = none) and seconds per object. */
+  distanceFooter: string
+  distanceStep: number
   background: string
   objectColor: string
   fontSize: number
@@ -103,6 +106,8 @@ export const DEFAULT_BEAT_SYNC: BeatSync = { on: false, bpm: 120, offset: 0, arr
 
 export const DEFAULT_SETTINGS: Settings = {
   paste: '',
+  distanceFooter: '',
+  distanceStep: 3.2,
   background: '#0b0d12',
   objectColor: '#3ec5ff',
   fontSize: 46,

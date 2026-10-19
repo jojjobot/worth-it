@@ -1,0 +1,260 @@
+// DISTANCE videos (2026-10-19, copied from ZENITH SPACE's "How far is our nearest galaxy" Short):
+// one HUB object (`@from Earth | sphere3d | earth.jpg`) and a list of things at their distance from
+// it. Each flies in, a yellow line draws out from the hub to it, and its distance fades in along the
+// line; the camera pulls back so everything shown stays in the picture; the end fades to black.
+//
+//   @from Earth | sphere3d | earth.jpg
+//   Moon | 384,400 km | sphere3d | moon.jpg
+//   Proxima Centauri | 4.2465 ly | star3d | 3042K
+//   Andromeda | 2.5 million ly | galaxy | spiral
+//
+// The DISTANCE is shown exactly as typed ("~25.72 billion km"), only "ly" is written out
+// ("light-years"). The lines are NOT to scale (the user's call: "like theirs" - true scale cannot fit
+// on one screen): each line a little longer than the one before. Objects are not to scale either.
+// The look fields after the distance are read by parse.ts's own line reader (so sphere3d, star3d,
+// blackhole... work exactly as in a size video); `galaxy` and `spacecraft` are this mode's own.
+// Plain TS with no enums, so node runs it directly.
+import { parseThings, slugOf, type Thing } from './parse.ts'
+
+export const GALAXY_KINDS = ['spiral', 'barred', 'elliptical', 'irregular'] as const
+export type GalaxyKind = (typeof GALAXY_KINDS)[number]
+
+/** One line of a distance video: the thing, how far, and how it is drawn. */
+export type Far = {
+  /** As parse.ts reads it (shape, texture, kelvin...), so the 3D drawer takes it as it is. `galaxy` / `spacecraft` are set here. */
+  thing: Thing
+  /** Metres from the hub - only for the order. */
+  metres: number
+  /** What the line's label says: the distance as typed, "ly" written out. */
+  label: string
+  galaxy: GalaxyKind | null
+  spacecraft: boolean
+}
+
+export type DistanceRead = { hub: Far | null; items: Far[]; problems: { line: number; text: string; message: string }[] }
+
+const FROM_LINE = /^@\s*from\b\s*/i
+/** A paste is a distance video when it has a `@from` line. */
+export const isDistancePaste = (paste: string) => paste.split(/\r?\n/).some((l) => FROM_LINE.test(l.trim()))
+
+const LY = 9.4607304725808e15
+const AU = 1.495978707e11
+const UNIT: Record<string, { m: number; word: (one: boolean) => string }> = {}
+const unit = (m: number, word: (one: boolean) => string, ...names: string[]) => names.forEach((n) => (UNIT[n] = { m, word }))
+unit(LY, (one) => (one ? 'light-year' : 'light-years'), 'ly', 'light-year', 'light-years', 'light year', 'light years', 'lightyear', 'lightyears')
+unit(AU, () => 'AU', 'au')
+unit(1000, () => 'km', 'km', 'kilometre', 'kilometres', 'kilometer', 'kilometers')
+unit(1, () => 'm', 'm', 'metre', 'metres', 'meter', 'meters')
+unit(1609.344, (one) => (one ? 'mile' : 'miles'), 'mi', 'mile', 'miles')
+const TIMES: Record<string, number> = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12, quadrillion: 1e15, quintillion: 1e18 }
+
+/** "384,400 km", "~25.72 billion km", "2.5 million ly", "1 AU" -> metres and the label to show. */
+export function readDistance(raw: string): { ok: true; metres: number; label: string } | { ok: false; message: string } {
+  const typed = raw.trim().replace(/\s+/g, ' ')
+  const m = /^(~|≈|about |around |roughly )?([0-9][0-9,.]*)\s*(thousand|million|billion|trillion|quadrillion|quintillion)?\s*(.*)$/i.exec(typed)
+  if (!m) return { ok: false, message: `"${typed}" is not a distance. Write it like 384,400 km, 1 AU, 4.2465 ly or 2.5 million ly.` }
+  const digits = m[2].replace(/[,.]$/, '')
+  // Commas are thousands here (distances are typed in English: 384,400); a dot is the decimal point.
+  if (!/^\d{1,3}(,\d{3})*(\.\d+)?$|^\d+(\.\d+)?$/.test(digits)) return { ok: false, message: `"${m[2]}" is not a number I can read. Write it like 384,400 or 4.2465.` }
+  const value = Number(digits.replace(/,/g, ''))
+  const u = UNIT[m[4].trim().toLowerCase().replace(/\.$/, '')]
+  if (!m[4].trim()) return { ok: false, message: `"${typed}" has no unit. Write it with one: km, AU or ly (light-years).` }
+  if (!u) return { ok: false, message: `I don't know the unit "${m[4].trim()}". Use km, AU or ly (light-years).` }
+  const times = m[3] ? TIMES[m[3].toLowerCase()] : 1
+  const metres = value * times * u.m
+  if (!(metres > 0)) return { ok: false, message: 'A distance has to be more than 0.' }
+  const one = value === 1 && !m[3]
+  return { ok: true, metres, label: `${m[1] ?? ''}${m[2].replace(/[,.]$/, '')}${m[3] ? ' ' + m[3].toLowerCase() : ''} ${u.word(one)}` }
+}
+
+/** The look fields of a line (everything after the distance) through parse.ts, as if it were a size line. */
+function lookOf(name: string, fields: string[], line: number): { far: Omit<Far, 'metres' | 'label'> } | { message: string } {
+  const first = (fields[0] ?? '').trim().toLowerCase()
+  const base = (shape: Thing['shape']): Thing => ({ name, metres: 1, unit: null, line, order: line, slug: slugOf(name), shape, colour: null, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: null, crater: null })
+  if (first === 'galaxy') {
+    const kind = (fields[1] ?? '').trim().toLowerCase()
+    if (!(GALAXY_KINDS as readonly string[]).includes(kind)) return { message: `After galaxy put its kind: ${GALAXY_KINDS.join(', ')}. Write it like: Andromeda | 2.5 million ly | galaxy | spiral` }
+    if (fields.length > 3) return { message: 'A galaxy line takes its kind and, if you like, a colour - nothing more.' }
+    const colour = fields[2]?.trim() || null
+    if (colour && !/^#[0-9a-f]{6}$/i.test(colour)) return { message: `"${colour}" is not a colour I can use on a galaxy. Write it like #9cc4ff.` }
+    return { far: { thing: { ...base('circle'), colour }, galaxy: kind as GalaxyKind, spacecraft: false } }
+  }
+  if (first === 'spacecraft') {
+    if (fields.length > 1) return { message: 'A spacecraft line takes nothing after the word spacecraft.' }
+    return { far: { thing: base('rect'), galaxy: null, spacecraft: true } }
+  }
+  // parse.ts wants two objects at least: a second, throwaway line, and only line 1's reading is kept.
+  const read = parseThings(`${name} | 1 m${fields.length ? ' | ' + fields.join(' | ') : ''}\nfiller | 2 m`)
+  const problem = read.problems.find((p) => p.line === 1)
+  if (problem) return { message: problem.message }
+  const note = read.notes.find((n) => n.line === 1)
+  if (note) return { message: `${note.message} Write the line so it says exactly what is meant.` }
+  const t = read.things.find((x) => x.line === 1)
+  if (!t) return { message: 'This line could not be read.' }
+  if (!['sphere3d', 'star3d', 'blackhole'].includes(t.shape)) return { message: `In a distance video a thing is drawn as sphere3d, star3d, blackhole, galaxy or spacecraft - not ${t.shape}.` }
+  return { far: { thing: { ...t, line, order: line }, galaxy: null, spacecraft: false } }
+}
+
+/** Reads a distance paste. Every bad line comes back with its line number; nothing is skipped quietly. */
+export function parseDistance(paste: string): DistanceRead {
+  const problems: DistanceRead['problems'] = []
+  let hub: Far | null = null
+  const items: Far[] = []
+  paste.replace(/\r\n?/g, '\n').split('\n').forEach((raw, i) => {
+    const text = raw.trim()
+    const line = i + 1
+    if (!text) return
+    const isHub = FROM_LINE.test(text)
+    const fields = text.replace(FROM_LINE, '').split('|').map((f) => f.trim())
+    const name = fields[0]
+    if (!name) return problems.push({ line, text, message: 'The line has no name before the first |.' })
+    if (isHub) {
+      if (hub) return problems.push({ line, text, message: `There is already a @from line (line ${hub.thing.line}). A video measures from one thing.` })
+      const look = lookOf(name, fields.slice(1), line)
+      if ('message' in look) return problems.push({ line, text, message: look.message })
+      hub = { ...look.far, metres: 0, label: '' }
+      return
+    }
+    if (fields.length < 2) return problems.push({ line, text, message: `Put the distance after the name: ${name} | 384,400 km | sphere3d | moon.jpg` })
+    const d = readDistance(fields[1])
+    if (!d.ok) return problems.push({ line, text, message: d.message })
+    const look = lookOf(name, fields.slice(2), line)
+    if ('message' in look) return problems.push({ line, text, message: look.message })
+    items.push({ ...look.far, metres: d.metres, label: d.label })
+  })
+  if (!hub && (items.length || problems.length)) problems.push({ line: 0, text: '', message: 'There is no @from line - the thing every distance is measured from. Write it like: @from Earth | sphere3d | earth.jpg' })
+  items.sort((a, b) => a.metres - b.metres || a.thing.line - b.thing.line)
+  return { hub, items, problems }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Where and when. World units are px at zoom 1; the hub sits at (0, 0).
+
+export const DISTANCE = {
+  /** Drawn sizes (world px, diameters) - NOT to scale, like theirs. */
+  hubSize: 300,
+  size: { globe: 120, star: 150, hole: 210, galaxy: 250, spacecraft: 170 },
+  /** The first line's length and how much longer each next one is. */
+  firstLine: 330, grow: 1.21,
+  /** The fan reaches this many degrees up and down from straight right (fanAngles spreads the lines over it). */
+  fan: 62,
+  /** Seconds: the hub alone first, then one object every `step`; the end holds, then fades to black. */
+  firstHold: 1.2, step: 3.2, lastHold: 3.2, fadeOut: 1.4,
+  /** Within an object's step (s): it flies in, the line draws, the label fades in; the camera moves. */
+  fly: 1.1, lineFrom: 0.75, lineTo: 1.75, labelFrom: 1.75, labelTo: 2.25, camera: 1.6,
+  /** Where the picture may go: under the title, above the footer. */
+  box: { left: 70, right: 1010, top: 330, bottom: 1400 },
+  /** The hub alone is drawn at most this wide on screen. */
+  hubMaxPx: 520,
+  /** The whole fan keeps slowly pulling back (share of zoom lost a second), so nothing sits still. */
+  drift: 0.006,
+} as const
+
+export type Timing = { firstHold: number; step: number; lastHold: number; fadeOut: number }
+export const timingOf = (t?: Partial<Timing>): Timing => ({ firstHold: t?.firstHold ?? DISTANCE.firstHold, step: t?.step ?? DISTANCE.step, lastHold: t?.lastHold ?? DISTANCE.lastHold, fadeOut: t?.fadeOut ?? DISTANCE.fadeOut })
+
+/** The drawn diameter (world px) of a thing. */
+export function sizeOf(f: Far): number {
+  if (f.galaxy) return DISTANCE.size.galaxy * (f.galaxy === 'elliptical' ? 0.7 : 1)
+  if (f.spacecraft) return DISTANCE.size.spacecraft
+  if (f.thing.shape === 'star3d') return DISTANCE.size.star
+  if (f.thing.shape === 'blackhole') return DISTANCE.size.hole
+  return DISTANCE.size.globe
+}
+
+/**
+ * Each line's angle (degrees, 0 = right, minus = up): n evenly spaced slots over the fan, handed out
+ * so each new line takes the free slot FARTHEST from those taken (ties: the other side from the last
+ * one). A fixed list put Andromeda's long line 8 degrees from Proxima, its label over the star.
+ */
+export function fanAngles(n: number): number[] {
+  if (n <= 1) return [-20]
+  const slot = (k: number) => -DISTANCE.fan + (2 * DISTANCE.fan * k) / (n - 1)
+  const taken: number[] = [Math.round((n - 1) * 0.3)]
+  while (taken.length < n) {
+    const last = slot(taken[taken.length - 1])
+    let best = -1, bestGap = -1
+    for (let k = 0; k < n; k++) {
+      if (taken.includes(k)) continue
+      const gap = Math.min(...taken.map((j) => Math.abs(j - k)))
+      const better = gap > bestGap || (gap === bestGap && Math.sign(slot(k)) !== Math.sign(last) && Math.sign(slot(best)) === Math.sign(last))
+      if (better) { best = k; bestGap = gap }
+    }
+    taken.push(best)
+  }
+  return taken.map(slot)
+}
+
+export type Spot = { x: number; y: number; size: number; angle: number; length: number }
+/** Where each object sits (world px), in distance order. */
+export function spotsOf(items: Far[]): Spot[] {
+  const angles = fanAngles(items.length)
+  return items.map((f, i) => {
+    const angle = angles[i]
+    const length = DISTANCE.firstLine * DISTANCE.grow ** i
+    const a = (angle * Math.PI) / 180
+    return { x: Math.cos(a) * length, y: Math.sin(a) * length, size: sizeOf(f), angle, length }
+  })
+}
+
+export const totalSeconds = (n: number, t: Timing) => t.firstHold + n * t.step + t.lastHold + t.fadeOut
+/** When object i starts to come in. */
+export const startOf = (i: number, t: Timing) => t.firstHold + i * t.step
+
+export type Cam = { s: number; x: number; y: number }
+const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2)
+const easeOut = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) ** 3)
+
+/** The shot that fits the hub and objects 0..n-1 (names above them included) into DISTANCE.box. */
+function fit(spots: Spot[], n: number): Cam {
+  const h = DISTANCE.hubSize / 2
+  let x0 = -h, x1 = h, y0 = -h * 1.45, y1 = h
+  for (let i = 0; i < n; i++) {
+    const p = spots[i], r = p.size / 2
+    x0 = Math.min(x0, p.x - r * 1.1); x1 = Math.max(x1, p.x + r * 1.1)
+    y0 = Math.min(y0, p.y - r * 1.55); y1 = Math.max(y1, p.y + r * 1.1)
+  }
+  const b = DISTANCE.box
+  const s = Math.min((b.right - b.left) / (x1 - x0), (b.bottom - b.top) / (y1 - y0), DISTANCE.hubMaxPx / DISTANCE.hubSize)
+  return { s, x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
+}
+
+/** The camera at t: eases from one fit to the next while each object comes in, always drifting back a little. */
+export function cameraAt(spots: Spot[], t: number, timing: Timing): Cam {
+  const n = spots.length
+  let shown = 0
+  while (shown < n && t >= startOf(shown, timing)) shown++
+  let cam = fit(spots, shown)
+  if (shown > 0) {
+    const u = ease((t - startOf(shown - 1, timing)) / DISTANCE.camera)
+    if (u < 1) {
+      const from = fit(spots, shown - 1)
+      cam = { s: Math.exp(Math.log(from.s) + (Math.log(cam.s) - Math.log(from.s)) * u), x: from.x + (cam.x - from.x) * u, y: from.y + (cam.y - from.y) * u }
+    }
+  }
+  return { ...cam, s: cam.s * Math.exp(-DISTANCE.drift * t) }
+}
+
+/** World -> screen. */
+export const toScreen = (cam: Cam, x: number, y: number) => {
+  const b = DISTANCE.box
+  return { x: (b.left + b.right) / 2 + (x - cam.x) * cam.s, y: (b.top + b.bottom) / 2 + (y - cam.y) * cam.s }
+}
+
+/** Object i at t: where it is (world, flying in from far out along its own line), how far the line is drawn, the label's strength. */
+export function objectAt(spot: Spot, i: number, t: number, timing: Timing) {
+  const local = t - startOf(i, timing)
+  if (local < 0) return null
+  const u = easeOut(local / DISTANCE.fly)
+  // From 1.9x its distance out along its own direction (off screen) to its place.
+  const k = 1 + 0.9 * (1 - u)
+  const line = ease((local - DISTANCE.lineFrom) / (DISTANCE.lineTo - DISTANCE.lineFrom))
+  const label = Math.min(1, Math.max(0, (local - DISTANCE.labelFrom) / (DISTANCE.labelTo - DISTANCE.labelFrom)))
+  return { x: spot.x * k, y: spot.y * k, line, label, arrived: local >= DISTANCE.fly }
+}
+
+/** The black over everything at the end (0 = none). */
+export function fadeAt(t: number, n: number, timing: Timing): number {
+  const end = totalSeconds(n, timing)
+  return Math.min(1, Math.max(0, (t - (end - timing.fadeOut)) / timing.fadeOut))
+}

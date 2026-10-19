@@ -29,6 +29,9 @@ const PORT = 5193
  */
 const DEFAULTS = {
   paste: '',
+  /** Distance videos (a @from line, src/lib/distance.ts): the small print at the bottom ('' = none), and seconds per object. */
+  distanceFooter: '',
+  distanceStep: 3.2,
   background: '#0b0d12',
   objectColor: '#3ec5ff',
   fontSize: 46,
@@ -140,6 +143,8 @@ const DEFAULTS = {
 /** What the page may set, and the range each number is held to. Colours must be #rrggbb. */
 const RULES = {
   paste: (v) => typeof v === 'string' && v.length < 20000,
+  distanceFooter: (v) => typeof v === 'string' && v.length <= 80,
+  distanceStep: (v) => Number.isFinite(v) && v >= 1 && v <= 10,
   background: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v),
   objectColor: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v),
   fontSize: (v) => Number.isFinite(v) && v >= 20 && v <= 110,

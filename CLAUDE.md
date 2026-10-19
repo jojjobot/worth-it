@@ -800,6 +800,17 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   refuses blanks, no match or several matches; `--report` = table + median + Spearman (8-row minimum), no advice.
   Untouched rows are written back byte for byte; a `.bak` of the previous file is kept. Every figure comes from the
   command line or a file on disk - never invent one.
+- **DISTANCE videos** (2026-10-19, copied from ZENITH SPACE's "How far is our nearest galaxy" Short; `src/lib/distance.ts`,
+  `src/video/DistanceScene.tsx`, `src/lib/galaxy.ts`, `scripts/today-distance.mjs`): a paste with a `@from Earth | sphere3d | earth.jpg`
+  line is a distance video - `Name | 384,400 km | sphere3d | moon.jpg`, distances in km / AU / ly with million/billion words,
+  SHOWN AS TYPED ("ly" written out). Hub left, each object flies in, a yellow line draws out to it, the distance fades in along
+  the line (bigger on longer lines, never over 60% of it), the camera pulls back to fit everything shown, fade to black at the end.
+  **Lines and objects are NOT to scale** (the user's call: "like theirs"): line i = 330 x 1.21^i world px; angles spread evenly over
+  +-62 deg, each new line in the free slot farthest from the taken ones (`fanAngles`; a fixed list put a label over a star).
+  ScaleScene hands any scene with `distance` to DistanceView. Globes/stars/holes are the size videos' Planets3D (holes: whole disc
+  = the drawn size, jets off - a jet ran over the title); `galaxy | spiral|barred|elliptical|irregular` = painted from noise in a
+  canvas (name-seeded, tilted/turned by CSS); `spacecraft` = an SVG probe. today.txt: optional FOOTER: and STEP: (s per object, default
+  3.2), PRESET ignored; settings `distanceFooter` / `distanceStep`. Measured: 8 objects, 31.4 s, rendered in 49 s.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.

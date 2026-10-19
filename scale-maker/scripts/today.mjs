@@ -20,6 +20,7 @@ import { craterLookIn, craterQuery } from '../src/lib/crater.ts'
 import { icyLook, icyQuery } from '../src/lib/icy.ts'
 import { lookOf, tourOf } from '../src/lib/scene.ts'
 import { findFfmpeg } from '../server/ffmpeg.js'
+import { isDistancePaste } from '../src/lib/distance.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FILE = path.join(ROOT, 'today.txt')
@@ -55,6 +56,13 @@ say(`Read ${FILE}`)
 say(`  BANNER: ${today.banner}`)
 say(`  HOOK:   ${today.hook}`)
 say(`  PRESET: ${today.preset}`)
+
+// A distance video (a @from line) has its own checks, scene and report.
+if (isDistancePaste(today.objects)) {
+  const { runDistance } = await import('./today-distance.mjs')
+  await runDistance(today, { firstOnly, say, stop, heading, showProblems })
+  process.exit(0)
+}
 
 // ---------- 2. check ----------
 heading('2. Checks')

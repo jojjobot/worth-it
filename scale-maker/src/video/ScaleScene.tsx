@@ -32,6 +32,7 @@ import { PeekText } from './hook/PeekText'
 import { ProgressCounter } from './hook/ProgressCounter'
 import { TeaseText } from './hook/TeaseText'
 import { TitleBox } from './hook/TitleBox'
+import { DistanceView, type DistanceScene } from './DistanceScene'
 
 export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number; snowWind?: number
@@ -92,6 +93,8 @@ export type SceneProps = {
   audio?: { voice: string | null; music: string | null; musicVolume: number }
   /** The engine's address, set by the engine for the export (crater pictures come from it); the page uses its own. */
   engine?: string
+  /** A DISTANCE video (a `@from` line in the paste): drawn by DistanceScene.tsx instead, `things` = the hub and the objects. */
+  distance?: DistanceScene
 }
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
@@ -581,7 +584,16 @@ function focusLayers(items: Placed[], focus: number[], camFor: (item: Placed) =>
   return layers.map(({ balls, blur }) => ({ balls, blur }))
 }
 
+/** The one scene: a distance video when the scene carries one, else the size video. */
 export function ScaleScene(scene: SceneProps) {
+  if (scene.distance) {
+    const h = hookOf(scene.hook)
+    return <DistanceView distance={scene.distance} textures={scene.textures ?? {}} title={h.titleBox ? h.titleText : ''} question={h.hookText ? h.question : ''} audio={scene.audio} />
+  }
+  return <SizeScene {...scene} />
+}
+
+function SizeScene(scene: SceneProps) {
   const { things, shapes, photos, look, still, audio } = scene
   const textures = scene.textures ?? {}
   const threeD = Boolean(scene.threeD)

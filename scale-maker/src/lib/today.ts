@@ -21,7 +21,9 @@ export const STEP_MIN = 1.35
 export const TEXT_MAX = { banner: 60, hook: 120 }
 
 const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
-type Key = (typeof KEYS)[number]
+/** Only for distance videos (a @from line): the small print at the bottom, and seconds per object. */
+const OPTIONAL = ['FOOTER', 'STEP'] as const
+type Key = (typeof KEYS)[number] | (typeof OPTIONAL)[number]
 
 /** A problem, pointing at a line of today.txt (0 = the file as a whole). */
 export type TodayProblem = { line: number; text: string; message: string }
@@ -34,6 +36,9 @@ export type Today = {
   objects: string
   /** today.txt's line number of the first line after OBJECTS: (paste line n = file line objectsAt + n - 1). */
   objectsAt: number
+  /** Distance videos only: FOOTER: and STEP: (seconds per object), when given. */
+  footer?: string
+  step?: number
 }
 
 /** Splits today.txt into its header and its object lines. Every problem names its line. */
@@ -53,8 +58,8 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
     }
     const m = /^\s*([A-Za-z]+)\s*:(.*)$/.exec(raw)
     const key = m?.[1].toUpperCase() as Key | undefined
-    if (!m || !key || !(KEYS as readonly string[]).includes(key)) {
-      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')}. If this is an object, it goes under OBJECTS:.` })
+    if (!m || !key || !([...KEYS, ...OPTIONAL] as readonly string[]).includes(key)) {
+      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and, for a distance video, FOOTER: and STEP:). If this is an object, it goes under OBJECTS:.` })
       continue
     }
     if (found[key]) {
@@ -74,9 +79,16 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   if (b && b.value.length > TEXT_MAX.banner) problems.push({ line: b.line, text: b.value, message: `The banner is ${b.value.length} characters; the most is ${TEXT_MAX.banner}. Make it shorter.` })
   if (h && h.value.length > TEXT_MAX.hook) problems.push({ line: h.line, text: h.value, message: `The hook is ${h.value.length} characters; the most is ${TEXT_MAX.hook}. Make it shorter.` })
 
+  const st = found.STEP
+  const step = st ? Number(st.value.replace(/\s*s(ec(onds?)?)?$/i, '').replace(',', '.')) : undefined
+  if (st && !(step! >= 1 && step! <= 10)) problems.push({ line: st.line, text: st.value, message: 'STEP is the seconds per object, from 1 to 10 - like STEP: 3.2' })
+
   if (problems.length || !objectsAt) return { today: null, problems }
   return {
-    today: { banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt },
+    today: {
+      banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}),
+    },
     problems,
   }
 }
