@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
-import { craterQuery, GROUND_MAP, lookFromQuery } from '../src/lib/crater.ts'
+import { craterQuery, lookFromQuery } from '../src/lib/crater.ts'
 import { findFfmpeg } from './ffmpeg.js'
 import { TEXTURES } from './silhouettes.js'
 
@@ -40,7 +40,7 @@ export function craterFile(query) {
   const look = lookFromQuery(query)
   if (!look) return null
   // The name comes from the normalised recipe, so two spellings of one recipe share a file.
-  const file = path.join(CRATERS, createHash('sha1').update(craterQuery(look) + '&ground=' + (existsSync(path.join(TEXTURES, GROUND_MAP[look.style])) ? GROUND_MAP[look.style] : 'none')).digest('hex').slice(0, 20) + '.png')
+  const file = path.join(CRATERS, createHash('sha1').update(craterQuery(look) + '&have=' + (existsSync(path.join(TEXTURES, look.ground)) ? 1 : 0)).digest('hex').slice(0, 20) + '.png')
   if (existsSync(file)) return Promise.resolve(file)
   if (!making.has(file)) {
     const p = new Promise((done, fail) => { queue.push({ look, file, done, fail }); next() })

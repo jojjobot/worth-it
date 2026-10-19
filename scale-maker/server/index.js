@@ -11,7 +11,7 @@ import { listTextures } from './textures.js'
 import { loadTimings } from './timings.js'
 import { waveform } from './waveform.js'
 import { AUDIO, bringIn, forget, pathOf } from './audio.js'
-import { jobState, OUTPUT, startRender } from './render.js'
+import { jobState, OUTPUT, startRender, runningJob } from './render.js'
 import { explain, Problem } from './errors.js'
 import { craterFile } from './craters.js'
 import { icyFile } from './icy.js'
@@ -420,6 +420,9 @@ app.post('/api/render', (req, res) => {
     res.status(400).json({ error: explain(e) })
   }
 })
+
+// Before /:id, or "current" is read as a job id. A reloaded page asks this to find the video still being made.
+app.get('/api/render/current', (_req, res) => res.json({ id: runningJob() }))
 
 app.get('/api/render/:id', (req, res) => {
   const state = jobState(req.params.id)

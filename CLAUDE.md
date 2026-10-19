@@ -656,6 +656,11 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   planets' sun so the lower right is night. Ground = a REAL map's brightness (`GROUND_MAP`: moon / mercury /
   callisto, decoded by ffmpeg in `server/ground.js`) tinted by the crater's colour; the map file is part of the
   saved picture's name. Known trade-off: Valhalla's ball (5,700 km) is nearly Mars-sized next to Mars.
+  **A crater line with NO colour wears a WORLD** (2026-10-19, `CRATER_WORLDS`, the user: eight grey Moon balls
+  "the same thing every time"): the k-th crater by SIZE (`craterLookIn`, so page, runner and row agree in either
+  direction) gets the k-th map + colour - Moon grey, Mars rust, Callisto icy blue, Ganymede-ground sulphur yellow,
+  Triton pink, Mercury tan, Europa pale ice, Pluto peach. `look.ground` is in the recipe. A typed colour keeps its
+  style's map. io.jpg is NOT used: its seam drew a hard line down the ball.
 - **Layout 'Mirror floor'** (`settings.layout: 'mirror'`, 2026-10-18, copied from An-Ki's exoplanet Short): grounded
   (tourOf maps it to stage 'grounded'; `look.mirror`), no ground line drawn. ScaleScene cuts the objects layers at GROUND_Y and
   reflects them with Chrome's `-webkit-box-reflect` (the FINAL pixels, so 3D, holes and Punch's rim all mirror with no second

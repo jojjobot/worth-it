@@ -16,7 +16,7 @@ import { checkToday, readToday, roundedOnScreen, smallSteps, STEP_MIN } from '..
 import { readPreset, presetFile } from '../src/lib/presets.ts'
 import { barTopOf, boxHeight, hookBoxTop, hookOf, hookTextAt, HOOK_TEXT, questionFor, titleBoxAt, titleBoxHeight, titleFor } from '../src/lib/hook.ts'
 import { camerasAt, captionAt, captionTop, framesFor, FPS, HEIGHT, openingStage, onScreen, placeRow, planTour, punchAt, stageOf, WIDTH } from '../src/lib/layout.ts'
-import { craterLook, craterQuery } from '../src/lib/crater.ts'
+import { craterLookIn, craterQuery } from '../src/lib/crater.ts'
 import { icyLook, icyQuery } from '../src/lib/icy.ts'
 import { lookOf, tourOf } from '../src/lib/scene.ts'
 import { findFfmpeg } from '../server/ffmpeg.js'
@@ -169,7 +169,7 @@ const row = placeRow(things, shapes, photos, textures, { opts: tourOpts, fontSiz
 const firstPlan = planTour(row, tourOpts, fontSize)
 const durationInFrames = framesFor(Math.max(firstPlan.total, saved.voice?.seconds ?? 0))
 // Crater and icy pictures are made by the engine the first time they are asked for - as the page does.
-const made = things.filter((t) => t.shape === 'crater').map((t) => `/api/craters/draw?${craterQuery(craterLook(t.crater ?? 'fresh', t.name, t.colour, t.metres / 1000))}`)
+const made = things.filter((t) => t.shape === 'crater').map((t) => `/api/craters/draw?${craterQuery(craterLookIn(t, things))}`)
   .concat(things.filter((t) => t.shape === 'icy').map((t) => `/api/icy/draw?${icyQuery(icyLook(t.icy ?? 'cratered', t.name, t.colour, t.metres, t.axes ?? null))}`))
 if (made.length) {
   say(`Making ${made.length} crater/icy picture(s) first...`)

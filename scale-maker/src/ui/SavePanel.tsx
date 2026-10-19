@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { is3D } from '../lib/parse'
-import { loadTimings, renderState, showInFolder, startRender, type RenderState, type Timings } from '../lib/api'
+import { currentRender, loadTimings, renderState, showInFolder, startRender, type RenderState, type Timings } from '../lib/api'
 import type { SceneProps } from '../video/ScaleScene'
 import { FIRST_SECONDS } from '../lib/hook'
 import { FPS } from '../lib/layout'
@@ -29,6 +29,10 @@ export default function SavePanel({ scene, durationInFrames, hasSound, whooshAt 
   const [state, setState] = useState<RenderState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [timings, setTimings] = useState<Timings | null>(null)
+
+  // A video already being made (the page was reloaded, or `npm run today` started it): follow it,
+  // so the page shows its progress instead of a button that only says "already being made".
+  useEffect(() => { currentRender().then(({ id }) => { if (id) setJobId(id) }, () => {}) }, [])
 
   // Re-read after every finished render: the engine learns from each one.
   useEffect(() => { loadTimings().then(setTimings, () => {}) }, [state?.done])
@@ -72,7 +76,10 @@ export default function SavePanel({ scene, durationInFrames, hasSound, whooshAt 
         : { scene: drawn, durationInFrames, whooshAt })
       setJobId(id)
     } catch (e) {
-      setError((e as Error).message)
+      // Busy after all (made from elsewhere since the page loaded): show that one's progress.
+      const busy = await currentRender().catch(() => ({ id: null }))
+      if (busy.id) setJobId(busy.id)
+      else setError((e as Error).message)
     }
   }
 

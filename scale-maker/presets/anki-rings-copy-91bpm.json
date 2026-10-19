@@ -1,0 +1,27 @@
+{
+  "_about": "Copy of anki-rings-copy timed to ROMANTIC HOMI (SANJIRO, 91.01 BPM, beat 0.6593 s): 3 s slide + 2.274 s hold = 8 beats a move, last hold 6.23 s, 46.15 s = 70 beats. Made 2026-10-19 for the craters video; the song starts 42.35 s in so its drop (74.00 s) lands as object 7 starts sliding (31.65 s).",
+  "direction": "ascending",
+  "hold": 2.2744,
+  "firstObjectExtra": 0,
+  "lastObjectHold": 6.23,
+  "background": "plain",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 3,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.75,
+    "centreLine": 0.47,
+    "finalShot": false,
+    "layout": "centred",
+    "slideEmpty": 0
+  }
+}

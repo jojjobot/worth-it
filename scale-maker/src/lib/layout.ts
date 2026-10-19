@@ -16,7 +16,7 @@ import { MICRO_ASPECT, microLook, type MicroLook } from './micro.ts'
 import { aspectOf, stormLook, type StormLook } from './storm.ts'
 import { cosmicLook, type CosmicLook } from './cosmic.ts'
 import { bodyMetres, ringBox, ringLook, type RingLook } from './ring.ts'
-import { CRATER_BALL, craterLook, type CraterLook } from './crater.ts'
+import { CRATER_BALL, craterLookIn, type CraterLook } from './crater.ts'
 import { icyBox, icyLook, type IcyLook } from './icy.ts'
 
 export const WIDTH = 1080
@@ -231,14 +231,14 @@ export function missingTextures(things: Thing[], textures: Textures): Thing[] {
   return things.filter((t) => t.shape === 'sphere3d' && !textureFor(t, textures))
 }
 
-function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0, onSurface = false): { draw: Draw; aspect: number } {
+function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0, onSurface = false, all: Thing[] = [thing]): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
   if (thing.shape === 'icy') {
     const style = thing.icy ?? 'cratered'
     const box = icyBox(style, thing.metres, thing.axes ?? null)
     return { draw: { kind: 'icy', look: icyLook(style, thing.name, thing.colour, thing.metres, thing.axes ?? null) }, aspect: box.w / box.h }
   }
-  if (thing.shape === 'crater') return { draw: { kind: 'crater', look: craterLook(thing.crater ?? 'fresh', thing.name, thing.colour, thing.metres / 1000) }, aspect: 1 }
+  if (thing.shape === 'crater') return { draw: { kind: 'crater', look: craterLookIn(thing, all) }, aspect: 1 }
   if (thing.shape === 'blackhole') {
     const look = holeLook(holeIndex, thing.name, thing.colour)
     return { draw: { kind: 'hole', look: thing.noJets ? { ...look, jets: 0 } : look }, aspect: 1 }
@@ -321,7 +321,7 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
   // slides, captions, counter, beats) goes from the biggest down without knowing it.
   const ordered = isDescending(camera?.opts) ? [...things].sort((a, b) => b.metres - a.metres || a.order - b.order) : things
   const sized = ordered.map((thing) => {
-    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : thing.shape === 'cosmic' ? cosmics++ : 0, thing.metres < surface)
+    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : thing.shape === 'cosmic' ? cosmics++ : 0, thing.metres < surface, things)
     // A black hole's room is its shadow (2.6x the horizon), the bent light above and below,
     // and its disc out to the sides - the label still says the horizon's size.
     if (draw.kind === 'hole') return { thing, ...holeBox(thing.metres, draw.look), draw }

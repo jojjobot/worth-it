@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { craterLook, craterQuery } from './lib/crater'
+import { craterLookIn, craterQuery } from './lib/crater'
 import { icyLook, icyQuery } from './lib/icy'
 import { is3D, MIN_THINGS, parseThings } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
@@ -72,7 +72,7 @@ export default function App() {
   useEffect(() => {
     if (result.problems.length) return
     const urls = result.things.filter((t) => t.shape === 'crater')
-      .map((t) => `/api/craters/draw?${craterQuery(craterLook(t.crater ?? 'fresh', t.name, t.colour, t.metres / 1000))}`)
+      .map((t) => `/api/craters/draw?${craterQuery(craterLookIn(t, result.things))}`)
       .concat(result.things.filter((t) => t.shape === 'icy')
         .map((t) => `/api/icy/draw?${icyQuery(icyLook(t.icy ?? 'cratered', t.name, t.colour, t.metres, t.axes ?? null))}`))
     if (!urls.length) return

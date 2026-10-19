@@ -58,6 +58,8 @@ export type CraterLook = {
   km: number
   /** From the name: its own rim wobble, rays, secondaries and mottling. */
   seed: number
+  /** The planet map its ground is made from (assets/textures): the style's own, or its world's (CRATER_WORLDS). */
+  ground: string
 }
 
 /** Fresh craters grow a central peak above this rim diameter (simple -> complex craters). */
@@ -74,15 +76,40 @@ const hex = (c: string | null): [number, number, number] => {
   return m ? [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255] : [0.62, 0.6, 0.57]
 }
 
-export function craterLook(style: CraterStyle, name: string, colour: string | null, km: number): CraterLook {
-  return { style, colour: hex(colour), km, seed: hashOf('crater:' + name.trim().toLowerCase()) }
+/**
+ * A crater line with NO colour wears a WORLD - a real map for its ground and that world's colour -
+ * the k-th crater by size the k-th world (2026-10-19, the user: "get some variety into the textures
+ * so that we don't have the same thing every time" - eight grey Moon balls in a row). Warm and cool
+ * take turns so neighbours never match. A colour typed on the line still wins, on its style's map.
+ */
+export const CRATER_WORLDS: { map: string; colour: string }[] = [
+  { map: 'moon.jpg', colour: '#a29e96' }, // grey
+  { map: 'mars.jpg', colour: '#c8643a' }, // rust
+  { map: 'callisto.jpg', colour: '#8fb4d6' }, // icy blue
+  { map: 'ganymede.jpg', colour: '#d9c35a' }, // sulphur yellow (io.jpg has a seam that showed as a line)
+  { map: 'triton.jpg', colour: '#d79aa2' }, // pink
+  { map: 'mercury.jpg', colour: '#b8a07e' }, // tan
+  { map: 'europa.jpg', colour: '#c9dbe6' }, // pale ice
+  { map: 'pluto.jpg', colour: '#e0a878' }, // peach
+]
+
+export function craterLook(style: CraterStyle, name: string, colour: string | null, km: number, k = 0): CraterLook {
+  const world = colour ? null : CRATER_WORLDS[k % CRATER_WORLDS.length]
+  return { style, colour: hex(world ? world.colour : colour), km, seed: hashOf('crater:' + name.trim().toLowerCase()), ground: world ? world.map : GROUND_MAP[style] }
+}
+
+type CraterLine = { shape: string; name: string; metres: number; colour: string | null; crater?: CraterStyle | null }
+/** A crater's look in its list: k = its place among the list's craters by SIZE, so the page, the runner and the row agree whatever the direction. */
+export function craterLookIn(thing: CraterLine, all: CraterLine[]): CraterLook {
+  const craters = all.filter((t) => t.shape === 'crater').sort((a, b) => a.metres - b.metres || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  return craterLook(thing.crater ?? 'fresh', thing.name, thing.colour, thing.metres / 1000, Math.max(0, craters.indexOf(thing)))
 }
 
 /** The recipe as a query string: everything the picture depends on, and nothing else. */
 export function craterQuery(look: CraterLook): string {
   const c = look.colour.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')
   // Only whether it is over PEAK_KM changes the picture, so the km is not in the recipe.
-  return `style=${look.style}&colour=${c}&seed=${look.seed}&peak=${look.km > PEAK_KM ? 1 : 0}&v=${CRATER_VERSION}`
+  return `style=${look.style}&colour=${c}&seed=${look.seed}&peak=${look.km > PEAK_KM ? 1 : 0}&ground=${encodeURIComponent(look.ground)}&v=${CRATER_VERSION}`
 }
 
 /** The look back from that query (the engine's side); null when anything is off. */
@@ -91,7 +118,10 @@ export function lookFromQuery(q: Record<string, unknown>): CraterLook | null {
   const c = /^[0-9a-f]{6}$/i.exec(String(q.colour ?? ''))
   const seed = Number(q.seed)
   if (!style || !c || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return null
-  return { style, colour: hex('#' + c[0]), seed, km: q.peak === '1' ? PEAK_KM + 1 : PEAK_KM }
+  // Only a map some style or world names: the query never picks an arbitrary file.
+  const ground = q.ground === undefined ? GROUND_MAP[style] : String(q.ground)
+  if (!Object.values(GROUND_MAP).includes(ground) && !CRATER_WORLDS.some((w) => w.map === ground)) return null
+  return { style, colour: hex('#' + c[0]), seed, km: q.peak === '1' ? PEAK_KM + 1 : PEAK_KM, ground }
 }
 
 // ---------------------------------------------------------------------------------------------

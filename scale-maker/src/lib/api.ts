@@ -242,6 +242,9 @@ export const startRender = (body: unknown) =>
 
 export const renderState = (id: string) => ask<RenderState>(`/api/render/${id}`)
 
+/** The video the engine is making right now (started from this page before a reload, or by `npm run today`), or null. */
+export const currentRender = () => ask<{ id: string | null }>('/api/render/current')
+
 export const showInFolder = (file: string) =>
   ask<{ ok: true }>('/api/show', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file }) })
 

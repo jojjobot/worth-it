@@ -90,6 +90,9 @@ function draw(job, inputProps, output) {
   })
 }
 
+/** The id of the video being made right now, or null - so a page opened (or reloaded) mid-render can follow it. */
+export const runningJob = () => running
+
 export function jobState(id) {
   const j = jobs.get(id)
   if (!j) return null
