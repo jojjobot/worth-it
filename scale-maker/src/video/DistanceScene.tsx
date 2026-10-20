@@ -13,6 +13,11 @@ import { starHex } from '../lib/stars'
 
 /** Objects never drawn smaller than this (px): spread far apart, the near ones would otherwise become specks. */
 const MIN_PX = 62
+/** A line's note: how wide it may wrap (px) and how long it takes to fade once the next object starts (s). */
+const NOTE_WIDTH = 560
+const NOTE_OUT = 0.5
+/** A note above its object never starts above this (px): the title and its line 2 end about here. */
+const NOTE_CLEAR = 360
 /** The texture names that ARE Earth's day map, and its turn (s) - quick enough to see it turn. */
 const EARTH_MAP = /(^|\/)(earth|2k_earth_daymap)\.jpg$/i
 const EARTH_TURN = 24
@@ -208,6 +213,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   const halos: JSX.Element[] = []
   const lines: JSX.Element[] = []
   const words: JSX.Element[] = []
+  /** Draws f and its name; gives back the size it was drawn at and where the name's top is. */
   const place = (f: Far, at: { x: number; y: number }, drawnPx: number) => {
     // Pushed far apart for drama, the near ones would shrink to specks: never under MIN_PX.
     // Planets, stars and the hub a little bigger even when far back (the user, 2026-10-19: "make the planets and earth a little bit bigger").
@@ -226,13 +232,17 @@ export function DistanceView({ distance, textures, title, question, audio }: {
       const b = ballOf(f, at.x, at.y, px)
       if (b) balls.push(f === hub ? earthFace(b) : b)
     }
-    // Its name above it, scaled with the picture - lighter and smaller than before, like theirs.
+    // Its name above it, scaled with the picture - lighter and smaller than before, like theirs. Below it when it is
+    // below the hub: its line comes in from above there and ran through the name ("4.2465 light-years" over Proxima's).
     const fs = Math.max(17, Math.min(54, px * (f === hub ? 0.13 : 0.17)))
+    const below = f !== hub && at.y > hubAt.y
+    const nameTop = below ? at.y + px * (f.galaxy ? 0.7 : 0.55) + 4 : at.y - px * 0.6 - fs * 1.15
     words.push(
-      <div key={'n' + f.thing.line} style={{ position: 'absolute', left: at.x - 400, width: 800, top: at.y - px * 0.6 - fs * 1.15, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', textShadow: SHADOW_TEXT, whiteSpace: 'nowrap', letterSpacing: '0.01em' }}>
+      <div key={'n' + f.thing.line} style={{ position: 'absolute', left: at.x - 400, width: 800, top: nameTop, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', textShadow: SHADOW_TEXT, whiteSpace: 'nowrap', letterSpacing: '0.01em' }}>
         {f.thing.name}
       </div>,
     )
+    return { px, nameFs: fs, nameTop, below }
   }
   place(hub, hubAt, hubPx)
 
@@ -273,7 +283,24 @@ export function DistanceView({ distance, textures, title, question, audio }: {
         </div>,
       )
     }
-    place(f, at, px)
+    const shown = place(f, at, px)
+    if (f.note && o.label > 0) {
+      // Small print under the object while it is the newest: in with its distance, out as the next one flies in.
+      const next = i + 1 < items.length ? t - startOf(i + 1, timing) : -1
+      const strength = o.label * Math.min(1, Math.max(0, 1 - next / NOTE_OUT))
+      const fs = Math.max(24, Math.min(34, shown.nameFs * 0.75))
+      const left = Math.min(WIDTH - 24 - NOTE_WIDTH, Math.max(24, at.x - NOTE_WIDTH / 2))
+      // On the side AWAY from the hub, or its own line runs through it: above the name when the object is above the hub
+      // (unless that reaches up into the title), else under the object - and under its name when that is there.
+      const tall = fs * 1.2 * (f.note.length * fs * 0.55 > NOTE_WIDTH ? 2 : 1)
+      const over = shown.nameTop - 6 - tall
+      const top = at.y < hubAt.y && over > NOTE_CLEAR ? over : shown.below ? shown.nameTop + shown.nameFs * 1.4 + 4 : at.y + shown.px * (f.galaxy ? 0.7 : 0.55) + 10
+      if (strength > 0) words.push(
+        <div key={'c' + i} style={{ position: 'absolute', left, width: NOTE_WIDTH, top, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, lineHeight: 1.2, color: YELLOW, opacity: strength * 0.9, textShadow: SHADOW_TEXT, letterSpacing: '0.01em' }}>
+          {f.note}
+        </div>,
+      )
+    }
   })
 
   const fade = fadeAt(t, items.length, timing)

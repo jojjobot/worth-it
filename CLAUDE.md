@@ -813,6 +813,9 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   3.2), PRESET ignored; settings `distanceFooter` / `distanceStep`. **CONNECT: + END:** (settings `distanceAt` / `distanceEnd`) give the second
   each line connects + the length, so the lines land on a soundtrack's own sounds: ZENITH's track has a high sweep at every connection
   (found by a 6 kHz high-pass peak search: 2.22 5.07 10.03 12.84 16.44 22.87 26.41 31.35, END 35.69); their 8 = our 8. Measured: 8 objects, 31.4 s, rendered in 49 s.
+  **`| note:...`** works on distance lines too (2026-10-20; it was silently dropped, and refused on galaxies): cut off first like a
+  size line's, drawn small in yellow while that object is the newest (fades as the next flies in), on the side AWAY from the hub. A name
+  now goes UNDER an object that is below the hub - its line comes from above and ran through the name ("4.2465 light-years" over Proxima).
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.

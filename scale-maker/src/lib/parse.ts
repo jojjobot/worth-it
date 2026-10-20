@@ -673,7 +673,7 @@ type Read =
  * line before anything else is read, so it may hold anything - commas, "×", even a | - without
  * being taken for a size, shape or colour.
  */
-const NOTE_FIELD = /\s*[|\t,]\s*note\s*:(.*)$/i
+export const NOTE_FIELD = /\s*[|\t,]\s*note\s*:(.*)$/i
 export const NOTE_MAX = 120
 
 function readLine(line: string): Read {

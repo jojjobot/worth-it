@@ -1,15 +1,15 @@
-BANNER: HOW BIG CAN A PLANET GET?
-HOOK: THE BIGGEST ONES AREN'T PLANETS
-PRESET: anki-rings-copy-10
+BANNER: HOW FAR AWAY IS IT?
+HOOK: THE NEAREST BLACK HOLE IS CLOSER THAN OUR OWN GALAXY'S CENTRE
+PRESET: anki-rings-copy
+STEP: 4.783
 
 OBJECTS:
-Moon | 3475 km | sphere3d | moon.jpg
-Mercury | 4879 km | sphere3d | mercury.jpg
-Mars | 6779 km | sphere3d | mars.jpg
-Earth | 12742 km | sphere3d | earth.jpg
-Neptune | 49244 km | sphere3d | neptune.jpg
-Jupiter | 139772 km | sphere3d | jupiter.jpg
-HAT-P-67b | 305986 km | sphere3d | jupiter.jpg | #ff6a3d | note:2.140 Jupiter radii — one of the largest known
-GQ Lupi b | 529041 km | sphere3d | planet-proxima.jpg | note:Candidate — may be a brown dwarf, not a planet
-2M0535-05 B | 751381 km | sphere3d | neptune-purple.jpg | note:A brown dwarf, not a planet — shown for scale
-Sun | 1391377 km | star3d | 5777K
+@from Earth | sphere3d | earth.jpg
+Proxima Centauri | 4.2465 ly | star3d | 2992K | note:The nearest star to the Sun
+Sirius | 8.61 ly | star3d | 9845K
+Betelgeuse | 548 ly | star3d | 3779K | note:408-548 ly — hard to measure
+Gaia BH1 | 1560 ly | blackhole | note:The nearest known black hole
+Cygnus X-1 | 7300 ly | blackhole
+Sagittarius A* | 26996 ly | blackhole | note:The black hole at our galaxy's centre
+Large Magellanic Cloud | 163000 ly | galaxy | irregular
+Andromeda | 2500000 ly | galaxy | spiral | note:The nearest major galaxy to ours

@@ -14,7 +14,7 @@
 // The look fields after the distance are read by parse.ts's own line reader (so sphere3d, star3d,
 // blackhole... work exactly as in a size video); `galaxy` and `spacecraft` are this mode's own.
 // Plain TS with no enums, so node runs it directly.
-import { parseThings, slugOf, type Thing } from './parse.ts'
+import { NOTE_FIELD, NOTE_MAX, parseThings, slugOf, type Thing } from './parse.ts'
 
 export const GALAXY_KINDS = ['spiral', 'barred', 'elliptical', 'irregular'] as const
 export type GalaxyKind = (typeof GALAXY_KINDS)[number]
@@ -29,6 +29,8 @@ export type Far = {
   label: string
   galaxy: GalaxyKind | null
   spacecraft: boolean
+  /** `| note:...` (always the last field, as typed): small print under the object while it is the newest. */
+  note: string | null
 }
 
 export type DistanceRead = { hub: Far | null; items: Far[]; problems: { line: number; text: string; message: string }[] }
@@ -68,7 +70,7 @@ export function readDistance(raw: string): { ok: true; metres: number; label: st
 }
 
 /** The look fields of a line (everything after the distance) through parse.ts, as if it were a size line. */
-function lookOf(name: string, fields: string[], line: number): { far: Omit<Far, 'metres' | 'label'> } | { message: string } {
+function lookOf(name: string, fields: string[], line: number): { far: Omit<Far, 'metres' | 'label' | 'note'> } | { message: string } {
   const first = (fields[0] ?? '').trim().toLowerCase()
   const base = (shape: Thing['shape']): Thing => ({ name, metres: 1, unit: null, line, order: line, slug: slugOf(name), shape, colour: null, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: null, crater: null })
   if (first === 'galaxy') {
@@ -105,14 +107,20 @@ export function parseDistance(paste: string): DistanceRead {
     const line = i + 1
     if (!text) return
     const isHub = FROM_LINE.test(text)
-    const fields = text.replace(FROM_LINE, '').split('|').map((f) => f.trim())
+    // The note is cut off first, like in a size line, so it may hold anything (even a |).
+    const n = NOTE_FIELD.exec(text)
+    const note = n ? n[1].trim() : null
+    if (n && !note) return problems.push({ line, text, message: 'There is nothing after note: - write the words to show, like: note:The nearest star to the Sun' })
+    if (note && note.length > NOTE_MAX) return problems.push({ line, text, message: `This note is ${note.length} characters; the most is ${NOTE_MAX}. Make it shorter.` })
+    if (note && isHub) return problems.push({ line, text, message: 'The @from line takes no note - put notes on the things it measures to.' })
+    const fields = (n ? text.slice(0, n.index) : text).replace(FROM_LINE, '').split('|').map((f) => f.trim())
     const name = fields[0]
     if (!name) return problems.push({ line, text, message: 'The line has no name before the first |.' })
     if (isHub) {
       if (hub) return problems.push({ line, text, message: `There is already a @from line (line ${hub.thing.line}). A video measures from one thing.` })
       const look = lookOf(name, fields.slice(1), line)
       if ('message' in look) return problems.push({ line, text, message: look.message })
-      hub = { ...look.far, metres: 0, label: '' }
+      hub = { ...look.far, metres: 0, label: '', note: null }
       return
     }
     if (fields.length < 2) return problems.push({ line, text, message: `Put the distance after the name: ${name} | 384,400 km | sphere3d | moon.jpg` })
@@ -120,7 +128,7 @@ export function parseDistance(paste: string): DistanceRead {
     if (!d.ok) return problems.push({ line, text, message: d.message })
     const look = lookOf(name, fields.slice(2), line)
     if ('message' in look) return problems.push({ line, text, message: look.message })
-    items.push({ ...look.far, metres: d.metres, label: d.label })
+    items.push({ ...look.far, metres: d.metres, label: d.label, note })
   })
   if (!hub && (items.length || problems.length)) problems.push({ line: 0, text: '', message: 'There is no @from line - the thing every distance is measured from. Write it like: @from Earth | sphere3d | earth.jpg' })
   items.sort((a, b) => a.metres - b.metres || a.thing.line - b.thing.line)
