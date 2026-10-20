@@ -142,20 +142,26 @@ export const DISTANCE = {
   /** Drawn sizes (world px, diameters) - NOT to scale, like theirs. */
   hubSize: 420,
   size: { globe: 200, star: 210, hole: 240, galaxy: 300, spacecraft: 190 },
-  /** The first line's length and how much longer each next one is. */
-  firstLine: 430, grow: 1.55,
+  /** The first line's length and how much longer each next one is. 1.55 (2026-10-19) made the last line 21x the first, so
+   * the near ones were crushed round the hub in specks; 1.32 (2026-10-20, the user: "farther apart but bigger so u can
+   * read the names") still crowded them with everything in view. Since each shot frames only the newest (cameraAt), 1.32 again. */
+  firstLine: 430, grow: 1.32,
   /** The fan reaches this many degrees up and down from straight right (fanAngles spreads the lines over it). */
-  fan: 62,
+  fan: 85,
   /** Seconds: the hub alone first, then one object every `step`; the end holds, then fades to black. */
   firstHold: 1.2, step: 3.2, lastHold: 3.2, fadeOut: 1.4,
   /** Within an object's step (s): it flies in, the line draws, the label fades in; the camera moves. */
   fly: 1.1, lineFrom: 0.75, lineTo: 1.75, labelFrom: 1.75, labelTo: 2.25, camera: 1.6,
   /** Where the picture may go: under the title, above the footer. */
-  box: { left: 70, right: 1010, top: 330, bottom: 1400 },
+  box: { left: 70, right: 1010, top: 330, bottom: 1500 },
+  /** Kept free inside the box when fitting (px each side) - fit() counts what is drawn, this is for the slow drift. */
+  fitMargin: { x: 20, y: 30 },
   /** The hub alone is drawn at most this wide on screen. */
   hubMaxPx: 640,
   /** The whole fan keeps slowly pulling back (share of zoom lost a second), so nothing sits still. */
-  drift: 0.006,
+  /** How many of the newest objects each shot keeps in view, and the last pull-back to everything (s after the last one starts, s long). */
+  keep: 2, finalAt: 2.9, finalMove: 2.0,
+  drift: 0.002, // was 0.006: by the end of a 45 s video that shrank the whole fan 22% (2026-10-20, names unreadable)
 } as const
 
 /**
@@ -200,7 +206,7 @@ export function fanAngles(n: number): number[] {
   return taken.map(slot).reverse()
 }
 
-export type Spot = { x: number; y: number; size: number; angle: number; length: number }
+export type Spot = { x: number; y: number; size: number; angle: number; length: number; name: string }
 /** Where each object sits (world px), in distance order. */
 export function spotsOf(items: Far[]): Spot[] {
   const angles = fanAngles(items.length)
@@ -208,7 +214,7 @@ export function spotsOf(items: Far[]): Spot[] {
     const angle = angles[i]
     const length = DISTANCE.firstLine * DISTANCE.grow ** i
     const a = (angle * Math.PI) / 180
-    return { x: Math.cos(a) * length, y: Math.sin(a) * length, size: sizeOf(f), angle, length }
+    return { x: Math.cos(a) * length, y: Math.sin(a) * length, size: sizeOf(f), angle, length, name: f.thing.name }
   })
 }
 
@@ -230,30 +236,72 @@ export type Cam = { s: number; x: number; y: number }
 const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2)
 const easeOut = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) ** 3)
 
-/** The shot that fits the hub and objects 0..n-1 (names above them included) into DISTANCE.box. */
-function fit(spots: Spot[], n: number): Cam {
-  const h = DISTANCE.hubSize / 2
-  let x0 = -h, x1 = h, y0 = -h * 1.45, y1 = h
-  for (let i = 0; i < n; i++) {
-    const p = spots[i], r = p.size / 2
-    x0 = Math.min(x0, p.x - r * 1.1); x1 = Math.max(x1, p.x + r * 1.1)
-    y0 = Math.min(y0, p.y - r * 1.55); y1 = Math.max(y1, p.y + r * 1.1)
+/** No object is drawn smaller than this on screen (px; round ones 1.3x, the hub 1.6x) - far back they would be specks. */
+export const MIN_PX = 92
+/** The ladder's step, in MIN_PX: 0.9 (2026-10-19) was fine at MIN_PX 62; at 92 eight steps no longer fit the frame at any zoom. */
+const LADDER_STEP = 0.5
+/**
+ * A ladder near the hub: once pulled far back, the near ones would sit on top of it and of each other, so on screen
+ * object i is never closer than the hub's edge plus its own radius plus i steps of MIN_PX. In SCREEN px, so fit() has to
+ * work it out too - when it did not, the ladder pushed Sagittarius A* up into the title (2026-10-20).
+ */
+export const ladderLeast = (hubPx: number, px: number, i: number) => Math.max(hubPx, MIN_PX * 1.6) / 2 + Math.max(px, MIN_PX * 1.3) / 2 + 40 + i * MIN_PX * LADDER_STEP
+/** A name's font size for something drawn px across (the hub's names are a little smaller); ~0.55 em a letter. */
+export const nameSize = (px: number, hub: boolean) => Math.max(27, Math.min(54, px * (hub ? 0.13 : 0.17)))
+
+/**
+ * The shot that fits the hub and objects from..n-1 into DISTANCE.box AS DRAWN: at their minimum size, pushed out by the
+ * ladder, names above (or, below the hub, under) them. The biggest scale that fits, found by halving.
+ */
+function fit(spots: Spot[], n: number, from = 0): Cam {
+  const b = DISTANCE.box, m = DISTANCE.fitMargin
+  const room = { w: b.right - b.left - 2 * m.x, h: b.bottom - b.top - 2 * m.y }
+  const extent = (s: number) => {
+    const hubPx = Math.max(DISTANCE.hubSize * s, MIN_PX * 1.6)
+    const hubName = nameSize(hubPx, true)
+    let x0 = -hubPx / 2, x1 = hubPx / 2, y0 = -hubPx * 0.6 - hubName * 1.3, y1 = hubPx / 2
+    for (let i = from; i < n; i++) {
+      const p = spots[i]
+      const d = Math.max(p.length * s, ladderLeast(DISTANCE.hubSize * s, p.size * s, i))
+      const a = (p.angle * Math.PI) / 180
+      const cx = Math.cos(a) * d, cy = Math.sin(a) * d
+      const px = Math.max(p.size * s, MIN_PX * 1.3), r = px * 0.65
+      const fs = nameSize(px, false)
+      const half = Math.max(r, (p.name.length * fs * 0.55) / 2)
+      const name = fs * 1.3
+      x0 = Math.min(x0, cx - half); x1 = Math.max(x1, cx + half)
+      y0 = Math.min(y0, cy - r - (cy < 0 ? name : 0)); y1 = Math.max(y1, cy + r + (cy < 0 ? 0 : name))
+    }
+    return { x0, x1, y0, y1 }
   }
-  const b = DISTANCE.box
-  const s = Math.min((b.right - b.left) / (x1 - x0), (b.bottom - b.top) / (y1 - y0), DISTANCE.hubMaxPx / DISTANCE.hubSize)
-  return { s, x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
+  const fits = (s: number) => { const e = extent(s); return e.x1 - e.x0 <= room.w && e.y1 - e.y0 <= room.h }
+  let lo = 0.001, hi = DISTANCE.hubMaxPx / DISTANCE.hubSize
+  if (fits(hi)) lo = hi
+  else for (let k = 0; k < 40; k++) { const mid = Math.sqrt(lo * hi); if (fits(mid)) lo = mid; else hi = mid }
+  const e = extent(lo)
+  // The middle of what is drawn (screen px from the hub) goes to the middle of the box.
+  return { s: lo, x: (e.x0 + e.x1) / 2 / lo, y: (e.y0 + e.y1) / 2 / lo }
 }
 
-/** The camera at t: eases from one fit to the next while each object comes in, always drifting back a little. */
+/**
+ * The camera at t. While objects come in it frames the hub and only the newest DISTANCE.keep of them, so what just
+ * arrived is big enough to read (2026-10-20, the user: "bigger so u can actually read the names and see them" - with
+ * all eight in view they were specks, and eight readable ones never fit one frame); older ones may leave the picture.
+ * DISTANCE.finalAt s after the last one starts, it pulls back over DISTANCE.finalMove s to show everything.
+ * Each change of shot eases in; the whole thing always drifts back a little.
+ */
 export function cameraAt(spots: Spot[], t: number, timing: Timing): Cam {
   const n = spots.length
-  let shown = 0
-  while (shown < n && t >= startOf(shown, timing)) shown++
-  let cam = fit(spots, shown)
-  if (shown > 0) {
-    const u = ease((t - startOf(shown - 1, timing)) / DISTANCE.camera)
+  const shot = (k: number) => (k > n ? fit(spots, n) : fit(spots, k, Math.max(0, k - DISTANCE.keep)))
+  // Shot k (1..n) starts as object k-1 starts to come in; shot n+1 is the last pull-back.
+  const startAt = (k: number) => (k > n ? startOf(n - 1, timing) + DISTANCE.finalAt : startOf(k - 1, timing))
+  let k = 0
+  while (k < n + 1 && n > 0 && t >= startAt(k + 1)) k++
+  let cam = shot(k)
+  if (k > 0) {
+    const u = ease((t - startAt(k)) / (k > n ? DISTANCE.finalMove : DISTANCE.camera))
     if (u < 1) {
-      const from = fit(spots, shown - 1)
+      const from = shot(k - 1)
       cam = { s: Math.exp(Math.log(from.s) + (Math.log(cam.s) - Math.log(from.s)) * u), x: from.x + (cam.x - from.x) * u, y: from.y + (cam.y - from.y) * u }
     }
   }

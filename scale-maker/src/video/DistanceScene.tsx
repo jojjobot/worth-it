@@ -6,13 +6,12 @@
  */
 import { useMemo } from 'react'
 import { AbsoluteFill, Audio, useCurrentFrame } from 'remotion'
-import { cameraAt, DISTANCE, fadeAt, objectAt, spotsOf, startOf, timingOf, toScreen, type DistanceRead, type Far, type Timing } from '../lib/distance'
+import { cameraAt, DISTANCE, ladderLeast, MIN_PX, nameSize, fadeAt, objectAt, spotsOf, startOf, timingOf, toScreen, type DistanceRead, type Far, type Timing } from '../lib/distance'
 import { drawGalaxy, drawNebula, tiltOf } from '../lib/galaxy'
 import { BODY_SPIN, facing, FPS, HEIGHT, placeRow, WIDTH, type Placed, type Textures } from '../lib/layout'
 import { starHex } from '../lib/stars'
 
 /** Objects never drawn smaller than this (px): spread far apart, the near ones would otherwise become specks. */
-const MIN_PX = 62
 /** A line's note: how wide it may wrap (px) and how long it takes to fade once the next object starts (s). */
 const NOTE_WIDTH = 560
 const NOTE_OUT = 0.5
@@ -128,7 +127,7 @@ function Spacecraft({ px, t }: { px: number; t: number }) {
 function Footer({ text }: { text: string }) {
   const [a, ...rest] = text.split('=')
   return (
-    <div style={{ position: 'absolute', left: 0, right: 0, top: 1452, textAlign: 'center', fontFamily: FONT, fontSize: 34, fontWeight: 600, color: '#fff', textShadow: SHADOW_TEXT }}>
+    <div style={{ position: 'absolute', left: 0, right: 0, top: 1560, textAlign: 'center', fontFamily: FONT, fontSize: 34, fontWeight: 600, color: '#fff', textShadow: SHADOW_TEXT }}>
       {rest.length ? <><span style={{ color: YELLOW }}>{a.trim()}</span> = {rest.join('=').trim()}</> : text}
     </div>
   )
@@ -214,7 +213,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   const lines: JSX.Element[] = []
   const words: JSX.Element[] = []
   /** Draws f and its name; gives back the size it was drawn at and where the name's top is. */
-  const place = (f: Far, at: { x: number; y: number }, drawnPx: number) => {
+  const place = (f: Far, at: { x: number; y: number }, drawnPx: number, nameBelow = false) => {
     // Pushed far apart for drama, the near ones would shrink to specks: never under MIN_PX.
     // Planets, stars and the hub a little bigger even when far back (the user, 2026-10-19: "make the planets and earth a little bit bigger").
     const round = !f.galaxy && !f.spacecraft && drawn.get(f)?.draw.kind !== 'hole'
@@ -234,8 +233,8 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     }
     // Its name above it, scaled with the picture - lighter and smaller than before, like theirs. Below it when it is
     // below the hub: its line comes in from above there and ran through the name ("4.2465 light-years" over Proxima's).
-    const fs = Math.max(17, Math.min(54, px * (f === hub ? 0.13 : 0.17)))
-    const below = f !== hub && at.y > hubAt.y
+    const fs = nameSize(px, f === hub)
+    const below = f !== hub && nameBelow
     const nameTop = below ? at.y + px * (f.galaxy ? 0.7 : 0.55) + 4 : at.y - px * 0.6 - fs * 1.15
     words.push(
       <div key={'n' + f.thing.line} style={{ position: 'absolute', left: at.x - 400, width: 800, top: nameTop, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', textShadow: SHADOW_TEXT, whiteSpace: 'nowrap', letterSpacing: '0.01em' }}>
@@ -246,9 +245,10 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   }
   place(hub, hubAt, hubPx)
 
-  items.forEach((f, i) => {
+  // Where every object shown is, before anything is drawn, so each name can pick a side that is clear.
+  const where = items.map((f, i) => {
     const o = objectAt(spots[i], i, t, timing)
-    if (!o) return
+    if (!o) return null
     const px = spots[i].size * cam.s
     // A ladder near the hub: once pulled far back, the near ones would sit on top of it and of each
     // other, so on screen object i is never closer than the hub's edge plus i steps of MIN_PX.
@@ -256,8 +256,37 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     const dx = natural.x - hubAt.x, dy = natural.y - hubAt.y
     const dist = Math.hypot(dx, dy) || 1
     // The hub's and its own drawn radius plus a gap, so the bigger planets never touch Earth.
-    const least = Math.max(hubPx, MIN_PX * 1.6) / 2 + Math.max(px, MIN_PX * 1.3) / 2 + 40 + i * MIN_PX * 0.9
+    const least = ladderLeast(hubPx, px, i)
     const at = dist >= least ? natural : { x: hubAt.x + (dx / dist) * least, y: hubAt.y + (dy / dist) * least }
+    return { o, px, at }
+  })
+  // Names: under an object below the hub (its line comes from above), over one above it - unless that side hits another
+  // object or a name already placed, then the other side (the end shot put Proxima's and Betelgeuse's names side by side).
+  type Box = { x0: number; x1: number; y0: number; y1: number }
+  const hits = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+  const drawnOf = (f: Far, px: number) => Math.max(f.galaxy || f.spacecraft || drawn.get(f)?.draw.kind === 'hole' ? MIN_PX : MIN_PX * 1.3, px) * (f.galaxy ? 1.3 : 1)
+  const bodies: Box[] = [{ x0: hubAt.x - hubPx / 2, x1: hubAt.x + hubPx / 2, y0: hubAt.y - hubPx / 2, y1: hubAt.y + hubPx / 2 }]
+  where.forEach((w, i) => { if (w) { const r = drawnOf(items[i], w.px) / 2; bodies[i + 1] = { x0: w.at.x - r, x1: w.at.x + r, y0: w.at.y - r, y1: w.at.y + r } } })
+  const nameBox = (i: number, below: boolean): Box => {
+    const w = where[i]!, d = drawnOf(items[i], w.px) / (items[i].galaxy ? 1.3 : 1), fs = nameSize(Math.max(d, w.px), false)
+    const top = below ? w.at.y + d * (items[i].galaxy ? 0.7 : 0.55) + 4 : w.at.y - d * 0.6 - fs * 1.15
+    const half = (items[i].thing.name.length * fs * 0.55) / 2
+    return { x0: w.at.x - half, x1: w.at.x + half, y0: top, y1: top + fs * 1.2 }
+  }
+  const names: Box[] = []
+  const below = where.map((w, i) => {
+    if (!w) return false
+    const clear = (b: boolean) => { const box = nameBox(i, b); return !bodies.some((x, k) => x && k !== i + 1 && hits(box, x)) && !names.some((x) => hits(box, x)) }
+    const want = w.at.y > hubAt.y
+    const side = clear(want) || !clear(!want) ? want : !want
+    names.push(nameBox(i, side))
+    return side
+  })
+
+  items.forEach((f, i) => {
+    const w = where[i]
+    if (!w) return
+    const { o, px, at } = w
     if (o.line > 0) {
       // From the hub's centre into the object's centre, OVER both, like theirs.
       const end = { x: hubAt.x + (at.x - hubAt.x) * o.line, y: hubAt.y + (at.y - hubAt.y) * o.line }
@@ -283,7 +312,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
         </div>,
       )
     }
-    const shown = place(f, at, px)
+    const shown = place(f, at, px, below[i])
     if (f.note && o.label > 0) {
       // Small print under the object while it is the newest: in with its distance, out as the next one flies in.
       const next = i + 1 < items.length ? t - startOf(i + 1, timing) : -1

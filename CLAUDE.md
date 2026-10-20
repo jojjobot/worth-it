@@ -816,6 +816,11 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   **`| note:...`** works on distance lines too (2026-10-20; it was silently dropped, and refused on galaxies): cut off first like a
   size line's, drawn small in yellow while that object is the newest (fades as the next flies in), on the side AWAY from the hub. A name
   now goes UNDER an object that is below the hub - its line comes from above and ran through the name ("4.2465 light-years" over Proxima).
+  **Bigger, readable** (2026-10-20, the user: "farther apart but bigger so u can actually read the names"; "keep them spaced out"): eight
+  readable objects never fit one frame, so `cameraAt` frames the hub + the newest `keep` 2 only, and `finalAt` 2.9 s after the last one
+  starts pulls back (`finalMove` 2 s) to everything. `fit()` counts what is DRAWN (MIN_PX 92, the ladder, names) - it did not, and the ladder
+  pushed Sagittarius A* into the title. drift 0.006 -> 0.002 (it shrank the end shot 22%). fan 85, grow 1.32, names >= 27 px. Each name takes
+  above/below, whichever is clear of objects and names already placed.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.
