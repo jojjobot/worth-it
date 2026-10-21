@@ -1,16 +1,13 @@
-BANNER: HOW FAR AWAY IS IT?
-HOOK: THE NEAREST BLACK HOLE IS CLOSER THAN OUR OWN GALAXY'S CENTRE
+BANNER: EARTH IS THE SMALLEST THING HERE
+HOOK: OUR GALAXY'S BLACK HOLE IS NOT EVEN CLOSE
 PRESET: anki-rings-copy
-CONNECT: 2.91 7.91 12.90 17.89 22.89 27.88 32.87 37.87
-END: 45.35
 
 OBJECTS:
-@from Earth | sphere3d | earth.jpg
-Proxima Centauri | 4.2465 ly | star3d | 2992K | note:The nearest star to the Sun
-Sirius | 8.61 ly | star3d | 9845K
-Betelgeuse | 548 ly | star3d | 3779K | note:408-548 ly — hard to measure
-Gaia BH1 | 1560 ly | blackhole | note:The nearest known black hole
-Cygnus X-1 | 7300 ly | blackhole
-Sagittarius A* | 26996 ly | blackhole | note:The black hole at our galaxy's centre
-Large Magellanic Cloud | 163000 ly | galaxy | irregular
-Andromeda | 2500000 ly | galaxy | spiral | note:The nearest major galaxy to ours
+Earth | 12742 km | sphere3d | earth.jpg
+Saturn | 116464 km | sphere3d | saturn.jpg
+Sun | 1391400 km | star3d | 5777K
+Sirius A | 2385416 km | star3d | 9845K
+Sagittarius A* | 25378082 km | blackhole | nojets | note:4.3 million Suns — our galaxy's centre
+Arcturus | 35341560 km | star3d | 4286K
+Antares A | 946152000 km | star3d | 3660K
+Holmberg 15A* | 236240000000 km | blackhole | nojets | note:40 billion Suns

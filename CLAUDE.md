@@ -297,7 +297,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   4D noise, 25% darker on screen, soft-edged; first try (size 1.6) gave cell-sized dirt, so
   0.9 - a few big patches. 3D only: the flat preview shows no spots (nor the texture).
   **Characters** (2026-10-17, the user: "make the textures vary more and more interesting" - Antares and RW Cephei
-  looked the same): `starCharacter(k, seed)` in stars.ts, k = the star's LINE (from its 3D key), in turn cells (huge
+  looked the same): `starCharacter(k, seed)` in stars.ts, k = the star's place among the STARS of the row (`STAR_NO` in ScaleScene.tsx, `Ball3D.star`; by line number, Sun and Antares with a hole between wore the same one - 2026-10-21; the distance scene still goes by line), in turn cells (huge
   convection cells) / granules / filaments (ridged veins) / swirl (sheared latitude bands), 3D noise on the sphere mixed
   over the texture (`mix` 0.45-0.7), churning with time (`boil`). Cell edges are BENT by fbm first - straight-edged
   cells read as the rejected Voronoi tiles. Never name a GLSL variable `active` (reserved: the stars drew black).

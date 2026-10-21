@@ -486,6 +486,12 @@ function glowColour(item: Placed, fallback: string): string {
   return `color-mix(in srgb, ${own} 65%, white)`
 }
 
+/**
+ * Each star's place among the STARS of the whole row (0 = first), filled from row.items every frame - ballsAt is
+ * often handed only part of the row (the opening, a sorted copy), which must not renumber them.
+ */
+const STAR_NO = new WeakMap<Placed, number>()
+
 /** The textured spheres on screen at this frame, in pixels. */
 function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage, alphaOf?: (item: Placed) => number): Ball3D[] {
   const out: Ball3D[] = []
@@ -552,7 +558,7 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
     const r = Math.max(box.width / 2, 0.75)
     const at = { key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: topFor(2 * r, stage) + r, r }
     out.push(item.draw.kind === 'star'
-      ? { ...at, texture: item.draw.surface, ring: null, kelvin: item.draw.kelvin }
+      ? { ...at, texture: item.draw.surface, ring: null, kelvin: item.draw.kelvin, star: STAR_NO.get(item) }
       : { ...at, texture: item.draw.url, ring: item.draw.ring, kelvin: null, colour: item.thing.colour ? tintOf(item.thing.colour) ?? undefined : undefined })
   }
   return out
@@ -703,6 +709,7 @@ function SizeScene(scene: SceneProps) {
   const opening = !!open
   // One inside the next: the bigger ones are drawn FIRST, so the one shrinking into the middle stays on top.
   const nested = isNested(opts)
+  row.items.filter((it) => it.draw.kind === 'star').forEach((it, k) => STAR_NO.set(it, k))
   const drawnItems = open ? [row.items[open.index]] : nested ? [...row.items].sort((a, b) => b.w - a.w) : row.items
   const nestA = nested && !still ? nestedAlpha(row, tour, frame / FPS, cams) : null
   const alphaOf = (item: Placed) => (nestA ? nestA[row.items.indexOf(item)] : 1)

@@ -49,6 +49,11 @@ export type Ball3D = {
   /** A star's temperature. Drawn self-lit by the star shader, not by the lamp. */
   kelvin: number | null
   /**
+   * Which star this is in the row (0 = the first star), so the characters go in turn over the STARS: by line
+   * number, two stars with a planet or hole between them could wear the same one (2026-10-21: Sun and Antares).
+   */
+  star?: number
+  /**
    * A colour typed on a sphere3d line, 0-1 with its brightest channel at 1: it MULTIPLIES the texture, so
    * the bands stay and take its colour (2026-10-18: three exoplanets all wore jupiter.jpg). None = as is.
    */
@@ -157,8 +162,9 @@ function StarMesh({ ball, surface, seconds, spots }: { ball: Ball3D; surface: TH
   const kelvin = ball.kelvin!
   const seed = seedOf(ball.key)
   const variety = useMemo(() => starVariety(seed), [seed])
-  // Its character goes in turn down the list: the key starts with the star's line number.
-  const character = useMemo(() => starCharacter(parseInt(ball.key, 10) || 0, seed), [ball.key, seed])
+  // Its character goes in turn over the stars in the row (else by line: the key starts with the line number).
+  const k = ball.star ?? (parseInt(ball.key, 10) || 0)
+  const character = useMemo(() => starCharacter(k, seed), [k, seed])
   const { material, glow } = useMemo(() => {
     if (surface) { surface.wrapS = THREE.RepeatWrapping; surface.needsUpdate = true } // its own longitude wraps round
     return { material: makeStarMaterial(starLook(kelvin), variety, character, seed, surface), glow: makeGlowMaterial(starColour(kelvin)) }
