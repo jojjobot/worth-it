@@ -65,11 +65,12 @@ export function drawNebula(w: number, h: number, seed = 7): Uint8ClampedArray {
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
-/** How it is shown: inclination (0 = face-on) and position angle in degrees, and seconds per turn - from the name. */
+/** How it is shown: inclination (0 = face-on) and position angle in degrees, and seconds per turn - from the name.
+ * 28-42 s a turn (2026-10-23, the user: "make every galaxy slowly spin" - at 90-150 s it did not show). */
 export function tiltOf(kind: GalaxyKind, name: string) {
   const r = prng(hashOf('tilt:' + name))
   const incl = kind === 'elliptical' ? 30 + r() * 20 : kind === 'irregular' ? 20 + r() * 30 : 45 + r() * 25
-  return { incl, pa: -40 + r() * 80, turn: (90 + r() * 60) * (r() < 0.5 ? 1 : -1) }
+  return { incl, pa: -40 + r() * 80, turn: (28 + r() * 14) * (r() < 0.5 ? 1 : -1) }
 }
 
 /**

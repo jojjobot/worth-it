@@ -6,7 +6,7 @@
  */
 import { useMemo } from 'react'
 import { AbsoluteFill, Audio, useCurrentFrame } from 'remotion'
-import { cameraAt, DISTANCE, ladderLeast, MIN_PX, nameSize, fadeAt, objectAt, spotsOf, startOf, timingOf, toScreen, type DistanceRead, type Far, type Timing } from '../lib/distance'
+import { cameraAt, DISTANCE, GALAXY_MIN_PX, ladderLeast, MIN_PX, nameSize, fadeAt, objectAt, spotsOf, startOf, timingOf, toScreen, type DistanceRead, type Far, type Timing } from '../lib/distance'
 import { drawGalaxy, drawNebula, tiltOf } from '../lib/galaxy'
 import { BODY_SPIN, facing, FPS, HEIGHT, placeRow, WIDTH, type Placed, type Textures } from '../lib/layout'
 import { starHex } from '../lib/stars'
@@ -213,11 +213,13 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   const lines: JSX.Element[] = []
   const words: JSX.Element[] = []
   /** Draws f and its name; gives back the size it was drawn at and where the name's top is. */
-  const place = (f: Far, at: { x: number; y: number }, drawnPx: number, nameBelow = false) => {
+  // Writing that drifts up under the title fades out (the camera follows the newest one, so older ones can end up there).
+  const clearOfTitle = (y: number) => Math.min(1, Math.max(0, (y - (DISTANCE.box.top - 70)) / 50))
+  const place = (f: Far, at: { x: number; y: number }, drawnPx: number, nameBelow = false, nameAt: { x0: number; x1: number; y0: number } | null = null) => {
     // Pushed far apart for drama, the near ones would shrink to specks: never under MIN_PX.
     // Planets, stars and the hub a little bigger even when far back (the user, 2026-10-19: "make the planets and earth a little bit bigger").
     const round = !f.galaxy && !f.spacecraft && drawn.get(f)?.draw.kind !== 'hole'
-    const px = Math.max(round ? (f === hub ? MIN_PX * 1.6 : MIN_PX * 1.3) : MIN_PX, drawnPx)
+    const px = Math.max(f.galaxy && f !== hub ? GALAXY_MIN_PX : round ? (f === hub ? MIN_PX * 1.6 : MIN_PX * 1.3) : MIN_PX, drawnPx)
     // A soft halo in its own colour, like the glow round everything in theirs.
     const glow = glowOf(f)
     halos.push(<div key={'h' + f.thing.line} style={{ position: 'absolute', left: at.x - px * 1.1, top: at.y - px * 1.1, width: px * 2.2, height: px * 2.2, borderRadius: '50%', background: `radial-gradient(circle, ${glow}55 0%, ${glow}22 32%, ${glow}00 68%)` }} />)
@@ -235,9 +237,10 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     // below the hub: its line comes in from above there and ran through the name ("4.2465 light-years" over Proxima's).
     const fs = nameSize(px, f === hub)
     const below = f !== hub && nameBelow
-    const nameTop = below ? at.y + px * (f.galaxy ? 0.7 : 0.55) + 4 : at.y - px * 0.6 - fs * 1.15
+    const nameTop = nameAt ? nameAt.y0 : below ? at.y + px * (f.galaxy ? 0.7 : 0.55) + 4 : at.y - px * 0.6 - fs * 1.15
+    const nameX = nameAt ? (nameAt.x0 + nameAt.x1) / 2 : at.x
     words.push(
-      <div key={'n' + f.thing.line} style={{ position: 'absolute', left: at.x - 400, width: 800, top: nameTop, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', textShadow: SHADOW_TEXT, whiteSpace: 'nowrap', letterSpacing: '0.01em' }}>
+      <div key={'n' + f.thing.line} style={{ position: 'absolute', left: nameX - 400, width: 800, top: nameTop, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', opacity: clearOfTitle(nameTop), textShadow: SHADOW_TEXT, whiteSpace: 'nowrap', letterSpacing: '0.01em' }}>
         {f.thing.name}
       </div>,
     )
@@ -249,7 +252,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   const where = items.map((f, i) => {
     const o = objectAt(spots[i], i, t, timing)
     if (!o) return null
-    const px = spots[i].size * cam.s
+    const px = Math.max(spots[i].size * cam.s, items[i].galaxy ? GALAXY_MIN_PX : 0)
     // A ladder near the hub: once pulled far back, the near ones would sit on top of it and of each
     // other, so on screen object i is never closer than the hub's edge plus i steps of MIN_PX.
     const natural = toScreen(cam, o.x, o.y)
@@ -264,7 +267,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   // object or a name already placed, then the other side (the end shot put Proxima's and Betelgeuse's names side by side).
   type Box = { x0: number; x1: number; y0: number; y1: number }
   const hits = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
-  const drawnOf = (f: Far, px: number) => Math.max(f.galaxy || f.spacecraft || drawn.get(f)?.draw.kind === 'hole' ? MIN_PX : MIN_PX * 1.3, px) * (f.galaxy ? 1.3 : 1)
+  const drawnOf = (f: Far, px: number) => Math.max(f.galaxy ? GALAXY_MIN_PX : f.spacecraft || drawn.get(f)?.draw.kind === 'hole' ? MIN_PX : MIN_PX * 1.3, px) * (f.galaxy ? 1.3 : 1)
   const bodies: Box[] = [{ x0: hubAt.x - hubPx / 2, x1: hubAt.x + hubPx / 2, y0: hubAt.y - hubPx / 2, y1: hubAt.y + hubPx / 2 }]
   where.forEach((w, i) => { if (w) { const r = drawnOf(items[i], w.px) / 2; bodies[i + 1] = { x0: w.at.x - r, x1: w.at.x + r, y0: w.at.y - r, y1: w.at.y + r } } })
   const nameBox = (i: number, below: boolean): Box => {
@@ -273,12 +276,26 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     const half = (items[i].thing.name.length * fs * 0.55) / 2
     return { x0: w.at.x - half, x1: w.at.x + half, y0: top, y1: top + fs * 1.2 }
   }
+  // First choice: on the far side of the object from the hub, where its own line points (2026-10-23: a name UNDER a
+  // galaxy sat as close to the galaxy below it, so in the end shot "Small Magellanic Cloud" read as IC 1101's name).
+  const outward = (i: number): Box | null => {
+    const w = where[i]!, d = drawnOf(items[i], w.px) / (items[i].galaxy ? 1.3 : 1), fs = nameSize(Math.max(d, w.px), false)
+    const half = (items[i].thing.name.length * fs * 0.55) / 2, h = fs * 1.2
+    const dx = w.at.x - hubAt.x, dy = w.at.y - hubAt.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len
+    const reach = d * 0.5 + 10 + Math.abs(ux) * half + Math.abs(uy) * (h / 2)
+    const cx = w.at.x + ux * reach, cy = w.at.y + uy * reach
+    const box = { x0: cx - half, x1: cx + half, y0: cy - h / 2, y1: cy + h / 2 }
+    return box.x0 < 24 || box.x1 > WIDTH - 24 ? null : box
+  }
   const names: Box[] = []
+  const nameAt: (Box | null)[] = []
   const below = where.map((w, i) => {
     if (!w) return false
-    const clear = (b: boolean) => { const box = nameBox(i, b); return !bodies.some((x, k) => x && k !== i + 1 && hits(box, x)) && !names.some((x) => hits(box, x)) }
+    const clear = (box: Box) => !bodies.some((x, k) => x && k !== i + 1 && hits(box, x)) && !names.some((x) => hits(box, x))
+    const out = outward(i)
+    if (out && clear(out)) { names.push(out); nameAt[i] = out; return out.y0 > w.at.y }
     const want = w.at.y > hubAt.y
-    const side = clear(want) || !clear(!want) ? want : !want
+    const side = clear(nameBox(i, want)) || !clear(nameBox(i, !want)) ? want : !want
     names.push(nameBox(i, side))
     return side
   })
@@ -306,13 +323,13 @@ export function DistanceView({ distance, textures, title, question, audio }: {
         <div key={'d' + i} style={{
           position: 'absolute', left: mid.x - 600, top: mid.y - fs * 1.25, width: 1200, textAlign: 'center',
           transform: `rotate(${((ang * 180) / Math.PI).toFixed(3)}deg)`, transformOrigin: `600px ${(fs * 1.25).toFixed(2)}px`,
-          fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', opacity: o.label * room, textShadow: SHADOW_TEXT, whiteSpace: 'nowrap',
+          fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', opacity: o.label * room * clearOfTitle(mid.y - fs), textShadow: SHADOW_TEXT, whiteSpace: 'nowrap',
         }}>
           {f.label}
         </div>,
       )
     }
-    const shown = place(f, at, px, below[i])
+    const shown = place(f, at, px, below[i], nameAt[i] ?? null)
     if (f.note && o.label > 0) {
       // Small print under the object while it is the newest: in with its distance, out as the next one flies in.
       const next = i + 1 < items.length ? t - startOf(i + 1, timing) : -1
@@ -325,7 +342,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
       const over = shown.nameTop - 6 - tall
       const top = at.y < hubAt.y && over > NOTE_CLEAR ? over : shown.below ? shown.nameTop + shown.nameFs * 1.4 + 4 : at.y + shown.px * (f.galaxy ? 0.7 : 0.55) + 10
       if (strength > 0) words.push(
-        <div key={'c' + i} style={{ position: 'absolute', left, width: NOTE_WIDTH, top, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, lineHeight: 1.2, color: YELLOW, opacity: strength * 0.9, textShadow: SHADOW_TEXT, letterSpacing: '0.01em' }}>
+        <div key={'c' + i} style={{ position: 'absolute', left, width: NOTE_WIDTH, top, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, lineHeight: 1.2, color: YELLOW, opacity: strength * 0.9 * clearOfTitle(top), textShadow: SHADOW_TEXT, letterSpacing: '0.01em' }}>
           {f.note}
         </div>,
       )

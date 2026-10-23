@@ -141,7 +141,7 @@ export function parseDistance(paste: string): DistanceRead {
 export const DISTANCE = {
   /** Drawn sizes (world px, diameters) - NOT to scale, like theirs. */
   hubSize: 420,
-  size: { globe: 200, star: 210, hole: 240, galaxy: 300, spacecraft: 190 },
+  size: { globe: 200, star: 210, hole: 240, galaxy: 400, spacecraft: 190 },
   /** The first line's length and how much longer each next one is. 1.55 (2026-10-19) made the last line 21x the first, so
    * the near ones were crushed round the hub in specks; 1.32 (2026-10-20, the user: "farther apart but bigger so u can
    * read the names") still crowded them with everything in view. Since each shot frames only the newest (cameraAt), 1.32 again. */
@@ -160,7 +160,11 @@ export const DISTANCE = {
   hubMaxPx: 640,
   /** The whole fan keeps slowly pulling back (share of zoom lost a second), so nothing sits still. */
   /** How many of the newest objects each shot keeps in view, and the last pull-back to everything (s after the last one starts, s long). */
-  keep: 2, finalAt: 2.9, finalMove: 2.0,
+  keep: 1, finalAt: 2.9, finalMove: 1.5,
+  /** Far back, no object nearer the hub (screen px) than `ring` + i x `ladderStep`, so neighbours in the fan get a real gap
+   * between them (2026-10-23, the user: "make the distances between them bigger"; the end shot never fits at any zoom,
+   * so it is ALL ladder - the old one started at the hub's edge and piled the near ones up). */
+  ring: 440, ladderStep: 12,
   drift: 0.002, // was 0.006: by the end of a 45 s video that shrank the whole fan 22% (2026-10-20, names unreadable)
 } as const
 
@@ -206,7 +210,7 @@ export function fanAngles(n: number): number[] {
   return taken.map(slot).reverse()
 }
 
-export type Spot = { x: number; y: number; size: number; angle: number; length: number; name: string }
+export type Spot = { x: number; y: number; size: number; angle: number; length: number; name: string; min: number }
 /** Where each object sits (world px), in distance order. */
 export function spotsOf(items: Far[]): Spot[] {
   const angles = fanAngles(items.length)
@@ -214,7 +218,7 @@ export function spotsOf(items: Far[]): Spot[] {
     const angle = angles[i]
     const length = DISTANCE.firstLine * DISTANCE.grow ** i
     const a = (angle * Math.PI) / 180
-    return { x: Math.cos(a) * length, y: Math.sin(a) * length, size: sizeOf(f), angle, length, name: f.thing.name }
+    return { x: Math.cos(a) * length, y: Math.sin(a) * length, size: sizeOf(f), angle, length, name: f.thing.name, min: f.galaxy ? GALAXY_MIN_PX : MIN_PX * 1.3 }
   })
 }
 
@@ -238,14 +242,14 @@ const easeOut = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) ** 3)
 
 /** No object is drawn smaller than this on screen (px; round ones 1.3x, the hub 1.6x) - far back they would be specks. */
 export const MIN_PX = 92
-/** The ladder's step, in MIN_PX: 0.9 (2026-10-19) was fine at MIN_PX 62; at 92 eight steps no longer fit the frame at any zoom. */
-const LADDER_STEP = 0.5
+/** Galaxies never under this (2026-10-23, the user: "make the galaxies bigger" - at MIN_PX they were smudges in the end shot). */
+export const GALAXY_MIN_PX = 150
 /**
  * A ladder near the hub: once pulled far back, the near ones would sit on top of it and of each other, so on screen
  * object i is never closer than the hub's edge plus its own radius plus i steps of MIN_PX. In SCREEN px, so fit() has to
  * work it out too - when it did not, the ladder pushed Sagittarius A* up into the title (2026-10-20).
  */
-export const ladderLeast = (hubPx: number, px: number, i: number) => Math.max(hubPx, MIN_PX * 1.6) / 2 + Math.max(px, MIN_PX * 1.3) / 2 + 40 + i * MIN_PX * LADDER_STEP
+export const ladderLeast = (hubPx: number, px: number, i: number) => Math.max(Math.max(hubPx, MIN_PX * 1.6) / 2 + Math.max(px, MIN_PX * 1.3) / 2 + 40, DISTANCE.ring) + i * DISTANCE.ladderStep
 /** A name's font size for something drawn px across (the hub's names are a little smaller); ~0.55 em a letter. */
 export const nameSize = (px: number, hub: boolean) => Math.max(27, Math.min(54, px * (hub ? 0.13 : 0.17)))
 
@@ -262,10 +266,10 @@ function fit(spots: Spot[], n: number, from = 0): Cam {
     let x0 = -hubPx / 2, x1 = hubPx / 2, y0 = -hubPx * 0.6 - hubName * 1.3, y1 = hubPx / 2
     for (let i = from; i < n; i++) {
       const p = spots[i]
-      const d = Math.max(p.length * s, ladderLeast(DISTANCE.hubSize * s, p.size * s, i))
+      const d = Math.max(p.length * s, ladderLeast(DISTANCE.hubSize * s, Math.max(p.size * s, p.min), i))
       const a = (p.angle * Math.PI) / 180
       const cx = Math.cos(a) * d, cy = Math.sin(a) * d
-      const px = Math.max(p.size * s, MIN_PX * 1.3), r = px * 0.65
+      const px = Math.max(p.size * s, p.min), r = px * 0.65
       const fs = nameSize(px, false)
       const half = Math.max(r, (p.name.length * fs * 0.55) / 2)
       const name = fs * 1.3
@@ -277,7 +281,14 @@ function fit(spots: Spot[], n: number, from = 0): Cam {
   const fits = (s: number) => { const e = extent(s); return e.x1 - e.x0 <= room.w && e.y1 - e.y0 <= room.h }
   let lo = 0.001, hi = DISTANCE.hubMaxPx / DISTANCE.hubSize
   if (fits(hi)) lo = hi
-  else for (let k = 0; k < 40; k++) { const mid = Math.sqrt(lo * hi); if (fits(mid)) lo = mid; else hi = mid }
+  // Nothing fits even with every object on the ladder: take the closest-in scale at which the farthest one is just on it.
+  // NOT the 0.001 the search bottoms out at - the centre is divided by the scale, and gliding from a real shot to a centre
+  // 1000x out swept everything off the screen for 2 s (2026-10-23).
+  else if (!fits(lo)) {
+    let floor = hi
+    for (let i = from; i < n; i++) floor = Math.min(floor, ladderLeast(MIN_PX * 1.6, spots[i].min, i) / spots[i].length)
+    lo = floor
+  } else for (let k = 0; k < 40; k++) { const mid = Math.sqrt(lo * hi); if (fits(mid)) lo = mid; else hi = mid }
   const e = extent(lo)
   // The middle of what is drawn (screen px from the hub) goes to the middle of the box.
   return { s: lo, x: (e.x0 + e.x1) / 2 / lo, y: (e.y0 + e.y1) / 2 / lo }

@@ -821,6 +821,13 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   starts pulls back (`finalMove` 2 s) to everything. `fit()` counts what is DRAWN (MIN_PX 92, the ladder, names) - it did not, and the ladder
   pushed Sagittarius A* into the title. drift 0.006 -> 0.002 (it shrank the end shot 22%). fan 85, grow 1.32, names >= 27 px. Each name takes
   above/below, whichever is clear of objects and names already placed.
+  **2026-10-23 (galaxies, the user: "bigger", "distances between them bigger", "the camera should actually change ... like in the vid"):**
+  each shot frames the hub + ONLY the newest (`keep` 1), so it zooms out a little and swings to every arrival; galaxies 400 world px,
+  never under `GALAXY_MIN_PX` 150; the end shot never fits, so it is ALL ladder - which now starts at `ring` 440 px (+12 a step), giving
+  neighbours ~40 px gaps. fit() falls back to the scale where the farthest one is just on the ladder, NOT 0.001 (the centre is divided
+  by it - the pull-back swept everything off screen). Names go on the far side of their object from the hub when clear (`outward`);
+  writing that drifts under the title fades (`clearOfTitle`). Galaxies turn every 28-42 s (was 90-150). Check script idea: positions
+  and edge gaps per second from distance.ts alone.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.
