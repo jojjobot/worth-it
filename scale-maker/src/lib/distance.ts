@@ -161,10 +161,13 @@ export const DISTANCE = {
   /** The whole fan keeps slowly pulling back (share of zoom lost a second), so nothing sits still. */
   /** How many of the newest objects each shot keeps in view, and the last pull-back to everything (s after the last one starts, s long). */
   keep: 1, finalAt: 2.9, finalMove: 1.5,
-  /** Far back, no object nearer the hub (screen px) than `ring` + i x `ladderStep`, so neighbours in the fan get a real gap
-   * between them (2026-10-23, the user: "make the distances between them bigger"; the end shot never fits at any zoom,
-   * so it is ALL ladder - the old one started at the hub's edge and piled the near ones up). */
-  ring: 440, ladderStep: 12,
+  /** Far back, object i is no nearer the hub (screen px) than the hub's edge + its own radius + 40 (at least `ladderFrom`), x `ladderGrow` ^ i.
+   * The end shot never fits at any zoom, so it is ALL ladder: an even ladder (ring 440 + 12 a step, earlier the same day)
+   * drew every line the same length - the user: "not to scale but i want there to be a clearer difference between them".
+   * Now each line is 14% longer than the one before; any steeper and the far ones run out of the frame's width. */
+  ladderFrom: 300, ladderGrow: 1.14,
+  /** The steepest pair of lines (degrees off straight right) and the flattest; see fanAngles. */
+  fanFlat: 14,
   drift: 0.002, // was 0.006: by the end of a 45 s video that shrank the whole fan 22% (2026-10-20, names unreadable)
 } as const
 
@@ -186,28 +189,19 @@ export function sizeOf(f: Far): number {
 }
 
 /**
- * Each line's angle (degrees, 0 = right, minus = up): n evenly spaced slots over the fan, handed out
- * so each new line takes the free slot FARTHEST from those taken (ties: the other side from the last
- * one). A fixed list put Andromeda's long line 8 degrees from Proxima, its label over the star.
+ * Each line's angle (degrees, 0 = right, minus = up), in distance order: up, down, up, down... the NEAREST pair steepest
+ * (DISTANCE.fan) and each next pair flatter, down to DISTANCE.fanFlat. Short lines fit steep (the frame is only so tall),
+ * the long ones point out sideways where there is room - so the end shot can show each line clearly longer than the last
+ * (2026-10-23; before, the longest lines took the steep slots and every line in the end shot was the same length).
  */
 export function fanAngles(n: number): number[] {
   if (n <= 1) return [-20]
-  const slot = (k: number) => -DISTANCE.fan + (2 * DISTANCE.fan * k) / (n - 1)
-  const taken: number[] = [Math.round((n - 1) * 0.3)]
-  while (taken.length < n) {
-    const last = slot(taken[taken.length - 1])
-    let best = -1, bestGap = -1
-    for (let k = 0; k < n; k++) {
-      if (taken.includes(k)) continue
-      const gap = Math.min(...taken.map((j) => Math.abs(j - k)))
-      const better = gap > bestGap || (gap === bestGap && Math.sign(slot(k)) !== Math.sign(last) && Math.sign(slot(best)) === Math.sign(last))
-      if (better) { best = k; bestGap = gap }
-    }
-    taken.push(best)
-  }
-  // Handed out BACKWARDS: the longest lines take the first picks (steep, far apart), so the finished fan fills the tall frame
-  // instead of two near-flat long lines making it wide and short.
-  return taken.map(slot).reverse()
+  const pairs = Math.ceil(n / 2)
+  return Array.from({ length: n }, (_, i) => {
+    const k = Math.floor(i / 2)
+    const off = pairs > 1 ? DISTANCE.fan - ((DISTANCE.fan - DISTANCE.fanFlat) * k) / (pairs - 1) : 30
+    return i % 2 ? off : -off
+  })
 }
 
 export type Spot = { x: number; y: number; size: number; angle: number; length: number; name: string; min: number }
@@ -249,7 +243,7 @@ export const GALAXY_MIN_PX = 150
  * object i is never closer than the hub's edge plus its own radius plus i steps of MIN_PX. In SCREEN px, so fit() has to
  * work it out too - when it did not, the ladder pushed Sagittarius A* up into the title (2026-10-20).
  */
-export const ladderLeast = (hubPx: number, px: number, i: number) => Math.max(Math.max(hubPx, MIN_PX * 1.6) / 2 + Math.max(px, MIN_PX * 1.3) / 2 + 40, DISTANCE.ring) + i * DISTANCE.ladderStep
+export const ladderLeast = (hubPx: number, px: number, i: number) => Math.max(Math.max(hubPx, MIN_PX * 1.6) / 2 + Math.max(px, MIN_PX * 1.3) / 2 + 40, DISTANCE.ladderFrom) * DISTANCE.ladderGrow ** i
 /** A name's font size for something drawn px across (the hub's names are a little smaller); ~0.55 em a letter. */
 export const nameSize = (px: number, hub: boolean) => Math.max(27, Math.min(54, px * (hub ? 0.13 : 0.17)))
 

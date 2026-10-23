@@ -287,17 +287,50 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     const box = { x0: cx - half, x1: cx + half, y0: cy - h / 2, y1: cy + h / 2 }
     return box.x0 < 24 || box.x1 > WIDTH - 24 ? null : box
   }
+  // Every line as drawn when finished (hub -> object): no name or note may sit on one (2026-10-23: "Small Magellanic Cloud"
+  // was written across its own line in the end shot, the GN-z11 note across the Coma Cluster).
+  const segs = where.map((w) => (w ? { x0: hubAt.x, y0: hubAt.y, x1: w.at.x, y1: w.at.y } : null))
+  const onLine = (b: Box) => segs.some((g) => {
+    if (!g) return false
+    for (let u = 0.04; u <= 1; u += 0.02) {
+      const x = g.x0 + (g.x1 - g.x0) * u, y = g.y0 + (g.y1 - g.y0) * u
+      if (x > b.x0 - 3 && x < b.x1 + 3 && y > b.y0 - 3 && y < b.y1 + 3) return true
+    }
+    return false
+  })
+  const shifted = (b: Box, dx: number): Box | null => {
+    const out = { x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0, y1: b.y1 }
+    return out.x0 < 24 || out.x1 > WIDTH - 24 ? null : out
+  }
+  const SHIFTS = [0, -40, 40, -80, 80, -120, 120, -160, 160, -200, 200, -240, 240]
   const names: Box[] = []
+  /** The first candidate (each tried at its own place, then slid sideways) clear of other objects, placed names and every line. */
+  const pick = (own: number, tries: (Box | null)[]): Box | null => {
+    const clear = (box: Box) => !bodies.some((x, k) => x && k !== own + 1 && hits(box, x)) && !names.some((x) => hits(box, x)) && !onLine(box)
+    for (const dx of SHIFTS) for (const b of tries) { const c = b && shifted(b, dx); if (c && clear(c)) return c }
+    return null
+  }
   const nameAt: (Box | null)[] = []
   const below = where.map((w, i) => {
     if (!w) return false
-    const clear = (box: Box) => !bodies.some((x, k) => x && k !== i + 1 && hits(box, x)) && !names.some((x) => hits(box, x))
-    const out = outward(i)
-    if (out && clear(out)) { names.push(out); nameAt[i] = out; return out.y0 > w.at.y }
     const want = w.at.y > hubAt.y
-    const side = clear(nameBox(i, want)) || !clear(nameBox(i, !want)) ? want : !want
-    names.push(nameBox(i, side))
-    return side
+    const box = pick(i, [outward(i), nameBox(i, want), nameBox(i, !want)]) ?? nameBox(i, want)
+    names.push(box)
+    nameAt[i] = box
+    return box.y0 > w.at.y
+  })
+  // A note (small print) the same way: over its name, under its name, under the object.
+  const noteAt = where.map((w, i) => {
+    const note = items[i].note
+    if (!w || !note) return null
+    const n = nameAt[i]!, fs = Math.max(24, Math.min(34, (n.y1 - n.y0) / 1.2 * 0.75))
+    const wide = Math.min(NOTE_WIDTH, note.length * fs * 0.55), tall = fs * 1.2 * (note.length * fs * 0.55 > NOTE_WIDTH ? 2 : 1)
+    const cx = (n.x0 + n.x1) / 2
+    const at = (top: number): Box => ({ x0: cx - wide / 2, x1: cx + wide / 2, y0: top, y1: top + tall })
+    const r = drawnOf(items[i], w.px) / (items[i].galaxy ? 1.3 : 1)
+    const box = pick(i, [at(n.y0 - 6 - tall), at(n.y1 + 6), at(w.at.y + r * 0.6 + 10), at(w.at.y - r * 0.6 - 10 - tall)])
+    if (box) names.push(box)
+    return box
   })
 
   items.forEach((f, i) => {
@@ -335,12 +368,13 @@ export function DistanceView({ distance, textures, title, question, audio }: {
       const next = i + 1 < items.length ? t - startOf(i + 1, timing) : -1
       const strength = o.label * Math.min(1, Math.max(0, 1 - next / NOTE_OUT))
       const fs = Math.max(24, Math.min(34, shown.nameFs * 0.75))
-      const left = Math.min(WIDTH - 24 - NOTE_WIDTH, Math.max(24, at.x - NOTE_WIDTH / 2))
-      // On the side AWAY from the hub, or its own line runs through it: above the name when the object is above the hub
-      // (unless that reaches up into the title), else under the object - and under its name when that is there.
+      // Where the pre-pass found room (clear of objects, names and lines); failing that, the old rule: on the side AWAY
+      // from the hub, above the name when the object is above the hub (unless that reaches the title), else under it.
       const tall = fs * 1.2 * (f.note.length * fs * 0.55 > NOTE_WIDTH ? 2 : 1)
       const over = shown.nameTop - 6 - tall
-      const top = at.y < hubAt.y && over > NOTE_CLEAR ? over : shown.below ? shown.nameTop + shown.nameFs * 1.4 + 4 : at.y + shown.px * (f.galaxy ? 0.7 : 0.55) + 10
+      const spot = noteAt[i]
+      const left = spot ? (spot.x0 + spot.x1) / 2 - NOTE_WIDTH / 2 : Math.min(WIDTH - 24 - NOTE_WIDTH, Math.max(24, at.x - NOTE_WIDTH / 2))
+      const top = spot ? spot.y0 : at.y < hubAt.y && over > NOTE_CLEAR ? over : shown.below ? shown.nameTop + shown.nameFs * 1.4 + 4 : at.y + shown.px * (f.galaxy ? 0.7 : 0.55) + 10
       if (strength > 0) words.push(
         <div key={'c' + i} style={{ position: 'absolute', left, width: NOTE_WIDTH, top, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, lineHeight: 1.2, color: YELLOW, opacity: strength * 0.9 * clearOfTitle(top), textShadow: SHADOW_TEXT, letterSpacing: '0.01em' }}>
           {f.note}
