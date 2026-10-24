@@ -29,6 +29,7 @@
     "verify:mottle": "node scripts/verify-mottle.mjs",
     "verify:presets": "node scripts/verify-presets.mjs",
     "today": "node scripts/today.mjs",
+    "audio-start": "node scripts/audio-start.mjs",
     "log": "node scripts/log.mjs"
   },
   "dependencies": {
