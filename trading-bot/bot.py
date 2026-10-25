@@ -12,6 +12,9 @@ AVERAGE_DAYS = 20       # how many days the moving average looks back
 BUY_DIP = 1.0           # in percent: buy when the price is this far BELOW the average
 STOP = 15.0             # safety net only: sell if the price falls this % from its highest point since buying
 SELL_ABOVE = 2.0        # original only: sell when the price is this far ABOVE the average
+STOP_LOSS = 15.0        # both methods: sell if the price falls this % below the BUY price
+                        # (15 = the same as the safety net on the day it buys, so the tested
+                        #  results stay valid; trader.py places it at the broker as a real order)
 STARTING_CASH = 10000   # pretend dollars to start with
 YEARS = 2               # how many years of history to test on
 # ---------------------------------------------------------------------
@@ -27,6 +30,8 @@ import warnings
 from datetime import datetime, timedelta
 
 import yfinance as yf
+
+import costs
 
 warnings.filterwarnings("ignore")  # hide technical warnings from the libraries
 
@@ -51,14 +56,32 @@ def get_prices(stock=STOCK, average_days=AVERAGE_DAYS, years=YEARS):
     return prices
 
 
+def affordable(cash, price):
+    """Whole shares the cash pays for, fees included."""
+    n = int(cash // price)
+    while n > 0 and n * price + costs.trade_fee("BUY", n, price) > cash:
+        n -= 1
+    return n
+
+
+def stop_loss_reason(price, buy_price, stop_loss):
+    if stop_loss and price < buy_price * (1 - stop_loss / 100):
+        return (f"Price fell {(1 - price / buy_price) * 100:.1f}% below the buy price of ${buy_price:,.2f}, "
+                f"more than the {stop_loss:g}% stop-loss")
+    return None
+
+
 def backtest(prices, starting_cash=STARTING_CASH, strategy=STRATEGY, buy_dip=BUY_DIP,
-             stop=STOP, sell_above=SELL_ABOVE, average_days=AVERAGE_DAYS):
-    """Replays the rules day by day.
+             stop=STOP, sell_above=SELL_ABOVE, average_days=AVERAGE_DAYS, stop_loss=STOP_LOSS):
+    """Replays the rules day by day, paying Alpaca's fees on every trade.
     Returns (trades, balance) - trades is a list of dicts (each with a plain-English
-    'reason'), balance is the account's value (cash + shares) on every day."""
+    'reason' and its 'fee'; sells also carry 'profit' after fees), balance is the
+    account's value (cash + shares) on every day, before tax."""
     cash = starting_cash
     shares = 0
     peak = 0  # highest price since buying (safety net)
+    cost = 0  # what the shares held cost, fees included
+    buy_price = 0
     trades = []
     balance = []
 
@@ -70,28 +93,33 @@ def backtest(prices, starting_cash=STARTING_CASH, strategy=STRATEGY, buy_dip=BUY
 
         if shares == 0 and gap < -buy_dip:
             # BUY as many whole shares as the cash allows
-            to_buy = int(cash // price)
+            to_buy = affordable(cash, price)
             if to_buy > 0:
+                fee = costs.trade_fee("BUY", to_buy, price)
                 shares = to_buy
-                cash -= shares * price
-                peak = price
+                cost = shares * price + fee
+                cash -= cost
+                peak = buy_price = price
                 reason = (f"Price was {-gap:.1f}% below the {average_days}-day average (${average:,.2f}), "
                           f"more than the {buy_dip:g}% limit")
-                trades.append(dict(date=date, kind="BUY", price=price, shares=shares, reason=reason))
+                trades.append(dict(date=date, kind="BUY", price=price, shares=shares, reason=reason, fee=fee))
 
         elif shares > 0:
-            if strategy == "original" and gap > sell_above:
+            reason = stop_loss_reason(price, buy_price, stop_loss)
+            if reason:
+                pass
+            elif strategy == "original" and gap > sell_above:
                 reason = (f"Price was {gap:.1f}% above the {average_days}-day average (${average:,.2f}), "
                           f"more than the {sell_above:g}% limit")
             elif strategy != "original" and price < peak * (1 - stop / 100):
                 reason = (f"Price fell {(1 - price / peak) * 100:.1f}% from its high of ${peak:,.2f} "
                           f"since buying, more than the {stop:g}% safety net")
-            else:
-                reason = None
             if reason:
                 # SELL everything
-                cash += shares * price
-                trades.append(dict(date=date, kind="SELL", price=price, shares=shares, reason=reason))
+                fee = costs.trade_fee("SELL", shares, price)
+                cash += shares * price - fee
+                trades.append(dict(date=date, kind="SELL", price=price, shares=shares, reason=reason, fee=fee,
+                                   profit=shares * price - fee - cost))
                 shares = 0
 
         balance.append(cash + shares * price)
@@ -100,10 +128,45 @@ def backtest(prices, starting_cash=STARTING_CASH, strategy=STRATEGY, buy_dip=BUY
 
 
 def buy_and_hold(prices, starting_cash=STARTING_CASH):
-    """Value on every day of simply buying on day one and never selling."""
-    shares = int(starting_cash // prices["Close"].iloc[0])
-    leftover = starting_cash - shares * prices["Close"].iloc[0]
+    """Value on every day of simply buying on day one (fees paid) and never selling."""
+    first = prices["Close"].iloc[0]
+    shares = affordable(starting_cash, first)
+    leftover = starting_cash - shares * first - costs.trade_fee("BUY", shares, first)
     return [leftover + shares * p for p in prices["Close"]]
+
+
+def after_costs(prices, trades, balance, starting_cash=STARTING_CASH):
+    """What the bot's run would really leave you: anything still held is sold on the
+    last day (fees paid), then German tax and the euro conversion come off.
+    Returns dict(before_tax, kept, tax, fx, fees)."""
+    gains = {}
+    fees = sum(t["fee"] for t in trades)
+    for t in trades:
+        if t["kind"] == "SELL":
+            gains[t["date"].year] = gains.get(t["date"].year, 0) + t["profit"]
+    final = balance[-1]
+    if trades and trades[-1]["kind"] == "BUY":  # still holding at the end
+        b = trades[-1]
+        last = prices["Close"].iloc[-1]
+        fee = costs.trade_fee("SELL", b["shares"], last)
+        final -= fee
+        fees += fee
+        year = prices.index[-1].year
+        gains[year] = gains.get(year, 0) + b["shares"] * last - fee - (b["shares"] * b["price"] + b["fee"])
+    kept, tax, fx = costs.kept(final, starting_cash, gains)
+    return dict(before_tax=final, kept=kept, tax=tax, fx=fx, fees=fees)
+
+
+def hold_after_costs(prices, starting_cash=STARTING_CASH):
+    """The same for buy-and-hold: bought on day one, sold on the last day."""
+    first, last = prices["Close"].iloc[0], prices["Close"].iloc[-1]
+    shares = affordable(starting_cash, first)
+    buy_fee = costs.trade_fee("BUY", shares, first)
+    sell_fee = costs.trade_fee("SELL", shares, last)
+    final = buy_and_hold(prices, starting_cash)[-1] - sell_fee
+    gain = shares * (last - first) - buy_fee - sell_fee
+    kept, tax, fx = costs.kept(final, starting_cash, {prices.index[-1].year: gain})
+    return dict(before_tax=final, kept=kept, tax=tax, fx=fx, fees=buy_fee + sell_fee)
 
 
 def round_trips(trades):
@@ -160,6 +223,16 @@ def show_results(prices, trades, balance):
     print(f"  Buy & hold balance:    ${hold_balance:,.2f}")
     print(f"  Buy & hold profit/loss:{hold_pct:+.2f}%")
     print()
+    bot_real = after_costs(prices, trades, balance)
+    hold_real = hold_after_costs(prices)
+    print("  AFTER FEES, GERMAN TAX AND EURO CONVERSION (what you'd really keep):")
+    print(f"    Bot:         ${bot_real['kept']:,.2f}  ({(bot_real['kept'] / STARTING_CASH - 1) * 100:+.2f}%)"
+          f"  - fees ${bot_real['fees']:,.2f}, tax ${bot_real['tax']:,.2f}, conversion ${bot_real['fx']:,.2f}")
+    print(f"    Buy & hold:  ${hold_real['kept']:,.2f}  ({(hold_real['kept'] / STARTING_CASH - 1) * 100:+.2f}%)"
+          f"  - fees ${hold_real['fees']:,.2f}, tax ${hold_real['tax']:,.2f}, conversion ${hold_real['fx']:,.2f}")
+    print()
+    bot_pct = (bot_real["kept"] / STARTING_CASH - 1) * 100
+    hold_pct = (hold_real["kept"] / STARTING_CASH - 1) * 100
     diff = bot_pct - hold_pct
     if diff > 0:
         print(f"  The bot BEAT buy-and-hold by {diff:.2f} percentage points.")
