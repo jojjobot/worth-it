@@ -2,6 +2,7 @@
 #  SIMPLE TRADING BOT - PRETEND MONEY ONLY
 #  No broker, no real money. It replays the last few years of prices
 #  and shows what WOULD have happened (a "backtest").
+#  The dashboard (dashboard.py) uses the same rules from this file.
 # =====================================================================
 
 # ---------------- SETTINGS - change these freely ---------------------
@@ -16,68 +17,87 @@ import sys
 import warnings
 from datetime import datetime, timedelta
 
-warnings.filterwarnings("ignore")  # hide technical warnings from the libraries
-
-import matplotlib.pyplot as plt
 import yfinance as yf
 
+warnings.filterwarnings("ignore")  # hide technical warnings from the libraries
 
-def get_prices():
+
+def get_prices(stock=STOCK, average_days=AVERAGE_DAYS, years=YEARS):
+    """Daily closing prices plus the moving average. Raises ValueError if there are none."""
     # Fetch a little extra history before the test window, so the average
     # is already worked out on the very first day of the test.
     end = datetime.now()
-    start = end - timedelta(days=365 * YEARS)
-    warmup = start - timedelta(days=AVERAGE_DAYS * 2 + 30)
+    start = end - timedelta(days=round(365.25 * years))
+    warmup = start - timedelta(days=average_days * 2 + 30)
 
-    data = yf.Ticker(STOCK).history(start=warmup, end=end, auto_adjust=True)
+    data = yf.Ticker(stock).history(start=warmup, end=end, auto_adjust=True)
     if data.empty:
-        sys.exit(f"Could not get any prices for '{STOCK}'. Check the ticker symbol and your internet connection.")
+        raise ValueError(f"Could not get any prices for '{stock}'. Check the ticker symbol and your internet connection.")
 
     prices = data[["Close"]].copy()
-    prices["Average"] = prices["Close"].rolling(AVERAGE_DAYS).mean()
+    prices["Average"] = prices["Close"].rolling(average_days).mean()
     prices = prices[prices.index >= start.strftime("%Y-%m-%d")].dropna()
     if len(prices) < 2:
-        sys.exit("Not enough price history to run the test.")
+        raise ValueError(f"Not enough price history for '{stock}' to run the test.")
     return prices
 
 
-def backtest(prices):
-    cash = STARTING_CASH
+def backtest(prices, threshold=THRESHOLD, starting_cash=STARTING_CASH):
+    """Replays the rules day by day.
+    Returns (trades, balance) - trades is a list of dicts, balance is the
+    account's value (cash + shares) on every day."""
+    cash = starting_cash
     shares = 0
-    trades = []  # (date, "BUY"/"SELL", price, shares)
+    trades = []
+    balance = []
 
     for date, row in prices.iterrows():
         price, average = row["Close"], row["Average"]
         gap = (price - average) / average * 100  # % above (+) or below (-) the average
 
-        if shares == 0 and gap < -THRESHOLD:
+        if shares == 0 and gap < -threshold:
             # BUY as many whole shares as the cash allows
             to_buy = int(cash // price)
             if to_buy > 0:
                 shares = to_buy
                 cash -= shares * price
-                trades.append((date, "BUY", price, shares))
+                trades.append(dict(date=date, kind="BUY", price=price, shares=shares, average=average, gap=gap))
 
-        elif shares > 0 and gap > THRESHOLD:
+        elif shares > 0 and gap > threshold:
             # SELL everything
             cash += shares * price
-            trades.append((date, "SELL", price, shares))
+            trades.append(dict(date=date, kind="SELL", price=price, shares=shares, average=average, gap=gap))
             shares = 0
 
-    last_price = prices["Close"].iloc[-1]
-    final_balance = cash + shares * last_price
-    return trades, final_balance, shares
+        balance.append(cash + shares * price)
+
+    return trades, balance
 
 
-def buy_and_hold(prices):
-    first, last = prices["Close"].iloc[0], prices["Close"].iloc[-1]
-    shares = int(STARTING_CASH // first)
-    leftover = STARTING_CASH - shares * first
-    return leftover + shares * last
+def buy_and_hold(prices, starting_cash=STARTING_CASH):
+    """Value on every day of simply buying on day one and never selling."""
+    shares = int(starting_cash // prices["Close"].iloc[0])
+    leftover = starting_cash - shares * prices["Close"].iloc[0]
+    return [leftover + shares * p for p in prices["Close"]]
 
 
-def show_results(prices, trades, final_balance, still_holding):
-    hold_balance = buy_and_hold(prices)
+def round_trips(trades):
+    """Pairs each BUY with the SELL after it. The last one may still be open (sell = None)."""
+    pairs = []
+    for t in trades:
+        if t["kind"] == "BUY":
+            pairs.append({"buy": t, "sell": None})
+        else:
+            pairs[-1]["sell"] = t
+    return pairs
+
+
+# ------------------- running it the old way (Run Trading Bot.bat) -------------------
+
+def show_results(prices, trades, balance):
+    hold_balance = buy_and_hold(prices)[-1]
+    final_balance = balance[-1]
+    still_holding = trades[-1]["shares"] if trades and trades[-1]["kind"] == "BUY" else 0
     bot_pct = (final_balance / STARTING_CASH - 1) * 100
     hold_pct = (hold_balance / STARTING_CASH - 1) * 100
     first_day = prices.index[0].strftime("%d %b %Y")
@@ -92,14 +112,14 @@ def show_results(prices, trades, final_balance, still_holding):
 
     if trades:
         print("\n  Trades:")
-        for date, kind, price, shares in trades:
-            print(f"    {date.strftime('%d %b %Y')}  {kind:<4}  {shares:>4} shares at ${price:,.2f}")
+        for t in trades:
+            print(f"    {t['date'].strftime('%d %b %Y')}  {t['kind']:<4}  {t['shares']:>4} shares at ${t['price']:,.2f}")
     else:
         print("\n  The bot never traded - the price never moved far enough from the average.")
 
     print()
     print(f"  Number of trades:      {len(trades)}  "
-          f"({sum(t[1] == 'BUY' for t in trades)} buys, {sum(t[1] == 'SELL' for t in trades)} sells)")
+          f"({sum(t['kind'] == 'BUY' for t in trades)} buys, {sum(t['kind'] == 'SELL' for t in trades)} sells)")
     print(f"  Starting cash:         ${STARTING_CASH:,.2f}")
     print(f"  Bot's final balance:   ${final_balance:,.2f}")
     print(f"  Bot's profit/loss:     {bot_pct:+.2f}%")
@@ -120,12 +140,14 @@ def show_results(prices, trades, final_balance, still_holding):
 
 
 def draw_chart(prices, trades):
+    import matplotlib.pyplot as plt
+
     fig, ax = plt.subplots(figsize=(13, 6.5))
     ax.plot(prices.index, prices["Close"], label=f"{STOCK} price", color="#3b82f6", linewidth=1.4)
     ax.plot(prices.index, prices["Average"], label=f"{AVERAGE_DAYS}-day average", color="#f59e0b", linewidth=1.4)
 
-    buys = [(d, p) for d, kind, p, _ in trades if kind == "BUY"]
-    sells = [(d, p) for d, kind, p, _ in trades if kind == "SELL"]
+    buys = [(t["date"], t["price"]) for t in trades if t["kind"] == "BUY"]
+    sells = [(t["date"], t["price"]) for t in trades if t["kind"] == "SELL"]
     if buys:
         ax.scatter(*zip(*buys), color="#16a34a", s=70, zorder=5, label="Buy", edgecolors="white")
     if sells:
@@ -144,7 +166,10 @@ def draw_chart(prices, trades):
 
 if __name__ == "__main__":
     print(f"Downloading {YEARS} years of {STOCK} prices...")
-    prices = get_prices()
-    trades, final_balance, still_holding = backtest(prices)
-    show_results(prices, trades, final_balance, still_holding)
+    try:
+        prices = get_prices()
+    except ValueError as e:
+        sys.exit(str(e))
+    trades, balance = backtest(prices)
+    show_results(prices, trades, balance)
     draw_chart(prices, trades)

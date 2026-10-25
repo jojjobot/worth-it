@@ -7,7 +7,10 @@ more than 2% over it. No broker, no real money - $10,000 of pretend cash.
 **To run it:** double-click `Run Trading Bot.bat`. Results show in the black window,
 the chart opens in its own window and is saved as `chart.png`.
 
-**To change the settings:** open `bot.py` in Notepad (right-click -> Open with -> Notepad),
+**The dashboard:** double-click `Start Dashboard.bat`. It opens in your browser at
+http://localhost:5195 with every setting in the left sidebar. To stop it, close the black window.
+
+**To change the settings (old way):** open `bot.py` in Notepad (right-click -> Open with -> Notepad),
 change the lines under `SETTINGS` at the top, save, and double-click the .bat again.
 
 Trades happen at that day's closing price, whole shares only, one position at a time.
