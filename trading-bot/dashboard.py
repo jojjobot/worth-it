@@ -61,9 +61,22 @@ def load_prices(stock, average_days, years):
 with st.sidebar:
     st.header("Settings")
     stock = st.text_input("Stock symbol", value=bot.STOCK, help="e.g. AAPL, MSFT, TSLA, NVDA").strip().upper()
+    strategy = st.radio("Method", ["safety net", "original"], index=["safety net", "original"].index(bot.STRATEGY),
+                        format_func=lambda s: {"safety net": "Safety net (new)", "original": "Original"}[s],
+                        help="Safety net: buy a dip, keep it while it rises, sell only if it falls a set % from its "
+                             "high. Original: buy a dip, sell as soon as the price is above the average.")
     average_days = st.slider("Moving average days", 5, 100, bot.AVERAGE_DAYS)
-    threshold = st.slider("Buy/sell threshold %", 0.5, 10.0, float(bot.THRESHOLD), step=0.5,
-                          help="Buy when the price is this far BELOW the average, sell when it is this far ABOVE.")
+    # each method keeps its own sliders (and defaults) so switching never mixes their numbers
+    if strategy == "original":
+        buy_dip = st.slider("Buy when below average by %", 0.5, 10.0, 2.0, step=0.5, key="dip_original")
+        sell_above = st.slider("Sell when above average by %", 0.5, 10.0, bot.SELL_ABOVE, step=0.5)
+        stop = bot.STOP
+    else:
+        buy_dip = st.slider("Buy when below average by %", 0.5, 10.0, bot.BUY_DIP, step=0.5, key="dip_safety")
+        stop = st.slider("Sell if it falls from its high by %", 5.0, 30.0, bot.STOP, step=1.0,
+                         help="The safety net: after buying, the bot remembers the highest price. "
+                              "If the price falls this far below it, the bot sells.")
+        sell_above = bot.SELL_ABOVE
     starting_cash = st.number_input("Starting cash ($)", min_value=100, max_value=10_000_000,
                                     value=bot.STARTING_CASH, step=1000)
     years = st.radio("Time period", [1, 2, 5], index=[1, 2, 5].index(bot.YEARS),
@@ -82,7 +95,7 @@ except ValueError as e:
 
 # ------------------------------ the numbers ------------------------------
 
-trades, balance = bot.backtest(prices, threshold, starting_cash)
+trades, balance = bot.backtest(prices, starting_cash, strategy, buy_dip, stop, sell_above, average_days)
 hold = bot.buy_and_hold(prices, starting_cash)
 trips = bot.round_trips(trades)
 last_price = prices["Close"].iloc[-1]
@@ -119,11 +132,12 @@ win_rate = wins / len(closed) * 100 if len(closed) else 0
 first_day = prices.index[0].strftime("%d %b %Y")
 last_day = prices.index[-1].strftime("%d %b %Y")
 st.title(f"📈 {stock} trading bot")
-st.caption(f"Backtest {first_day} → {last_day} · buy {threshold:g}% below the {average_days}-day average, "
-           f"sell {threshold:g}% above it · pretend money")
+st.caption(f"Backtest {first_day} → {last_day} · "
+           f"{bot.rule_text(strategy, buy_dip, stop, sell_above, average_days)} · pretend money")
 
 if not trips:
-    sentence = (f"The bot never traded - the price never moved {threshold:g}% away from its average. "
+    sentence = (f"The bot never traded - the price never fell {buy_dip:g}% below its average "
+                f"(or one share cost more than the starting cash). "
                 f"Simply holding the stock would have made {hold_pct:+.1f}%.")
 elif won:
     sentence = (f"The bot made {len(trips)} trade{'s' if len(trips) != 1 else ''} and ended with {profit_pct:+.1f}%, "
@@ -164,10 +178,8 @@ st.write("")
 
 
 def why(t):
-    side = "below" if t["kind"] == "BUY" else "above"
     action = "bought" if t["kind"] == "BUY" else "sold"
-    return (f"Price was {abs(t['gap']):.1f}% {side} the {average_days}-day average "
-            f"({money(t['average'])}), more than the {threshold:g}% limit<br>→ {action} {t['shares']} shares")
+    return f"{t['reason']}<br>→ {action} {t['shares']} shares"
 
 
 fig = go.Figure()

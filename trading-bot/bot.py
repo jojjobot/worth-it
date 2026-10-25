@@ -7,10 +7,19 @@
 
 # ---------------- SETTINGS - change these freely ---------------------
 STOCK = "AAPL"          # the stock's ticker symbol, e.g. "MSFT", "TSLA", "NVDA"
+STRATEGY = "safety net" # "safety net" (new, default) or "original"
 AVERAGE_DAYS = 20       # how many days the moving average looks back
-THRESHOLD = 2.0         # in percent: buy this far BELOW the average, sell this far ABOVE
+BUY_DIP = 1.0           # in percent: buy when the price is this far BELOW the average
+STOP = 15.0             # safety net only: sell if the price falls this % from its highest point since buying
+SELL_ABOVE = 2.0        # original only: sell when the price is this far ABOVE the average
 STARTING_CASH = 10000   # pretend dollars to start with
 YEARS = 2               # how many years of history to test on
+# ---------------------------------------------------------------------
+#  The two methods:
+#  - original:   buy a dip under the average, sell as soon as the price is above it.
+#  - safety net: buy a dip under the average, then KEEP the stock while it rises and
+#                only sell if it falls STOP% from the highest price since buying
+#                (a "trailing stop"). Tested 2026-10-25 on 7 assets x 1/2/5 years.
 # ---------------------------------------------------------------------
 
 import sys
@@ -42,32 +51,48 @@ def get_prices(stock=STOCK, average_days=AVERAGE_DAYS, years=YEARS):
     return prices
 
 
-def backtest(prices, threshold=THRESHOLD, starting_cash=STARTING_CASH):
+def backtest(prices, starting_cash=STARTING_CASH, strategy=STRATEGY, buy_dip=BUY_DIP,
+             stop=STOP, sell_above=SELL_ABOVE, average_days=AVERAGE_DAYS):
     """Replays the rules day by day.
-    Returns (trades, balance) - trades is a list of dicts, balance is the
-    account's value (cash + shares) on every day."""
+    Returns (trades, balance) - trades is a list of dicts (each with a plain-English
+    'reason'), balance is the account's value (cash + shares) on every day."""
     cash = starting_cash
     shares = 0
+    peak = 0  # highest price since buying (safety net)
     trades = []
     balance = []
 
     for date, row in prices.iterrows():
         price, average = row["Close"], row["Average"]
         gap = (price - average) / average * 100  # % above (+) or below (-) the average
+        if shares:
+            peak = max(peak, price)
 
-        if shares == 0 and gap < -threshold:
+        if shares == 0 and gap < -buy_dip:
             # BUY as many whole shares as the cash allows
             to_buy = int(cash // price)
             if to_buy > 0:
                 shares = to_buy
                 cash -= shares * price
-                trades.append(dict(date=date, kind="BUY", price=price, shares=shares, average=average, gap=gap))
+                peak = price
+                reason = (f"Price was {-gap:.1f}% below the {average_days}-day average (${average:,.2f}), "
+                          f"more than the {buy_dip:g}% limit")
+                trades.append(dict(date=date, kind="BUY", price=price, shares=shares, reason=reason))
 
-        elif shares > 0 and gap > threshold:
-            # SELL everything
-            cash += shares * price
-            trades.append(dict(date=date, kind="SELL", price=price, shares=shares, average=average, gap=gap))
-            shares = 0
+        elif shares > 0:
+            if strategy == "original" and gap > sell_above:
+                reason = (f"Price was {gap:.1f}% above the {average_days}-day average (${average:,.2f}), "
+                          f"more than the {sell_above:g}% limit")
+            elif strategy != "original" and price < peak * (1 - stop / 100):
+                reason = (f"Price fell {(1 - price / peak) * 100:.1f}% from its high of ${peak:,.2f} "
+                          f"since buying, more than the {stop:g}% safety net")
+            else:
+                reason = None
+            if reason:
+                # SELL everything
+                cash += shares * price
+                trades.append(dict(date=date, kind="SELL", price=price, shares=shares, reason=reason))
+                shares = 0
 
         balance.append(cash + shares * price)
 
@@ -92,6 +117,13 @@ def round_trips(trades):
     return pairs
 
 
+def rule_text(strategy=STRATEGY, buy_dip=BUY_DIP, stop=STOP, sell_above=SELL_ABOVE, average_days=AVERAGE_DAYS):
+    buy = f"buy {buy_dip:g}% below the {average_days}-day average"
+    if strategy == "original":
+        return f"{buy}, sell {sell_above:g}% above it"
+    return f"{buy}, sell if it falls {stop:g}% from its high"
+
+
 # ------------------- running it the old way (Run Trading Bot.bat) -------------------
 
 def show_results(prices, trades, balance):
@@ -106,8 +138,7 @@ def show_results(prices, trades, balance):
     print()
     print("=" * 56)
     print(f"  BACKTEST: {STOCK}   {first_day} -> {last_day}")
-    print(f"  Rule: buy {THRESHOLD}% below the {AVERAGE_DAYS}-day average,")
-    print(f"        sell {THRESHOLD}% above it.")
+    print(f"  Rule: {rule_text()}")
     print("=" * 56)
 
     if trades:
