@@ -283,6 +283,22 @@ export function missingPhotos(things: Thing[], photos: Shapes): Thing[] {
 }
 
 /**
+ * Every picture the list asks for that is not on disk, as one sentence each naming the file, the
+ * paste line and the stand-in that would be drawn instead. The page refuses to export while
+ * this is not empty (2026-10-25: a substitute must never reach a video without saying so).
+ */
+export function missingPictures(things: Thing[], textures: Textures, photos: Shapes): string[] {
+  const at = (t: Thing) => `Line ${t.line} (${t.name})`
+  return [
+    ...missingTextures(things, textures).map((t) => `${at(t)}: no ${textureCandidates(t).join(' or ')} in assets/textures - it would be a flat circle.`),
+    ...missingBodies(things, textures).map((t) => `${at(t)}: the body "${t.ringSystem?.body?.file}" is not in assets/textures - it would be a plain ball.`),
+    ...missingRings(things, textures).map((t) => `${at(t)}: the rings picture "${t.rings?.file}" is not in assets/textures - it would have no rings.`),
+    ...starsWithoutSurface(things, textures).map((t) => `${at(t)}: stars are drawn with sun.jpg, which is not in assets/textures - it would be a plain disc.`),
+    ...missingPhotos(things, photos).map((t) => `${at(t)}: no ${t.slug}.png or ${t.slug}.svg in assets/objects - it would be a rectangle.`),
+  ]
+}
+
+/**
  * `start` = world x of the row's left edge: 0 going up; going down the SMALLEST sits at 0 (see placeRow).
  * `zoom` = the @zoomfrom body, placed in the SAME world at its true size with its centre on the
  * first object's (the camera dives into its face and lands on that object) - but NOT one of the

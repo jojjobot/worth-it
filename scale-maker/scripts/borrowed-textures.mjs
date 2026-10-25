@@ -1,0 +1,89 @@
+// Textures for bodies never photographed up close, BORROWED from a real map already in
+// assets/textures (like apophis.jpg borrows Eros) - turned upside down (flipped both ways, so the
+// map's wrap seam stays at the back and the two never match in one video) and put through a ramp
+// to the body's own look, with an optional soft spot whose edge the surface itself roughens.
+//
+//  - haumea.jpg from rhea.jpg (Cassini): one of the brightest things in the outer Solar System,
+//    crystalline water ice, faintly blue-white, with its one known marking, the Dark Red Spot
+//    (Lacerda 2009). Craters kept visible - too pale and it read as a plain white disc beside a
+//    white ring (2026-10-25).
+//  - chariklo.jpg from callisto.jpg (Galileo/Voyager): a centaur, very dark and reddish. Lifted
+//    well above its real darkness, or it vanishes on the black sky; Callisto's bright craters
+//    stay as speckle.
+//
+//   node scripts/borrowed-textures.mjs [--force]
+//
+// Offline (works from files on disk), fixed numbers = the same files every time.
+import { spawnSync } from 'node:child_process'
+import { existsSync, renameSync, rmSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const W = 2048
+const H = 1024
+const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'textures')
+
+/**
+ * from -> save. `ramp` = dark / middle / light; `contrast` widens (>1) or squeezes the brightness
+ * round the middle first; `spot` = centre (share of width / height), half-size, colour, strength.
+ */
+const BORROWED = [
+  { save: 'haumea.jpg', from: 'rhea.jpg', ramp: [[92, 104, 128], [178, 190, 210], [248, 250, 253]], contrast: 1.1,
+    spot: { u: 0.45, v: 0.54, ru: 0.1, rv: 0.17, colour: [156, 74, 56], strength: 0.9 } },
+  { save: 'chariklo.jpg', from: 'callisto.jpg', ramp: [[62, 44, 36], [128, 96, 78], [206, 182, 160]], contrast: 1.15 },
+]
+
+function make(b) {
+  const read = spawnSync('ffmpeg', ['-v', 'error', '-i', path.join(DIR, b.from), '-vf', `scale=${W}:${H}:flags=lanczos,setsar=1`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 28, windowsHide: true })
+  if (read.status !== 0) throw new Error(`ffmpeg could not read ${b.from}`)
+  const src = read.stdout
+
+  const luma = new Float32Array(W * H)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const p = 3 * ((H - 1 - y) * W + (W - 1 - x))
+      luma[y * W + x] = 0.299 * src[p] + 0.587 * src[p + 1] + 0.114 * src[p + 2]
+    }
+  }
+
+  // Stretch 1st-99th percentile, then widen or squeeze round the middle.
+  const sorted = Float32Array.from(luma).sort()
+  const lo = sorted[Math.floor(0.01 * sorted.length)]
+  const hi = Math.max(lo + 1, sorted[Math.floor(0.99 * sorted.length)])
+  const out = Buffer.alloc(W * H * 3)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x
+      const t0 = Math.min(1, Math.max(0, (luma[i] - lo) / (hi - lo)))
+      const t = Math.min(1, Math.max(0, 0.5 + (t0 - 0.5) * b.contrast))
+      const [lo3, hi3, k] = t < 0.5 ? [b.ramp[0], b.ramp[1], t * 2] : [b.ramp[1], b.ramp[2], t * 2 - 1]
+      let s = 0
+      if (b.spot) {
+        // A soft ellipse whose edge the surface itself pushes in and out.
+        let du = x / W - b.spot.u
+        du -= Math.round(du)
+        const d = Math.hypot(du / b.spot.ru, (y / H - b.spot.v) / b.spot.rv) + (t0 - 0.5) * 0.5
+        s = b.spot.strength * Math.min(1, Math.max(0, (1.15 - d) / 0.5))
+      }
+      for (let c = 0; c < 3; c++) {
+        const base = lo3[c] + (hi3[c] - lo3[c]) * k
+        const spot = b.spot ? b.spot.colour[c] * (0.75 + 0.5 * t) : base
+        out[3 * i + c] = Math.round(base + (spot - base) * s)
+      }
+    }
+  }
+
+  const dest = path.join(DIR, b.save)
+  const tmp = dest + '.part.jpg'
+  const save = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-i', '-', '-q:v', '3', tmp], { input: out, windowsHide: true })
+  if (save.status !== 0) { rmSync(tmp, { force: true }); throw new Error(`ffmpeg could not save ${b.save}`) }
+  renameSync(tmp, dest)
+}
+
+const force = process.argv.includes('--force')
+for (const b of BORROWED) {
+  if (existsSync(path.join(DIR, b.save)) && !force) { console.log(`${b.save} is there already (--force to make it again)`); continue }
+  if (!existsSync(path.join(DIR, b.from))) { console.log(`${b.save}: ${b.from} is missing - run npm run fetch-textures first`); continue }
+  make(b)
+  console.log(`made ${b.save} (${b.from}'s surface upside down${b.spot ? ', with its spot' : ''})`)
+}

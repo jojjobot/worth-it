@@ -11,6 +11,8 @@ type Props = {
   hasSound: boolean
   /** Seconds into the video of the punch-in, where the whoosh goes; null = no punch-in. */
   whooshAt: number | null
+  /** Pictures the list asks for that are not on disk, one sentence each. Any = no export. */
+  missing: string[]
 }
 
 /** "about 40 seconds" / "about 2 minutes". Rounded, because it is an estimate. */
@@ -24,7 +26,7 @@ function roughly(seconds: number): string {
  * The render button, the progress bar, and - once it is done - the file: where it is, a
  * button that opens that folder, and the video itself to play right here.
  */
-export default function SavePanel({ scene, durationInFrames, hasSound, whooshAt }: Props) {
+export default function SavePanel({ scene, durationInFrames, hasSound, whooshAt, missing }: Props) {
   const [jobId, setJobId] = useState<string | null>(null)
   const [state, setState] = useState<RenderState | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -86,14 +88,21 @@ export default function SavePanel({ scene, durationInFrames, hasSound, whooshAt 
   return (
     <div className="save">
       <div className="row tight">
-        <button className="btn big" disabled={!scene || working} onClick={() => go(false)}>
+        <button className="btn big" disabled={!scene || working || missing.length > 0} onClick={() => go(false)}>
           {working ? 'Making the video...' : 'Make the video'}
         </button>
-        <button className="btn ghost" disabled={!scene || working} onClick={() => go(true)}
+        <button className="btn ghost" disabled={!scene || working || missing.length > 0} onClick={() => go(true)}
           title="A real 3-second video with the real 3D planets - quick, for checking the hook">
           Test the first 3 seconds
         </button>
       </div>
+      {missing.length > 0 && !working && (
+        <div className="warn-text small">
+          <p>Not making the video: {missing.length === 1 ? 'a picture is' : `${missing.length} pictures are`} missing, and a stand-in would be drawn without anyone noticing.</p>
+          <ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul>
+          <p>Add the file (then "Look for new pictures"), or change the line.</p>
+        </div>
+      )}
       {scene && estimate !== null && !working && (
         <p className="muted small">
           This one takes {roughly(estimate)} to make{threeD ? ' - the 3D planets are drawn frame by frame, which is the slow part' : ''}.

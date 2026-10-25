@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { craterLookIn, craterQuery } from './lib/crater'
 import { icyLook, icyQuery } from './lib/icy'
 import { is3D, MIN_THINGS, parseThings } from './lib/parse'
-import { framesFor, FPS, missingPhotos, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
+import { framesFor, FPS, missingPhotos, missingPictures, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import { hookOf } from './lib/hook'
 import { lookOf, tourOf } from './lib/scene'
 import { isDistancePaste, parseDistance, totalSeconds, timingOf } from './lib/distance'
@@ -169,6 +169,8 @@ export default function App() {
   const usedPhotos = result.things.filter((t) => t.shape === 'image' && photos[t.slug]).length
   const unfound = missingPhotos(result.things, photos).length + missingTextures(result.things, textures).length
   const unreadable = [...pictures.unreadable, ...objects.unreadable]
+  // Export is refused while any of these is missing - a stand-in must never reach a video unsaid.
+  const lostPictures = missingPictures(result.zoomFrom ? [...result.things, result.zoomFrom] : result.things, textures, photos)
 
   // The lists of pictures are read when the page opens - so a texture added while it was open
   // (made by fetch-textures, or dropped in the folder) said "not found" until a reload. Look
@@ -297,7 +299,7 @@ export default function App() {
 
           <section className="panel">
             <h2>6. Save the video</h2>
-            <SavePanel scene={shownScene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} whooshAt={whooshAt} />
+            <SavePanel scene={shownScene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} whooshAt={whooshAt} missing={lostPictures} />
             {result.things.some((t) => t.shape === 'sphere3d') && (
               <div className="credit">
                 <label className="field">

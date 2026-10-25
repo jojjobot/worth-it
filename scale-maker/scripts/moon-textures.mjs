@@ -49,8 +49,9 @@ export const MOONS = [
   { save: 'titan.jpg', file: 'PIA22770-SaturnMoon-Titan-Surface-20181206.jpg', credit: 'NASA / JPL-Caltech / Univ. Arizona (Cassini)',
     ramp: [[170, 112, 44], [214, 156, 72], [236, 190, 112]], contrast: 0.3 },
   // Cassini's colour map is ENHANCED (infrared-green-ultraviolet: olive and lilac patches);
-  // Rhea itself is a bright, nearly neutral grey, so it goes through a grey ramp.
-  { save: 'rhea.jpg', file: 'Rhea Color Map.jpg', credit: 'NASA / JPL / Space Science Institute, Lunar and Planetary Institute (Cassini)',
+  // Rhea itself is a bright, nearly neutral grey, so it goes through a grey ramp. Its map's first THREE
+  // columns are dark or too bright - a line down the back of the turning globe (found by npm run textures, 2026-10-25).
+  { save: 'rhea.jpg', file: 'Rhea Color Map.jpg', credit: 'NASA / JPL / Space Science Institute, Lunar and Planetary Institute (Cassini)', cropLeft: 3,
     ramp: [[118, 114, 109], [192, 188, 182], [244, 242, 238]] },
   // Uranus' moons were seen ONCE, by Voyager 2 in 1986, with their south poles to the Sun:
   // over half of each is black. Oberon is a darker, slightly reddish grey; Titania a lighter grey.
@@ -376,6 +377,7 @@ export function makeMoon(moon, src, dest, ffmpeg) {
   let vf = `scale=${W}:${H}:flags=lanczos,setsar=1`
   // A dark last column (the USGS Voyager maps) would be a dark line where the globe wraps.
   if (moon.cropRight) vf = `crop=iw-${moon.cropRight}:ih:0:0,${vf}`
+  if (moon.cropLeft) vf = `crop=iw-${moon.cropLeft}:ih:${moon.cropLeft}:0,${vf}`
   if (moon.legend) {
     const { w, h } = size(ffmpeg, src)
     const box = mapBox(decode(ffmpeg, src, 'null'), w, h)
