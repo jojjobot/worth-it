@@ -108,7 +108,7 @@ G | 7 | circle
 H | 8 |`)
 check('extras: six bad lines, two good', r.things.length === 2 && r.problems.length === 6, r)
 check('extras: problems on lines 1-6', r.problems.map((p) => p.line).join(',') === '1,2,3,4,5,6', r.problems)
-check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle, image, sphere3d, star3d, blackhole, micro, storm, ring, crater, icy or cosmic'), r.problems[0])
+check('extras: unknown word names the choices', r.problems[0].message.includes('rect, circle, image, sphere3d, star3d, blackhole, micro, storm, ring, crater, icy, cosmic, galaxy or structure'), r.problems[0])
 check('extras: bad hex says how to write one', r.problems[1].message.includes('#4a90d9'), r.problems[1])
 check('extras: the comma form points at the word too', r.problems[5].message.includes('sphre'), r.problems[5])
 r = parseThings(`Jupiter | 139820 km | sphere3d | 2k_jupiter.jpg
@@ -199,5 +199,18 @@ check('icy: axes on a round look is a problem', parseThings('A | 500 km | icy | 
 check('icy: a texture is refused (sphere3d is for maps)', parseThings('A | 500 km | icy | rhea.jpg\nB | 2').problems[0]?.message.includes('sphere3d'), parseThings('A | 500 km | icy | rhea.jpg\nB | 2').problems)
 check('icy: an unknown variant names the four', parseThings('A | 500 km | icy | snowy\nB | 2').problems[0]?.message.includes('cratered, cracked, rubble, hazy'), parseThings('A | 500 km | icy | snowy\nB | 2').problems)
 
+// structure (2026-10-26): the four kinds, "sphere" is NOT a circle on a structure line, the size is the width.
+r = parseThings(`Local Group | 16700000 ly | structure | cluster
+Laniakea | 500000000 ly | structure | supercluster
+Sloan Great Wall | 1370000000 ly | structure | wall
+Observable universe | 93000000000 ly | structure | sphere
+Ball | 1 m | sphere
+Bad | 1 ly | structure
+Worse | 1 ly | structure | blob`)
+const byName = (n) => r.things.find((t) => t.name === n)
+check('structure: four kinds read', r.things.length === 5 && ['Local Group', 'Laniakea', 'Sloan Great Wall', 'Observable universe'].map((n) => byName(n)?.shape === 'structure' && byName(n).structure).join() === 'cluster,supercluster,wall,sphere', r.things.map((t) => [t.name, t.shape, t.structure]))
+check('structure: sphere alone is still a circle', byName('Ball')?.shape === 'circle' && !byName('Ball').structure, byName('Ball'))
+check('structure: no kind names the four', r.problems.some((p) => p.line === 6 && p.message.includes('cluster, supercluster, wall, sphere')), r.problems)
+check('structure: unknown kind is a problem', r.problems.some((p) => p.line === 7), r.problems)
 console.log(failed ?`\n${failed} check(s) FAILED` : '\nAll parse checks passed.')
 process.exit(failed ? 1 : 0)

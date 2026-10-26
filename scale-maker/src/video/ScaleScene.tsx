@@ -5,12 +5,12 @@
  */
 import Snow, { rushSeconds } from './Snow'
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { AbsoluteFill, Audio, continueRender, delayRender, Img, useCurrentFrame, useVideoConfig } from 'remotion'
+import { AbsoluteFill, Audio, continueRender, delayRender, Img, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
 import { COSMIC_REACH } from '../lib/cosmic'
 import {
-  camerasAt, captionAt, isNested, nestedAlpha, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -23,8 +23,11 @@ import { JET_REACH } from './blackHoleShader'
 import { MICRO_GRID, MICRO_SQUARE, scaleBar, type MicroLook } from '../lib/micro'
 import { stormRect, type StormLook } from '../lib/storm'
 import { ringProfile, type RingLook } from '../lib/ring'
-import { CRATER_REACH, craterQuery } from '../lib/crater'
+import { CRATER_REACH, CRATER_TURN, craterQuery, craterShadeAt } from '../lib/crater'
 import { ICY_REACH, icyQuery } from '../lib/icy'
+import { drawGalaxy } from '../lib/galaxy'
+import { drawStructure, structurePx, type StructureKind } from '../lib/structure'
+import type { GalaxyKind } from '../lib/parse'
 import { PASS, punchOf, type PunchLevels, type Style } from '../lib/punch'
 import { hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
@@ -44,6 +47,8 @@ export type Look = {
   starspots?: boolean
   /** Plain spheres turn slowly on the spot (TURN). */
   turn?: boolean
+  /** 3D globes evenly lit, no dark night side (Planets3D EVEN_LIGHT). */
+  evenLight?: boolean
   /** Beat sync's beat, for the cosmic shapes' pulse (null = none). */
   beat?: { period: number; offset: number } | null
   /** The small name tags next to each object. Off unless ticked: they could name an object
@@ -95,9 +100,19 @@ export type SceneProps = {
   engine?: string
   /** A DISTANCE video (a `@from` line in the paste): drawn by DistanceScene.tsx instead, `things` = the hub and the objects. */
   distance?: DistanceScene
+  /**
+   * A video in TWO parts (settings.secondPart, src/lib/scene.ts): `things` above is the first part only; at second
+   * `at` the video cuts to this second part - its own objects (opening on the first part's last), camera, hook and
+   * look, everything else shared. Left out: one part, as before.
+   */
+  part2?: { at: number; things: Thing[]; tour: TourOptions; hook: Partial<Hook>; look: Look }
+  /** Frames this part is drawn over, when it is one of two (the composition is longer). Left out: the whole video. */
+  frames?: number
 }
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
+/** The 'topLeft' caption (Hook.captionPlace), measured on An-Ki's Outerverse frames: px at label size 46. */
+const TOP_LEFT = { left: 208, width: 660, top: 276, name: 54, note: 33, shadow: '0 2px 10px rgba(0,0,0,0.75)' }
 
 /** An object faded by one-inside-the-next: wrapped only when it is, so every other video draws as before. */
 function faded(key: string, alpha: number, el: JSX.Element | null): JSX.Element | null {
@@ -251,6 +266,86 @@ function SphereSurface({ name, kind, turn = 0 }: { name: string; kind: Surface; 
   )
 }
 
+/**
+ * A galaxy (galaxy.ts's picture, the distance videos' too), painted once per name into a canvas in the ref
+ * callback like SphereSurface. The square picture is as wide as the box, squashed to the box's height by the
+ * tilt, and turns in its own plane - so its width stays the size typed.
+ */
+const GALAXY_PX = 512
+const galaxyPictures = new Map<string, ImageData>()
+function FlatGalaxy({ kind, name, colour, palette, form, box, spin, filter }: { kind: GalaxyKind; name: string; colour: string | null; palette: number; form: number; box: { left: number; top: number; width: number; height: number }; spin: number; filter?: string }) {
+  const paint = (el: HTMLCanvasElement | null) => {
+    if (!el || el.dataset.painted) return
+    const id = `${kind}|${name}|${colour}|${palette}|${form}`
+    let img = galaxyPictures.get(id)
+    if (!img) {
+      const c = colour && /^#[0-9a-f]{6}$/i.test(colour) ? [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16) / 255) as [number, number, number] : null
+      img = new ImageData(new Uint8ClampedArray(drawGalaxy(kind, name, GALAXY_PX, c, palette, form)), GALAXY_PX, GALAXY_PX)
+      galaxyPictures.set(id, img)
+    }
+    el.getContext('2d')!.putImageData(img, 0, 0)
+    el.dataset.painted = '1'
+  }
+  return (
+    <div style={{ position: 'absolute', left: box.left, top: box.top, width: box.width, height: box.height, filter, mixBlendMode: 'screen' }}>
+      <canvas ref={paint} width={GALAXY_PX} height={GALAXY_PX} style={{
+        position: 'absolute', left: 0, top: (box.height - box.width) / 2, width: box.width, height: box.width,
+        transform: `scaleY(${(box.height / box.width).toFixed(5)}) rotate(${spin.toFixed(3)}deg)`,
+      }} />
+    </div>
+  )
+}
+
+/**
+ * A large-scale structure (structure.ts's picture), painted once per name into a canvas in the ref callback like
+ * FlatGalaxy. It fills its box (a wall's is wide and thin) and turns slowly in its own plane, except a wall.
+ */
+const STRUCTURE_PX = 768
+const structurePictures = new Map<string, ImageData>()
+function FlatStructure({ kind, name, colour, palette, box, spin, filter }: { kind: StructureKind; name: string; colour: string | null; palette: number; box: { left: number; top: number; width: number; height: number }; spin: number; filter?: string }) {
+  const { w, h } = structurePx(kind, STRUCTURE_PX)
+  const paint = (el: HTMLCanvasElement | null) => {
+    if (!el || el.dataset.painted) return
+    const id = `${kind}|${name}|${colour}|${palette}`
+    let img = structurePictures.get(id)
+    if (!img) {
+      const c = colour && /^#[0-9a-f]{6}$/i.test(colour) ? [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16) / 255) as [number, number, number] : null
+      img = new ImageData(new Uint8ClampedArray(drawStructure(kind, name, STRUCTURE_PX, c, palette)), w, h)
+      structurePictures.set(id, img)
+    }
+    el.getContext('2d')!.putImageData(img, 0, 0)
+    el.dataset.painted = '1'
+  }
+  return (
+    <div style={{ position: 'absolute', left: box.left, top: box.top, width: box.width, height: box.height, filter, mixBlendMode: 'screen' }}>
+      <canvas ref={paint} width={w} height={h} style={{ position: 'absolute', left: 0, top: 0, width: box.width, height: box.height, transform: spin ? `rotate(${spin.toFixed(3)}deg)` : undefined }} />
+    </div>
+  )
+}
+
+/** A crater ball's day and night (craterShadeAt), painted once into a canvas in the ref callback like SphereSurface. */
+const SHADE_PX = 384
+let shadeImage: ImageData | null = null
+function CraterShade() {
+  return (
+    <canvas
+      width={SHADE_PX} height={SHADE_PX}
+      ref={(c) => {
+        if (!c || c.dataset.shade) return
+        if (!shadeImage) {
+          shadeImage = new ImageData(SHADE_PX, SHADE_PX)
+          for (let j = 0; j < SHADE_PX; j++) for (let i = 0; i < SHADE_PX; i++) {
+            shadeImage.data[(j * SHADE_PX + i) * 4 + 3] = Math.round(255 * craterShadeAt((i + 0.5) / SHADE_PX * 2 - 1, (j + 0.5) / SHADE_PX * 2 - 1))
+          }
+        }
+        c.getContext('2d')?.putImageData(shadeImage, 0, 0)
+        c.dataset.shade = '1'
+      }}
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+    />
+  )
+}
+
 /** The style for one object's box. Where it goes comes from layout.ts; this is only how it looks. */
 function drawn(item: Placed, fallback: string, width: number, height: number): React.CSSProperties {
   const colour = item.thing.colour ?? fallback
@@ -258,7 +353,7 @@ function drawn(item: Placed, fallback: string, width: number, height: number): R
     case 'sphere':
       return { borderRadius: '50%', background: sphereBackground(colour) }
     case 'star': // the flat stand-in: limb-darkened, no light direction - it is its own light
-      return { borderRadius: '50%', background: starBackground(item.draw.kelvin) }
+      return { borderRadius: '50%', background: starBackground(item.draw.kelvin, STAR_NO.get(item)) }
     case 'globe': // the flat stand-in: shaded in the texture's own average colour
       return { borderRadius: '50%', background: sphereBackground(item.thing.colour ?? item.draw.average ?? fallback) }
     case 'photo':
@@ -481,7 +576,7 @@ function textGlow(core: string, outer: string, fontSize: number, g: number): str
  * lifted towards white - Earth's average is a dark navy that would barely glow at all.
  */
 function glowColour(item: Placed, fallback: string): string {
-  const own = item.draw.kind === 'star' ? starHex(item.draw.kelvin)
+  const own = item.draw.kind === 'star' ? starHex(item.draw.kelvin, STAR_NO.get(item))
     : item.draw.kind === 'globe' ? item.thing.colour ?? item.draw.average ?? fallback : item.thing.colour ?? fallback
   return `color-mix(in srgb, ${own} 65%, white)`
 }
@@ -596,7 +691,33 @@ export function ScaleScene(scene: SceneProps) {
     const h = hookOf(scene.hook)
     return <DistanceView distance={scene.distance} textures={scene.textures ?? {}} title={h.titleBox ? h.titleText : ''} question={h.hookText ? h.question : ''} audio={scene.audio} />
   }
+  if (scene.part2 && !scene.still) return <TwoParts {...scene} part2={scene.part2} />
   return <SizeScene {...scene} />
+}
+
+/**
+ * Two parts back to back (SceneProps.part2): the first part, then a CUT to the second at `at` seconds - the same
+ * cut An-Ki makes in the Outerverse Short. Each part is an ordinary scene with its own clock (a Sequence), so
+ * neither knows the other is there. The preview's sound plays once across both.
+ */
+function TwoParts(scene: SceneProps & { part2: NonNullable<SceneProps['part2']> }) {
+  const { durationInFrames } = useVideoConfig()
+  const { part2, audio, ...rest } = scene
+  const cut = Math.max(1, Math.min(durationInFrames - 1, Math.round(part2.at * FPS)))
+  const whole = scene.planSeconds ?? durationInFrames / FPS
+  return (
+    <AbsoluteFill style={{ background: scene.look.background }}>
+      <Sequence durationInFrames={cut}>
+        <SizeScene {...rest} frames={cut} planSeconds={part2.at} />
+      </Sequence>
+      <Sequence from={cut}>
+        <SizeScene {...rest} things={part2.things} tour={part2.tour} hook={part2.hook} look={part2.look} zoomFrom={null}
+          frames={durationInFrames - cut} planSeconds={Math.max(1 / FPS, whole - part2.at)} />
+      </Sequence>
+      {audio?.voice && <Audio src={audio.voice} />}
+      {audio?.music && <Audio src={audio.music} loop volume={audio.musicVolume} />}
+    </AbsoluteFill>
+  )
 }
 
 function SizeScene(scene: SceneProps) {
@@ -604,7 +725,9 @@ function SizeScene(scene: SceneProps) {
   const textures = scene.textures ?? {}
   const threeD = Boolean(scene.threeD)
   const frame = useCurrentFrame()
-  const { durationInFrames } = useVideoConfig()
+  const config = useVideoConfig()
+  // One of two parts draws only its own frames (TwoParts); the composition is longer than that.
+  const durationInFrames = scene.frames ?? config.durationInFrames
   useSilhouettesLoaded(shapes)
 
   // Older saved scenes lack the newer options; the defaults fill them in.
@@ -709,7 +832,9 @@ function SizeScene(scene: SceneProps) {
   const opening = !!open
   // One inside the next: the bigger ones are drawn FIRST, so the one shrinking into the middle stays on top.
   const nested = isNested(opts)
-  row.items.filter((it) => it.draw.kind === 'star').forEach((it, k) => STAR_NO.set(it, k))
+  // Stars and plain spheres start `variety` along their lists too (TourOptions.variety), so each video looks new.
+  const variety = opts.variety ?? 0
+  row.items.filter((it) => it.draw.kind === 'star').forEach((it, k) => STAR_NO.set(it, k + variety))
   const drawnItems = open ? [row.items[open.index]] : nested ? [...row.items].sort((a, b) => b.w - a.w) : row.items
   const nestA = nested && !still ? nestedAlpha(row, tour, frame / FPS, cams) : null
   const alphaOf = (item: Placed) => (nestA ? nestA[row.items.indexOf(item)] : 1)
@@ -720,7 +845,7 @@ function SizeScene(scene: SceneProps) {
   const globesShown = shown3D.filter((it) => it.draw.kind === 'globe' || it.draw.kind === 'star')
   const alpha3D = nestA && globesShown.length ? Math.max(...globesShown.map(alphaOf)) : 1
   // The k-th plain sphere in the WHOLE row wears the k-th surface, so neighbours never share one.
-  const surfaceIndex = new Map(row.items.filter((it) => it.draw.kind === 'sphere').map((it, k) => [it, k]))
+  const surfaceIndex = new Map(row.items.filter((it) => it.draw.kind === 'sphere').map((it, k) => [it, k + variety]))
   const t = frame / FPS
   // An Earth turns so that EARTH_SIDE faces the camera in the middle of its own hold.
   const earthMid = new Map(row.items.map((it, i) => {
@@ -768,7 +893,8 @@ function SizeScene(scene: SceneProps) {
             {row.items[ci].thing.caption}
           </div>
         )}
-        {ci > 0 && (
+        {ci > 0 && hook.sizeNumber && (
+          // "5% bigger than Venus" is a size too: it goes with the size line (made-up sizes stay hidden).
           <div style={{ fontSize: 42 * k * m, fontWeight: quiet ? 700 : 600, letterSpacing: `${TRACK.small}em`, marginTop: 12 * k * m, opacity: quiet ? 0.8 : 0.85, textShadow: glow('#fff', '#fff', 42 * k, 0.6 * g) }}>
             {compareLine(row.items[ci].thing, row.items[ci - 1].thing)}
           </div>
@@ -777,7 +903,7 @@ function SizeScene(scene: SceneProps) {
     )
   }
   const fitThing = caption ? row.items[caption.index].thing : null
-  const fit = fitThing ? fitCaption(k, fitThing.name, hook.sizeNumber ? formatLike(fitThing.metres, fitThing.metres, fitThing.unit) : null, fitThing.caption ?? undefined, caption!.index > 0) : null
+  const fit = fitThing ? fitCaption(k, fitThing.name, hook.sizeNumber ? formatLike(fitThing.metres, fitThing.metres, fitThing.unit) : null, fitThing.caption ?? undefined, caption!.index > 0 && hook.sizeNumber) : null
   const g = Math.min(1, Math.max(0, (look.glow ?? 0) / 100))
   const fx = fxOf(scene.fx)
   // The Style: one pass over everything the objects layer draws (flat, 3D, every shape alike).
@@ -788,6 +914,8 @@ function SizeScene(scene: SceneProps) {
   const grid = look.microGrid ? (still ? microShare(row, tour, tour.total) : microShare(row, tour, frame / FPS)) : 0
   const motion = still ? { pan: 0, zoom: 0 } : motionAt(row, tour, frame / FPS)
   const blur = blurAt(fx, motion)
+  // A snap move's arriving level comes in soft and sharpens as it settles (An-Ki's Outerverse jumps).
+  const defocus = still ? 0 : snapBlur(row, tour, frame / FPS)
   const stars = backdropIn(textures, look.backdrop ?? 'plain')
   // The sky's brightness: a black layer over the picture (and its streak), never over the objects.
   const dim = 1 - Math.min(1, Math.max(0, (look.backdropBrightness ?? 100) / 100))
@@ -903,7 +1031,7 @@ function SizeScene(scene: SceneProps) {
       )}
       <AbsoluteFill style={{
         // Motion blur first, then the Style over what it left - so the rim and glow are not smeared.
-        filter: [blur > 0 ? 'url(#scale-motion-blur)' : '', punchFilter].filter(Boolean).join(' ') || undefined,
+        filter: [blur > 0 ? 'url(#scale-motion-blur)' : '', punchFilter, defocus > 0.05 ? `blur(${defocus.toFixed(2)}px)` : ''].filter(Boolean).join(' ') || undefined,
         // The entrance (and the peek sinking away): one fade and one scale round the object's
         // own centre, over the flat shapes, the glow AND the 3D layer alike.
         opacity: open && open.opacity < 1 ? open.opacity : undefined,
@@ -925,7 +1053,8 @@ function SizeScene(scene: SceneProps) {
         const size = Math.max(width, height)
         // Not on something many screens big passing through: its glow is off screen anyway,
         // and a filter that size would slow every frame.
-        const glow = g > 0 && size < 3 * HEIGHT ? glowShadows(glowColour(item, look.objectColor), size, g) : null
+        // A picture brings its own light (the verse discs have glowing rims); a halo in the object colour would fight it.
+        const glow = g > 0 && size < 3 * HEIGHT && item.draw.kind !== 'photo' ? glowShadows(glowColour(item, look.objectColor), size, g) : null
         const soft = depth ? depthBlurAt(fx, focus[i], size) : 0
         const filters = [...(glow ?? []).map((s) => `drop-shadow(${s})`), ...(soft > 0 ? [`blur(${soft.toFixed(2)}px)`] : [])]
         const key = item.thing.line + ':' + item.thing.name
@@ -944,11 +1073,17 @@ function SizeScene(scene: SceneProps) {
         // The same file in the preview and the export, and no halo (round ground in a glow looks wrong).
         if (item.draw.kind === 'crater') {
           const over = box.width * (CRATER_REACH[item.draw.look.style] - 1) / 2
+          // Its surface TURNS (one turn per CRATER_TURN s); the ball's day and night lie over it, fixed.
           return (
-            <Img key={key} src={`${scene.engine ?? ''}/api/craters/draw?${craterQuery(item.draw.look)}`} delayRenderTimeoutInMilliseconds={180000} style={{
+            <div key={key} style={{
               position: 'absolute', left: box.left - over, top: topFor(height, drawStage) - over, width: width + 2 * over, height: height + 2 * over,
               filter: soft > 0 ? `blur(${soft.toFixed(2)}px)` : undefined,
-            }} />
+            }}>
+              <Img src={`${scene.engine ?? ''}/api/craters/draw?${craterQuery(item.draw.look)}`} delayRenderTimeoutInMilliseconds={180000} style={{
+                position: 'absolute', inset: 0, width: '100%', height: '100%', transform: `rotate(${((frame / FPS) * (360 / CRATER_TURN)).toFixed(3)}deg)`,
+              }} />
+              <CraterShade />
+            </div>
           )
         }
         // An icy moon: the engine's picture of it, the body exactly the box (a hazy one's glow reaches past it).
@@ -962,6 +1097,16 @@ function SizeScene(scene: SceneProps) {
             </div>
           )
         }
+        // A galaxy: painted by galaxy.ts, turning slowly (one turn per draw.turn s, from the frame number).
+        // A large-scale structure: painted by structure.ts, turning slowly (not a wall).
+        if (item.draw.kind === 'structure') {
+          return <FlatStructure key={key} kind={item.draw.structure} name={item.thing.name} colour={item.thing.colour} palette={item.draw.palette} box={{ left: box.left, top: topFor(height, drawStage), width, height }}
+            spin={item.draw.turn ? (360 * frame) / FPS / item.draw.turn : 0} filter={filters.length ? filters.join(' ') : undefined} />
+        }
+        if (item.draw.kind === 'galaxy') {
+          return <FlatGalaxy key={key} kind={item.draw.galaxy} name={item.thing.name} colour={item.thing.colour} palette={item.draw.palette} form={item.draw.form} box={{ left: box.left, top: topFor(height, drawStage), width, height }}
+            spin={(360 * frame) / FPS / item.draw.turn} filter={filters.length ? filters.join(' ') : undefined} />
+        }
         if ((item.draw.kind === 'globe' || item.draw.kind === 'star') && threeD) {
           // The 3D layer draws the planet; its halo is a disc UNDER that transparent canvas.
           return glow && (
@@ -969,7 +1114,7 @@ function SizeScene(scene: SceneProps) {
           )
         }
         // The flat stand-in for a star: its own glow, the same shape as the 3D one, behind the disc.
-        const starGlow = item.draw.kind === 'star' && size < 3 * HEIGHT ? starGlowBackground(item.draw.kelvin, width / 2) : null
+        const starGlow = item.draw.kind === 'star' && size < 3 * HEIGHT ? starGlowBackground(item.draw.kelvin, width / 2, STAR_NO.get(item)) : null
         // The glow goes on a WRAPPER: on the object itself a silhouette's mask would cut it away.
         return (
           <Fragment key={key}>
@@ -989,12 +1134,12 @@ function SizeScene(scene: SceneProps) {
         )
       })()))}
 
-      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={withEarth(ballsAt(shown3D, camFor, drawStage, nestA ? (it) => alphaOf(it) : undefined).filter((b) => !(holesApart && b.hole)))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} beat={look.beat ?? null} />)}
+      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={withEarth(ballsAt(shown3D, camFor, drawStage, nestA ? (it) => alphaOf(it) : undefined).filter((b) => !(holesApart && b.hole)))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} beat={look.beat ?? null} even={!!look.evenLight} />)}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
       {threeD && any3D && depth && focusLayers(drawnItems, focus, camFor, drawStage, fx).map((layer, n) => (
-        <Planets3D key={'focus' + n} balls={withEarth(layer.balls)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
+        <Planets3D key={'focus' + n} balls={withEarth(layer.balls)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} even={!!look.evenLight} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>
       {/* Black holes on a layer of their own, outside Punch's rim (2026-10-09): the rim lights the
@@ -1044,7 +1189,36 @@ function SizeScene(scene: SceneProps) {
         </div>
       )}
 
-      {caption && caption.opacity > 0.01 && !hook.followCaption && (
+      {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace === 'topLeft' && (
+        // An-Ki's Outerverse captions (measured on their 1080x1920 frames): a left-aligned block in the upper part,
+        // the name bold white (~52 px, left edge 210, top 290), the note under it in THIN white (~32 px, 40 px a
+        // line, up to three lines, ~650 px wide). No glow - a soft shadow keeps it readable over a bright object.
+        <div
+          style={{
+            position: 'absolute', left: TOP_LEFT.left, width: TOP_LEFT.width, top: TOP_LEFT.top, textAlign: 'left',
+            color: '#fff', opacity: caption.opacity, textShadow: TOP_LEFT.shadow,
+            transform: caption.rise ? `translateY(${caption.rise.toFixed(1)}px)` : undefined,
+          }}
+        >
+          <div style={{ fontSize: TOP_LEFT.name * k, fontWeight: 700, lineHeight: 1.15, letterSpacing: '0.01em' }}>
+            {row.items[caption.index].thing.name}
+          </div>
+          {hook.sizeNumber && (
+            <div style={{ fontSize: TOP_LEFT.note * k * 1.15, fontWeight: 600, marginTop: 6 * k, color: '#ffd166', fontVariantNumeric: 'tabular-nums' }}>
+              {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres, row.items[caption.index].thing.unit)}
+            </div>
+          )}
+          {row.items[caption.index].thing.caption && (
+            <div style={{
+              fontSize: TOP_LEFT.note * k, fontWeight: 300, lineHeight: 1.24, marginTop: 14 * k, letterSpacing: '0.01em',
+              display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+            }}>
+              {row.items[caption.index].thing.caption}
+            </div>
+          )}
+        </div>
+      )}
+      {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace !== 'topLeft' && (
         // Fixed to the SCREEN in the lower part of the frame, whatever the layout and however
         // big the object: the name, its size counting up to the real figure, and how much
         // bigger it is than the one before.
@@ -1082,7 +1256,7 @@ function SizeScene(scene: SceneProps) {
         const dy = settled ? 0 : (above ? now.top - FOLLOW.gap * fs : now.top + now.height + FOLLOW.gap * fs) - top
         const cx = WIDTH / 2 + dx
         if (cx - (WIDTH / 2) * fs > WIDTH || cx + (WIDTH / 2) * fs < 0 || (above ? top + dy < 0 : top + dy > HEIGHT)) return null
-        const f = fitCaption(k, item.thing.name, hook.sizeNumber ? formatLike(item.thing.metres, item.thing.metres, item.thing.unit) : null, item.thing.caption ?? undefined, ci > 0)
+        const f = fitCaption(k, item.thing.name, hook.sizeNumber ? formatLike(item.thing.metres, item.thing.metres, item.thing.unit) : null, item.thing.caption ?? undefined, ci > 0 && hook.sizeNumber)
         return (
           <div
             key={'follow:' + item.thing.line}

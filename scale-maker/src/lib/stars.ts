@@ -67,16 +67,65 @@ export const STAR_PALETTE: { kelvin: number; dark: Rgb; mid: Rgb; light: Rgb; co
 
 export type StarLook = { dark: Rgb; mid: Rgb; light: Rgb; contrast: number }
 
-/** The ramp for this temperature (colours 0-1 on screen). */
-export function starLook(kelvin: number): StarLook {
+/**
+ * Each star in the row also wears a TINT, in turn (2026-10-26, the user: "give the textures more
+ * variety, change some colours around" - three red supergiants read as one star three times).
+ * The temperature still sets the colour family; the tint turns the hue a little (degrees - red
+ * goes towards amber or rose, blue towards violet or teal), lifts the saturation (so near-white
+ * hot stars turn cream or ice instead of all plain white) and mixes an ACCENT into the light end
+ * (the brightest plasma). Five tints against six characters, so neighbours never share either and
+ * the pairings change along the row. `k` is the same number as the character's (STAR_NO).
+ */
+export const STAR_TINTS: { hue: number; sat: number; accent: Rgb | null; accentMix: number }[] = [
+  { hue: 0, sat: 1.1, accent: null, accentMix: 0 },
+  { hue: 16, sat: 1.35, accent: [255, 236, 150], accentMix: 0.35 },   // amber / gold highlights
+  { hue: -20, sat: 1.25, accent: [255, 190, 230], accentMix: 0.35 },  // rose / magenta, pink highlights
+  { hue: 7, sat: 1.6, accent: [255, 255, 255], accentMix: 0.45 },     // deep and saturated, white-hot highlights
+  { hue: -9, sat: 1.15, accent: [190, 225, 255], accentMix: 0.3 },    // cooler, icy highlights
+]
+
+const rgbToHsl = ([r, g, b]: Rgb): Rgb => {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2
+  if (max === min) return [0, 0, l]
+  const d = max - min
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [h / 6, s, l]
+}
+const hslToRgb = ([h, s, l]: Rgb): Rgb => {
+  if (s === 0) return [l, l, l]
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q
+  const f = (t: number) => {
+    t = ((t % 1) + 1) % 1
+    return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p
+  }
+  return [f(h + 1 / 3), f(h), f(h - 1 / 3)]
+}
+
+/** The k-th tint applied to a ramp. */
+function tinted(look: StarLook, k: number): StarLook {
+  const n = STAR_TINTS.length
+  const tint = STAR_TINTS[((k % n) + n) % n]
+  const shift = (c: Rgb): Rgb => {
+    const [h, s, l] = rgbToHsl(c)
+    return hslToRgb([h + tint.hue / 360, Math.min(1, s * tint.sat), l])
+  }
+  let light = shift(look.light)
+  if (tint.accent) light = light.map((c, j) => c + (tint.accent![j] / 255 - c) * tint.accentMix) as Rgb
+  return { dark: shift(look.dark), mid: shift(look.mid), light, contrast: look.contrast }
+}
+
+/** The ramp for this temperature (colours 0-1 on screen); with `k`, the k-th tint over it. */
+export function starLook(kelvin: number, k?: number): StarLook {
   const p = STAR_PALETTE
-  const k = Math.min(p[p.length - 1].kelvin, Math.max(p[0].kelvin, kelvin))
+  const kv = Math.min(p[p.length - 1].kelvin, Math.max(p[0].kelvin, kelvin))
   let i = 0
-  while (i < p.length - 2 && k > p[i + 1].kelvin) i++
+  while (i < p.length - 2 && kv > p[i + 1].kelvin) i++
   const a = p[i], b = p[i + 1]
-  const t = Math.log(k / a.kelvin) / Math.log(b.kelvin / a.kelvin)
+  const t = Math.log(kv / a.kelvin) / Math.log(b.kelvin / a.kelvin)
   const mix = (x: Rgb, y: Rgb): Rgb => x.map((c, j) => (c + (y[j] - c) * t) / 255) as Rgb
-  return { dark: mix(a.dark, b.dark), mid: mix(a.mid, b.mid), light: mix(a.light, b.light), contrast: a.contrast + (b.contrast - a.contrast) * t }
+  const look = { dark: mix(a.dark, b.dark), mid: mix(a.mid, b.mid), light: mix(a.light, b.light), contrast: a.contrast + (b.contrast - a.contrast) * t }
+  return k === undefined ? look : tinted(look, k)
 }
 
 /** Where on the ramp (0-1) a texel of this brightness (0-255) lands, after the contrast squeeze. */
@@ -92,11 +141,11 @@ export function rampColour(look: StarLook, t: number): Rgb {
 }
 
 /** The star's own colour on screen (the ramp's middle): for the glow, the list and the flat disc. */
-export const starColour = (kelvin: number): Rgb => starLook(kelvin).mid
+export const starColour = (kelvin: number, k?: number): Rgb => starLook(kelvin, k).mid
 
 const hex2 = (c: number) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, '0')
 export const rgbToHex = (rgb: Rgb) => '#' + rgb.map(hex2).join('')
-export const starHex = (kelvin: number) => rgbToHex(starColour(kelvin))
+export const starHex = (kelvin: number, k?: number) => rgbToHex(starColour(kelvin, k))
 
 /** Screen value (0-1) <-> linear light, for doing limb darkening in light rather than on screen. */
 export const toSrgb = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)
@@ -122,17 +171,22 @@ export function starVariety(seed: number): StarVariety {
  *  - granules:  fine boiling granulation over the texture's active regions
  *  - filaments: bright twisting veins, like magnetic loops
  *  - swirl:     latitude bands sheared by the star turning faster at its equator
+ *  - marble:    flowing plasma rivers - noise folded into itself, bright and dark ribbons
+ *  - flares:    a darker surface broken by a few blazing hot plumes that flicker and drift
+ * (marble + flares added 2026-10-26 with the tints, the user: "more variety".)
  * `scale` = how many features across (noise frequency on the unit sphere), `mix` = how much of the
  * character shows over the texture, `boil` = how fast it churns (radians a second - 1 = a cell
  * changes shape visibly within ~2 s), `contrast` multiplies the temperature's own contrast.
  */
-export const STAR_CHARACTERS = ['cells', 'granules', 'filaments', 'swirl'] as const
+export const STAR_CHARACTERS = ['cells', 'granules', 'filaments', 'swirl', 'marble', 'flares'] as const
 export type StarCharacter = { style: number; scale: number; mix: number; boil: number; contrast: number }
 const CHARACTER = {
   cells: { scale: [2.2, 3.2], mix: 0.7, boil: 1.1 },
   granules: { scale: [7, 10], mix: 0.45, boil: 1.8 },
   filaments: { scale: [1.8, 2.6], mix: 0.6, boil: 0.9 },
   swirl: { scale: [2.4, 3.4], mix: 0.65, boil: 0.7 },
+  marble: { scale: [1.4, 2.0], mix: 0.7, boil: 0.6 },
+  flares: { scale: [1.6, 2.4], mix: 0.65, boil: 1.0 },
 }
 export function starCharacter(k: number, seed: number): StarCharacter {
   const r = (n: number) => { const x = Math.sin(seed * 41.17 + n * 19.31) * 24634.6345; return x - Math.floor(x) }
@@ -206,10 +260,10 @@ export function glowAt(x: number, shape: HaloShape): number {
  * The flat stand-in's glow: a radial gradient for a box `1 + reach` radii across each way, with
  * the star's disc in its middle. Sampled from glowAt(), so it is the same shape as the 3D one.
  */
-export function starGlowBackground(kelvin: number, radiusPx: number): { background: string; reach: number } {
+export function starGlowBackground(kelvin: number, radiusPx: number, k?: number): { background: string; reach: number } {
   const shape = haloShape(kelvin, radiusPx)
   const reach = glowReach(shape)
-  const [r, g, b] = starColour(kelvin).map((c) => Math.round(c * 255))
+  const [r, g, b] = starColour(kelvin, k).map((c) => Math.round(c * 255))
   const edge = 1 / (1 + reach) // where the disc's edge falls, as a share of the box's half-width
   const xs = [0, 0.01, 0.02, 0.04, 0.07, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1].map((f) => f * reach)
   // The glow starts a little INSIDE the disc: begun exactly at its edge, the disc's own
@@ -224,8 +278,8 @@ export function starGlowBackground(kelvin: number, radiusPx: number): { backgrou
  * The flat stand-in (preview without 3D, and the list icon): the star's middle colour with the
  * limb darkening sampled from the same formula. No light direction: a star is its own light.
  */
-export function starBackground(kelvin: number): string {
-  const mid = starColour(kelvin)
+export function starBackground(kelvin: number, k?: number): string {
+  const mid = starColour(kelvin, k)
   const stops = [0, 0.3, 0.5, 0.65, 0.75, 0.83, 0.89, 0.93, 0.96, 0.98, 0.995].map((r) => {
     const mu = Math.sqrt(1 - r * r)
     return `${rgbToHex(darken(mid, limb(mu)))} ${(r * 70.71).toFixed(2)}%`

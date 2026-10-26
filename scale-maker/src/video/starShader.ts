@@ -111,7 +111,7 @@ uniform float uTime;         // seconds, from the frame number
 uniform float uSeed;
 uniform float uLimb;         // I(mu) = 1 - u (1 - mu)
 uniform float uSpots;        // 1 = starspots (a cool star with the Look step's tick on)
-uniform float uStyle;        // its character: 0 cells, 1 granules, 2 filaments, 3 swirl (starCharacter)
+uniform float uStyle;        // its character: 0 cells, 1 granules, 2 filaments, 3 swirl, 4 marble, 5 flares (starCharacter)
 uniform float uScale;        // features across, as noise frequency on the unit sphere
 uniform float uMix;          // how much of the character shows over the texture
 uniform float uBoil;         // how fast it churns, radians a second
@@ -194,6 +194,21 @@ float characterPlace() {
     float a = 1.0 - abs(snoise(vec4(p, t * 0.25)));
     float b = 1.0 - abs(snoise(vec4(p * 2.3 + 11.0, t * 0.35)));
     return 0.15 + 0.6 * pow(a, 5.0) + 0.35 * pow(b, 4.0) + 0.15 * fbm(p * 1.5, t * 0.2);
+  }
+  if (uStyle > 3.5 && uStyle < 4.5) {
+    // marble: noise folded into itself - long flowing ribbons of bright and dark plasma.
+    // Kept to 5 noise calls: folding fbm into fbm (18 calls) made the export ~20x slower and it failed.
+    vec3 q = vec3(snoise(vec4(p, t * 0.2)), snoise(vec4(p + 5.2, t * 0.2)), 0.0);
+    float n = fbm(p + 1.8 * q, t * 0.3);
+    return 0.5 + 0.9 * n + 0.2 * length(q);
+  }
+  if (uStyle > 4.5) {
+    // flares: a darker, finely churning surface broken by a few blazing plumes that flicker
+    float base = 0.3 + 0.25 * snoise(vec4(p * 2.2, t * 0.3));
+    float plume = smoothstep(0.25, 0.75, snoise(vec4(p * 0.8 + 3.0, t * 0.12)));
+    float flicker = 0.75 + 0.25 * sin(t * 2.3 + 6.0 * snoise(vec4(p * 3.0, t * 0.5)));
+    float vein = pow(1.0 - abs(snoise(vec4(p * 1.6, t * 0.3))), 6.0);
+    return base + 0.7 * plume * flicker + 0.35 * vein;
   }
   // swirl: bands along the latitude, the equator turning ahead of the poles
   float lat = vPos.y;

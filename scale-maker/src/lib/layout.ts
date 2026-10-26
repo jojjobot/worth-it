@@ -18,6 +18,9 @@ import { cosmicLook, type CosmicLook } from './cosmic.ts'
 import { bodyMetres, ringBox, ringLook, type RingLook } from './ring.ts'
 import { CRATER_BALL, craterLookIn, type CraterLook } from './crater.ts'
 import { icyBox, icyLook, type IcyLook } from './icy.ts'
+import { tiltOf } from './galaxy.ts'
+import { structureAspect, structureTurn, type StructureKind } from './structure.ts'
+import type { GalaxyKind } from './parse.ts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -105,6 +108,16 @@ export type Draw =
   | { kind: 'crater'; look: CraterLook }
   /** An icy moon (icy): a lit height field made once by the engine as a picture; rubble is lumpy, NOT round. */
   | { kind: 'icy'; look: IcyLook }
+  /**
+   * A galaxy (galaxy), painted from noise by galaxy.ts and tipped towards us: as WIDE as the size
+   * (never turned in the picture's plane), as tall as the tilt leaves it. `turn` = seconds per turn.
+   */
+  | { kind: 'galaxy'; galaxy: GalaxyKind; incl: number; turn: number; palette: number; form: number }
+  /**
+   * A large-scale structure (structure), painted from points and gas by structure.ts: as WIDE as the size;
+   * a wall's box is WALL_ASPECT x as wide as tall. `turn` = seconds per turn in its own plane (0 = still).
+   */
+  | { kind: 'structure'; structure: StructureKind; turn: number; palette: number }
 
 export type Placed = {
   thing: Thing
@@ -231,8 +244,22 @@ export function missingTextures(things: Thing[], textures: Textures): Thing[] {
   return things.filter((t) => t.shape === 'sphere3d' && !textureFor(t, textures))
 }
 
-function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0, onSurface = false, all: Thing[] = [thing]): { draw: Draw; aspect: number } {
+function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Textures, holeIndex = 0, onSurface = false, all: Thing[] = [thing], variety = 0): { draw: Draw; aspect: number } {
   if (thing.shape === 'circle') return { draw: { kind: 'sphere' }, aspect: 1 }
+  // The k-th galaxy wears the k-th palette (counted like the black holes), so neighbours never match,
+  // and the k-th galaxy of its KIND the k-th shape of that kind (two spirals never look alike).
+  // The k-th structure wears the k-th palette (counted like the galaxies), so two spheres side by side never match.
+  if (thing.shape === 'structure' && thing.structure) {
+    return { draw: { kind: 'structure', structure: thing.structure, turn: structureTurn(thing.structure, thing.name), palette: holeIndex }, aspect: structureAspect(thing.structure) }
+  }
+  if (thing.shape === 'galaxy' && thing.galaxy) {
+    const { incl, turn } = tiltOf(thing.galaxy, thing.name)
+    const nth = all.filter((t) => t.shape === 'galaxy' && t.galaxy === thing.galaxy && t.order < thing.order).length + variety
+    // An elliptical wears radio lobes ONLY when its note says the size is the lobes (Alcyoneus) - on any other galaxy
+    // they would read as part of its size. The rest take turns between shells (0) and a jet (2).
+    const form = thing.galaxy !== 'elliptical' ? nth : /lobe/i.test(thing.caption ?? '') ? 1 : nth % 2 ? 2 : 0
+    return { draw: { kind: 'galaxy', galaxy: thing.galaxy, incl, turn, palette: holeIndex, form }, aspect: 1 / Math.cos((incl * Math.PI) / 180) }
+  }
   if (thing.shape === 'icy') {
     const style = thing.icy ?? 'cratered'
     const box = icyBox(style, thing.metres, thing.axes ?? null)
@@ -241,7 +268,7 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
   if (thing.shape === 'crater') return { draw: { kind: 'crater', look: craterLookIn(thing, all) }, aspect: 1 }
   if (thing.shape === 'blackhole') {
     const look = holeLook(holeIndex, thing.name, thing.colour)
-    return { draw: { kind: 'hole', look: thing.noJets ? { ...look, jets: 0 } : look }, aspect: 1 }
+    return { draw: { kind: 'hole', look: thing.noJets ? { ...look, jets: 0 } : thing.jetsOn ? { ...look, jets: 1 } : look }, aspect: 1 }
   }
   // The k-th cosmic object wears the k-th look (counted like the black holes), so neighbours never match.
   if (thing.shape === 'cosmic') return { draw: { kind: 'cosmic', look: cosmicLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
@@ -331,13 +358,16 @@ function placeZoomBody(row: Row, body: Thing, shapes: Shapes, photos: Shapes, te
 }
 
 function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, textures: Textures = {}, camera?: CloseUpSpacing, surface = 0): Row {
-  let holes = 0
-  let cosmics = 0
+  const variety = camera?.opts?.variety ?? 0
+  let holes = variety
+  let cosmics = variety
+  let galaxies = variety
+  let structures = variety
   // Descending: biggest first, so everything that walks the row by index (the camera, the
   // slides, captions, counter, beats) goes from the biggest down without knowing it.
   const ordered = isDescending(camera?.opts) ? [...things].sort((a, b) => b.metres - a.metres || a.order - b.order) : things
   const sized = ordered.map((thing) => {
-    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : thing.shape === 'cosmic' ? cosmics++ : 0, thing.metres < surface, things)
+    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : thing.shape === 'cosmic' ? cosmics++ : thing.shape === 'galaxy' ? galaxies++ : thing.shape === 'structure' ? structures++ : 0, thing.metres < surface, things, variety)
     // A black hole's room is its shadow (2.6x the horizon), the bent light above and below,
     // and its disc out to the sides - the label still says the horizon's size.
     if (draw.kind === 'hole') return { thing, ...holeBox(thing.metres, draw.look), draw }
@@ -347,7 +377,7 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
     // (so its long side is longer than the number, as the real moon's is). Round looks: the size.
     if (draw.kind === 'icy') return { thing, ...icyBox(thing.icy ?? 'cratered', thing.metres, thing.axes ?? null), pad: 0, draw }
     // A storm's size is its WIDTH whatever its shape - a tornado 4.2 km wide stands taller than that.
-    const byWidth = aspect > 1 || draw.kind === 'storm'
+    const byWidth = aspect > 1 || draw.kind === 'storm' || draw.kind === 'galaxy' || draw.kind === 'structure'
     const w = byWidth ? thing.metres : thing.metres * aspect
     const h = byWidth ? thing.metres / aspect : thing.metres
     // Rings reach 2.27x the radius: that much room is kept clear on each side, or they would
@@ -404,7 +434,7 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
 export type Camera = { s: number; left: number }
 
 /** What placeRow needs to space a Close-up so no neighbour shows: the camera's size settings. */
-export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep' | 'style' | 'direction' | 'nested' | 'firstSame'> & Partial<Stage>; fontSize: number }
+export type CloseUpSpacing = { opts: Pick<TourOptions, 'fill' | 'keep' | 'style' | 'direction' | 'nested' | 'firstSame' | 'variety'> & Partial<Stage>; fontSize: number }
 /** How far past the screen edge a Close-up neighbour is kept, as a share of the screen width. */
 const CLOSE_UP_CLEAR = 0.06
 
@@ -428,13 +458,21 @@ export function aloneScale(
  * mountains). 'centred': every CENTRE on one line `centre` of the way down the frame, so a big
  * one reaches above AND below a small one - it surrounds it (planets, anything in space).
  */
-export type Stage = { layout: 'centred' | 'grounded'; centre: number }
+/**
+ * `bottom`: the lowest screen y a centred object may reach. Left out: just above the caption under the ground line.
+ * With the caption at the top left (Hook.captionPlace) there is nothing under the objects, so they may grow down to
+ * BOTTOM_CLEAR - clear of YouTube's own writing (scene.ts sets it).
+ */
+export type Stage = { layout: 'centred' | 'grounded'; centre: number; bottom?: number }
+/** The lowest an object may reach when no caption is under it: above YouTube's title/channel lines (~the bottom fifth). */
+export const BOTTOM_CLEAR = Math.round(HEIGHT * 0.84)
 export const DEFAULT_STAGE: Stage = { layout: 'centred', centre: 0.42 }
 
 /** An older saved setting has no layout: it gets the default. */
 export const stageOf = (o: Partial<Stage>): Stage => ({
   layout: o.layout === 'grounded' ? 'grounded' : 'centred',
   centre: Math.min(0.6, Math.max(0.25, o.centre ?? DEFAULT_STAGE.centre)),
+  ...(o.bottom != null ? { bottom: o.bottom } : {}),
 })
 
 export const centreY = (stage: Stage) => HEIGHT * stage.centre
@@ -450,7 +488,7 @@ export function topFor(height: number, stage: Stage): number {
  */
 export function centredRoom(stage: Stage, fontSize: number, topRoom = CENTRED_MARGIN): number {
   const c = centreY(stage)
-  return 2 * Math.max(0, Math.min(c - topRoom, captionTop(fontSize) - CENTRED_MARGIN - c))
+  return 2 * Math.max(0, Math.min(c - topRoom, (stage.bottom ?? captionTop(fontSize) - CENTRED_MARGIN) - c))
 }
 
 /** Room for the objects in the wide shot, leaving the top for the labels. */
@@ -537,6 +575,13 @@ export const PUNCH = { zoom: 0.05, seconds: 0.12 }
 const DRIFT = { per: 20, zoomPerSecond: 0.0025, pxPerSecond: 2 }
 
 export type TourOptions = {
+  /**
+   * Where the looks handed out IN TURN start for this video (2026-10-24, the user: "change the textures around a bit
+   * so we don't have the same ones every vid"): black holes, cosmic shapes, galaxies (palette and shape), stars and
+   * plain spheres all begin `variety` steps along their lists. From the banner (scene.ts `varietyOf`), so each video
+   * differs by itself and the page and the export agree. Neighbours still never match. Left out = 0 = as before.
+   */
+  variety?: number
   /**
    * The first object arrives at `fill` like every other, not at least FIRST_FILL (the Mirror floor, 2026-10-18:
    * as An-Ki's, and a first object 80% wide put its label above it under the white bars). Left out = FIRST_FILL.
@@ -637,6 +682,17 @@ export type TourOptions = {
    * BEAT_TRAVEL_SHARE of it), so a jump given more beats is seen to take longer. Left out: as before.
    */
   beatHold?: number | null
+  /**
+   * The FIRST object's own hold (s), instead of the usual one (with beatHold too). Set to 0 for a video's
+   * second part (settings.secondPart): its opener is the first part's last object, already held there. Left out: as before.
+   */
+  firstHold?: number | null
+  /**
+   * The SNAP move (2026-10-25, copied from An-Ki's "How Big is the Outerverse" Short, used by a video's second
+   * part): the one being left whips away fast, the middle of the move passes while nothing is on screen, and the
+   * next decelerates into place - instead of the smooth speed-up/slow-down (`ease`). See `snapEase`. Left out: smooth.
+   */
+  snap?: boolean
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Opening = 'static' | 'flyin' | 'flyleft'
@@ -697,6 +753,8 @@ export type Tour = {
   still?: boolean
   /** The 'flyleft' opening: the first object slides in from the LEFT edge instead of the right. */
   fromLeft?: boolean
+  /** Travels use snapEase instead of ease (TourOptions.snap). */
+  snap?: boolean
 }
 
 /**
@@ -1029,7 +1087,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   }
   const natural = opening + sum(holdLengths(n, opts.hold, opts)) + travels.reduce((a, b) => a + b, 0) + (withFinal ? finalMove + FINAL.still : 0)
   const holds = beatsAt
-    ? beatHolds(beatsAt, opening, travels, holdLengths(n, opts.hold, opts)[n - 1], opts.endAt ?? null, pullAt !== null ? opts.endAt! - pullAt : withFinal ? finalMove + FINAL.still : 0, stretchTo, opts.beatHold ?? null)
+    ? beatHolds(beatsAt, opening, travels, holdLengths(n, opts.hold, opts)[n - 1], opts.endAt ?? null, pullAt !== null ? opts.endAt! - pullAt : withFinal ? finalMove + FINAL.still : 0, stretchTo, opts.beatHold ?? null, opts.firstHold ?? null)
     : holdLengths(n, opts.hold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, opts.hold)
 
   const legs: Leg[] = []
@@ -1047,7 +1105,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch && !still
   const leaving = cams.map((_, i) => held({ cams, drift, punch, still }, row, i, holds[i]))
-  return { legs, finalMove, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still, fromLeft: opts.opening === 'flyleft' }
+  return { legs, finalMove, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still, fromLeft: opts.opening === 'flyleft', ...(opts.snap ? { snap: true } : {}) }
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
@@ -1072,12 +1130,13 @@ function arrivalsFor(opts: TourOptions, n: number): number[] | null {
  * (with a @zoomfrom line, the dive was already fitted to its beat). The last hold runs to `endAt`
  * (less the last shot), else it is the usual last hold; any stretch goes on it alone, so no arrival moves.
  */
-function beatHolds(at: number[], opening: number, travels: number[], lastHold: number, endAt: number | null, finalPart: number, stretchTo: number, fixed: number | null = null): number[] {
+function beatHolds(at: number[], opening: number, travels: number[], lastHold: number, endAt: number | null, finalPart: number, stretchTo: number, fixed: number | null = null, first: number | null = null): number[] {
   const holds: number[] = []
   let arrived = opening
   for (let i = 0; i < at.length - 1; i++) {
     const gap = Math.max(2 / FPS, at[i + 1] - arrived)
-    holds.push(fixed !== null ? Math.min(fixed, (1 - BEAT_TRAVEL_SHARE) * gap) : Math.max(gap - travels[i], BEAT_HOLD_SHARE * gap))
+    holds.push(i === 0 && first !== null ? Math.min(Math.max(0, first), (1 - BEAT_TRAVEL_SHARE) * gap)
+      : fixed !== null ? Math.min(fixed, (1 - BEAT_TRAVEL_SHARE) * gap) : Math.max(gap - travels[i], BEAT_HOLD_SHARE * gap))
     travels[i] = gap - holds[i]
     arrived += gap
   }
@@ -1091,15 +1150,68 @@ function beatHolds(at: number[], opening: number, travels: number[], lastHold: n
  * given). A narration's stretch is already in `base`; it goes on the last one too, on top of
  * its own length, so `natural` is the base the stretch was worked out from.
  */
-function holdLengths(n: number, base: number, opts: Pick<TourOptions, 'firstExtra' | 'lastHold'>, natural = base): number[] {
+function holdLengths(n: number, base: number, opts: Pick<TourOptions, 'firstExtra' | 'lastHold' | 'firstHold'>, natural = base): number[] {
   const extra = Math.max(0, opts.firstExtra ?? 0)
   const last = opts.lastHold ?? null
+  const first = opts.firstHold ?? null
   return Array.from({ length: n }, (_, i) =>
-    (i === n - 1 && last !== null ? Math.max(0, last) + (base - natural) : base) + (i === 0 ? extra : 0))
+    i === 0 && first !== null && n > 1 ? Math.max(0, first)
+      : (i === n - 1 && last !== null ? Math.max(0, last) + (base - natural) : base) + (i === 0 ? extra : 0))
 }
 
 /** Accelerates out of the hold, fast through the middle, eases into the arrival. */
 export const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
+
+/**
+ * The SNAP move (TourOptions.snap), An-Ki's Outerverse rhythm: TWO ease-outs back to back. The first half
+ * starts at full speed, so the one being left whips away to a dot at once; the second half starts at full
+ * speed again - unseen, the new one is still screens wide then - and brakes it into place. Measured on
+ * An-Ki's: gone ~0.15 s into a 1.9 s move, black, the next in view from ~1.0 s, settled at 1.9 s.
+ */
+export const snapEase = (u: number) => {
+  const v = Math.min(1, Math.max(0, u))
+  return v < 0.5 ? 0.5 * (1 - Math.pow(1 - 2 * v, 3)) : 0.5 + 0.5 * (1 - Math.pow(2 - 2 * v, 3))
+}
+
+/**
+ * An-Ki's jump, frame by frame (their 31.0 s jump at 10 fps, 2026-10-25), as shares of a move: the old level shrinks
+ * fast to a ~6 px dot (`dot`), the dot lingers, still shrinking, to ~2 px (`linger`) and is gone by `gone`; black;
+ * the next appears at `appear` about SNAP.inScreens screens wide - faded in by `shown`, blurred - and brakes into
+ * place, coming into focus as it settles. The zoom in the black stretch is unseen, so it simply runs on.
+ */
+export const SNAP = { dot: 0.13, linger: 0.28, gone: 0.33, appear: 0.56, shown: 0.64, dotPx: 6, lastPx: 2, inScreens: 2.2, blur: 26, captionOut: 0.07 }
+
+/** Where a snap move's zoom is (0-1 of its log zoom) at share u, for that move's own sizes. Null when the sizes do not allow the phases. */
+function snapPhases(row: Row, tour: Tour, from: number, to: number, u: number): number | null {
+  const a = tour.leaving[from], b = tour.cams[to]
+  const L = Math.log(b.s / a.s)
+  if (!(L < 0)) return null
+  const px = (i: number) => (row.items[i].w + 2 * row.items[i].pad) * a.s
+  const at = (target: number, i: number) => Math.log(target / px(i)) / L // the e where item i is `target` px across
+  const e6 = at(SNAP.dotPx, from), e2 = at(SNAP.lastPx, from), eIn = at(SNAP.inScreens * WIDTH, to)
+  if (!(e6 > 0 && e6 < e2 && e2 < eIn && eIn < 1)) return null
+  const v = Math.min(1, Math.max(0, u))
+  if (v < SNAP.dot) return e6 * (1 - Math.pow(1 - v / SNAP.dot, 2))
+  if (v < SNAP.linger) return e6 + (e2 - e6) * ((v - SNAP.dot) / (SNAP.linger - SNAP.dot))
+  if (v < SNAP.appear) return e2 + (eIn - e2) * ((v - SNAP.linger) / (SNAP.appear - SNAP.linger))
+  return eIn + (1 - eIn) * (1 - Math.pow(1 - (v - SNAP.appear) / (1 - SNAP.appear), 3))
+}
+
+/**
+ * The defocus on the level arriving in a snap move (px of blur): strongest as it appears SNAP.inScreens screens wide,
+ * none once it has settled - An-Ki's next level comes in soft and sharpens as it shrinks into place. 0 otherwise.
+ */
+export function snapBlur(row: Row, tour: Tour, t: number): number {
+  if (!tour.snap) return 0
+  const leg = legAt(tour, t)
+  if (leg.kind !== 'travel') return 0
+  if ((t - leg.start) / Math.max(1e-9, leg.end - leg.start) < SNAP.appear) return 0 // the one leaving stays sharp
+  const cam = tourCamera(row, tour, t), arrived = tour.cams[leg.to]
+  const ratio = cam.s / arrived.s // how many times its arrival size it is now
+  const most = (SNAP.inScreens * WIDTH) / ((row.items[leg.to].w + 2 * row.items[leg.to].pad) * arrived.s)
+  if (!(ratio > 1) || !(most > 1)) return 0
+  return SNAP.blur * Math.min(1, Math.log(ratio) / Math.log(most))
+}
 
 /**
  * Between two shots. The zoom moves in LOG space (every doubling gets its share of the
@@ -1224,7 +1336,7 @@ export function tourCamera(row: Row, tour: Tour, t: number): Camera {
   // that one leaves at once and the next is under a pixel until the end - measured: seconds of
   // empty sky in every 7 s move - so the mirror: the one being ARRIVED at glides in from the
   // edge and is seen to grow from a dot.
-  return between(tour.leaving[leg.from], tour.cams[leg.to], centreX(row.items[tour.down ? leg.to : leg.from]), ease(u))
+  return between(tour.leaving[leg.from], tour.cams[leg.to], centreX(row.items[tour.down ? leg.to : leg.from]), tour.snap ? snapPhases(row, tour, leg.from, leg.to, u) ?? snapEase(u) : ease(u))
 }
 
 /**
@@ -1242,7 +1354,8 @@ export function captionAt(tour: Tour, t: number): { index: number; opacity: numb
   const isLast = hold.index === holds.length - 1
   // The last one stays up to the end, unless the wide shot pulls away from it.
   const leaving = isLast && !tour.legs.some((l) => l.kind === 'final') ? -1 : t - hold.end
-  const fadeOut = leaving < 0 ? 1 : Math.max(0, 1 - leaving / CAPTION.fadeOut)
+  // A snap move (An-Ki's jump) takes the writing away the moment the level starts to go.
+  const fadeOut = leaving < 0 ? 1 : Math.max(0, 1 - leaving / (tour.snap ? SNAP.captionOut : CAPTION.fadeOut))
   // The size must reach the number TYPED while the caption is fully up: on a short (beat-synced)
   // hold the count-up finishes within COUNT_SHARE of it. Holds of 1.5 s and more are unchanged.
   const short = COUNT_SHARE * (hold.end - hold.start)
@@ -1521,7 +1634,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   const zoom = n ? planZoom(row, opts, fontSize, cams[0]) : null
   const wide = wideCamera(rowForWide(row, zoom), fontSize, stage)
   const withFinal = !!opts.finalShot && n > 1
-  const slide = clampTo(opts.slideSeconds ?? DEFAULT_TOUR.slideSeconds!, 0.3, 3)
+  const slide = clampTo(opts.slideSeconds ?? DEFAULT_TOUR.slideSeconds!, 0.3, 5)
   const baseHold = clampTo(opts.slideHold ?? DEFAULT_TOUR.slideHold!, 0.3, 6)
   // With a zoom-in opening the zoom replaces the empty sky and the first slide.
   const empty = clampTo(opts.slideEmpty ?? SLIDE.empty, 0, 2)
@@ -1617,6 +1730,11 @@ export function nestedAlpha(row: Row, tour: Tour, t: number, cams: Camera[]): nu
   if (leg.kind === 'hold') return row.items.map((_, i) => (i === leg.index ? 1 : 0))
   if (leg.kind !== 'travel') return row.items.map(() => 1)
   const u = (t - leg.start) / Math.max(1e-9, leg.end - leg.start)
+  // The snap move: the dot fades as its lingering ends, the next fades in as it appears (SNAP) - by time, like An-Ki's.
+  if (tour.snap && snapPhases(row, tour, leg.from, leg.to, u) !== null) {
+    const out = 1 - smooth(SNAP.linger, SNAP.gone, u), into = smooth(SNAP.appear, SNAP.shown, u)
+    return row.items.map((_, i) => (i === leg.from ? out : i === leg.to ? into : 0))
+  }
   const px = (i: number) => (row.items[i].w + 2 * row.items[i].pad) * cams[i].s
   const out = Math.min(1 - smooth(NESTED.outFrom, NESTED.outTo, u), 1 - smooth(NESTED.dotFrom, NESTED.dotTo, px(leg.from)))
   const into = Math.min(smooth(NESTED.inFrom, NESTED.inTo, u), 1 - smooth(NESTED.bigTo * HEIGHT, NESTED.bigFrom * HEIGHT, px(leg.to)))

@@ -33,6 +33,11 @@ import { isSaturn, lifeVertex, planetLifeFragment, ringLifeFragment } from './sa
 const LIGHT = { sun: [-1, 0.75, 0.55] as [number, number, number], strength: 2.6, ambient: 0.1 }
 /** The lamp for the Style: Punch lights harder with less fill, so the terminator is a clear line. */
 const lightFor = (punch: boolean) => (punch ? { ...LIGHT, ...PUNCH_LIGHT } : LIGHT)
+/**
+ * "Evenly lit" (settings.evenLight, 2026-10-25, the user: glowier, like An-Ki's Outerverse): mostly fill light and a soft
+ * lamp, so every globe glows all round instead of showing a dark night side. Off: the lamp above.
+ */
+const EVEN_LIGHT = { ...LIGHT, strength: 1.6, ambient: 3.5 }
 /** One full turn every this many seconds. 30 s was invisible in a 2-5 s hold (2026-10-17, the user: movement that is obviously noticeable); 10 s = 36 degrees a second. */
 const TURN_SECONDS = 10
 
@@ -167,8 +172,8 @@ function StarMesh({ ball, surface, seconds, spots }: { ball: Ball3D; surface: TH
   const character = useMemo(() => starCharacter(k, seed), [k, seed])
   const { material, glow } = useMemo(() => {
     if (surface) { surface.wrapS = THREE.RepeatWrapping; surface.needsUpdate = true } // its own longitude wraps round
-    return { material: makeStarMaterial(starLook(kelvin), variety, character, seed, surface), glow: makeGlowMaterial(starColour(kelvin)) }
-  }, [kelvin, seed, variety, character, surface])
+    return { material: makeStarMaterial(starLook(kelvin, k), variety, character, seed, surface), glow: makeGlowMaterial(starColour(kelvin, k)) }
+  }, [kelvin, k, seed, variety, character, surface])
   useEffect(() => () => { material.dispose(); glow.dispose() }, [material, glow])
   setStarFrame(material, seconds, hasSpots(kelvin, spots))
   const shape = haloShape(kelvin, ball.r)
@@ -213,6 +218,8 @@ function ringGeometry(hole: number) {
 const SUN_DIR = new THREE.Vector3(...LIGHT.sun).normalize()
 /** How much a fully solid bit of ring (or the planet) darkens what it shades: not quite all - the ambient remains. */
 const SHADE = 0.85
+/** ...and how dark with "Evenly lit": a faint shade, or the band stays pitch black on a globe lit all round. */
+const EVEN_SHADE = 0.25
 
 /**
  * The shadow band. Worked out, not a shadow map: a shadow map would also let a big planet
@@ -233,6 +240,8 @@ type ShadowUniforms = {
   /** Saturn's movement (saturnLife.ts): seconds into the video, and the ring's hole as a share of its outer edge. */
   uTime: { value: number }
   uHole: { value: number }
+  /** How dark a full shadow makes it (SHADE, or EVEN_SHADE when evenly lit). */
+  uShade: { value: number }
 }
 
 const worldVarying = (shader: THREE.WebGLProgramParametersWithUniforms) => {
@@ -250,6 +259,7 @@ uniform float uRadius;
 uniform float uInner;
 uniform float uOuter;
 uniform sampler2D uRingMap;
+uniform float uShade;
 `
 
 /** The planet's material with the rings' shadow falling across it. */
@@ -273,7 +283,7 @@ function planetMaterial(map: THREE.Texture, u: ShadowUniforms, life = false) {
         float r = length(vShadowWorld + uSun * t - uCentre) / uRadius;
         float across = (r - uInner) / (uOuter - uInner);
         if (across > 0.0 && across < 1.0) {
-          gl_FragColor.rgb *= 1.0 - ${SHADE.toFixed(3)} * texture2D(uRingMap, vec2(across, 0.5)).a;
+          gl_FragColor.rgb *= 1.0 - uShade * texture2D(uRingMap, vec2(across, 0.5)).a;
         }
       }
     }
@@ -311,7 +321,7 @@ function ringMaterial(map: THREE.Texture, u: ShadowUniforms, punch = false, life
     float along = dot(toCentre, uSun);
     if (along > 0.0) {
       float miss = length(toCentre - uSun * along) / uRadius; // how far the sun-line passes from the centre
-      gl_FragColor.rgb *= 1.0 - ${SHADE.toFixed(3)} * (1.0 - smoothstep(0.97, 1.0, miss));
+      gl_FragColor.rgb *= 1.0 - uShade * (1.0 - smoothstep(0.97, 1.0, miss));
     }
   }
   #include <dithering_fragment>`)
@@ -349,7 +359,7 @@ function airMaterial(colour: [number, number, number]) {
 }
 
 /** A textured planet, and its rings if it has them, each shading the other. */
-function Globe({ ball, map, ringMap, turn, seconds, punch }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number; seconds: number; punch: boolean }) {
+function Globe({ ball, map, ringMap, turn, seconds, punch, even = false }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number; seconds: number; punch: boolean; even?: boolean }) {
   const ring = ringMap ? ball.ring : null
   const tilt = ((ring?.tilt ?? 0) * Math.PI) / 180
   // Lying flat (edge-on) is -90 degrees about x; tipped `tilt` back towards the viewer, so the
@@ -358,8 +368,9 @@ function Globe({ ball, map, ringMap, turn, seconds, punch }: { ball: Ball3D; map
   const uniforms = useMemo<ShadowUniforms>(() => ({
     uCentre: { value: new THREE.Vector3() }, uNormal: { value: new THREE.Vector3() }, uSun: { value: SUN_DIR.clone() },
     uRadius: { value: 1 }, uInner: { value: 1 }, uOuter: { value: 2 }, uRingMap: { value: null },
-    uTime: { value: 0 }, uHole: { value: 0.5 },
+    uTime: { value: 0 }, uHole: { value: 0.5 }, uShade: { value: SHADE },
   }), [])
+  uniforms.uShade.value = even ? EVEN_SHADE : SHADE
   // Saturn moves: flowing bands, orbiting ring clumps, spokes (saturnLife.ts). Nothing else does.
   const life = isSaturn(ball.texture)
   uniforms.uTime.value = seconds
@@ -423,7 +434,7 @@ function RingSystemMesh({ ball, map, seconds, punch }: { ball: Ball3D; map: THRE
   const ring = useMemo(() => makeRingMaterial(look, profile, SUN_DIR), [look, profile])
   const uniforms = useMemo<ShadowUniforms>(() => ({
     uCentre: { value: new THREE.Vector3() }, uNormal: { value: new THREE.Vector3() }, uSun: { value: SUN_DIR.clone() },
-    uRadius: { value: 1 }, uInner: { value: 1 }, uOuter: { value: 2 }, uRingMap: { value: null }, uTime: { value: 0 }, uHole: { value: 0.5 },
+    uRadius: { value: 1 }, uInner: { value: 1 }, uOuter: { value: 2 }, uRingMap: { value: null }, uTime: { value: 0 }, uHole: { value: 0.5 }, uShade: { value: SHADE },
   }), [])
   // No picture for the body: a plain ball in the ring's own colour, lightened.
   const plain = useMemo(() => {
@@ -530,8 +541,10 @@ function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => void })
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false }: {
   balls: Ball3D[]; textures: string[]; filter?: string
+  /** Evenly lit (EVEN_LIGHT): no dark night side. */
+  even?: boolean
   /** Beat sync's beat (seconds a beat, first beat), for the cosmic shapes' pulse; null = none. */
   beat?: { period: number; offset: number } | null
   /** The Style is Punch: the harder lamp, the tinted planets, the brighter rings (src/lib/punch.ts). */
@@ -550,7 +563,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
   const { maps, version, drawn } = useTextures(textures)
   // Deep enough for the biggest sphere (or ring) on screen, so none is clipped front or back.
   const depth = Math.max(1000, deepest, ...balls.map((b) => b.r * (b.ring?.outer ?? 1))) * 2 + 10
-  const light = lightFor(punch)
+  const light = even ? EVEN_LIGHT : lightFor(punch)
 
   return (
     <ThreeCanvas
@@ -583,7 +596,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         if (!map) return null
         if (b.face) return <FaceMesh key={b.key} ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} />
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
-        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} />
+        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even} />
       })}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>
