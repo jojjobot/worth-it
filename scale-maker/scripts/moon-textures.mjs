@@ -53,6 +53,12 @@ export const MOONS = [
   // columns are dark or too bright - a line down the back of the turning globe (found by npm run textures, 2026-10-25).
   { save: 'rhea.jpg', file: 'Rhea Color Map.jpg', credit: 'NASA / JPL / Space Science Institute, Lunar and Planetary Institute (Cassini)', cropLeft: 3,
     ramp: [[118, 114, 109], [192, 188, 182], [244, 242, 238]] },
+  // Mimas (2026-10-27, the "one of everything" video opens on its crater Herschel, then Mimas): NASA's
+  // 2017 Cassini map on a black sheet with labels. `turn` moves Herschel (0.186 of the way across
+  // the map) to 0.37, the point facing the camera 8.8 s in - mid-arrival of object 2 in
+  // anki-rings-copy-144bpm (a globe turns once per 10 s and shows u = 0.25 - t/10 at t s).
+  { save: 'mimas.jpg', file: 'Map of Mimas 2017-01 PIA17214.jpg', credit: 'NASA / JPL-Caltech / Space Science Institute / LPI (Cassini)', legend: 'black', from: 4096,
+    turn: 0.816, ramp: [[58, 58, 58], [148, 147, 145], [230, 229, 226]] },
   // Uranus' moons were seen ONCE, by Voyager 2 in 1986, with their south poles to the Sun:
   // over half of each is black. Oberon is a darker, slightly reddish grey; Titania a lighter grey.
   { save: 'oberon.jpg', file: 'Oberon map JPL USGS.jpg', credit: 'NASA / JPL / USGS (Voyager 2)', fill: true, search: true, grow: 14, cropRight: 1,
@@ -111,10 +117,16 @@ function encode(ffmpeg, rgb, dest) {
  * The map itself inside a sheet with a legend: rows and then columns that are mostly NOT
  * white paper. The labels and scale bar are thin, so they never make a row "mostly".
  */
-function mapBox(rgb, w, h) {
-  const ink = (x, y) => { const i = (y * w + x) * 3; return rgb[i] < 235 || rgb[i + 1] < 235 || rgb[i + 2] < 235 }
+function mapBox(rgb, w, h, sheet = 'white') {
+  // `sheet: 'black'`: a map on a black page (NASA's PIA Mimas map) - ink is anything lit.
+  const ink = sheet === 'black'
+    ? (x, y) => { const i = (y * w + x) * 3; return rgb[i] > 8 || rgb[i + 1] > 8 || rgb[i + 2] > 8 }
+    : (x, y) => { const i = (y * w + x) * 3; return rgb[i] < 235 || rgb[i + 1] < 235 || rgb[i + 2] < 235 }
   const rows = []
-  for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x += 2) n += ink(x, y); if (n / (w / 2) > 0.9) rows.push(y) }
+  // On a black page the map is under 92% of the width, and its polar rows hold dark smears: rows
+  // are judged over the middle half only, at a lower share.
+  const [x0, x1, share] = sheet === 'black' ? [w >> 2, (3 * w) >> 2, 0.6] : [0, w, 0.9]
+  for (let y = 0; y < h; y++) { let n = 0; for (let x = x0; x < x1; x += 2) n += ink(x, y); if (n / ((x1 - x0) / 2) > share) rows.push(y) }
   // The biggest run of such rows.
   let best = [0, 0], start = rows[0]
   for (let i = 1; i <= rows.length; i++) {
@@ -126,8 +138,10 @@ function mapBox(rgb, w, h) {
   const [top, bottom] = best
   let left = 0, right = w - 1
   const colInk = (x) => { let n = 0; for (let y = top; y <= bottom; y += 2) n += ink(x, y); return n / ((bottom - top) / 2) }
-  while (left < w / 2 && colInk(left) < 0.9) left++
-  while (right > w / 2 && colInk(right) < 0.9) right--
+  // The map starts where 8 columns in a row are inked - a thin frame line drawn round it is not the map.
+  const solid = (x, step) => { for (let k = 0; k < 8; k++) if (colInk(x + k * step) < 0.9) return false; return true }
+  while (left < w / 2 && !solid(left, 1)) left++
+  while (right > w / 2 && !solid(right, -1)) right--
   // A few pixels in, off any frame line drawn round it.
   const inset = Math.round(w * 0.002)
   return { x: left + inset, y: top + inset, w: right - left + 1 - 2 * inset, h: bottom - top + 1 - 2 * inset }
@@ -380,7 +394,7 @@ export function makeMoon(moon, src, dest, ffmpeg) {
   if (moon.cropLeft) vf = `crop=iw-${moon.cropLeft}:ih:${moon.cropLeft}:0,${vf}`
   if (moon.legend) {
     const { w, h } = size(ffmpeg, src)
-    const box = mapBox(decode(ffmpeg, src, 'null'), w, h)
+    const box = mapBox(decode(ffmpeg, src, 'null'), w, h, moon.legend === 'black' ? 'black' : 'white')
     vf = `crop=${box.w}:${box.h}:${box.x}:${box.y},${vf}`
     notes.push('legend cut off')
   }
@@ -397,6 +411,7 @@ export function makeMoon(moon, src, dest, ffmpeg) {
   }
   if (moon.flatten) { flattenRows(rgb); notes.push('lighting evened out') }
   if (moon.borrow) { borrowSurface(rgb, moon.borrow); notes.push('surface borrowed, flipped and turned') }
+  if (moon.turn) { borrowSurface(rgb, { turn: moon.turn }); notes.push('turned') }
   if (moon.ramp) {
     colourise(rgb, moon.ramp, moon.contrast)
     notes.push(moon.contrast ? 'haze colour' : 'coloured')
