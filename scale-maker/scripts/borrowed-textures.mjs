@@ -10,6 +10,8 @@
 //  - chariklo.jpg from callisto.jpg (Galileo/Voyager): a centaur, very dark and reddish. Lifted
 //    well above its real darkness, or it vanishes on the black sky; Callisto's bright craters
 //    stay as speckle.
+//  - quaoar.jpg from oberon.jpg (Voyager 2): a large Kuiper-belt world, reddish (like Pluto's
+//    darker parts), with patchy surface ice. Made 2026-10-29 for the rings video (Quaoar's two rings).
 //
 //   node scripts/borrowed-textures.mjs [--force]
 //
@@ -31,6 +33,7 @@ const BORROWED = [
   { save: 'haumea.jpg', from: 'rhea.jpg', ramp: [[92, 104, 128], [178, 190, 210], [248, 250, 253]], contrast: 1.1,
     spot: { u: 0.45, v: 0.54, ru: 0.1, rv: 0.17, colour: [156, 74, 56], strength: 0.9 } },
   { save: 'chariklo.jpg', from: 'callisto.jpg', ramp: [[62, 44, 36], [128, 96, 78], [206, 182, 160]], contrast: 1.15 },
+  { save: 'quaoar.jpg', from: 'oberon.jpg', ramp: [[78, 46, 38], [150, 98, 80], [222, 190, 170]], contrast: 1.2 },
 ]
 
 function make(b) {
