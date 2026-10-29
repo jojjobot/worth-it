@@ -96,7 +96,9 @@
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
   .history { list-style: none; margin: 0; padding: 0; }
-  .history li { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .history li { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .history .times { flex-basis: 100%; color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .set em { font-style: normal; color: var(--dim); }
   .history li:last-child { border: 0; }
   .history .d { color: var(--dim); }
   .history .pb { color: var(--gold); font-size: 12px; margin-left: 6px; }
@@ -167,6 +169,17 @@
 </section>
 
 <section class="card">
+  <div class="label" style="margin-bottom:8px">Every set, when you did it</div>
+  <canvas id="when"></canvas>
+  <div class="legend">
+    <span><i style="background:#ffb347"></i>morning</span>
+    <span><i style="background:var(--accent)"></i>afternoon</span>
+    <span><i style="background:#b388ff"></i>evening</span>
+  </div>
+  <div class="legend">Tap a dot to see that set.</div>
+</section>
+
+<section class="card">
   <div class="label" style="margin-bottom:6px">History</div>
   <ul class="history" id="history"></ul>
 </section>
@@ -194,7 +207,7 @@ const DEFAULT = {
     { id: 'pullups', name: 'Pull-ups', unit: 'reps', step: 1 },
     { id: 'plank', name: 'Plank', unit: 'sec', step: 10 },
   ],
-  log: {},        // { 'YYYY-MM-DD': { exerciseId: [amount, amount, ...] } }
+  log: {},        // { 'YYYY-MM-DD': { exerciseId: [{ n: amount, t: ms timestamp }, ...] } } (a bare number = an old set with no time)
   current: 'pushups',
 }
 
@@ -217,8 +230,10 @@ const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '
 const today = () => dayKey(new Date())
 const shift = (key, n) => { const d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + n); return dayKey(d) }
 const current = () => data.exercises.find(e => e.id === data.current) || data.exercises[0]
-const totalOn = (key, id) => (data.log[key]?.[id] || []).reduce((a, b) => a + b, 0)
+const setsOn = (key, id) => (data.log[key]?.[id] || []).map(s => typeof s === 'number' ? { n: s, t: null } : s)
+const totalOn = (key, id) => setsOn(key, id).reduce((a, s) => a + s.n, 0)
 const fmt = n => n.toLocaleString()
+const clock = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
 function streak() {
   // Days in a row with ANY exercise logged, ending today (or yesterday, so it doesn't break before you train).
@@ -258,8 +273,8 @@ function render() {
   else if (last) hint.textContent = `${fmt(last - now)} more to beat last time (${fmt(last)}).`
   else hint.textContent = ''
 
-  $('sets').innerHTML = (data.log[t]?.[ex.id] || []).map((n, i) =>
-    `<span class="set" data-i="${i}" title="Remove">${fmt(n)}</span>`).join('')
+  $('sets').innerHTML = setsOn(t, ex.id).map((s, i) =>
+    `<span class="set" data-i="${i}" title="Remove">${s.t ? `<em>${clock(s.t)}</em> ` : ''}${fmt(s.n)}</span>`).join('')
 
   const allTotals = daysLogged.map(k => totalOn(k, ex.id))
   $('best').textContent = fmt(Math.max(0, ...allTotals))
@@ -275,11 +290,13 @@ function render() {
   $('history').innerHTML = daysLogged.length
     ? daysLogged.slice().reverse().slice(0, 30).map(k =>
         `<li><span class="d">${new Date(k + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>` +
-        `<span>${fmt(totalOn(k, ex.id))} ${ex.unit}${pb.has(k) ? '<span class="pb">★ record</span>' : ''}</span></li>`).join('')
+        `<span>${fmt(totalOn(k, ex.id))} ${ex.unit}${pb.has(k) ? '<span class="pb">★ record</span>' : ''}</span>` +
+        `<small class="times">${setsOn(k, ex.id).map(s => (s.t ? clock(s.t) + ' · ' : '') + fmt(s.n)).join('&nbsp;&nbsp;')}</small></li>`).join('')
     : '<li class="empty">Nothing yet</li>'
 
   document.querySelectorAll('#range button').forEach(b => b.classList.toggle('on', +b.dataset.days === days))
   drawChart(ex)
+  drawWhen(ex)
 }
 
 function drawChart(ex) {
@@ -340,6 +357,75 @@ function drawChart(ex) {
   g.textAlign = 'right'; g.fillText('today', w, h - 4)
 }
 
+// The timeline: x = the real date and time, y = reps in that set. Kept for tapping.
+let whenDots = []
+const partOfDay = t => { const h = new Date(t).getHours(); return h < 12 ? '#ffb347' : h < 18 ? null : '#b388ff' }
+
+function drawWhen(ex) {
+  const c = $('when')
+  const dpr = window.devicePixelRatio || 1
+  const w = c.clientWidth, h = c.clientHeight
+  c.width = w * dpr; c.height = h * dpr
+  const g = c.getContext('2d')
+  g.scale(dpr, dpr)
+  g.clearRect(0, 0, w, h)
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+
+  const startKey = shift(today(), -days + 1)
+  const from = new Date(startKey + 'T00:00:00').getTime()
+  const to = new Date(shift(today(), 1) + 'T00:00:00').getTime()
+  const sets = []
+  for (let k = startKey; k <= today(); k = shift(k, 1)) for (const s of setsOn(k, ex.id)) if (s.t) sets.push(s)
+  const top = Math.max(10, ...sets.map(s => s.n)) * 1.15
+  const padL = 30, padB = 18, padT = 6
+  const cw = w - padL - 4, ch = h - padB - padT
+  const X = t => padL + cw * (t - from) / (to - from)
+  const Y = n => padT + ch - ch * n / top
+
+  g.font = '11px system-ui, sans-serif'
+  g.strokeStyle = css('--line'); g.fillStyle = css('--dim'); g.lineWidth = 1
+  for (let i = 0; i <= 3; i++) {
+    const v = Math.round(top * i / 3), y = Y(top * i / 3)
+    g.beginPath(); g.moveTo(padL, y + 0.5); g.lineTo(w, y + 0.5); g.stroke()
+    g.textAlign = 'right'; g.fillText(v, padL - 5, y + 4)
+  }
+  // A faint line at each midnight (each Monday on the long ranges), labelled underneath.
+  const every = days <= 7 ? 1 : 7
+  g.textAlign = 'center'
+  for (let k = startKey; k <= today(); k = shift(k, 1)) {
+    const d = new Date(k + 'T00:00:00')
+    if (every === 7 && d.getDay() !== 1) continue
+    const x = X(d.getTime())
+    g.strokeStyle = css('--line'); g.beginPath(); g.moveTo(x + 0.5, padT); g.lineTo(x + 0.5, padT + ch); g.stroke()
+    const label = days <= 7 ? d.toLocaleDateString(undefined, { weekday: 'short' }) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    if (x > padL + 12 && x < w - 12) g.fillText(label, x, h - 4)
+  }
+
+  whenDots = sets.map(s => ({ x: X(s.t), y: Y(s.n), s }))
+  for (const d of whenDots) {
+    const col = partOfDay(d.s.t) || css('--accent')
+    g.strokeStyle = col; g.globalAlpha = 0.45; g.lineWidth = 2
+    g.beginPath(); g.moveTo(d.x, Y(0)); g.lineTo(d.x, d.y); g.stroke()
+    g.globalAlpha = 1; g.fillStyle = col
+    g.beginPath(); g.arc(d.x, d.y, days > 30 ? 3 : 4.5, 0, Math.PI * 2); g.fill()
+  }
+  if (!sets.length) {
+    g.fillStyle = css('--dim'); g.textAlign = 'center'
+    g.fillText('Your sets will appear here as you log them', padL + cw / 2, padT + ch / 2)
+  }
+}
+
+$('when').addEventListener('click', e => {
+  const r = $('when').getBoundingClientRect()
+  const x = e.clientX - r.left, y = e.clientY - r.top
+  let best = null, dist = 30
+  for (const d of whenDots) { const dd = Math.hypot(d.x - x, d.y - y); if (dd < dist) { dist = dd; best = d } }
+  if (best) {
+    const when = new Date(best.s.t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+    toast(`${when}, ${clock(best.s.t)} · ${fmt(best.s.n)} ${current().unit}`)
+  }
+})
+
 function escape(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) }
 
 function toast(msg) {
@@ -377,9 +463,9 @@ $('save').onclick = () => {
   const t = today(), ex = current()
   data.log[t] ??= {}
   data.log[t][ex.id] ??= []
-  data.log[t][ex.id].push(n)
+  data.log[t][ex.id].push({ n, t: Date.now() })
   store(); render()
-  toast(`+${fmt(n)} ${ex.unit} saved`)
+  toast(`+${fmt(n)} ${ex.unit} · today ${fmt(totalOn(t, ex.id))}`)
   if (navigator.vibrate) navigator.vibrate(30)
 }
 
@@ -387,7 +473,7 @@ $('sets').addEventListener('click', e => {
   const s = e.target.closest('.set')
   if (!s) return
   const list = data.log[today()][current().id]
-  if (!confirm(`Remove this set of ${list[+s.dataset.i]}?`)) return
+  if (!confirm(`Remove this set of ${setsOn(today(), current().id)[+s.dataset.i].n}?`)) return
   list.splice(+s.dataset.i, 1)
   store(); render()
 })
@@ -427,7 +513,7 @@ $('remove').onclick = () => {
   store(); render()
 }
 
-addEventListener('resize', () => drawChart(current()))
+addEventListener('resize', () => { drawChart(current()); drawWhen(current()) })
 // Midnight rollover while the app stays open.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render() })
 
