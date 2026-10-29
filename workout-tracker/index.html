@@ -40,14 +40,23 @@
   .streak b { font-size: 26px; color: var(--gold); font-variant-numeric: tabular-nums; }
   .streak small { color: var(--dim); display: block; }
 
-  .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; scrollbar-width: none; }
+  .tabs { position: relative; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab {
     flex: none; border: 1px solid var(--line); background: var(--card); color: var(--text);
     border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 15px; cursor: pointer;
   }
   .tab.on { background: var(--accent); color: #001018; border-color: var(--accent); font-weight: 700; }
-  .tab.add { color: var(--accent); border-style: dashed; }
+  .newex { display: flex; gap: 8px; margin-bottom: 12px; }
+  .newex input {
+    flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--text); background: var(--card);
+    border: 1px dashed var(--line); border-radius: 12px; padding: 11px 14px;
+  }
+  .newex input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .newex button {
+    border: 0; border-radius: 12px; padding: 0 18px; font: inherit; font-weight: 800;
+    background: var(--card2); color: var(--accent); cursor: pointer;
+  }
 
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
   .label { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -130,10 +139,15 @@
   <div><b id="streak">0</b> <small id="streakText">days in a row</small></div>
 </div>
 
+<form class="newex" id="newEx" autocomplete="off">
+  <input id="exName" type="text" maxlength="24" placeholder="Add your own exercise…" enterkeyhint="done" aria-label="New exercise name">
+  <button type="submit">Add</button>
+</form>
+
 <nav class="tabs" id="tabs"></nav>
 
 <section class="card">
-  <div class="label">Today</div>
+  <div class="label">Today · <span id="exLabel" style="color:var(--accent)"></span></div>
   <div class="today-total" id="todayTotal">0</div>
   <div class="hint" id="hint"></div>
   <div class="entry">
@@ -254,11 +268,13 @@ function render() {
   $('streakText').textContent = s === 1 ? 'day in a row' : 'days in a row'
 
   $('tabs').innerHTML = data.exercises.map(e =>
-    `<button class="tab ${e.id === ex.id ? 'on' : ''}" data-id="${e.id}">${escape(e.name)}</button>`).join('') +
-    `<button class="tab add" id="addEx">+ New</button>`
-
+    `<button class="tab ${e.id === ex.id ? 'on' : ''}" data-id="${e.id}">${escape(e.name)}</button>`).join('')
   const now = totalOn(t, ex.id)
   $('todayTotal').innerHTML = `${fmt(now)}<small>${ex.unit}</small>`
+  $('exLabel').textContent = ex.name
+  // Keep the open tab in sight (a new one lands at the far right).
+  const on = $('tabs').querySelector('.tab.on')
+  if (on) $('tabs').scrollLeft = on.offsetLeft - ($('tabs').clientWidth - on.offsetWidth) / 2
 
   // Every day ever logged for this exercise.
   const daysLogged = Object.keys(data.log).filter(k => totalOn(k, ex.id) > 0).sort()
@@ -440,16 +456,30 @@ function toast(msg) {
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button')
   if (!b) return
-  if (b.id === 'addEx') {
-    const name = prompt('Name of the exercise (e.g. Burpees):')
-    if (!name || !name.trim()) return
-    const timed = confirm('Is it timed in seconds (like a plank)?\nOK = seconds, Cancel = reps')
-    const id = 'ex' + Date.now()
-    data.exercises.push({ id, name: name.trim().slice(0, 24), unit: timed ? 'sec' : 'reps', step: timed ? 10 : 5 })
-    data.current = id
+  data.current = b.dataset.id
+  $('amount').value = current().step * 2
+  store(); render()
+})
+
+// Type a name at the top, press Add (or Enter): it becomes a tab and is opened.
+// Counted in seconds when the name sounds timed (plank, hold, hang...), otherwise reps.
+$('newEx').addEventListener('submit', e => {
+  e.preventDefault()
+  const name = $('exName').value.trim().slice(0, 24)
+  if (!name) { $('exName').focus(); return }
+  const same = data.exercises.find(x => x.name.toLowerCase() === name.toLowerCase())
+  if (same) {
+    data.current = same.id
+    toast(`${same.name} is already there`)
   } else {
-    data.current = b.dataset.id
+    const timed = /plank|hold|hang|wall ?sit|stretch|sec|minute|run|jog|walk/i.test(name)
+    const id = 'ex' + Date.now()
+    data.exercises.push({ id, name, unit: timed ? 'sec' : 'reps', step: timed ? 10 : 5 })
+    data.current = id
+    toast(`${name} added`)
   }
+  $('exName').value = ''
+  $('exName').blur()
   $('amount').value = current().step * 2
   store(); render()
 })
