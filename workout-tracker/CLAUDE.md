@@ -20,11 +20,19 @@ used on a phone (GitHub Pages + "Add to Home Screen"); not online yet - publishi
   anything is drawn or saved - without that, a tab left open saves its stale copy over what another tab added.
   `navigator.storage.persist()` is requested so the browser keeps the data when space runs low.
 - Day keys are LOCAL dates (`dayKey`); `shift()` steps days at noon so daylight-saving never skips one.
-- `render()` redraws everything from `data` after each change; `store()` saves. Two canvas charts:
-  `drawChart` (daily totals as bars, best day gold, 7-day average line) and `drawWhen` (every set at its
-  real date/time, height = amount, coloured morning/afternoon/evening; tap a dot -> toast). Both follow the
-  7d/30d/90d buttons, are drawn at devicePixelRatio and take the canvas as a parameter: tapping either opens
-  the full-screen overlay (`openBig`), which draws the same function into `#bigCanvas` (tap dots there).
+- `render()` redraws everything from `data` after each change; `store()` saves. Two canvas charts, both
+  following the 7d/30d/90d buttons, drawn at devicePixelRatio, taking the canvas as a parameter and leaving
+  `c.hits` on it for tapping (`tapGraph` -> `picked`, described in the `.pick` line under the graph; never a
+  toast - the toast is outside the full-screen element, so a phone never showed it):
+  - `drawChart`: daily totals as bars, best day gold, 7-day average line. Tap a bar = that day's sets.
+  - `drawWhen` ("When you train"): x = day, y = TIME OF DAY (morning at the top), dot area = reps scaled
+    between the smallest and biggest set in view. `trainingTimes()` groups sets into usual training times
+    (a gap of `GROUP_GAP` 150 min starts a new group - one average over a morning AND an afternoon routine
+    would be a meaningless midday); each group with 3+ sets gets a dashed rolling 7-day average-time line.
+    `whenSummary()` writes the usual times, drift (older half vs newer half of a group's sets) and the
+    strongest part of the day.
+  - Full screen = the ⤢ buttons (`openBig`), the same draw function into `#bigCanvas`. `drawBig` fills the
+    words BEFORE drawing: they change the canvas's flex height, and a canvas sized first is stretched (oval dots).
 - Exercises are added from the text box at the top (no prompt dialogs); a name that sounds timed
   (plank, hold, wall sit...) gets `unit: 'sec'`.
 - Colours are CSS variables on `:root` (dark background, cyan accent, gold records).
