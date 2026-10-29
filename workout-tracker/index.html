@@ -101,6 +101,22 @@
   }
   .range button.on { color: var(--text); border-color: var(--accent); }
   canvas { width: 100%; height: 190px; display: block; }
+  #chart, #when { cursor: zoom-in; }
+  .expand { color: var(--dim); font-size: 12px; margin-top: 6px; }
+
+  .big {
+    position: fixed; inset: 0; z-index: 10; background: var(--bg); display: none; flex-direction: column;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .big.show { display: flex; }
+  .big-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .big-close {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+    color: var(--text); font-size: 20px; cursor: pointer;
+  }
+  .big .range { align-items: center; margin-bottom: 10px; }
+  .big canvas { flex: 1; height: auto; min-height: 0; }
   .legend { display: flex; gap: 14px; color: var(--dim); font-size: 12px; margin-top: 6px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
@@ -180,6 +196,7 @@
     <span><i style="background:var(--gold)"></i>best</span>
     <span><i style="background:var(--good)"></i>7-day average</span>
   </div>
+  <div class="expand">⤢ Tap the graph to see it full screen</div>
 </section>
 
 <section class="card">
@@ -190,7 +207,7 @@
     <span><i style="background:var(--accent)"></i>afternoon</span>
     <span><i style="background:#b388ff"></i>evening</span>
   </div>
-  <div class="legend">Tap a dot to see that set.</div>
+  <div class="expand">⤢ Tap the graph to see it full screen, then tap a dot to see that set</div>
 </section>
 
 <section class="card">
@@ -207,6 +224,20 @@
   </div>
   <input type="file" id="file" accept="application/json" hidden>
 </section>
+
+<div class="big" id="big">
+  <div class="big-head">
+    <div class="label" id="bigTitle"></div>
+    <button class="big-close" id="bigClose" aria-label="Close">✕</button>
+  </div>
+  <div class="range" id="bigRange">
+    <button data-days="7">7d</button>
+    <button data-days="30">30d</button>
+    <button data-days="90">90d</button>
+    <span class="hint" id="bigHint" style="margin-left:8px"></span>
+  </div>
+  <canvas id="bigCanvas"></canvas>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -238,6 +269,10 @@ function load() {
 function store() {
   try { localStorage.setItem(KEY, JSON.stringify(data)) } catch {}
 }
+// Another tab saved: take its data, or this tab's next save would wipe out what it added.
+addEventListener('storage', e => { if (e.key === KEY) { data = load(); render() } })
+// Ask the browser not to clear this site's storage when the phone runs low on space.
+try { navigator.storage?.persist?.() } catch {}
 
 const $ = id => document.getElementById(id)
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -315,8 +350,7 @@ function render() {
   drawWhen(ex)
 }
 
-function drawChart(ex) {
-  const c = $('chart')
+function drawChart(ex, c = $('chart')) {
   const dpr = window.devicePixelRatio || 1
   const w = c.clientWidth, h = c.clientHeight
   c.width = w * dpr; c.height = h * dpr
@@ -373,12 +407,10 @@ function drawChart(ex) {
   g.textAlign = 'right'; g.fillText('today', w, h - 4)
 }
 
-// The timeline: x = the real date and time, y = reps in that set. Kept for tapping.
-let whenDots = []
+// The timeline: x = the real date and time, y = reps in that set. Dots are kept on the canvas for tapping.
 const partOfDay = t => { const h = new Date(t).getHours(); return h < 12 ? '#ffb347' : h < 18 ? null : '#b388ff' }
 
-function drawWhen(ex) {
-  const c = $('when')
+function drawWhen(ex, c = $('when')) {
   const dpr = window.devicePixelRatio || 1
   const w = c.clientWidth, h = c.clientHeight
   c.width = w * dpr; c.height = h * dpr
@@ -417,8 +449,8 @@ function drawWhen(ex) {
     if (x > padL + 12 && x < w - 12) g.fillText(label, x, h - 4)
   }
 
-  whenDots = sets.map(s => ({ x: X(s.t), y: Y(s.n), s }))
-  for (const d of whenDots) {
+  c.dots = sets.map(s => ({ x: X(s.t), y: Y(s.n), s }))
+  for (const d of c.dots) {
     const col = partOfDay(d.s.t) || css('--accent')
     g.strokeStyle = col; g.globalAlpha = 0.45; g.lineWidth = 2
     g.beginPath(); g.moveTo(d.x, Y(0)); g.lineTo(d.x, d.y); g.stroke()
@@ -431,11 +463,47 @@ function drawWhen(ex) {
   }
 }
 
-$('when').addEventListener('click', e => {
-  const r = $('when').getBoundingClientRect()
+// --- Full screen: tap a graph and it fills the screen (turn the phone sideways for more room) ---
+let big = null   // 'chart' | 'when' | null
+const BIG_TITLE = { chart: 'Progress', when: 'Every set, when you did it' }
+
+function drawBig() {
+  if (!big) return
+  const c = $('bigCanvas')
+  if (big === 'chart') drawChart(current(), c)
+  else drawWhen(current(), c)
+  document.querySelectorAll('#bigRange button').forEach(b => b.classList.toggle('on', +b.dataset.days === days))
+}
+function openBig(which) {
+  big = which
+  $('bigTitle').textContent = `${current().name} · ${BIG_TITLE[which]}`
+  $('bigHint').textContent = which === 'when' ? 'Tap a dot to see that set' : ''
+  $('big').classList.add('show')
+  document.body.style.overflow = 'hidden'
+  try { $('big').requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}) } catch {}
+  requestAnimationFrame(drawBig)
+}
+function closeBig() {
+  big = null
+  $('big').classList.remove('show')
+  document.body.style.overflow = ''
+  try { if (document.fullscreenElement) document.exitFullscreen() } catch {}
+}
+$('chart').addEventListener('click', () => openBig('chart'))
+$('when').addEventListener('click', () => openBig('when'))
+$('bigClose').onclick = closeBig
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && big) requestAnimationFrame(drawBig) })
+$('bigRange').addEventListener('click', e => {
+  const b = e.target.closest('button')
+  if (b) { days = +b.dataset.days; render(); drawBig() }
+})
+$('bigCanvas').addEventListener('click', e => {
+  const c = $('bigCanvas')
+  if (big !== 'when' || !c.dots) return
+  const r = c.getBoundingClientRect()
   const x = e.clientX - r.left, y = e.clientY - r.top
   let best = null, dist = 30
-  for (const d of whenDots) { const dd = Math.hypot(d.x - x, d.y - y); if (dd < dist) { dist = dd; best = d } }
+  for (const d of c.dots) { const dd = Math.hypot(d.x - x, d.y - y); if (dd < dist) { dist = dd; best = d } }
   if (best) {
     const when = new Date(best.s.t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
     toast(`${when}, ${clock(best.s.t)} · ${fmt(best.s.n)} ${current().unit}`)
@@ -543,9 +611,9 @@ $('remove').onclick = () => {
   store(); render()
 }
 
-addEventListener('resize', () => { drawChart(current()); drawWhen(current()) })
+addEventListener('resize', () => { drawChart(current()); drawWhen(current()); drawBig() })
 // Midnight rollover while the app stays open.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render() })
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { data = load(); render() } })
 
 $('amount').value = current().step * 2
 render()
