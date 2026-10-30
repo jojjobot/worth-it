@@ -13,6 +13,8 @@ export type Settings = {
   /** ...or the second each line connects ([] = use the step) and the length then. */
   distanceAt: number[]
   distanceEnd: number | null
+  /** Distance videos: the things go round the hub once shown, each with its orbit drawn (today.txt ORBIT: yes). */
+  distanceOrbit: boolean
   background: string
   objectColor: string
   fontSize: number
@@ -135,6 +137,7 @@ export const DEFAULT_SETTINGS: Settings = {
   distanceStep: 3.2,
   distanceAt: [],
   distanceEnd: null,
+  distanceOrbit: false,
   background: '#0b0d12',
   objectColor: '#3ec5ff',
   fontSize: 46,

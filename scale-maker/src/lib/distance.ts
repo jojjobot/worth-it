@@ -170,6 +170,10 @@ export const DISTANCE = {
   /** The steepest pair of lines (degrees off straight right) and the flattest; see fanAngles. */
   fanFlat: 14,
   drift: 0.002, // was 0.006: by the end of a 45 s video that shrank the whole fan 22% (2026-10-20, names unreadable)
+  /** Orbit mode (Timing.orbit, today.txt ORBIT: yes; 2026-10-30, the user: "the planets actually orbit the sun ... and it
+   * also shows the line of orbit"): the first object goes round once in `lap` s, each next one slower by its line's length
+   * ^ `power` - inner ones faster, like real orbits, but NOT real speeds (Mercury vs Neptune is 680x; here ~7x). */
+  orbit: { lap: 16, power: 1 },
 } as const
 
 /**
@@ -177,8 +181,8 @@ export const DISTANCE = {
  * sounds (2026-10-19: ZENITH's track has a sweep at every connection; their 8 = our 8). `end` = the video's length then.
  * Without them: firstHold, then one object every `step`.
  */
-export type Timing = { firstHold: number; step: number; lastHold: number; fadeOut: number; at?: number[] | null; end?: number | null }
-export const timingOf = (t?: Partial<Timing>): Timing => ({ firstHold: t?.firstHold ?? DISTANCE.firstHold, step: t?.step ?? DISTANCE.step, lastHold: t?.lastHold ?? DISTANCE.lastHold, fadeOut: t?.fadeOut ?? DISTANCE.fadeOut, at: t?.at?.length ? t.at : null, end: t?.end ?? null })
+export type Timing = { firstHold: number; step: number; lastHold: number; fadeOut: number; at?: number[] | null; end?: number | null; orbit?: boolean }
+export const timingOf = (t?: Partial<Timing>): Timing => ({ firstHold: t?.firstHold ?? DISTANCE.firstHold, step: t?.step ?? DISTANCE.step, lastHold: t?.lastHold ?? DISTANCE.lastHold, fadeOut: t?.fadeOut ?? DISTANCE.fadeOut, at: t?.at?.length ? t.at : null, end: t?.end ?? null, orbit: !!t?.orbit })
 
 /** The drawn diameter (world px) of a thing. */
 export function sizeOf(f: Far): number {
@@ -217,7 +221,22 @@ export function spotsOf(items: Far[]): Spot[] {
   })
 }
 
-export const totalSeconds = (n: number, t: Timing) => (t.at && t.end ? t.end : t.firstHold + n * t.step + t.lastHold + t.fadeOut)
+/**
+ * Orbit mode: every spot turned round the hub to where it is at t. Each one is at its fan angle the moment its line
+ * connects (so names, notes and the shot are worked out as without orbits at that moment), anticlockwise on screen,
+ * and it is already turning while it flies in - it spirals in instead of stopping and then setting off.
+ */
+export function spotsAt(spots: Spot[], t: number, timing: Timing): Spot[] {
+  if (!timing.orbit) return spots
+  return spots.map((s, i) => {
+    const lap = DISTANCE.orbit.lap * (s.length / DISTANCE.firstLine) ** DISTANCE.orbit.power
+    const angle = s.angle - (360 * (t - startOf(i, timing) - DISTANCE.lineTo)) / lap
+    const a = (angle * Math.PI) / 180
+    return { ...s, angle, x: Math.cos(a) * s.length, y: Math.sin(a) * s.length }
+  })
+}
+
+export const totalSeconds =(n: number, t: Timing) => (t.at && t.end ? t.end : t.firstHold + n * t.step + t.lastHold + t.fadeOut)
 /** When object i starts to come in. */
 export const startOf = (i: number, t: Timing) => (t.at && t.at[i] != null ? t.at[i] - DISTANCE.lineTo : t.firstHold + i * t.step)
 
@@ -296,9 +315,13 @@ function fit(spots: Spot[], n: number, from = 0): Cam {
  * DISTANCE.finalAt s after the last one starts, it pulls back over DISTANCE.finalMove s to show everything.
  * Each change of shot eases in; the whole thing always drifts back a little.
  */
-export function cameraAt(spots: Spot[], t: number, timing: Timing): Cam {
+export function cameraAt(still: Spot[], t: number, timing: Timing): Cam {
+  // With orbits every shot frames where things are NOW, so the camera follows them round.
+  const spots = spotsAt(still, t, timing)
   const n = spots.length
-  const shot = (k: number) => (k > n ? fit(spots, n) : fit(spots, k, Math.max(0, k - DISTANCE.keep)))
+  // With orbits there is no last pull-back: eight whole orbits never fit a phone screen, and pulling back to everything
+  // pushed Neptune half off the edge (2026-10-30) - the shot stays on the hub and the last one while they go round.
+  const shot = (k: number) => (k > n ? (timing.orbit ? fit(spots, n, Math.max(0, n - DISTANCE.keep)) : fit(spots, n)) : fit(spots, k, Math.max(0, k - DISTANCE.keep)))
   // Shot k (1..n) starts as object k-1 starts to come in; shot n+1 is the last pull-back.
   const startAt = (k: number) => (k > n ? startOf(n - 1, timing) + DISTANCE.finalAt : startOf(k - 1, timing))
   let k = 0

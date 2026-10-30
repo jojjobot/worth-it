@@ -22,7 +22,7 @@ export const TEXT_MAX = { banner: 60, hook: 120 }
 
 const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
 /** Only for distance videos (a @from line): the small print at the bottom, seconds per object - or the second each line connects, and the length. */
-const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT'] as const
+const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT'] as const
 type Key = (typeof KEYS)[number] | (typeof OPTIONAL)[number]
 
 /** A problem, pointing at a line of today.txt (0 = the file as a whole). */
@@ -44,6 +44,8 @@ export type Today = {
   end?: number
   /** SPLIT: a size video in two halves (settings.split) - 0 = the same list in both, else how many objects go on top. */
   split?: number
+  /** ORBIT: yes - a distance video's things go round the hub, each with its orbit drawn. Left out = no. */
+  orbit?: boolean
 }
 
 /** Splits today.txt into its header and its object lines. Every problem names its line. */
@@ -64,7 +66,7 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
     const m = /^\s*([A-Za-z]+)\s*:(.*)$/.exec(raw)
     const key = m?.[1].toUpperCase() as Key | undefined
     if (!m || !key || !([...KEYS, ...OPTIONAL] as readonly string[]).includes(key)) {
-      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and SPLIT:, and for a distance video FOOTER:, STEP:, CONNECT:, END:). If this is an object, it goes under OBJECTS:.` })
+      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and SPLIT:, and for a distance video FOOTER:, STEP:, CONNECT:, END:, ORBIT:). If this is an object, it goes under OBJECTS:.` })
       continue
     }
     if (found[key]) {
@@ -98,11 +100,15 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   const split = !sp ? undefined : /^(same|mirror|reversed?)$/i.test(sp.value) ? 0 : /^\d+$/.test(sp.value) ? Number(sp.value) : NaN
   if (sp && !(split === 0 || (split! >= 2 && split! <= 10))) problems.push({ line: sp.line, text: sp.value, message: 'SPLIT is "same" (the same list in both halves, the bottom one going the other way) or how many objects go in the TOP half (2-10), like SPLIT: 6' })
 
+  const ob = found.ORBIT
+  const orbit = !ob ? undefined : /^(yes|on|true)$/i.test(ob.value) ? true : /^(no|off|false)$/i.test(ob.value) ? false : null
+  if (ob && orbit === null) problems.push({ line: ob.line, text: ob.value, message: 'ORBIT is yes or no - like ORBIT: yes (a distance video: everything goes round the @from thing, with its orbit drawn)' })
+
   if (problems.length || !objectsAt) return { today: null, problems }
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}),
     },
     problems,
   }

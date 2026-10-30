@@ -16,7 +16,7 @@ import { findFfmpeg } from '../server/ffmpeg.js'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ENGINE = 'http://127.0.0.1:5193'
 
-export async function runDistance(today, { firstOnly, setupOnly, say, stop, heading, showProblems }) {
+export async function runDistance(today, { firstOnly, setupOnly, stillFrames, say, stop, heading, showProblems }) {
   heading('2. Checks (a distance video: there is a @from line)')
   const read = parseDistance(today.objects)
   const fileLine = (n) => (n > 0 ? today.objectsAt + n - 1 : 0)
@@ -53,16 +53,17 @@ export async function runDistance(today, { firstOnly, setupOnly, say, stop, head
 
   heading('3. Title, footer, timing')
   const current = await engine('/api/settings')
-  const wanted = { ...current, hook: { ...current.hook, titleBox: true, titleText: today.banner, hookText: true, question: today.hook }, paste: today.objects, distanceFooter: today.footer ?? '', distanceStep: today.step ?? DISTANCE.step, distanceAt: today.connect ?? [], distanceEnd: today.end ?? null }
+  const wanted = { ...current, hook: { ...current.hook, titleBox: true, titleText: today.banner, hookText: true, question: today.hook }, paste: today.objects, distanceFooter: today.footer ?? '', distanceStep: today.step ?? DISTANCE.step, distanceAt: today.connect ?? [], distanceEnd: today.end ?? null, distanceOrbit: !!today.orbit }
   const saved = await engine('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
-  if (saved.distanceFooter !== wanted.distanceFooter || saved.distanceStep !== wanted.distanceStep || JSON.stringify(saved.distanceAt) !== JSON.stringify(wanted.distanceAt) || saved.distanceEnd !== wanted.distanceEnd) stop('The engine did not keep the footer / step - restart Scale Maker (it needs the newest engine) and run this again.')
-  const timing = timingOf({ step: saved.distanceStep, at: saved.distanceAt, end: saved.distanceEnd })
+  if (saved.distanceFooter !== wanted.distanceFooter || saved.distanceStep !== wanted.distanceStep || JSON.stringify(saved.distanceAt) !== JSON.stringify(wanted.distanceAt) || saved.distanceEnd !== wanted.distanceEnd || saved.distanceOrbit !== wanted.distanceOrbit) stop('The engine did not keep the footer / step - restart Scale Maker (it needs the newest engine) and run this again.')
+  const timing = timingOf({ step: saved.distanceStep, at: saved.distanceAt, end: saved.distanceEnd, orbit: saved.distanceOrbit })
   const seconds = totalSeconds(n, timing)
   say(`  Title:  ${today.banner}`)
   say(`  Line 2: ${today.hook}`)
   say(`  Footer: ${today.footer ?? '(none)'}`)
   say(timing.at ? `  Lines connect at ${timing.at.join(', ')} s (CONNECT:); ${seconds.toFixed(2)} s in all (END:)` : `  ${timing.step} s per object${today.step ? '' : ' (STEP: not given, the default)'}; ${seconds.toFixed(2)} s in all`)
   say(`  Music: ${saved.music ? `${saved.music.name} - it WILL be in the video` : 'none - the video is silent'}`)
+  say(`  Orbits: ${timing.orbit ? 'yes - everything goes round ' + read.hub.thing.name + ', each orbit drawn' : 'no (ORBIT: yes to switch them on)'}`)
   if (today.preset) say(`  PRESET: ${today.preset} is not used - a distance video has its own look.`)
 
   if (setupOnly) {
@@ -70,6 +71,13 @@ export async function runDistance(today, { firstOnly, setupOnly, say, stop, head
     read.items.forEach((f, i) => { const s = startOf(i, timing); say(`  ${i + 1}. ${f.thing.name}: ${s.toFixed(2)} s / ${(s + DISTANCE.lineTo).toFixed(2)} s / ${(s + DISTANCE.labelTo).toFixed(2)} s`) })
     say(`Fades to black from ${(seconds - timing.fadeOut).toFixed(2)} s.`)
     say('  Not rendering (--setup): open the page, preview it there and export it yourself.')
+    if (stillFrames) {
+      say(`  Drawing frames ${stillFrames.join(', ')} as pictures (no video)...`)
+      const scene = { things, shapes: {}, photos: {}, textures: {}, threeD: true, look: lookOf(saved), hook: hookOf(saved.hook), still: false, distance: { read, timing, ...(today.footer ? { footer: today.footer } : {}) } }
+      const got = await engine('/api/stills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene, durationInFrames: framesFor(seconds), frames: stillFrames }) })
+      for (const f of got.files) say(`    ${f}`)
+    }
+    await new Promise((ok) => setTimeout(ok, 100))
     return
   }
 
