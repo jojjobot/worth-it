@@ -70,8 +70,8 @@ export function secondPartOf(s: Settings, hook: Hook, at: number): { tour: TourO
  * Split screen (settings.split): what each half plays. Both halves are planned from the same settings, so they move
  * on the same clock - centred on SPLIT.centre and held to SPLIT.half (layout.ts) so an object fits in its half. With
  * `first` 1-11 the top plays the first that many object LINES (as typed - parse.ts sorts the list by size, so this goes
- * by each one's `order`) and the bottom the rest, each half smallest first again; with 0 both play the whole list,
- * the bottom one the other way round. null = off (or a list too short to split).
+ * by each one's `order`) and the bottom the rest, each half sorted by size again; with 0 both play the whole list.
+ * Either way the BOTTOM half goes the other way round (the user, 2026-10-30). null = off (or a list too short to split).
  */
 export function splitOf<T extends { order: number; metres: number }>(s: Settings, hook: Hook, things: T[]): { top: T[]; bottom: T[]; topTour: TourOptions; bottomTour: TourOptions } | null {
   const p = s.split
@@ -89,7 +89,7 @@ export function splitOf<T extends { order: number; metres: number }>(s: Settings
     top: two ? bySize(typed.slice(0, p.first)) : things,
     bottom: two ? bySize(typed.slice(p.first)) : things,
     topTour: { ...base, finalShot },
-    bottomTour: two ? { ...base, finalShot } : { ...base, direction: other, finalShot },
+    bottomTour: { ...base, direction: other, finalShot },
   }
 }
 
