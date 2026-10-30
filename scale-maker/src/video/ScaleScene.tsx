@@ -8,7 +8,6 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
-import { HOOK_FONT } from './hook/safe'
 import { COSMIC_REACH } from '../lib/cosmic'
 import {
   camerasAt, splitPanes, paneShift, SPLIT, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
@@ -30,7 +29,7 @@ import { drawGalaxy } from '../lib/galaxy'
 import { drawStructure, structurePx, type StructureKind } from '../lib/structure'
 import type { GalaxyKind } from '../lib/parse'
 import { PASS, punchOf, type PunchLevels, type Style } from '../lib/punch'
-import { BAR_TRACK, hookOf, questionFor, type Hook } from '../lib/hook'
+import { barTopOf, boxHeight, HOOK_TEXT, hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
 import { PeekText } from './hook/PeekText'
 import { ProgressCounter } from './hook/ProgressCounter'
@@ -111,9 +110,9 @@ export type SceneProps = {
   frames?: number
   /**
    * SPLIT SCREEN (settings.split, scene.ts splitOf): `things`/`tour` above are the TOP half; this is the bottom half's
-   * list and camera, and the words on the two white bars between them. Left out: one scene, as before.
+   * list and camera, and each half's own hook line (empty = none). Left out: one scene, as before.
    */
-  split?: { things: Thing[]; tour: TourOptions; topText: string; bottomText: string }
+  split?: { things: Thing[]; tour: TourOptions; topHook: string; bottomHook: string }
   /** Set by SplitPanes only: where this half's caption goes, px of its whole-frame scene (one of the two is given). */
   paneCaption?: { top?: number; bottom?: number }
 }
@@ -733,38 +732,37 @@ function TwoParts(scene: SceneProps & { part2: NonNullable<SceneProps['part2']> 
 const PANE_CAPTION = { left: 48, width: 760, name: 46, note: 28 }
 
 /**
- * Split screen (SceneProps.split): two ordinary scenes on the same clock, one above the other, two white bars across
- * the middle like An-Ki's "Evolution of Life vs Cosmic History" Short. Each half is a whole-frame scene moved so its
- * centre line lands in its half (layout.ts splitPanes) and clipped there; its own white bars, counter and peek are off
- * - the two bars here carry the words. Each caption hangs beside the bars, where neither the phone's top bar nor
- * YouTube's own writing covers it. The preview's sound plays once.
+ * Split screen (SceneProps.split): two ordinary videos on one screen, one above the other, a white line between them.
+ * Each half is a whole-frame scene moved so its centre line lands in its half (layout.ts splitPanes) and clipped there,
+ * with its OWN hook line - the normal white bar that drops in and leaves - hung at the top of its half; title box,
+ * counter, peek and tease are off. Each caption hangs next to the line, where neither the phone's top bar nor YouTube's
+ * own writing covers it. The preview's sound plays once.
  */
 function SplitPanes(scene: SceneProps & { split: NonNullable<SceneProps['split']> }) {
   const { split, audio, ...rest } = scene
-  const { panes, barsTop } = splitPanes()
-  const hook: Partial<Hook> = { ...scene.hook, titleBox: false, hookText: false, counter: false, peek: false, tease: false, captionPlace: 'topLeft', followCaption: false }
+  const { panes, lineTop } = splitPanes()
+  const own = hookOf(scene.hook)
+  // A pane's hook line, hung at `y` px of the FRAME - turned into its own whole-frame scene's px.
+  const hookFor = (text: string, i: 0 | 1, y: number): Partial<Hook> => ({
+    ...scene.hook, titleBox: false, hookText: !!text.trim(), question: text, barTop: y - panes[i].top - paneShift(panes[i]),
+    counter: false, peek: false, tease: false, captionPlace: 'topLeft', followCaption: false,
+  })
+  // The bottom half's caption goes under its hook bar, which would cover it while it hangs there.
+  const bottomCaption = (split.bottomHook.trim() ? SPLIT.hookY + boxHeight(split.bottomHook, HOOK_TEXT.fontSize, HOOK_TEXT.padX, HOOK_TEXT.padY) + SPLIT.captionGap : 0) + SPLIT.captionGap
   const halves = [
-    { things: scene.things, tour: scene.tour, zoomFrom: scene.zoomFrom ?? null, caption: { bottom: HEIGHT - (panes[0].height - SPLIT.captionGap - paneShift(panes[0])) } },
-    { things: split.things, tour: split.tour, zoomFrom: null, caption: { top: SPLIT.captionGap - paneShift(panes[1]) } },
+    { things: scene.things, tour: scene.tour, zoomFrom: scene.zoomFrom ?? null, hook: hookFor(split.topHook, 0, barTopOf(own)), caption: { bottom: HEIGHT - (panes[0].height - SPLIT.captionGap - paneShift(panes[0])) } },
+    { things: split.things, tour: split.tour, zoomFrom: null, hook: hookFor(split.bottomHook, 1, panes[1].top + SPLIT.hookY), caption: { top: bottomCaption - paneShift(panes[1]) } },
   ]
-  const bar = (text: string, top: number) => (
-    <div style={{
-      position: 'absolute', left: 0, top, width: WIDTH, height: SPLIT.bar, background: '#fff', color: '#0b0d12',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', boxSizing: 'border-box', padding: '0 36px',
-      fontFamily: HOOK_FONT, fontSize: text.length > 30 ? 40 : 46, fontWeight: 900, lineHeight: 1.05, letterSpacing: `${BAR_TRACK}em`,
-    }}>{text}</div>
-  )
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       {halves.map((h, i) => (
         <div key={i} style={{ position: 'absolute', left: 0, top: panes[i].top, width: WIDTH, height: panes[i].height, overflow: 'hidden' }}>
           <div style={{ position: 'absolute', left: 0, top: paneShift(panes[i]), width: WIDTH, height: HEIGHT }}>
-            <SizeScene {...rest} things={h.things} tour={h.tour} zoomFrom={h.zoomFrom} hook={hook} paneCaption={h.caption} />
+            <SizeScene {...rest} things={h.things} tour={h.tour} zoomFrom={h.zoomFrom} hook={h.hook} paneCaption={h.caption} />
           </div>
         </div>
       ))}
-      {bar(split.topText, barsTop)}
-      {bar(split.bottomText, barsTop + SPLIT.bar + SPLIT.line)}
+      <div style={{ position: 'absolute', left: 0, top: lineTop, width: WIDTH, height: SPLIT.line, background: '#fff' }} />
       {audio?.voice && <Audio src={audio.voice} />}
       {audio?.music && <Audio src={audio.music} loop volume={audio.musicVolume} />}
     </AbsoluteFill>

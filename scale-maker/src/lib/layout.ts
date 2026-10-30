@@ -469,21 +469,24 @@ export const BOTTOM_CLEAR = Math.round(HEIGHT * 0.84)
 export const DEFAULT_STAGE: Stage = { layout: 'centred', centre: 0.42 }
 
 /**
- * Split screen (settings.split, An-Ki's "2 in 1" look): two white bars across the middle, `line` px of black between
- * them, a scene above and a scene below. Each pane is an ordinary scene drawn in a whole 1080x1920 frame with its
- * centre line at half height (`centre`), moved so that line lands on the pane's own `objectY` and clipped to the pane;
- * `half` = the tallest an object may be over 2 (TourOptions.bottom), so it fits with its caption beside the bars.
- * The top pane's objects sit a little low (the phone's own top bar), the bottom's a little high (YouTube's writing).
+ * Split screen (settings.split): two ordinary videos on one screen, cut by a white `line` across the middle - each
+ * with its own hook line, like a normal video (2026-10-30, the user: "treat both these like normal vids just on the
+ * same screen"). Each pane is an ordinary scene drawn in a whole 1080x1920 frame with its centre line at half height
+ * (`centre`), moved so that line lands on the pane's own `objectY` and clipped to the pane; `half` = the tallest an
+ * object may be over 2 (TourOptions.bottom). Pane-relative px: the bottom pane's hook bar hangs `hookY` under the
+ * line and its caption `captionGap` under that bar (the bar would cover it); the top pane's hook hangs where the hook
+ * panel says (barTop) and its caption sits `captionGap` above the line. The top pane's objects sit a little low (the
+ * phone's own top bar), the bottom's a little high (YouTube's writing).
  */
-export const SPLIT = { bar: 96, line: 4, half: 240, centre: 0.5, objectY: [471, 381], captionGap: 20 }
+export const SPLIT = { line: 4, half: 240, centre: 0.5, objectY: [490, 480], captionGap: 20, hookY: 14 }
 
 export type Pane = { top: number; height: number; objectY: number }
-/** Where the two panes and the bars are, px of the 1920 frame. */
-export function splitPanes(): { panes: [Pane, Pane]; barsTop: number } {
-  const height = (HEIGHT - 2 * SPLIT.bar - SPLIT.line) / 2
+/** Where the two panes and the line are, px of the 1920 frame. */
+export function splitPanes(): { panes: [Pane, Pane]; lineTop: number } {
+  const height = (HEIGHT - SPLIT.line) / 2
   return {
     panes: [{ top: 0, height, objectY: SPLIT.objectY[0] }, { top: HEIGHT - height, height, objectY: SPLIT.objectY[1] }],
-    barsTop: height,
+    lineTop: height,
   }
 }
 /** How far down a pane's whole-frame scene is moved: its centre line onto the pane's objectY. */

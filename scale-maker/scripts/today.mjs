@@ -197,7 +197,7 @@ const durationInFrames = framesFor(Math.max(firstPlan.total, bottomPlan?.total ?
 if (setupOnly) {
   say(`  Not rendering (--setup): open the page, preview it there and export it yourself.`)
   say(`  Planned length ${(durationInFrames / FPS).toFixed(2)} s. Each object arrives (its hold starts) at:`)
-  if (halves) say(`  SPLIT SCREEN - top bar "${hook.titleText}", bottom bar "${hook.question}". TOP half:`)
+  if (halves) say(`  SPLIT SCREEN - top half's hook line (BANNER) "${hook.titleText}", bottom half's (HOOK) "${hook.question}". TOP half:`)
   for (const h of firstPlan.legs.filter((l) => l.kind === 'hold')) say(`    ${h.index + 1}. ${row.items[h.index].thing.name} - ${h.start.toFixed(2)} s`)
   if (halves) {
     say('  BOTTOM half:')
@@ -206,7 +206,7 @@ if (setupOnly) {
   if (stillFrames) {
     say(`  Drawing frames ${stillFrames.join(', ')} as pictures (no video)...`)
     const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false,
-      ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topText: hook.titleText, bottomText: hook.question } } : {}) }
+      ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } } : {}) }
     const got = await engine('/api/stills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene, durationInFrames, frames: stillFrames }) })
     for (const f of got.files) say(`    ${f}`)
   }
@@ -222,7 +222,7 @@ if (made.length) {
   await Promise.all(made.map((u) => fetch(ENGINE + u).then((r) => r.arrayBuffer())))
 }
 const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false,
-  ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topText: hook.titleText, bottomText: hook.question } } : {}) }
+  ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } } : {}) }
 const started = Date.now()
 const body = firstOnly
   ? { scene: { ...scene, planSeconds: durationInFrames / FPS }, durationInFrames: FPS, firstOnly: true, whooshAt: punchAt(firstPlan) }

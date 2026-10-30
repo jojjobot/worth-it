@@ -165,7 +165,7 @@ export default function App() {
     return { at, things, ...part, total: planTour(row, part.tour, settings.fontSize).total }
   }, [ready, split, tourPlan, settings, hook, result.things, shapes, photos, textures])
   const sceneShown = useMemo<SceneProps | null>(
-    () => (scene && halves ? { ...scene, split: { things: halves.bottom, tour: halves.bottomTour, topText: hook.titleText, bottomText: hook.question } }
+    () => (scene && halves ? { ...scene, split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } }
       : scene && second ? { ...scene, part2: { at: second.at, things: second.things, tour: second.tour, hook: second.hook, look: second.look } } : scene),
     [scene, second, halves, hook.titleText, hook.question],
   )
