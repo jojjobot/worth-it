@@ -94,9 +94,15 @@ say(`All ${result.things.length} object lines read, every shape known, every tex
 
 // ---------- 3. steps ----------
 heading(`3. Size steps (each at least ${STEP_MIN}x the one before)`)
-const small = smallSteps(result.things)
-const sorted = [...result.things].sort((a, b) => a.metres - b.metres)
-for (let i = 1; i < sorted.length; i++) say(`  ${sorted[i - 1].name} -> ${sorted[i].name}: ${(sorted[i].metres / sorted[i - 1].metres).toFixed(2)}x`)
+// SPLIT: N - two separate lists (the first N lines on top, the rest below): each half's steps are its own.
+const typedOrder = [...result.things].sort((a, b) => a.order - b.order)
+const stepLists = today.split ? [typedOrder.slice(0, today.split), typedOrder.slice(today.split)] : [result.things]
+const small = stepLists.flatMap((l) => smallSteps(l))
+for (const [n, list] of stepLists.entries()) {
+  if (stepLists.length > 1) say(n === 0 ? '  TOP half:' : '  BOTTOM half:')
+  const sorted = [...list].sort((a, b) => a.metres - b.metres)
+  for (let i = 1; i < sorted.length; i++) say(`  ${sorted[i - 1].name} -> ${sorted[i].name}: ${(sorted[i].metres / sorted[i - 1].metres).toFixed(2)}x`)
+}
 if (small.length) {
   say(`\n${small.length === 1 ? 'One step is' : `${small.length} steps are`} under ${STEP_MIN}x:`)
   for (const s of small) say(`  ${s.from.name} (${formatMetres(s.from.metres, s.from.unit)}) -> ${s.to.name} (${formatMetres(s.to.metres, s.to.unit)}): only ${s.ratio.toFixed(2)}x`)

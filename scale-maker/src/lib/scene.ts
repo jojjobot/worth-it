@@ -69,10 +69,11 @@ export function secondPartOf(s: Settings, hook: Hook, at: number): { tour: TourO
 /**
  * Split screen (settings.split): what each half plays. Both halves are planned from the same settings, so they move
  * on the same clock - centred on SPLIT.centre and held to SPLIT.half (layout.ts) so an object fits in its half. With
- * `first` 1-11 the top plays the first that many objects and the bottom the rest; with 0 both play the whole list,
+ * `first` 1-11 the top plays the first that many object LINES (as typed - parse.ts sorts the list by size, so this goes
+ * by each one's `order`) and the bottom the rest, each half smallest first again; with 0 both play the whole list,
  * the bottom one the other way round. null = off (or a list too short to split).
  */
-export function splitOf<T>(s: Settings, hook: Hook, things: T[]): { top: T[]; bottom: T[]; topTour: TourOptions; bottomTour: TourOptions } | null {
+export function splitOf<T extends { order: number; metres: number }>(s: Settings, hook: Hook, things: T[]): { top: T[]; bottom: T[]; topTour: TourOptions; bottomTour: TourOptions } | null {
   const p = s.split
   if (!p?.on || things.length < 2) return null
   const two = p.first >= 1 && p.first <= things.length - 1
@@ -82,9 +83,11 @@ export function splitOf<T>(s: Settings, hook: Hook, things: T[]): { top: T[]; bo
   // The same last shot for both, or the two halves would end at different times.
   const finalShot = s.direction === 'descending' ? s.finalShotDown : s.finalShot
   const other = s.direction === 'descending' ? 'ascending' : 'descending'
+  const typed = [...things].sort((a, b) => a.order - b.order)
+  const bySize = (list: T[]) => list.sort((a, b) => a.metres - b.metres || a.order - b.order)
   return {
-    top: two ? things.slice(0, p.first) : things,
-    bottom: two ? things.slice(p.first) : things,
+    top: two ? bySize(typed.slice(0, p.first)) : things,
+    bottom: two ? bySize(typed.slice(p.first)) : things,
     topTour: { ...base, finalShot },
     bottomTour: two ? { ...base, finalShot } : { ...base, direction: other, finalShot },
   }
