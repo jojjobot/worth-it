@@ -18,6 +18,7 @@ is plain TS with no enums - the verify scripts import the real code under plain 
 | `npm run verify:<area>` | one test file, e.g. `npm run verify:parse`. Areas: parse camera slide holes beats effects textures stars hook direction micro storm zoom punch ring opening mottle presets |
 | `node scripts/snapshot-tour.mjs > a.txt` | hash of every camera/caption/label per frame for fixed lists - diff before/after a change that must not alter existing videos |
 | `npm run today -- --setup` | read `today.txt`, check it, load preset + banner + hook + objects into the running app, print arrival times. **No render.** |
+| `npm run today -- --setup --stills 0,100,515` | the same, then draws just those FRAMES as PNGs into `data/stills/` - the way to look at a change. **No video.** |
 | `npm run audio-start -- --drop <s>` | where to start a song so its drop lands on each object slot |
 | `npm run textures [-- --sheet]` | inventory of `assets/textures` (+ contact sheet) |
 | `npm run fetch-textures` | download/make textures (Wikimedia + the generator scripts) |

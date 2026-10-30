@@ -1,0 +1,29 @@
+{
+  "_about": "Copy of anki-rings-copy timed to METAMORPHOSIS (INTERWORLD, Chill Nation upload, 87.494 BPM, beat 0.68576 s): 3 s slide + 2.4861 s hold = 8 beats a move (5.4861 s). Made 2026-10-24 for the supermassive black holes video. The song is trimmed to start at song beat 32 (22.007 s; data/audio/metamorphosis-from-22.007s.wav), so its quiet break plays under objects 5-6 and DROP 2 (song beat 80, 54.92 s) lands exactly as object 7 starts sliding (32.92 s).",
+  "direction": "ascending",
+  "hold": 2.4861,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "plain",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 3,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.75,
+    "centreLine": 0.47,
+    "finalShot": true,
+    "layout": "centred",
+    "slideEmpty": 0,
+    "finalMoveSeconds": 4.1146
+  },
+  "_ending": "No long last hold: the last object holds like the others, then the pull-back starts on video beat 64 (43.89 s) and takes 6 beats (4.1146 s), landing on beat 70 (48.00 s), + 0.8 s still = 48.80 s."
+}

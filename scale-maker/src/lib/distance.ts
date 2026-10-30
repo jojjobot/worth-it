@@ -16,8 +16,9 @@
 // Plain TS with no enums, so node runs it directly.
 import { NOTE_FIELD, NOTE_MAX, parseThings, slugOf, type Thing } from './parse.ts'
 
-export const GALAXY_KINDS = ['spiral', 'barred', 'elliptical', 'irregular'] as const
-export type GalaxyKind = (typeof GALAXY_KINDS)[number]
+// The galaxy kinds live in parse.ts since size videos draw galaxies too (2026-10-24).
+import { GALAXY_KINDS, type GalaxyKind } from './parse.ts'
+export { GALAXY_KINDS, type GalaxyKind }
 
 /** One line of a distance video: the thing, how far, and how it is drawn. */
 export type Far = {

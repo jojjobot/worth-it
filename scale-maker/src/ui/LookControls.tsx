@@ -71,6 +71,45 @@ export default function LookControls({ settings, onChange, found }: Props) {
                 : 'Every object stands on the ground line and grows upward.'}
         </span>
       </label>
+      <label className="check wide">
+        <input type="checkbox" checked={settings.secondPart.on}
+          onChange={(e) => onChange({ secondPart: { ...settings.secondPart, on: e.target.checked } })} />
+        <span>
+          <b>Two parts</b> - the first {settings.secondPart.first} objects as set here, then a CUT to a zoom-out, one inside
+          the next{settings.secondPart.snap ? ', each one whipping away into black' : ''} (like An-Ki's "How Big is the Outerverse").
+          {settings.secondPart.on && settings.secondPart.arrivals.length > 0 && (
+            <span className="muted small"> Part 2 arrivals at {settings.secondPart.arrivals.map((t) => t.toFixed(2)).join(', ')} s,
+              {' '}{settings.secondPart.hold} s holds{settings.secondPart.end != null ? `, ends at ${settings.secondPart.end} s` : ''}.</span>
+          )}
+        </span>
+      </label>
+      {settings.secondPart.on && (
+        <label className="field">
+          <span>Objects in part 1 <b>{settings.secondPart.first}</b></span>
+          <input type="range" min={1} max={11} step={1} value={settings.secondPart.first}
+            onChange={(e) => onChange({ secondPart: { ...settings.secondPart, first: Number(e.target.value) } })} />
+        </label>
+      )}
+      <label className="check wide">
+        <input type="checkbox" checked={settings.split.on}
+          onChange={(e) => onChange({ split: { ...settings.split, on: e.target.checked } })} />
+        <span>
+          <b>Split screen</b> - two videos at once, one above the other, with two white bars across the middle (like
+          An-Ki's "Evolution of Life vs Cosmic History"). The top bar says the title, the bottom bar the hook line.
+          {settings.split.on && settings.secondPart.on && <span className="muted small"> Two parts is ignored while this is on.</span>}
+        </span>
+      </label>
+      {settings.split.on && (
+        <label className="field wide">
+          <span>
+            {settings.split.first === 0
+              ? <>Both halves show <b>the same list</b> - the bottom one going the other way</>
+              : <>The first <b>{settings.split.first}</b> objects on top, the rest underneath</>}
+          </span>
+          <input type="range" min={0} max={10} step={1} value={settings.split.first}
+            onChange={(e) => { const n = Number(e.target.value); onChange({ split: { ...settings.split, first: n === 1 ? 2 : n } }) }} />
+        </label>
+      )}
       {settings.layout !== 'grounded' && settings.layout !== 'mirror' && (
         <label className="field wide">
           <span>Centre line <b>{Math.round(settings.centreLine * 100)}%</b> down from the top <span className="muted">- the name and size stay underneath</span></span>
@@ -107,6 +146,13 @@ export default function LookControls({ settings, onChange, found }: Props) {
         <span>
           <b>Plain spheres turn</b> - every plain coloured ball turns slowly on the spot (one turn in 24 s),
           neighbours opposite ways, so nothing ever stands completely still. Costs nothing measurable.
+        </span>
+      </label>
+      <label className="check wide">
+        <input type="checkbox" checked={settings.evenLight} onChange={(e) => onChange({ evenLight: e.target.checked })} />
+        <span>
+          <b>Evenly lit</b> - 3D planets glow all round, with no dark night side (like An-Ki's Outerverse).
+          Off: lit from the upper left, the far side in shadow.
         </span>
       </label>
       <label className="check wide">

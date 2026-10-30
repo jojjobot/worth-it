@@ -216,7 +216,13 @@ export default function HookPanel({ settings, onChange, onSettings, firstName, c
       </Switch>
 
       <Switch on={hook.sizeNumber} onToggle={(v) => set({ sizeNumber: v })} title="Size number">
-        the real size under each name, counting up as it appears. Off: the name only.
+        the real size under each name, counting up as it appears, and how much bigger it is than the one before.
+        Off: the name (and the line's note) only.
+      </Switch>
+
+      <Switch on={hook.captionPlace === 'topLeft'} onToggle={(v) => set({ captionPlace: v ? 'topLeft' : 'under' })} title="Caption top-left">
+        the name and the line's note in a block at the top left - bold name, thin text under it - like
+        An-Ki's "How Big is the Outerverse". Off: centred under the objects. Not with "Caption moves with its object".
       </Switch>
 
       <Switch on={hook.instantCaption} onToggle={(v) => set({ instantCaption: v })} title="Caption already there">

@@ -22,7 +22,7 @@ export const TEXT_MAX = { banner: 60, hook: 120 }
 
 const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
 /** Only for distance videos (a @from line): the small print at the bottom, seconds per object - or the second each line connects, and the length. */
-const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END'] as const
+const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT'] as const
 type Key = (typeof KEYS)[number] | (typeof OPTIONAL)[number]
 
 /** A problem, pointing at a line of today.txt (0 = the file as a whole). */
@@ -42,6 +42,8 @@ export type Today = {
   /** CONNECT: the second each object's line connects (one per object), and END: the length - to land on a soundtrack's sounds. */
   connect?: number[]
   end?: number
+  /** SPLIT: a size video in two halves (settings.split) - 0 = the same list in both, else how many objects go on top. */
+  split?: number
 }
 
 /** Splits today.txt into its header and its object lines. Every problem names its line. */
@@ -62,7 +64,7 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
     const m = /^\s*([A-Za-z]+)\s*:(.*)$/.exec(raw)
     const key = m?.[1].toUpperCase() as Key | undefined
     if (!m || !key || !([...KEYS, ...OPTIONAL] as readonly string[]).includes(key)) {
-      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and, for a distance video, FOOTER: and STEP:). If this is an object, it goes under OBJECTS:.` })
+      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and SPLIT:, and for a distance video FOOTER:, STEP:, CONNECT:, END:). If this is an object, it goes under OBJECTS:.` })
       continue
     }
     if (found[key]) {
@@ -91,12 +93,16 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   const en = found.END
   const end = en ? Number(en.value.replace(/\s*s$/i, '').replace(',', '.')) : undefined
   if (en && !(end! >= 5 && end! <= 180)) problems.push({ line: en.line, text: en.value, message: 'END is the video length in seconds, like END: 35.69' })
+  // SPLIT: same (both halves the whole list, the bottom one the other way) / SPLIT: 6 (6 on top, the rest underneath).
+  const sp = found.SPLIT
+  const split = !sp ? undefined : /^(same|mirror|reversed?)$/i.test(sp.value) ? 0 : /^\d+$/.test(sp.value) ? Number(sp.value) : NaN
+  if (sp && !(split === 0 || (split! >= 2 && split! <= 10))) problems.push({ line: sp.line, text: sp.value, message: 'SPLIT is "same" (the same list in both halves, the bottom one going the other way) or how many objects go in the TOP half (2-10), like SPLIT: 6' })
 
   if (problems.length || !objectsAt) return { today: null, problems }
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}),
     },
     problems,
   }

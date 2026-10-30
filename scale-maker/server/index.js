@@ -11,7 +11,7 @@ import { listTextures } from './textures.js'
 import { loadTimings } from './timings.js'
 import { waveform } from './waveform.js'
 import { AUDIO, bringIn, forget, pathOf } from './audio.js'
-import { jobState, OUTPUT, startRender, runningJob } from './render.js'
+import { jobState, makeStills, OUTPUT, startRender, runningJob } from './render.js'
 import { explain, Problem } from './errors.js'
 import { craterFile } from './craters.js'
 import { icyFile } from './icy.js'
@@ -124,6 +124,11 @@ const DEFAULTS = {
   /** 'centred' (centres on one line, for space) or 'grounded' (bottoms on the ground); where the centre line sits. */
   layout: 'centred',
   centreLine: 0.42,
+  /** A video in two parts - mirrors DEFAULT_SECOND_PART in src/lib/api.ts. */
+  evenLight: false,
+  /** Split screen - mirrors DEFAULT_SPLIT in src/lib/api.ts. */
+  split: { on: false, first: 0 },
+  secondPart: { on: false, first: 3, arrivals: [], hold: 2, end: null, centreLine: 0.5, fill: 0.6, snap: true },
   /** The movement effects: each { on, amount 0-100 }, and a master 0-150 that scales them all. */
   effects: {
     blur: { on: true, amount: 30 },
@@ -168,6 +173,7 @@ const RULES = {
     Number.isFinite(v.glow) && v.glow >= 0 && v.glow <= 100,
   starspots: (v) => typeof v === 'boolean',
   turn: (v) => typeof v === 'boolean',
+  evenLight: (v) => typeof v === 'boolean',
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
@@ -182,7 +188,7 @@ const RULES = {
   moveStyle: (v) => v === 'travel' || v === 'slide',
   direction: (v) => v === 'ascending' || v === 'descending',
   finalShotDown: (v) => typeof v === 'boolean',
-  slideSeconds: (v) => Number.isFinite(v) && v >= 0.3 && v <= 3,
+  slideSeconds: (v) => Number.isFinite(v) && v >= 0.3 && v <= 5,
   slideHold: (v) => Number.isFinite(v) && v >= 0.3 && v <= 6,
   slideEase: (v) => Number.isFinite(v) && v >= 2 && v <= 6,
   keepPrevious: (v) => typeof v === 'boolean',
@@ -206,7 +212,14 @@ const RULES = {
     (v.opening === undefined || v.opening === 'static' || v.opening === 'flyin' || v.opening === 'flyleft') &&
     (v.barTop === undefined || (Number.isFinite(v.barTop) && v.barTop >= 0 && v.barTop <= 700)) &&
     (v.instantCaption === undefined || typeof v.instantCaption === 'boolean') &&
-    (v.followCaption === undefined || typeof v.followCaption === 'boolean'),
+    (v.followCaption === undefined || typeof v.followCaption === 'boolean') &&
+    (v.captionPlace === undefined || v.captionPlace === 'under' || v.captionPlace === 'topLeft'),
+  split: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && Number.isInteger(v.first) && v.first >= 0 && v.first <= 11,
+  secondPart: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && typeof v.snap === 'boolean' &&
+    Number.isInteger(v.first) && v.first >= 1 && v.first <= 11 &&
+    Array.isArray(v.arrivals) && v.arrivals.length <= 12 && v.arrivals.every((t) => Number.isFinite(t) && t >= 0 && t <= 180) &&
+    Number.isFinite(v.hold) && v.hold >= 0.3 && v.hold <= 10 && (v.end === null || (Number.isFinite(v.end) && v.end > 0 && v.end <= 180)) &&
+    Number.isFinite(v.centreLine) && v.centreLine >= 0.25 && v.centreLine <= 0.6 && Number.isFinite(v.fill) && v.fill >= 0.3 && v.fill <= 0.9,
   drift: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   layout: (v) => v === 'centred' || v === 'grounded' || v === 'nested' || v === 'mirror',
   effects: (v) => !!v && typeof v === 'object' && Number.isFinite(v.master) && v.master >= 0 && v.master <= 150 &&
@@ -392,24 +405,41 @@ app.delete('/api/sound/:kind', (req, res) => {
 app.use('/api/sound/file', express.static(AUDIO, { fallthrough: false }))
 
 // ---------- making the video ----------
+/** The pictures a drawing browser fetches itself, with the engine's full address. */
+function addressedFiles() {
+  const addressed = (found, route) => {
+    const out = {}
+    for (const [slug, p] of Object.entries(found)) {
+      out[slug] = { url: `http://127.0.0.1:${PORT}/api/${route}/file/${encodeURIComponent(p.file)}`, aspect: p.aspect }
+    }
+    return out
+  }
+  const textures = {}
+  for (const [file, t] of Object.entries(listTextures().files)) {
+    textures[file.toLowerCase()] = { url: `http://127.0.0.1:${PORT}/api/textures/file/${encodeURIComponent(file)}`, average: t.average }
+  }
+  return { shapes: addressed(listSilhouettes().found, 'silhouettes'), photos: addressed(listObjects().found, 'objects'), textures }
+}
+
+// Single frames as PNGs (data/stills/), for checking a change by eye - never a video.
+app.post('/api/stills', async (req, res) => {
+  try {
+    const { scene, durationInFrames, frames } = req.body ?? {}
+    const total = Math.round(Number(durationInFrames))
+    if (!Number.isFinite(total) || !Array.isArray(frames) || !frames.length || frames.length > 12 || frames.some((f) => !Number.isInteger(f) || f < 0 || f >= total)) throw new Problem('NOT_READY')
+    const files = await makeStills({ scene: { ...scene, ...addressedFiles(), threeD: true, audio: undefined, engine: `http://127.0.0.1:${PORT}` }, durationInFrames: total, frames })
+    res.json({ files })
+  } catch (e) {
+    console.error(e)
+    res.status(400).json({ error: explain(e) })
+  }
+})
+
 app.post('/api/render', (req, res) => {
   try {
     const settings = loadSettings()
     const { scene, durationInFrames, firstOnly, whooshAt } = req.body ?? {}
-    // The silhouettes are fetched by the drawing browser, so they need the engine's full address.
-    const addressed = (found, route) => {
-      const out = {}
-      for (const [slug, p] of Object.entries(found)) {
-        out[slug] = { url: `http://127.0.0.1:${PORT}/api/${route}/file/${encodeURIComponent(p.file)}`, aspect: p.aspect }
-      }
-      return out
-    }
-    const shapes = addressed(listSilhouettes().found, 'silhouettes')
-    const photos = addressed(listObjects().found, 'objects')
-    const textures = {}
-    for (const [file, t] of Object.entries(listTextures().files)) {
-      textures[file.toLowerCase()] = { url: `http://127.0.0.1:${PORT}/api/textures/file/${encodeURIComponent(file)}`, average: t.average }
-    }
+    const { shapes, photos, textures } = addressedFiles()
     const frames = Math.round(Number(durationInFrames))
     if (!Number.isFinite(frames) || frames < 30 || frames > 30 * 200) throw new Problem('NOT_READY')
     const id = startRender({

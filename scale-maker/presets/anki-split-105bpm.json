@@ -1,0 +1,29 @@
+{
+  "_about": "anki-rings-copy timed to the song of An-Ki's 'Evolution of Life vs Cosmic History vs End of Time' split-screen Short (Meet the Frownies X Lovely Bastards, slowed, 105.00 BPM): 3 s slide + 1.5716 s hold = one move every 4.5716 s = 8 beats. Made 2026-10-30 for the first split-screen video (SPLIT: in today.txt). With the song cut started 9.505 s into An-Ki's video, object 7 starts sliding on the beat's entry (36.935 s in their cut) and every slide starts on a beat after it.",
+  "direction": "ascending",
+  "hold": 1.5716,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "plain",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 3,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.75,
+    "centreLine": 0.47,
+    "finalShot": true,
+    "layout": "centred",
+    "slideEmpty": 0,
+    "finalMoveSeconds": 4.5716
+  },
+  "_ending": "The last object holds like the others, then an 8-beat pull-back to the whole row and the 0.8 s still: 41.94 s for 8 objects."
+}

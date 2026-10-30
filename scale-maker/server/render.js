@@ -50,6 +50,33 @@ function linkedRoot() {
   return link
 }
 
+/**
+ * Single frames as PNGs into data/stills/<stamp>/ (still-worker.mjs) - a way to LOOK at a change without making a
+ * video. Never writes to output/. Resolves with the files' paths.
+ */
+export function makeStills({ scene, durationInFrames, frames }) {
+  if (running) throw new Problem('BUSY')
+  if (!scene?.things || scene.things.length < 2) throw new Problem('NOT_READY')
+  const root = linkedRoot()
+  const outDir = path.join(ROOT, 'data', 'stills', new Date().toISOString().replace(/[:.]/g, '-'))
+  mkdirSync(outDir, { recursive: true })
+  mkdirSync(WORK, { recursive: true })
+  const jobFile = path.join(WORK, `stills-${randomUUID()}.json`)
+  writeFileSync(jobFile, JSON.stringify({ inputProps: { ...scene, still: false, durationInFrames }, frames, outDir }))
+  return new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, ['--preserve-symlinks', '--preserve-symlinks-main', path.join(root, 'server', 'still-worker.mjs'), jobFile], { cwd: root, windowsHide: true })
+    let out = ''
+    p.stdout.on('data', (c) => { out += c })
+    p.stderr.on('data', (c) => process.stderr.write(c))
+    p.on('close', () => {
+      rmSync(jobFile, { force: true })
+      const line = out.split('\n').reverse().map((l) => { try { return JSON.parse(l) } catch { return null } }).find(Boolean)
+      if (line?.ok) resolve(line.ok)
+      else reject(new Error(line?.failed ?? 'the still drawer stopped'))
+    })
+  })
+}
+
 /** Runs draw-worker.mjs and passes its progress on to the job. */
 function draw(job, inputProps, output) {
   const root = linkedRoot()
@@ -138,7 +165,7 @@ async function run(job, { scene, durationInFrames, sound, musicDb, firstOnly }) 
   await draw(job, { ...scene, still: false, durationInFrames }, silent)
   // A 3-second test is not a fair sample of a whole video's speed - it would skew the estimate.
   if (job.drawStarted && !firstOnly) {
-    const kind = scene.things.some((t) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'storm' || t.shape === 'ring') || scene.zoomFrom?.shape === 'sphere3d' ? 'threeD' : 'flat'
+    const kind = [...scene.things, ...(scene.part2?.things ?? []), ...(scene.split?.things ?? [])].some((t) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'storm' || t.shape === 'ring') || scene.zoomFrom?.shape === 'sphere3d' ? 'threeD' : 'flat'
     remember(kind, {
       prep: job.downloaded ? null : (job.drawStarted - job.started) / 1000,
       perFrame: (Date.now() - job.drawStarted) / 1000 / durationInFrames,

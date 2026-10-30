@@ -20,7 +20,7 @@ export type CraterStyle = 'fresh' | 'eroded' | 'flooded' | 'multiring'
 export const CRATER_STYLES: CraterStyle[] = ['fresh', 'eroded', 'flooded', 'multiring']
 
 /** Bump when the drawing changes: every crater picture made before is then made again. */
-export const CRATER_VERSION = 3
+export const CRATER_VERSION = 4
 
 /** The words a line may use for each style. */
 const STYLE_WORDS: Record<string, CraterStyle> = {
@@ -194,6 +194,27 @@ const SUN_POWER = 1.05
 const BALL_AMBIENT = 0.05
 /** On the ball the relief tips the light less: at full strength the bowls looked carved out of clay. */
 const BALL_RELIEF = 0.7
+/** The relief's light against the smooth ball's (1 + this x the difference): about what it was baked together. */
+const RELIEF_GAIN = 1.6
+/** The surface is stored this much brighter; the fixed day/night layer takes it back (it can only darken). */
+const SHADE_GAIN = 1.15
+/** One turn of a crater's ball, seconds (the surface turns, its sun stays upper left). */
+export const CRATER_TURN = 16
+
+/**
+ * The ball's day and night at (nx, ny) (-1..1 across the picture), as how much BLACK to lay over the
+ * turning surface (0-1): the planets' sun, upper left. Drawn fixed by the scene over the crater picture.
+ */
+export function craterShadeAt(nx: number, ny: number): number {
+  const rr = Math.hypot(nx, ny)
+  if (rr >= 1) return 0
+  const nz = Math.sqrt(1 - rr * rr)
+  const [lx, ly, lz] = CRATER_SUN
+  const ball = nx * lx + ny * ly + nz * lz
+  const shade = BALL_AMBIENT + SUN_POWER * 1.25 * Math.max(0, ball) * smoothstep(-0.12, 0.08, ball)
+  return 1 - Math.min(1, shade / SHADE_GAIN) ** (1 / 2.2)
+}
+
 /** How strongly each style's relief shows (1 = all of it): old and ringed surfaces are low-contrast. */
 const CONTRAST: Record<CraterStyle, number> = { fresh: 1, eroded: 0.8, flooded: 0.9, multiring: 0.5 }
 
@@ -464,16 +485,16 @@ export function drawCrater(look: CraterLook, size: number, ground: Ground | null
       let qz = nz - tilt * (gr * Tr[2] + gt * Tt[2])
       const ql = Math.hypot(qx, qy, qz)
       qx /= ql; qy /= ql; qz /= ql
-      // The planets' sun on the ball; the cast shadows fade out towards the night side.
+      // Only the RELIEF's light here (what the bumps add or take away, and their cast shadows): the
+      // picture TURNS, so the ball's own day and night are drawn over it, fixed (`craterShadeAt`).
       const ball = nx * lx + ny * ly + nz * lz
-      const sun = 1 - (1 - at(S, fx, fy)) * smoothstep(-0.05, 0.25, ball) * contrast
-      const diffuse = Math.max(0, qx * lx + qy * ly + qz * lz) * smoothstep(-0.12, 0.08, ball)
-      const shade = BALL_AMBIENT + SUN_POWER * 1.25 * diffuse * sun
+      const sun = 1 - (1 - at(S, fx, fy)) * contrast
+      const relief = Math.min(1.8, Math.max(0.25, (1 + RELIEF_GAIN * (qx * lx + qy * ly + qz * lz - ball)) * sun))
       const a = at(A, fx, fy), w = at(W, fx, fy)
       const k = (j * size + i) * 4
       for (let ch = 0; ch < 3; ch++) {
         const albedo = base[ch] * a * (1 - w) + Math.min(1, base[ch] * 1.9 + 0.25) * w
-        out[k + ch] = Math.round(toSrgb(albedo * shade) * 255)
+        out[k + ch] = Math.round(toSrgb(Math.min(1, albedo * relief * SHADE_GAIN)) * 255)
       }
       out[k + 3] = Math.round(edge * 255)
     }

@@ -4,7 +4,7 @@ import { icyLook, icyQuery } from './lib/icy'
 import { is3D, MIN_THINGS, parseThings } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingPictures, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import { hookOf } from './lib/hook'
-import { lookOf, tourOf } from './lib/scene'
+import { firstPartLength, lookOf, secondPartOf, splitOf, tourOf } from './lib/scene'
 import { isDistancePaste, parseDistance, totalSeconds, timingOf } from './lib/distance'
 import HookPanel from './ui/HookPanel'
 import TourControls from './ui/TourControls'
@@ -109,17 +109,25 @@ export default function App() {
       settings.zoomHold, settings.zoomPace, settings.zoomBack, settings.zoomCaption, settings.firstHoldExtra, settings.lastHold, settings.finalMoveSeconds, settings.zoomKeep, settings.beatSync],
   )
 
+  // A video in two parts (settings.secondPart): the first part is the first `split` objects with every setting
+  // as usual; the second opens on the last of them and zooms out (scene.ts secondPartOf).
+  // Split screen (settings.split): two halves on one clock - the top half takes the place of the one scene below.
+  const halves = useMemo(() => splitOf(settings, hook, result.things), [settings, hook, result.things])
+  const split = useMemo(() => (halves ? null : firstPartLength(settings, result.things.length)), [halves, settings.secondPart, result.things.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  const firstThings = useMemo(() => (halves ? halves.top : split ? result.things.slice(0, split) : result.things), [halves, split, result.things])
+  const tourShown = halves ? halves.topTour : tour
+
   const scene = useMemo<SceneProps | null>(
     () =>
       ready
         ? {
-            things: result.things,
+            things: firstThings,
             zoomFrom: result.zoomFrom,
             shapes,
             photos,
             textures,
             threeD,
-            tour,
+            tour: tourShown,
             look: lookOf(settings),
             fx: settings.effects,
             hook,
@@ -132,16 +140,36 @@ export default function App() {
             },
           }
         : null,
-    [ready, result.things, result.zoomFrom, shapes, photos, textures, threeD, tour, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.snowWind, settings.glow, settings.starspots, settings.planetLabels, settings.microGrid, settings.style, settings.punch, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
+    [ready, firstThings, result.zoomFrom, shapes, photos, textures, threeD, tourShown, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.snowWind, settings.glow, settings.starspots, settings.planetLabels, settings.microGrid, settings.style, settings.punch, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
   )
 
   // The length comes from the tour; a longer narration stretches the holds to fit it.
   const tourPlan = useMemo(() => {
     if (!ready) return null
-    const row = placeRow(result.things, shapes, photos, textures, { opts: tour, fontSize: settings.fontSize }, result.zoomFrom)
-    return planTour(row, tour, settings.fontSize)
-  }, [ready, result.things, result.zoomFrom, shapes, photos, textures, tour, settings.fontSize])
-  const videoSeconds = tourPlan ? Math.max(tourPlan.total, settings.voice?.seconds ?? 0) : null
+    const row = placeRow(firstThings, shapes, photos, textures, { opts: tourShown, fontSize: settings.fontSize }, result.zoomFrom)
+    return planTour(row, tourShown, settings.fontSize)
+  }, [ready, firstThings, result.zoomFrom, shapes, photos, textures, tourShown, settings.fontSize])
+  // The bottom half's own length: the video runs as long as the longer of the two.
+  const bottomTotal = useMemo(() => {
+    if (!ready || !halves) return 0
+    const row = placeRow(halves.bottom, shapes, photos, textures, { opts: halves.bottomTour, fontSize: settings.fontSize }, null)
+    return planTour(row, halves.bottomTour, settings.fontSize).total
+  }, [ready, halves, shapes, photos, textures, settings.fontSize])
+  // The second part starts where the first one's tour ends, and runs its own.
+  const second = useMemo(() => {
+    if (!ready || !split || !tourPlan) return null
+    const at = tourPlan.total
+    const part = secondPartOf(settings, hook, at)
+    const things = result.things.slice(split - 1)
+    const row = placeRow(things, shapes, photos, textures, { opts: part.tour, fontSize: settings.fontSize }, null)
+    return { at, things, ...part, total: planTour(row, part.tour, settings.fontSize).total }
+  }, [ready, split, tourPlan, settings, hook, result.things, shapes, photos, textures])
+  const sceneShown = useMemo<SceneProps | null>(
+    () => (scene && halves ? { ...scene, split: { things: halves.bottom, tour: halves.bottomTour, topText: hook.titleText, bottomText: hook.question } }
+      : scene && second ? { ...scene, part2: { at: second.at, things: second.things, tour: second.tour, hook: second.hook, look: second.look } } : scene),
+    [scene, second, halves, hook.titleText, hook.question],
+  )
+  const videoSeconds = tourPlan ? Math.max(second ? second.at + second.total : Math.max(tourPlan.total, bottomTotal), settings.voice?.seconds ?? 0) : null
   const sizeFrames = framesFor(videoSeconds ?? 10)
 
   // A DISTANCE video (a @from line in the paste, src/lib/distance.ts): its own reading, scene and length.
@@ -157,7 +185,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dist, distTiming, settings.distanceFooter, shapes, photos, textures, hook, settings.voice, settings.music])
   const durationInFrames = dist ? framesFor(totalSeconds(dist.items.length, distTiming)) : sizeFrames
-  const shownScene = dist ? distScene : scene
+  const shownScene = dist ? distScene : sceneShown
 
   // A sound upload answers with the whole settings file, but only the sounds are taken from
   // it - anything typed in the last moment and not yet saved must not be overwritten.

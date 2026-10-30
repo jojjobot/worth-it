@@ -8,9 +8,10 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
+import { HOOK_FONT } from './hook/safe'
 import { COSMIC_REACH } from '../lib/cosmic'
 import {
-  camerasAt, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, splitPanes, paneShift, SPLIT, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -29,7 +30,7 @@ import { drawGalaxy } from '../lib/galaxy'
 import { drawStructure, structurePx, type StructureKind } from '../lib/structure'
 import type { GalaxyKind } from '../lib/parse'
 import { PASS, punchOf, type PunchLevels, type Style } from '../lib/punch'
-import { hookOf, questionFor, type Hook } from '../lib/hook'
+import { BAR_TRACK, hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
 import { PeekText } from './hook/PeekText'
 import { ProgressCounter } from './hook/ProgressCounter'
@@ -108,6 +109,13 @@ export type SceneProps = {
   part2?: { at: number; things: Thing[]; tour: TourOptions; hook: Partial<Hook>; look: Look }
   /** Frames this part is drawn over, when it is one of two (the composition is longer). Left out: the whole video. */
   frames?: number
+  /**
+   * SPLIT SCREEN (settings.split, scene.ts splitOf): `things`/`tour` above are the TOP half; this is the bottom half's
+   * list and camera, and the words on the two white bars between them. Left out: one scene, as before.
+   */
+  split?: { things: Thing[]; tour: TourOptions; topText: string; bottomText: string }
+  /** Set by SplitPanes only: where this half's caption goes, px of its whole-frame scene (one of the two is given). */
+  paneCaption?: { top?: number; bottom?: number }
 }
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
@@ -691,6 +699,7 @@ export function ScaleScene(scene: SceneProps) {
     const h = hookOf(scene.hook)
     return <DistanceView distance={scene.distance} textures={scene.textures ?? {}} title={h.titleBox ? h.titleText : ''} question={h.hookText ? h.question : ''} audio={scene.audio} />
   }
+  if (scene.split) return <SplitPanes {...scene} split={scene.split} />
   if (scene.part2 && !scene.still) return <TwoParts {...scene} part2={scene.part2} />
   return <SizeScene {...scene} />
 }
@@ -714,6 +723,48 @@ function TwoParts(scene: SceneProps & { part2: NonNullable<SceneProps['part2']> 
         <SizeScene {...rest} things={part2.things} tour={part2.tour} hook={part2.hook} look={part2.look} zoomFrom={null}
           frames={durationInFrames - cut} planSeconds={Math.max(1 / FPS, whole - part2.at)} />
       </Sequence>
+      {audio?.voice && <Audio src={audio.voice} />}
+      {audio?.music && <Audio src={audio.music} loop volume={audio.musicVolume} />}
+    </AbsoluteFill>
+  )
+}
+
+/** The split's caption: An-Ki's left-aligned block, a little smaller, beside the bars. */
+const PANE_CAPTION = { left: 48, width: 760, name: 46, note: 28 }
+
+/**
+ * Split screen (SceneProps.split): two ordinary scenes on the same clock, one above the other, two white bars across
+ * the middle like An-Ki's "Evolution of Life vs Cosmic History" Short. Each half is a whole-frame scene moved so its
+ * centre line lands in its half (layout.ts splitPanes) and clipped there; its own white bars, counter and peek are off
+ * - the two bars here carry the words. Each caption hangs beside the bars, where neither the phone's top bar nor
+ * YouTube's own writing covers it. The preview's sound plays once.
+ */
+function SplitPanes(scene: SceneProps & { split: NonNullable<SceneProps['split']> }) {
+  const { split, audio, ...rest } = scene
+  const { panes, barsTop } = splitPanes()
+  const hook: Partial<Hook> = { ...scene.hook, titleBox: false, hookText: false, counter: false, peek: false, tease: false, captionPlace: 'topLeft', followCaption: false }
+  const halves = [
+    { things: scene.things, tour: scene.tour, zoomFrom: scene.zoomFrom ?? null, caption: { bottom: HEIGHT - (panes[0].height - SPLIT.captionGap - paneShift(panes[0])) } },
+    { things: split.things, tour: split.tour, zoomFrom: null, caption: { top: SPLIT.captionGap - paneShift(panes[1]) } },
+  ]
+  const bar = (text: string, top: number) => (
+    <div style={{
+      position: 'absolute', left: 0, top, width: WIDTH, height: SPLIT.bar, background: '#fff', color: '#0b0d12',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', boxSizing: 'border-box', padding: '0 36px',
+      fontFamily: HOOK_FONT, fontSize: text.length > 30 ? 40 : 46, fontWeight: 900, lineHeight: 1.05, letterSpacing: `${BAR_TRACK}em`,
+    }}>{text}</div>
+  )
+  return (
+    <AbsoluteFill style={{ background: '#000' }}>
+      {halves.map((h, i) => (
+        <div key={i} style={{ position: 'absolute', left: 0, top: panes[i].top, width: WIDTH, height: panes[i].height, overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', left: 0, top: paneShift(panes[i]), width: WIDTH, height: HEIGHT }}>
+            <SizeScene {...rest} things={h.things} tour={h.tour} zoomFrom={h.zoomFrom} hook={hook} paneCaption={h.caption} />
+          </div>
+        </div>
+      ))}
+      {bar(split.topText, barsTop)}
+      {bar(split.bottomText, barsTop + SPLIT.bar + SPLIT.line)}
       {audio?.voice && <Audio src={audio.voice} />}
       {audio?.music && <Audio src={audio.music} loop volume={audio.musicVolume} />}
     </AbsoluteFill>
@@ -1189,35 +1240,39 @@ function SizeScene(scene: SceneProps) {
         </div>
       )}
 
-      {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace === 'topLeft' && (
+      {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace === 'topLeft' && (() => {
+        const tl = scene.paneCaption ? { ...TOP_LEFT, ...PANE_CAPTION } : TOP_LEFT
+        const at = scene.paneCaption ? (scene.paneCaption.bottom != null ? { bottom: scene.paneCaption.bottom } : { top: scene.paneCaption.top ?? TOP_LEFT.top }) : { top: TOP_LEFT.top }
+        return (
         // An-Ki's Outerverse captions (measured on their 1080x1920 frames): a left-aligned block in the upper part,
         // the name bold white (~52 px, left edge 210, top 290), the note under it in THIN white (~32 px, 40 px a
         // line, up to three lines, ~650 px wide). No glow - a soft shadow keeps it readable over a bright object.
         <div
           style={{
-            position: 'absolute', left: TOP_LEFT.left, width: TOP_LEFT.width, top: TOP_LEFT.top, textAlign: 'left',
+            position: 'absolute', left: tl.left, width: tl.width, ...at, textAlign: 'left',
             color: '#fff', opacity: caption.opacity, textShadow: TOP_LEFT.shadow,
             transform: caption.rise ? `translateY(${caption.rise.toFixed(1)}px)` : undefined,
           }}
         >
-          <div style={{ fontSize: TOP_LEFT.name * k, fontWeight: 700, lineHeight: 1.15, letterSpacing: '0.01em' }}>
+          <div style={{ fontSize: tl.name * k, fontWeight: 700, lineHeight: 1.15, letterSpacing: '0.01em' }}>
             {row.items[caption.index].thing.name}
           </div>
           {hook.sizeNumber && (
-            <div style={{ fontSize: TOP_LEFT.note * k * 1.15, fontWeight: 600, marginTop: 6 * k, color: '#ffd166', fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ fontSize: tl.note * k * 1.15, fontWeight: 600, marginTop: 6 * k, color: '#ffd166', fontVariantNumeric: 'tabular-nums' }}>
               {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres, row.items[caption.index].thing.unit)}
             </div>
           )}
           {row.items[caption.index].thing.caption && (
             <div style={{
-              fontSize: TOP_LEFT.note * k, fontWeight: 300, lineHeight: 1.24, marginTop: 14 * k, letterSpacing: '0.01em',
+              fontSize: tl.note * k, fontWeight: 300, lineHeight: 1.24, marginTop: 14 * k, letterSpacing: '0.01em',
               display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             }}>
               {row.items[caption.index].thing.caption}
             </div>
           )}
         </div>
-      )}
+        )
+      })()}
       {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace !== 'topLeft' && (
         // Fixed to the SCREEN in the lower part of the frame, whatever the layout and however
         // big the object: the name, its size counting up to the real figure, and how much

@@ -110,7 +110,7 @@ export default function TourControls({ settings, onChange, tourSeconds, videoSec
           </label>
           <label className="field wide">
             <span>Slide time <b>{settings.slideSeconds.toFixed(1)} s</b></span>
-            <input type="range" min={0.3} max={3} step={0.1} value={settings.slideSeconds}
+            <input type="range" min={0.3} max={5} step={0.1} value={settings.slideSeconds}
               onChange={(e) => onChange({ slideSeconds: Number(e.target.value) })} />
           </label>
           <label className="field wide">

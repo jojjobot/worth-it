@@ -18,7 +18,7 @@ import { barTopOf, boxHeight, hookBoxTop, hookOf, hookTextAt, HOOK_TEXT, questio
 import { camerasAt, captionAt, captionTop, framesFor, FPS, HEIGHT, openingStage, onScreen, placeRow, planTour, punchAt, stageOf, WIDTH } from '../src/lib/layout.ts'
 import { craterLookIn, craterQuery } from '../src/lib/crater.ts'
 import { icyLook, icyQuery } from '../src/lib/icy.ts'
-import { lookOf, tourOf } from '../src/lib/scene.ts'
+import { lookOf, splitOf, tourOf } from '../src/lib/scene.ts'
 import { findFfmpeg } from '../server/ffmpeg.js'
 import { isDistancePaste } from '../src/lib/distance.ts'
 
@@ -33,6 +33,9 @@ const firstOnly = process.argv.includes('--first')
 // --setup does steps 1-5 (checks, preset, banner, hook, objects into the app) and prints the plan - NO render:
 // the user previews and exports in the page (2026-10-24, the user: never make output yourself).
 const setupOnly = process.argv.includes('--setup')
+// --stills 0,90,500 = after --setup, draw just those FRAMES as PNGs into data/stills/ (no video) - to look at a change.
+const stillsArg = process.argv[process.argv.indexOf('--stills') + 1]
+const stillFrames = process.argv.includes('--stills') && stillsArg ? stillsArg.split(',').map(Number) : null
 
 const say = (s = '') => console.log(s)
 const stop = (s) => { say(s); process.exit(1) }
@@ -154,10 +157,10 @@ if (preset.loaded.untouched.length) say(`  Left as they were (the preset does no
 // ---------- 5. banner + hook ----------
 heading('5. Hook panel')
 const hookIn = { ...(preset.loaded.patch.hook ?? current.hook), titleBox: true, titleText: today.banner, hookText: true, question: today.hook }
-const wanted = { ...current, ...preset.loaded.patch, hook: hookIn, paste: today.objects }
+const wanted = { ...current, ...preset.loaded.patch, hook: hookIn, paste: today.objects, split: today.split != null ? { on: true, first: today.split } : { on: false, first: current.split?.first ?? 0 } }
 const saved = await engine('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
 // The engine keeps only values it accepts: check every one came back as sent.
-const refused = Object.keys(preset.loaded.patch).concat(['hook', 'paste']).filter((k) => JSON.stringify(saved[k]) !== JSON.stringify(wanted[k]))
+const refused = Object.keys(preset.loaded.patch).concat(['hook', 'paste', 'split']).filter((k) => JSON.stringify(saved[k]) !== JSON.stringify(wanted[k]))
 if (refused.length) stop(`The engine did not keep: ${refused.join(', ')}. Stopped before rendering.`)
 say(`  Title banner: ${saved.hook.titleText}`)
 say(`  Hook line:    ${saved.hook.question}`)
@@ -176,13 +179,31 @@ const shapes = Object.fromEntries(Object.entries(silList.found).map(([s, p]) => 
 const photos = Object.fromEntries(Object.entries(objList.found).map(([s, p]) => [s, { url: `${ENGINE}/api/objects/file/${encodeURIComponent(p.file)}`, aspect: p.aspect }]))
 const { things, zoomFrom } = result
 // Planned exactly as the page plans it (App.tsx), so the length is the page's length.
-const row = placeRow(things, shapes, photos, textures, { opts: tourOpts, fontSize }, zoomFrom)
-const firstPlan = planTour(row, tourOpts, fontSize)
-const durationInFrames = framesFor(Math.max(firstPlan.total, saved.voice?.seconds ?? 0))
+// Split screen: the top half takes the one scene's place, the bottom half is planned beside it.
+const halves = splitOf(saved, hook, things)
+const topThings = halves ? halves.top : things
+const topOpts = halves ? halves.topTour : tourOpts
+const row = placeRow(topThings, shapes, photos, textures, { opts: topOpts, fontSize }, zoomFrom)
+const firstPlan = planTour(row, topOpts, fontSize)
+const bottomRow = halves ? placeRow(halves.bottom, shapes, photos, textures, { opts: halves.bottomTour, fontSize }, null) : null
+const bottomPlan = bottomRow ? planTour(bottomRow, halves.bottomTour, fontSize) : null
+const durationInFrames = framesFor(Math.max(firstPlan.total, bottomPlan?.total ?? 0, saved.voice?.seconds ?? 0))
 if (setupOnly) {
   say(`  Not rendering (--setup): open the page, preview it there and export it yourself.`)
   say(`  Planned length ${(durationInFrames / FPS).toFixed(2)} s. Each object arrives (its hold starts) at:`)
+  if (halves) say(`  SPLIT SCREEN - top bar "${hook.titleText}", bottom bar "${hook.question}". TOP half:`)
   for (const h of firstPlan.legs.filter((l) => l.kind === 'hold')) say(`    ${h.index + 1}. ${row.items[h.index].thing.name} - ${h.start.toFixed(2)} s`)
+  if (halves) {
+    say('  BOTTOM half:')
+    for (const h of bottomPlan.legs.filter((l) => l.kind === 'hold')) say(`    ${h.index + 1}. ${bottomRow.items[h.index].thing.name} - ${h.start.toFixed(2)} s`)
+  }
+  if (stillFrames) {
+    say(`  Drawing frames ${stillFrames.join(', ')} as pictures (no video)...`)
+    const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false,
+      ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topText: hook.titleText, bottomText: hook.question } } : {}) }
+    const got = await engine('/api/stills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene, durationInFrames, frames: stillFrames }) })
+    for (const f of got.files) say(`    ${f}`)
+  }
   // Let open connections close first: exiting straight away trips a libuv assertion on Windows.
   await new Promise((ok) => setTimeout(ok, 100))
   process.exit(0)
@@ -194,7 +215,8 @@ if (made.length) {
   say(`Making ${made.length} crater/icy picture(s) first...`)
   await Promise.all(made.map((u) => fetch(ENGINE + u).then((r) => r.arrayBuffer())))
 }
-const scene = { things, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: tourOpts, look, fx: saved.effects, hook, still: false }
+const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false,
+  ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topText: hook.titleText, bottomText: hook.question } } : {}) }
 const started = Date.now()
 const body = firstOnly
   ? { scene: { ...scene, planSeconds: durationInFrames / FPS }, durationInFrames: FPS, firstOnly: true, whooshAt: punchAt(firstPlan) }

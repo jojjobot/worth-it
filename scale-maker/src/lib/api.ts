@@ -89,8 +89,14 @@ export type Settings = {
   /** Centres on one line (space) or bottoms on the ground (buildings); the centre line, share of the height down. */
   /** 'mirror' = grounded on a shiny floor: every object stands on the line and is reflected, blurred, under it (no ground drawn). */
   /** 'nested' = one inside the next: every object on one centre, a move is a pure zoom (centred otherwise). */
+  /** 3D globes evenly lit - glowing all round, no dark night side (the Look step's "Evenly lit"). */
+  evenLight: boolean
   layout: 'centred' | 'grounded' | 'nested' | 'mirror'
   centreLine: number
+  /** A video in TWO parts (the first objects as set everywhere else, then a zoom-out - see SecondPart). */
+  secondPart: SecondPart
+  /** Two scenes at once, one above the other (see Split). */
+  split: Split
   /** The movement effects on the travels, each on/off with a strength, plus a master. */
   effects: Effects
   /** The user's own saved camera styles. */
@@ -106,6 +112,22 @@ export type Sound = { file: string; name: string; seconds: number }
 /** `arrivals`: the beat number each object arrives on, in list order; `end`: the video's last second, or null. */
 export type BeatSync = { on: boolean; bpm: number; offset: number; arrivals: number[]; end: number | null; pullAt?: number | null; pullBeats?: number | null; holdBeats?: number | null }
 export const DEFAULT_BEAT_SYNC: BeatSync = { on: false, bpm: 120, offset: 0, arrivals: [], end: null }
+/**
+ * A video in two parts (2026-10-25, copied from An-Ki's "How Big is the Outerverse" Short): the first `first`
+ * objects play with every other setting (e.g. slides on the Mirror floor), then the video CUTS to the second part,
+ * which opens on the first part's last object and zooms out one inside the next. `arrivals` = the second (from the
+ * video's start) each later object arrives, in list order ([] = the tour's own timing); every second-part hold is
+ * `hold` s; the video ends at `end` (null = its own length). `snap` = An-Ki's whip-away move (TourOptions.snap).
+ */
+export type SecondPart = { on: boolean; first: number; arrivals: number[]; hold: number; end: number | null; centreLine: number; fill: number; snap: boolean }
+/**
+ * Split screen, two scenes at once (the An-Ki "2 in 1" look, 2026-10-30): the frame cut in two by a pair of white bars,
+ * each half its own scale video on the same clock. `first` 1-11 = the first that many objects play on top and the rest
+ * underneath (two topics); 0 = the SAME list in both, the bottom one going the other way.
+ */
+export type Split = { on: boolean; first: number }
+export const DEFAULT_SPLIT: Split = { on: false, first: 0 }
+export const DEFAULT_SECOND_PART: SecondPart = { on: false, first: 3, arrivals: [], hold: 2, end: null, centreLine: 0.5, fill: 0.6, snap: true }
 
 export const DEFAULT_SETTINGS: Settings = {
   paste: '',
@@ -157,6 +179,9 @@ export const DEFAULT_SETTINGS: Settings = {
   drift: 20,
   layout: 'centred',
   centreLine: 0.42,
+  secondPart: DEFAULT_SECOND_PART,
+  split: DEFAULT_SPLIT,
+  evenLight: false,
   effects: DEFAULT_FX,
   cameraLooks: [],
   beats: [],

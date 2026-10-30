@@ -6,7 +6,7 @@
   "lastObjectHold": 5.5,
   "background": "plain",
   "backgroundColour": "#000000",
-  "opening": "flyleft",
+  "opening": "flyin",
   "lightDirection": "upper-left",
   "style": "punch",
   "resolution": "1080x1920",

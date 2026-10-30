@@ -55,6 +55,12 @@ export type Hook = {
    * YouTube's top bar (moved off the very top 2026-10-05: the phone camera covered them); the user's slider.
    */
   barTop: number
+  /**
+   * Where the fixed caption sits: 'under' = centred under the ground line (as before); 'topLeft' = a left-aligned
+   * block in the upper part of the frame - the name in bold, the line's note under it in thin white, up to three
+   * lines - like An-Ki's "How Big is the Outerverse" Short (2026-10-25). Left out: 'under'. Glued captions ignore it.
+   */
+  captionPlace?: 'under' | 'topLeft'
 }
 
 export const DEFAULT_HOOK: Hook = {

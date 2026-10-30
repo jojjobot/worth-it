@@ -468,6 +468,27 @@ export type Stage = { layout: 'centred' | 'grounded'; centre: number; bottom?: n
 export const BOTTOM_CLEAR = Math.round(HEIGHT * 0.84)
 export const DEFAULT_STAGE: Stage = { layout: 'centred', centre: 0.42 }
 
+/**
+ * Split screen (settings.split, An-Ki's "2 in 1" look): two white bars across the middle, `line` px of black between
+ * them, a scene above and a scene below. Each pane is an ordinary scene drawn in a whole 1080x1920 frame with its
+ * centre line at half height (`centre`), moved so that line lands on the pane's own `objectY` and clipped to the pane;
+ * `half` = the tallest an object may be over 2 (TourOptions.bottom), so it fits with its caption beside the bars.
+ * The top pane's objects sit a little low (the phone's own top bar), the bottom's a little high (YouTube's writing).
+ */
+export const SPLIT = { bar: 96, line: 4, half: 240, centre: 0.5, objectY: [471, 381], captionGap: 20 }
+
+export type Pane = { top: number; height: number; objectY: number }
+/** Where the two panes and the bars are, px of the 1920 frame. */
+export function splitPanes(): { panes: [Pane, Pane]; barsTop: number } {
+  const height = (HEIGHT - 2 * SPLIT.bar - SPLIT.line) / 2
+  return {
+    panes: [{ top: 0, height, objectY: SPLIT.objectY[0] }, { top: HEIGHT - height, height, objectY: SPLIT.objectY[1] }],
+    barsTop: height,
+  }
+}
+/** How far down a pane's whole-frame scene is moved: its centre line onto the pane's objectY. */
+export const paneShift = (p: Pane) => p.objectY - HEIGHT * SPLIT.centre
+
 /** An older saved setting has no layout: it gets the default. */
 export const stageOf = (o: Partial<Stage>): Stage => ({
   layout: o.layout === 'grounded' ? 'grounded' : 'centred',

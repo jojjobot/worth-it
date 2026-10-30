@@ -24,6 +24,9 @@ const num = (x: number) => x.toFixed(5)
 const STEPS = 320
 /** Jets reach this many disc radii from the centre (in horizon radii, x the disc's size), then stop. */
 export const JET_REACH = 2.2
+/** The jets' strength (was a fixed 0.3) and how bright their thin core is over the soft sheath. */
+export const JET_GAIN = 1.1
+export const JET_CORE = 1.6
 /** The photon ring: its thickness as a share of the black disc's radius (brief: 1-2%), and how bright. */
 export const RING = 0.015
 export const RING_BRIGHT = 6
@@ -68,6 +71,8 @@ void main() {
   const float PULSE = 1.8;    // seconds a breath of light takes
   const float PI = 3.14159265, TAU = 6.2831853;
   const float JET_REACH = ${num(JET_REACH)};
+  const float JET_GAIN = ${num(JET_GAIN)};
+  const float JET_CORE = ${num(JET_CORE)};
   const float RING = ${num(RING)};
   const float RING_BRIGHT = ${num(RING_BRIGHT)};
   // This pixel, in horizon radii from the centre, turned by the roll.
@@ -91,6 +96,7 @@ void main() {
 
   vec3 col = vec3(0.0);
   float alpha = 0.0;
+  vec3 jetGlow = vec3(0.0); // the jets' light, gathered apart and given its own alpha after the march
   // A slow breath of light, 0..1: the disc and the glow round the shadow brighten and fade with it.
   float pulse = pow(0.5 + 0.5 * sin(TAU * uTime / PULSE + uSeed * 10.0), 2.0);
   for (int i = 0; i < ${STEPS}; i++) {
@@ -173,7 +179,9 @@ void main() {
       }
     }
 
-    // Jets: a faint glow along both poles, gathered as the light passes through them.
+    // Jets: a glow along both poles, gathered as the light passes through them.
+    // 2026-10-24 (the user: "make the light easier visible"): a bright thin core inside the soft sheath,
+    // JET_GAIN x the old strength, and gathered into jetGlow so it gets its own alpha below.
     if (uJets > 0.0) {
       float up = dot(np, N);
       float far = abs(up);
@@ -182,9 +190,16 @@ void main() {
       // haze the whole picture whenever the hole is big on screen.
       float width = 0.3 + 0.06 * far;
       float flicker = 0.7 + 0.3 * snoise(vec4(far * 0.35 - uTime * 1.5, off * 0.5, uSeed, 1.0));
-      float j = exp(-pow(off / width, 2.0)) * exp(-far / (uDisc * 1.1)) * smoothstep(1.5, 4.0, far)
+      float fade = exp(-far / (uDisc * 1.1)) * smoothstep(1.5, 4.0, far)
         * (1.0 - smoothstep(0.6, 0.95, far / (JET_REACH * uDisc))) * flicker;
-      col += (1.0 - alpha) * jetColour * j * uJets * dt * 0.3;
+      float sheath = exp(-pow(off / width, 2.0));
+      // The core is thinner than a step far out, so the march caught it every few steps and the jet came
+      // out DOTTED (first render, 2026-10-24): never thinner than the step, dimmed by as much, same light.
+      float coreW = 0.1 + 0.015 * far, coreSeen = max(coreW, 0.7 * dt);
+      float sheathSeen = max(width, 0.7 * dt);
+      sheath = exp(-pow(off / sheathSeen, 2.0)) * width / sheathSeen;
+      float core = exp(-pow(off / coreSeen, 2.0)) * coreW / coreSeen;
+      jetGlow += (1.0 - alpha) * (jetColour * sheath + mix(jetColour, vec3(1.0), 0.6) * core * JET_CORE) * fade * uJets * dt * JET_GAIN;
     }
 
     pos = np;
@@ -192,6 +207,11 @@ void main() {
     if (r > D * 1.05 && dot(pos, vel) > 0.0) break; // got away
     if (alpha > 0.995) break;
   }
+  // The jets' light with an alpha of its own: light with no alpha is dropped when the page lays the
+  // 3D canvas over the picture (as the photon ring found), which is why the jets hardly showed.
+  float jetA = clamp(max(jetGlow.r, max(jetGlow.g, jetGlow.b)), 0.0, 1.0);
+  col += (1.0 - alpha) * jetGlow;
+  alpha += (1.0 - alpha) * jetA;
   // The light it gives off: a glow hugging the shadow's edge, breathing with the pulse. Added
   // light only (alpha untouched, the output is premultiplied), so it covers nothing behind it.
   // It starts AT the black disc's edge, never inside it (it used to start at 90%, greying the edge).
