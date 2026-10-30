@@ -1177,7 +1177,7 @@ function SizeScene(scene: SceneProps) {
           <div style={{ position: 'absolute', left: box.left, top: topFor(height, drawStage), width, height, filter: filters.length ? filters.join(' ') : undefined }}>
             <div style={{ width: '100%', height: '100%', ...drawn(item, look.objectColor, width, height), ...(item.draw.kind === 'sphere' ? { position: 'relative', isolation: 'isolate' } : {}) }}>
               {item.draw.kind === 'photo' && <Img src={item.draw.url} style={{ width: '100%', height: '100%', display: 'block' }} />}
-              {item.draw.kind === 'sphere' && size >= 24 && <SphereSurface name={item.thing.name} kind={surfaceOf(surfaceIndex.get(item) ?? 0)} turn={look.turn ? ((surfaceIndex.get(item) ?? 0) % 2 ? -1 : 1) * (frame / FPS) * (360 / TURN_SECONDS) : 0} />}
+              {item.draw.kind === 'sphere' && size >= 24 && <SphereSurface name={item.thing.name} kind={surfaceOf(surfaceIndex.get(item) ?? 0)} turn={look.turn && !item.thing.face ? ((surfaceIndex.get(item) ?? 0) % 2 ? -1 : 1) * (frame / FPS) * (360 / TURN_SECONDS) : 0} />}
               {item.draw.kind === 'sphere' && item.thing.face && size >= 24 && <MonsterFace kind={item.thing.face} name={item.thing.name} t={frame / FPS} />}
             </div>
           </div>
