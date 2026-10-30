@@ -30,6 +30,9 @@ const acceptRounding = process.argv.includes('--accept-rounding')
 // --first renders only the first second (planned as the full video) and saves frame 0 as a PNG - to look
 // at the opening frame before spending a whole render.
 const firstOnly = process.argv.includes('--first')
+// --setup does steps 1-5 (checks, preset, banner, hook, objects into the app) and prints the plan - NO render:
+// the user previews and exports in the page (2026-10-24, the user: never make output yourself).
+const setupOnly = process.argv.includes('--setup')
 
 const say = (s = '') => console.log(s)
 const stop = (s) => { say(s); process.exit(1) }
@@ -60,7 +63,7 @@ say(`  PRESET: ${today.preset}`)
 // A distance video (a @from line) has its own checks, scene and report.
 if (isDistancePaste(today.objects)) {
   const { runDistance } = await import('./today-distance.mjs')
-  await runDistance(today, { firstOnly, say, stop, heading, showProblems })
+  await runDistance(today, { firstOnly, setupOnly, say, stop, heading, showProblems })
   process.exit(0)
 }
 
@@ -176,6 +179,14 @@ const { things, zoomFrom } = result
 const row = placeRow(things, shapes, photos, textures, { opts: tourOpts, fontSize }, zoomFrom)
 const firstPlan = planTour(row, tourOpts, fontSize)
 const durationInFrames = framesFor(Math.max(firstPlan.total, saved.voice?.seconds ?? 0))
+if (setupOnly) {
+  say(`  Not rendering (--setup): open the page, preview it there and export it yourself.`)
+  say(`  Planned length ${(durationInFrames / FPS).toFixed(2)} s. Each object arrives (its hold starts) at:`)
+  for (const h of firstPlan.legs.filter((l) => l.kind === 'hold')) say(`    ${h.index + 1}. ${row.items[h.index].thing.name} - ${h.start.toFixed(2)} s`)
+  // Let open connections close first: exiting straight away trips a libuv assertion on Windows.
+  await new Promise((ok) => setTimeout(ok, 100))
+  process.exit(0)
+}
 // Crater and icy pictures are made by the engine the first time they are asked for - as the page does.
 const made = things.filter((t) => t.shape === 'crater').map((t) => `/api/craters/draw?${craterQuery(craterLookIn(t, things))}`)
   .concat(things.filter((t) => t.shape === 'icy').map((t) => `/api/icy/draw?${icyQuery(icyLook(t.icy ?? 'cratered', t.name, t.colour, t.metres, t.axes ?? null))}`))

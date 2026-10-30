@@ -16,7 +16,7 @@ import { findFfmpeg } from '../server/ffmpeg.js'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ENGINE = 'http://127.0.0.1:5193'
 
-export async function runDistance(today, { firstOnly, say, stop, heading, showProblems }) {
+export async function runDistance(today, { firstOnly, setupOnly, say, stop, heading, showProblems }) {
   heading('2. Checks (a distance video: there is a @from line)')
   const read = parseDistance(today.objects)
   const fileLine = (n) => (n > 0 ? today.objectsAt + n - 1 : 0)
@@ -64,6 +64,14 @@ export async function runDistance(today, { firstOnly, say, stop, heading, showPr
   say(timing.at ? `  Lines connect at ${timing.at.join(', ')} s (CONNECT:); ${seconds.toFixed(2)} s in all (END:)` : `  ${timing.step} s per object${today.step ? '' : ' (STEP: not given, the default)'}; ${seconds.toFixed(2)} s in all`)
   say(`  Music: ${saved.music ? `${saved.music.name} - it WILL be in the video` : 'none - the video is silent'}`)
   if (today.preset) say(`  PRESET: ${today.preset} is not used - a distance video has its own look.`)
+
+  if (setupOnly) {
+    say('Each object: starts flying in / line drawn (connects) / distance shown:')
+    read.items.forEach((f, i) => { const s = startOf(i, timing); say(`  ${i + 1}. ${f.thing.name}: ${s.toFixed(2)} s / ${(s + DISTANCE.lineTo).toFixed(2)} s / ${(s + DISTANCE.labelTo).toFixed(2)} s`) })
+    say(`Fades to black from ${(seconds - timing.fadeOut).toFixed(2)} s.`)
+    say('  Not rendering (--setup): open the page, preview it there and export it yourself.')
+    return
+  }
 
   heading('4. Rendering')
   const scene = {
