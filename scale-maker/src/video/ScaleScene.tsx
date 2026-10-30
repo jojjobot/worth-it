@@ -4,6 +4,7 @@
  * layout.ts - this file only draws.
  */
 import Snow, { rushSeconds } from './Snow'
+import Halloween from './Halloween'
 import { MonsterFace } from './MonsterFace'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
@@ -936,7 +937,8 @@ function SizeScene(scene: SceneProps) {
         {row.items[ci].thing.caption && (
           // The line's `note:` - small print qualifying the size, as typed, never more than two lines.
           <div style={{
-            fontSize: 36 * k * m, fontWeight: quiet ? 600 : 500, letterSpacing: `${TRACK.small}em`, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: quiet ? 0.75 : 0.62,
+            // With the size line switched off the note is all there is under the name, so it is bigger (the Halloween planets).
+            fontSize: (hook.sizeNumber ? 36 : 54) * k * m, fontWeight: quiet ? 600 : 500, letterSpacing: `${TRACK.small}em`, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: quiet ? 0.75 : 0.62,
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             textShadow: glow('#ffd166', '#ffd166', 36 * k, 0.4 * g),
           }}>
@@ -1012,6 +1014,8 @@ function SizeScene(scene: SceneProps) {
       )}
       {/* Snowfall: drawn from the frame number, fixed to the screen like the stars. */}
       {look.backdrop === 'snow' && <Snow frame={frame} wind={look.snowWind ?? -35} rush={snowRush[Math.min(frame, snowRush.length - 1)] ?? 0} />}
+      {/* The Halloween night (moon, bats, witch, graveyard): its own colours, not dimmed - it is dark where the planets are. */}
+      {look.backdrop === 'halloween' && <Halloween frame={frame} />}
       {(stars || look.backdrop === 'snow') && dim > 0 && <div style={{ position: 'absolute', inset: 0, background: '#000', opacity: dim }} />}
       {/* The microscope grid: fixed to the screen like an eyepiece's, under the objects. */}
       {grid > 0 && (

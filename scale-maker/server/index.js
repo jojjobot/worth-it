@@ -164,7 +164,7 @@ const RULES = {
   duration: (v) => Number.isFinite(v) && v >= 5 && v <= 180,
   musicDb: (v) => Number.isFinite(v) && v >= -40 && v <= 0,
   attribution: (v) => typeof v === 'string' && v.length <= 500,
-  backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway' || v === 'snow',
+  backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway' || v === 'snow' || v === 'halloween',
   snowWind: (v) => Number.isFinite(v) && v >= -100 && v <= 100,
   backdropBrightness: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   glow: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
