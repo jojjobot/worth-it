@@ -1,0 +1,29 @@
+{
+  "_about": "Copy of anki-rings-copy timed to SPOOKY SCARY SKELETONS (Andrew Gold, 'Timeless Music' upload, measured 2026-10-30: 154.23 BPM, beat k = 0.0472 + k x 0.38903 s, 158 of 237 strong hits on the grid, rms 9 ms): 3 s slide + 1.6684 s hold = 12 beats a move. The song starts 6.272 s in (beat 16, where the full band and vocals come in) = data/audio/spooky-scary-skeletons-from-6.272s.wav, so frame 0 is already the song's full sound and every move starts on a beat. Made for the Halloween planets video.",
+  "direction": "ascending",
+  "hold": 1.6684,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "plain",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 3,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.75,
+    "centreLine": 0.47,
+    "finalShot": true,
+    "layout": "centred",
+    "slideEmpty": 0,
+    "finalMoveSeconds": 3.89
+  },
+  "_ending": "Pull-back starts 37.35 s (song beat 96), 3.89 s + 0.8 s still = 42.04 s."
+}
