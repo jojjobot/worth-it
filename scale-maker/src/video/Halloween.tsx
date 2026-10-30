@@ -6,6 +6,7 @@
  * number, fixed to the screen like the stars, so preview == export. Kept dark in the middle so the
  * planets stay the brightest thing.
  */
+import { useVideoConfig } from 'remotion'
 import { WIDTH, HEIGHT, FPS } from '../lib/layout'
 
 export const HALLOWEEN = {
@@ -15,6 +16,12 @@ export const HALLOWEEN = {
   bats: 7,
   /** Where the graveyard's hill starts (px from the top). */
   ground: 1660,
+  /**
+   * "HAPPY HALLOWEEN" spelled out ONE LETTER AT A TIME over the whole video (the user: "so you have to stay till
+   * the end"): the first letter at `firstAt` s, the last `lastBeforeEnd` s before the end, evenly in between.
+   * Hung in the sky between the title bar and the planets, at `y`.
+   */
+  words: { text: 'HAPPY HALLOWEEN', y: 430, size: 92, firstAt: 3, lastBeforeEnd: 1.2, pop: 0.35 },
 }
 
 function seeded(seed: number) {
@@ -77,7 +84,42 @@ function Witch({ x, y, t }: { x: number; y: number; t: number }) {
   )
 }
 
+/** The slowly spelled greeting: each letter pops in (overshoot, then settles) with a flash of glow. */
+function Spelled({ t, seconds }: { t: number; seconds: number }) {
+  const { text, y, size, firstAt, lastBeforeEnd, pop } = HALLOWEEN.words
+  const letters = [...text]
+  const shown = letters.filter((c) => c !== ' ').length
+  const step = Math.max(0.5, (seconds - lastBeforeEnd - firstAt) / Math.max(1, shown - 1))
+  const em = size * 0.64 // letter advance, a heavy font in capitals
+  const width = letters.length * em
+  let n = 0
+  return (
+    <g>
+      {letters.map((c, i) => {
+        if (c === ' ') return null
+        const at = firstAt + step * n++
+        const u = (t - at) / pop
+        if (u < 0) return null
+        const scale = u >= 1 ? 1 : 1 + 0.6 * Math.sin(Math.PI * u) * (1 - u) // 0 -> big -> 1
+        const grow = Math.min(1, u * 3)
+        const flash = Math.max(0, 1 - (t - at) / 0.8)
+        const x = WIDTH / 2 - width / 2 + em * (i + 0.5)
+        const wob = Math.sin(t * 2.2 + i) * 4
+        return (
+          <text key={i} x={0} y={0} textAnchor="middle" dominantBaseline="middle"
+            transform={`translate(${x.toFixed(1)} ${(y + wob).toFixed(1)}) scale(${(scale * grow).toFixed(3)})`}
+            fontFamily="Impact, 'Arial Black', sans-serif" fontWeight={900} fontSize={size} fill="#ff8a1f" stroke="#2a0a00" strokeWidth={3}
+            style={{ filter: `drop-shadow(0 0 ${(10 + 30 * flash).toFixed(1)}px rgba(255,140,30,${(0.7 + 0.3 * flash).toFixed(2)}))` }}>
+            {c}
+          </text>
+        )
+      })}
+    </g>
+  )
+}
+
 export default function Halloween({ frame }: { frame: number }) {
+  const { durationInFrames } = useVideoConfig()
   const t = frame / FPS
   const { moon, witch, ground } = HALLOWEEN
   // The witch's trip: position along a gentle arc across the moon.
@@ -146,6 +188,7 @@ export default function Halloween({ frame }: { frame: number }) {
         <path d={`M325 ${ground - 94} Q322 ${ground - 120} 334 ${ground - 128} L336 ${ground - 142} L344 ${ground - 132} L352 ${ground - 132} L360 ${ground - 142} L362 ${ground - 128} Q372 ${ground - 116} 366 ${ground - 94} Z`} />
         <path d={`M364 ${ground - 98} Q${392 + Math.sin(t * 2.5) * 14} ${ground - 110} ${386 + Math.sin(t * 2.5) * 18} ${ground - 140}`} fill="none" stroke="#0b0612" strokeWidth={6} strokeLinecap="round" />
       </g>
+      <Spelled t={t} seconds={durationInFrames / FPS} />
       <circle cx={341} cy={ground - 120} r={2.6} fill="#9cff57" opacity={t % 4 < 3.85 ? 1 : 0} />
       <circle cx={355} cy={ground - 120} r={2.6} fill="#9cff57" opacity={t % 4 < 3.85 ? 1 : 0} />
     </svg>
