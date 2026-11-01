@@ -16,3 +16,6 @@ globes-preview.jpg
 results.csv
 results.csv.bak
 results.csv.tmp
+# Finished videos and their check frames in videos/<folder>/ stay on this computer (only today.txt is kept):
+videos/**/*.mp4
+videos/**/*-check/
