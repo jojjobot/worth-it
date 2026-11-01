@@ -1,0 +1,15 @@
+BANNER: HOW FAR IS EACH PLANET FROM THE SUN
+HOOK: SUNLIGHT TAKES 4 HOURS TO REACH NEPTUNE
+PRESET: anki-rings-copy
+
+@from Sun | star3d | 5777K
+
+OBJECTS:
+Mercury | 57900000 km | sphere3d | mercury.jpg | note:It swings from 46 to 70 million km
+Venus | 108200000 km | sphere3d | venus.jpg | note:The roundest orbit of the eight
+Earth | 149600000 km | sphere3d | earth.jpg | note:Sunlight gets here in 8 minutes 19 seconds
+Mars | 228000000 km | sphere3d | mars.jpg
+Jupiter | 778500000 km | sphere3d | jupiter.jpg | note:Five times further out than Earth
+Saturn | 1432000000 km | sphere3d | saturn.jpg
+Uranus | 2867000000 km | sphere3d | uranus.jpg
+Neptune | 4515000000 km | sphere3d | neptune.jpg | note:Sunlight takes 4 hours 11 minutes

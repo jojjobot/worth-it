@@ -1,7 +1,7 @@
 # Textures in assets/textures
 
-Made by `npm run textures` on 2026-10-25 - run it again after adding or removing a file.
-65 pictures. Who made or supplied each one, and its licence: `assets/textures/ATTRIBUTION.txt`.
+Made by `npm run textures` on 2026-11-01 - run it again after adding or removing a file.
+68 pictures. Who made or supplied each one, and its licence: `assets/textures/ATTRIBUTION.txt`.
 
 "Present but unused" means no file in src/ names it - NOT that a video cannot use it. A list line
 finds its texture by the name it gives (`| sphere3d | triton.jpg`) or, with none, by the object's
@@ -44,7 +44,7 @@ name (`Mars | ... | sphere3d` finds mars.jpg or 2k_mars.jpg). A missing one is r
 | venus-surface.jpg | 2048 x 1024 | 864 KB | src/lib/layout.ts |
 | venus.jpg | 2048 x 1024 | 224 KB | src/lib/layout.ts, src/ui/PasteBox.tsx |
 
-## Present but unused by src/ (34)
+## Present but unused by src/ (37)
 
 | File | Pixels | On disk | Named in src/ |
 |---|---|---|---|
@@ -57,6 +57,7 @@ name (`Mars | ... | sphere3d` finds mars.jpg or 2k_mars.jpg). A missing one is r
 | basketball.jpg | 2048 x 1024 | 327 KB | - |
 | bennu.jpg | 2048 x 1024 | 829 KB | - |
 | ceres.jpg | 2048 x 1024 | 711 KB | - |
+| chariklo.jpg | 2048 x 1024 | 201 KB | - |
 | chicxulub.jpg | 2048 x 1024 | 886 KB | - |
 | cmb-blue.jpg | 2048 x 1024 | 1,366 KB | - |
 | cmb-dark.jpg | 2048 x 1024 | 2,309 KB | - |
@@ -68,12 +69,14 @@ name (`Mars | ... | sphere3d` finds mars.jpg or 2k_mars.jpg). A missing one is r
 | j1407b-rust.jpg | 2048 x 1024 | 216 KB | - |
 | j1407b.jpg | 2048 x 1024 | 400 KB | - |
 | megaverse.jpg | 2048 x 1024 | 637 KB | - |
+| mimas.jpg | 2048 x 1024 | 472 KB | - |
 | neptune-purple.jpg | 2048 x 1024 | 75 KB | - |
 | oberon.jpg | 2048 x 1024 | 181 KB | - |
 | omniverse.jpg | 2048 x 1024 | 258 KB | - |
 | outerverse.jpg | 2048 x 1024 | 981 KB | - |
 | phobos.jpg | 2048 x 1024 | 457 KB | - |
 | planet-proxima.jpg | 2048 x 1024 | 39 KB | - |
+| quaoar.jpg | 2048 x 1024 | 226 KB | - |
 | rhea.jpg | 2048 x 1024 | 684 KB | - |
 | ryugu.jpg | 2048 x 1024 | 239 KB | - |
 | titan.jpg | 2048 x 1024 | 43 KB | - |

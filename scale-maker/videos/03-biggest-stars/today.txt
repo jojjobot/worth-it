@@ -1,0 +1,13 @@
+BANNER: THE SUN AND THE BIGGEST STARS
+HOOK: THE SUN IS THE SMALLEST THING HERE
+PRESET: anki-rings-copy
+
+OBJECTS:
+Sun | 1391400 km | star3d | 5777K
+Algol B | 4842072 km | star3d | 4500K | note:It is being drained by its twin
+SS Leporis | 92806380 km | star3d | 3500K | note:Losing material to its companion
+Enif | 254626200 km | star3d | 4100K | note:183 times the Sun's radius
+Chi Cygni | 484207200 km | star3d | 2742K | note:It swells to 480 Suns and back
+V382 Carinae | 857102400 km | star3d | 5625K | note:Yellow, not red, at 5,625 K
+KY Cygni | 1435924800 km | star3d | 3500K | note:Published radii run 1,032 to 2,850
+RSGC1-F01 | 2128842000 km | star3d | 3400K | note:1,530 Suns, give or take 400

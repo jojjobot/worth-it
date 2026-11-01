@@ -1,0 +1,13 @@
+BANNER: THE BIGGEST SCARS IN THE SOLAR SYSTEM
+HOOK: ONE OF THESE COVERS 72% OF THE MOON
+PRESET: anki-rings-copy
+
+OBJECTS:
+Popigai | 90 km | crater | eroded | note:Its record gives both 90 and 100 km
+Serpens | 180 km | crater | eroded | note:A basin on the asteroid Hygiea
+Mead | 280 km | crater | multiring | note:The largest crater on Venus
+Odysseus | 445 km | crater | eroded | note:Its floor has flattened out over time
+Abisme | 767 km | crater | multiring | note:Half as wide as Iapetus itself
+Imbrium | 1145 km | crater | flooded
+Argyre | 1700 km | crater | eroded
+South Pole-Aitken | 2500 km | crater | multiring | note:72% as wide as the Moon
