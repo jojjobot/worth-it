@@ -20,6 +20,7 @@ file name is used as the title.
 
 - All voices: `.venv\Scripts\python.exe voice.py voices`
 - New default: `.venv\Scripts\python.exe voice.py pick am_michael 1.1` (voice, speed)
+- A BLEND of voices: `.venv\Scripts\python.exe voice.py pick "am_fenrir:50+am_puck:50" 1.0` (shares in %)
 - Length target: edit `target_seconds` in `config.json`
 - Compare voices on your own script: `.venv\Scripts\python.exe voice.py audition myscript.txt`
   (writes samples into `voice-auditions`)

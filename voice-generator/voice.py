@@ -73,6 +73,24 @@ def lang_of(voice: str) -> str:
     return "en-gb" if voice.startswith("b") else "en-us"
 
 
+def blend_parts(spec: str) -> list[tuple[str, float]]:
+    """'am_michael' or a BLEND like 'am_michael:60+am_puck:40' -> [(name, share)], shares adding up to 1."""
+    parts = []
+    for p in spec.split("+"):
+        name, _, w = p.strip().partition(":")
+        parts.append((name.strip(), float(w) if w else 1.0))
+    total = sum(w for _, w in parts)
+    return [(n, w / total) for n, w in parts]
+
+
+def style_of(k: Kokoro, spec: str):
+    """A voice name as is, or a blend mixed from the voices' own style vectors."""
+    parts = blend_parts(spec)
+    if len(parts) == 1:
+        return parts[0][0]
+    return sum(w * k.get_voice_style(n) for n, w in parts).astype(np.float32)
+
+
 def english_voices(k: Kokoro) -> list[str]:
     return sorted(v for v in k.get_voices() if v[:2] in ("af", "am", "bf", "bm"))
 
@@ -105,6 +123,7 @@ def split_hook(text: str) -> tuple[str, str]:
 
 def speak(k: Kokoro, text: str, voice: str, speed: float) -> tuple[np.ndarray, int]:
     lang = lang_of(voice)
+    style = style_of(k, voice)
     rate = 24000
     chunks: list[np.ndarray] = []
     first = True
@@ -115,7 +134,7 @@ def speak(k: Kokoro, text: str, voice: str, speed: float) -> tuple[np.ndarray, i
             runs = [(hook, speed * HOOK_SPEEDUP)] + ([(rest, speed)] if rest else [])
             first = False
         for words, sp in runs:
-            samples, rate = k.create(words, voice=voice, speed=min(sp, 2.0), lang=lang)
+            samples, rate = k.create(words, voice=style, speed=min(sp, 2.0), lang=lang)
             chunks.append(np.asarray(samples, dtype=np.float32))
         if pause:
             chunks.append(np.zeros(int(PAUSE * rate), dtype=np.float32))
@@ -216,8 +235,10 @@ def main() -> None:
             [{"voice": v, "speed": s, **i} for v, s, i in rows], indent=2), encoding="utf-8")
     elif cmd == "pick":
         voice, speed = args[1], float(args[2])
-        if voice not in english_voices(kokoro()):
-            sys.exit(f"No voice called {voice}. Run: python voice.py voices")
+        known = english_voices(kokoro())
+        missing = [n for n, _ in blend_parts(voice) if n not in known]
+        if missing:
+            sys.exit(f"No voice called {', '.join(missing)}. Run: python voice.py voices")
         cfg = load_config()
         cfg.update(voice=voice, speed=speed)
         CONFIG.write_text(json.dumps(cfg, indent=2), encoding="utf-8")

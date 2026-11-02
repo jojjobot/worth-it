@@ -43,13 +43,15 @@ function parseSrt(text) {
 export async function transcribe({ tools, input, out, start = 0 }) {
   const model = findModel()
   if (!model) return { available: false, reason: 'no speech model in video-analyser/models/' }
+  // use_gpu=false: on this PC (RX 7600) the GPU path ran the first 10 s and then wrote an EMPTY file with
+  // no error at all (2026-11-02); on the CPU the base model transcribes fine.
   // ffmpeg runs IN the output folder so the filter gets bare relative names: a full
   // path would need its ":" and "\" escaped inside the filter graph.
   const rel = path.relative(out, path.join(MODELS, model)).split(path.sep).join('/')
   const srt = 'speech-raw.srt'
   const r = await run(
     tools.ffmpeg,
-    ['-hide_banner', '-nostats', '-v', 'error', '-i', input, '-map', '0:a:0', '-af', `aresample=16000,whisper=model=${rel}:language=auto:queue=20:destination=${srt}:format=srt`, '-f', 'null', '-'],
+    ['-hide_banner', '-nostats', '-v', 'error', '-i', input, '-map', '0:a:0', '-af', `aresample=16000,aformat=channel_layouts=mono,whisper=model=${rel}:language=auto:queue=20:use_gpu=false:destination=${srt}:format=srt`, '-f', 'null', '-'],
     { cwd: out },
   )
   const file = path.join(out, srt)
