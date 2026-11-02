@@ -1566,6 +1566,8 @@ export const SLIDE = {
   gap: 32,
   /** A step up bigger than this many times slides the new one's EDGE in, not its centre (see slideCameras). */
   revealOver: 20,
+  /** Share of a galaxy's half-width that is visibly drawn - what an edge-first slide brings in. */
+  galaxySeen: 0.6,
   /** The first object starts its slide-in at this share of its arrival size and grows into it. */
   entryFrom: 0.3,
 }
@@ -1867,7 +1869,13 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
     const i = leg.from
     const final = halfAt(i + 1, Math.exp(p.arrive[i + 1]))
     // It starts where it waited (its whole disc just off the right), so nothing pops in at u = 0.
-    cx[i + 1] = lerp(WIDTH + reach(i + 1) + whole(i + 1) - half(i + 1), C - final, out) + half(i + 1)
+    // A galaxy's painted disc fades out from 62% of its box (galaxy.ts), so the box's edge is
+    // empty sky: sliding THAT in left the screen black ~1.5 s on SS Leporis -> Black Eye Galaxy
+    // (2026-11-02). For a galaxy the edge that slides in is the part that shows.
+    const seen = items[i + 1].draw.kind === 'galaxy' ? SLIDE.galaxySeen : 1
+    cx[i + 1] = seen < 1
+      ? lerp(WIDTH + reach(i + 1), C - final * seen, out) + half(i + 1) * seen
+      : lerp(WIDTH + reach(i + 1) + whole(i + 1) - half(i + 1), C - final, out) + half(i + 1)
     // On the same curve towards where it ends up parked (at the final zoom), so it moves at once.
     const parked = C - final - SLIDE.gap - halfAt(i, Math.exp(p.arrive[i + 1]))
     cx[i] = p.keepPrevious ? lerp(C, parked, out) : lerp(C, left(i), into)

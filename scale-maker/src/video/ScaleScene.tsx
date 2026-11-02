@@ -282,6 +282,9 @@ function SphereSurface({ name, kind, turn = 0 }: { name: string; kind: Surface; 
  */
 const GALAXY_PX = 512
 const galaxyPictures = new Map<string, ImageData>()
+const galaxySources = new Map<string, HTMLCanvasElement>()
+/** Wider than this (px), a galaxy is drawn into a frame-sized canvas instead of a CSS box (see FlatGalaxy). */
+const GALAXY_HUGE = 20000
 function FlatGalaxy({ kind, name, colour, palette, form, box, spin, filter }: { kind: GalaxyKind; name: string; colour: string | null; palette: number; form: number; box: { left: number; top: number; width: number; height: number }; spin: number; filter?: string }) {
   const paint = (el: HTMLCanvasElement | null) => {
     if (!el || el.dataset.painted) return
@@ -294,6 +297,44 @@ function FlatGalaxy({ kind, name, colour, palette, form, box, spin, filter }: { 
     }
     el.getContext('2d')!.putImageData(img, 0, 0)
     el.dataset.painted = '1'
+  }
+  // Many screens wide (a 5.5-billion-x jump slides one in edge first), a CSS box that size is past what
+  // the browser draws - the frame came out pure black for 0.7 s (2026-11-02). So past GALAXY_HUGE the
+  // same picture, tilt and turn are drawn straight into a frame-sized canvas, re-drawn every frame
+  // (an inline ref is called again on every render, in the commit phase, before the frame is taken).
+  if (box.width > GALAXY_HUGE) {
+    const draw = (el: HTMLCanvasElement | null) => {
+      if (!el) return
+      const id = `${kind}|${name}|${colour}|${palette}|${form}`
+      let src = galaxySources.get(id)
+      if (!src) {
+        let img = galaxyPictures.get(id)
+        if (!img) {
+          const c = colour && /^#[0-9a-f]{6}$/i.test(colour) ? [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16) / 255) as [number, number, number] : null
+          img = new ImageData(new Uint8ClampedArray(drawGalaxy(kind, name, GALAXY_PX, c, palette, form)), GALAXY_PX, GALAXY_PX)
+          galaxyPictures.set(id, img)
+        }
+        src = document.createElement('canvas')
+        src.width = GALAXY_PX
+        src.height = GALAXY_PX
+        src.getContext('2d')!.putImageData(img, 0, 0)
+        galaxySources.set(id, src)
+      }
+      const g = el.getContext('2d')!
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.clearRect(0, 0, WIDTH, HEIGHT)
+      g.imageSmoothingEnabled = true
+      g.translate(box.left + box.width / 2, box.top + box.height / 2)
+      g.scale(1, box.height / box.width)
+      g.rotate((spin * Math.PI) / 180)
+      g.scale(box.width / GALAXY_PX, box.width / GALAXY_PX)
+      g.drawImage(src, -GALAXY_PX / 2, -GALAXY_PX / 2)
+    }
+    return (
+      <div style={{ position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT, filter, mixBlendMode: 'screen' }}>
+        <canvas ref={draw} width={WIDTH} height={HEIGHT} style={{ position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT }} />
+      </div>
+    )
   }
   return (
     <div style={{ position: 'absolute', left: box.left, top: box.top, width: box.width, height: box.height, filter, mixBlendMode: 'screen' }}>
