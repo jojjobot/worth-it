@@ -31,6 +31,11 @@ VOICEOVERS = HERE / "voiceovers"
 
 # A "..." beat: noticeably longer than a comma (Kokoro's own comma pause is ~0.2-0.3 s).
 PAUSE = 0.55
+# After every sentence. Kokoro only pauses where it splits a long text into chunks, so inside a chunk
+# the full stops ran on with gaps under 0.2 s (the user: "doesn't understand when to make pauses").
+# Each sentence is now read on its own and followed by this; a one- or two-word fragment ("Zero.") by less.
+SENTENCE_PAUSE = 0.35
+FRAGMENT_PAUSE = 0.15
 # The hook: the opening words are read this much faster, so the first 3 seconds have more energy.
 HOOK_WORDS = 8
 HOOK_SPEEDUP = 1.06
@@ -110,34 +115,25 @@ def pieces(text: str) -> list[tuple[str, bool]]:
     return out
 
 
-def split_hook(text: str) -> tuple[str, str]:
-    """The opening sentences up to HOOK_WORDS words, and the rest."""
-    sentences = re.split(r"(?<=[.!?])\s+", text)
-    hook, n = [], 0
-    while sentences and n < HOOK_WORDS:
-        s = sentences.pop(0)
-        hook.append(s)
-        n += words_in(s)
-    return " ".join(hook), " ".join(sentences)
-
-
 def speak(k: Kokoro, text: str, voice: str, speed: float) -> tuple[np.ndarray, int]:
     lang = lang_of(voice)
     style = style_of(k, voice)
     rate = 24000
     chunks: list[np.ndarray] = []
-    first = True
-    for part, pause in pieces(text):
-        runs = [(part, speed)]
-        if first:
-            hook, rest = split_hook(part)
-            runs = [(hook, speed * HOOK_SPEEDUP)] + ([(rest, speed)] if rest else [])
-            first = False
-        for words, sp in runs:
-            samples, rate = k.create(words, voice=style, speed=min(sp, 2.0), lang=lang)
+    hook_left = HOOK_WORDS
+    for part, beat in pieces(text):
+        sentences = [s for s in re.split(r"(?<=[.!?])\s+", part) if s.strip()]
+        for i, sentence in enumerate(sentences):
+            # The hook: the opening sentences up to HOOK_WORDS words are read a little faster.
+            sp = speed * HOOK_SPEEDUP if hook_left > 0 else speed
+            hook_left -= words_in(sentence)
+            samples, rate = k.create(sentence, voice=style, speed=min(sp, 2.0), lang=lang)
             chunks.append(np.asarray(samples, dtype=np.float32))
-        if pause:
-            chunks.append(np.zeros(int(PAUSE * rate), dtype=np.float32))
+            last = i == len(sentences) - 1
+            # The last sentence before a "..." gets the long beat; the very end of the script gets nothing.
+            gap = (PAUSE if beat else 0.0) if last else FRAGMENT_PAUSE if words_in(sentence) <= 2 else SENTENCE_PAUSE
+            if gap:
+                chunks.append(np.zeros(int(gap * rate), dtype=np.float32))
     return np.concatenate(chunks), rate
 
 
