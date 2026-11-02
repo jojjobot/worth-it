@@ -31,11 +31,13 @@ VOICEOVERS = HERE / "voiceovers"
 
 # A "..." beat: noticeably longer than a comma (Kokoro's own comma pause is ~0.2-0.3 s).
 PAUSE = 0.55
-# After every sentence. Kokoro only pauses where it splits a long text into chunks, so inside a chunk
-# the full stops ran on with gaps under 0.2 s (the user: "doesn't understand when to make pauses").
-# Each sentence is now read on its own and followed by this; a one- or two-word fragment ("Zero.") by less.
-SENTENCE_PAUSE = 0.35
-FRAGMENT_PAUSE = 0.15
+# After every sentence and at every comma. The model file must be the one that reports DURATIONS
+# (release model-files-v1.1, outputs waveform + duration): then Kokoro places these pauses itself while
+# reading the text in one flow. The first file (v1.0 release, output "audio") could only pause where it
+# split a long text, so full stops ran on with gaps under 0.2 s (the user: "doesn't understand when to
+# make pauses"); reading sentence by sentence instead made short lines ("Last pick.") end going UP.
+SENTENCE_PAUSE = 0.3
+COMMA_PAUSE = 0.15
 # The hook: the opening words are read this much faster, so the first 3 seconds have more energy.
 HOOK_WORDS = 8
 HOOK_SPEEDUP = 1.06
@@ -115,25 +117,114 @@ def pieces(text: str) -> list[tuple[str, bool]]:
     return out
 
 
-def speak(k: Kokoro, text: str, voice: str, speed: float) -> tuple[np.ndarray, int]:
+def tight(a: np.ndarray, rate: int) -> tuple[np.ndarray, float]:
+    """Cut the silence Kokoro leaves at the start and end (~0.1 s / ~0.25 s), keeping a hair of it, so the
+    pauses between stretches are exactly the ones we add. Returns the audio and how many seconds were cut
+    off the front (to shift the timings)."""
+    loud = np.where(np.abs(a) > 10 ** (-45 / 20))[0]
+    if not len(loud):
+        return a, 0.0
+    first = max(0, loud[0] - int(0.02 * rate))
+    return a[first: loud[-1] + int(0.06 * rate)], first / rate
+
+
+def place_pauses(a: np.ndarray, rate: int, timings) -> tuple[np.ndarray, list[float]]:
+    """Make the pause after every ".", "!", "?" SENTENCE_PAUSE long and after every "," COMMA_PAUSE long.
+    Kokoro's own pause option only lengthens a gap it can find, and it often leaves none at all ("Pick up
+    game. Last pick." ran together, measured: no silence at the full stop). So: a quiet stretch within
+    0.15 s of the mark is lengthened to the wanted length; none there = the pause is inserted at the mark's
+    own time, with 10 ms fades so nothing clicks. Returns the audio and the time each sentence ends."""
+    frame = int(0.01 * rate)
+    n = len(a) // frame
+    level = np.sqrt((a[:n * frame].reshape(n, frame) ** 2).mean(1)) if n else np.zeros(0)
+    quiet = level <= (level.max() if n else 0) * 10 ** (-40 / 20)
+    edits = []  # (sample where silence goes, seconds to add)
+    # Every mark except one at the very end of the text (the stretch's own end needs no pause inside it).
+    marks = [t for t in timings if t.phoneme and t.phoneme in ".!?,;:" and t.start < len(a) / rate - 0.15]
+    for t in marks:
+        want = SENTENCE_PAUSE if t.phoneme in ".!?" else COMMA_PAUSE
+        if want <= 0:
+            continue
+        at = int(t.start / 0.01)
+        near = [i for i in range(max(0, at - 15), min(n, at + 16)) if quiet[i]]
+        if near:
+            i = min(near, key=lambda j: abs(j - at))
+            s = e = i
+            while s > 0 and quiet[s - 1]:
+                s -= 1
+            while e + 1 < n and quiet[e + 1]:
+                e += 1
+            have = (e - s + 1) * 0.01
+            if have < want:
+                edits.append(((s + e + 1) // 2 * frame, want - have, t.phoneme in ".!?"))
+            elif t.phoneme in ".!?":
+                edits.append(((s + e + 1) // 2 * frame, 0.0, True))
+        else:
+            edits.append((int(t.start * rate), want, t.phoneme in ".!?"))
+    out, ends, prev, added, fade_in = [], [], 0, 0.0, False
+    fade = int(0.01 * rate)
+    for pos, extra, sentence_end in sorted(edits) + [(len(a), 0.0, False)]:
+        piece = a[prev:pos].copy()
+        if fade_in and len(piece) > fade:
+            piece[:fade] *= np.linspace(0, 1, fade)
+        if extra > 0 and len(piece) > fade:
+            piece[-fade:] *= np.linspace(1, 0, fade)
+        out.append(piece)
+        if extra > 0:
+            out.append(np.zeros(int(extra * rate), dtype=np.float32))
+        added += extra
+        fade_in = extra > 0
+        if sentence_end:
+            ends.append(pos / rate + added)
+        prev = pos
+    return np.concatenate(out), ends
+
+
+def speak(k: Kokoro, text: str, voice: str, speed: float, spans: list | None = None) -> tuple[np.ndarray, int]:
+    """The script as audio. Kokoro reads each stretch between "..." in ONE flow (so short lines fall at the end
+    like the rest) and places SENTENCE_PAUSE / COMMA_PAUSE itself from its duration output. If `spans` is a
+    list, (start, end incl. its pause) in seconds is added per sentence, from those timings."""
     lang = lang_of(voice)
     style = style_of(k, voice)
     rate = 24000
     chunks: list[np.ndarray] = []
-    hook_left = HOOK_WORDS
+    first_piece = True
+
+    def add(text: str, sp: float, gap_after: float) -> None:
+        nonlocal rate
+        # Raw reading (no pauses of the library's own), then our pauses placed from the timings.
+        samples, rate, timings = k.create_timed(text, voice=style, speed=min(sp, 2.0), lang=lang,
+                                                sentence_pause=0.0, clause_pause=0.0)
+        paused, ends = place_pauses(np.asarray(samples, dtype=np.float32), rate, timings)
+        audio, cut = tight(paused, rate)
+        start = sum(len(c) for c in chunks) / rate
+        chunks.append(audio)
+        if gap_after:
+            chunks.append(np.zeros(int(gap_after * rate), dtype=np.float32))
+        if spans is not None:
+            prev = start
+            for e in ends:
+                spans.append((prev, start + e - cut))
+                prev = start + e - cut
+            spans.append((prev, start + (len(audio) + int(gap_after * rate)) / rate))
+
     for part, beat in pieces(text):
-        sentences = [s for s in re.split(r"(?<=[.!?])\s+", part) if s.strip()]
-        for i, sentence in enumerate(sentences):
+        end_gap = PAUSE if beat else 0.0
+        if first_piece:
+            first_piece = False
             # The hook: the opening sentences up to HOOK_WORDS words are read a little faster.
-            sp = speed * HOOK_SPEEDUP if hook_left > 0 else speed
-            hook_left -= words_in(sentence)
-            samples, rate = k.create(sentence, voice=style, speed=min(sp, 2.0), lang=lang)
-            chunks.append(np.asarray(samples, dtype=np.float32))
-            last = i == len(sentences) - 1
-            # The last sentence before a "..." gets the long beat; the very end of the script gets nothing.
-            gap = (PAUSE if beat else 0.0) if last else FRAGMENT_PAUSE if words_in(sentence) <= 2 else SENTENCE_PAUSE
-            if gap:
-                chunks.append(np.zeros(int(gap * rate), dtype=np.float32))
+            sentences = [s for s in re.split(r"(?<=[.!?])\s+", part) if s.strip()]
+            hook, n = [], 0
+            while sentences and n < HOOK_WORDS:
+                hook.append(sentences.pop(0))
+                n += words_in(hook[-1])
+            if sentences:
+                add(" ".join(hook), speed * HOOK_SPEEDUP, SENTENCE_PAUSE)
+                add(" ".join(sentences), speed, end_gap)
+            else:
+                add(" ".join(hook), speed * HOOK_SPEEDUP, end_gap)
+        else:
+            add(part, speed, end_gap)
     return np.concatenate(chunks), rate
 
 

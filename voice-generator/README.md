@@ -25,9 +25,17 @@ file name is used as the title.
 - Compare voices on your own script: `.venv\Scripts\python.exe voice.py audition myscript.txt`
   (writes samples into `voice-auditions`)
 
+## The default voice
+
+`am_michael:70+am_fenrir:30` at speed 1.05 - tuned on 2026-11-02 against the narration of a "What If" video
+the user picked as inspiration (same sentences, compared by length, pauses and pitch; NOT a copy of that voice).
+A 109-word script comes out at ~44 s.
+
 ## What it does to the sound
 
-- `...` = a 0.55 s pause (a comma is ~0.25 s).
+- After every full stop a 0.3 s pause, at every comma 0.15 s, at `...` a 0.55 s beat. This needs the model
+  file that reports durations (`kokoro-v1.0.onnx` from the kokoro-onnx release **model-files-v1.1**; the
+  model-files-v1.0 copy cannot time its sounds, and full stops then run together).
 - The first ~8 words (the hook) are read 6% faster, for more energy in the first seconds.
 - Gentle voice compression, then two-pass loudness normalisation to -14 LUFS, true peak -1.5 dBTP.
 - Output: WAV (48 kHz) and MP3 (192 kbps).
