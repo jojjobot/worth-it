@@ -1,68 +1,14 @@
-# Neon Striker 3D
+# claude code
 
-A raycaster FPS built entirely in a single HTML file — no frameworks, no build tools, just vanilla JS and the Canvas API.
+My projects. Double-click a launcher at the top of this folder to open one.
 
-Open `fps-shooter/neon_striker_3d.html` in any browser and play instantly.
-
----
-
-## Gameplay
-
-Survive endless waves of neon robots. Each wave gets faster and more dangerous. Chain kills to build your style rank — D all the way up to SS.
-
-- **Pistol** — fast, accurate, unlimited ammo
-- **Portal Gun** — shoot any wall to teleport there instantly
-
----
-
-## Enemies
-
-| Enemy | Description |
-|-------|-------------|
-| Grunt (red) | Rushes you down. Pathfinds around walls. |
-| Shooter (orange) | Keeps its distance and fires at you. |
-| Bomber (dark red) | Tanky, fast, explodes on contact for massive damage. Unlocks wave 3+. |
-
----
-
-## Controls
-
-| Key | Action |
-|-----|--------|
-| WASD | Move |
-| Mouse | Aim |
-| Left click | Shoot |
-| Shift | Dash (brief invincibility) |
-| Right click | Parry |
-| 1 / 2 | Switch weapon |
-| ESC | Settings |
-
----
-
-## Settings
-
-- Mouse sensitivity
-- Field of view
-- Color theme (Default / Blood / Ice / Void)
-
----
-
-## Technical
-
-- DDA raycaster renderer with z-buffer and perspective-correct sprite rendering
-- A* pathfinding on a 0.5-unit sub-grid with per-enemy path diversity via noise seeds
-- LOS string-pulling (smoothPath) converts grid paths into smooth diagonal movement
-- Humanoid billboard sprites with walk animation, body bob, and 3D shading
-- Screen shake, particle bursts, impact animations — all canvas, no libraries
-
-**Single file.** Everything — HTML, CSS, JS — lives in `fps-shooter/neon_striker_3d.html`.
-
----
-
-## How to Play
-
-```
-git clone https://github.com/jojjobot/neon-shooter
-```
-
-Then open `fps-shooter/neon_striker_3d.html` in your browser. No install, no server needed.
+| Folder | What it is | How to open it |
+|---|---|---|
+| `scale-maker/` | Makes the scale-comparison Shorts | `Start Scale Maker.bat` |
+| `tiktok-saver/` | Saves a TikTok / YouTube link as MP4 or MP3 | `Start TikTok Saver.bat` |
+| `video-analyser/` | Studies someone else's Short (cuts, sound, timing) | drag a video onto `Analyse Video.bat` |
+| `voice-generator/` | Turns a script into a voiceover (Kokoro, free) | see its README |
+| `metabolism/` | The finished "Stickman What If" videos and their voiceovers | - |
+| `workout-tracker/` | "Reps", the phone workout tracker (live at jojjobot.github.io/reps) | open `index.html` |
+| `trading-bot/` | Trading bot experiment | - |
+| `importaant prompts/` | Prompts to keep | - |
