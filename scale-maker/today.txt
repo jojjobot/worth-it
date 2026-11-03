@@ -1,13 +1,13 @@
-BANNER: FROM A MOON OF PLUTO TO THE BIGGEST PLANET FOUND
-HOOK: THE SMALLEST PLANET WE KNOW IS BETWEEN PLUTO AND MARS
-PRESET: anki-rings-copy-144bpm-stars
+BANNER: THE BIGGEST EXPLOSIONS EVER
+HOOK: THE LAST ONE COULD SWALLOW 15 MILKY WAYS
+PRESET: anki-rings-copy-87bpm-stars
 
 OBJECTS:
-Charon | 1207 km | sphere3d | charon.jpg | note:Half the width of Pluto
-Pluto | 2376 km | sphere3d | pluto.jpg
-Kepler-37b | 3947 km | circle | #b4a68e | surface:cratered | note:The smallest exoplanet known
-Mars | 6792 km | sphere3d | mars.jpg
-Earth | 12756 km | sphere3d | earth.jpg
-Neptune | 49528 km | sphere3d | neptune.jpg
-Saturn | 120536 km | sphere3d | saturn.jpg | norings | note:Without its rings
-HAT-P-67b | 305986 km | circle | #d8a86a | surface:banded | note:2.14 times the width of Jupiter
+Hiroshima fireball | 370 m | star3d | 6000K | note:1945, about 15 kilotons
+Meteor Crater | 1186 m | crater | #c98d5a | fresh | note:Dug in seconds, 50,000 years ago
+Tsar Bomba fireball | 8 km | star3d | 4500K | note:The biggest bomb ever tested, 50 megatons
+Chicxulub crater | 180 km | crater | #a3a07a | multiring | note:The impact that ended the dinosaurs
+Comet scar on Jupiter | 12000 km | storm | oval | #b0704a | note:Shoemaker-Levy 9, 1994
+Crab Nebula | 11 ly | cosmic | #ff7a3d | note:A star that exploded in the year 1054
+Fermi bubbles | 50000 ly | cosmic | #6ad7ff | note:Blasted out of the Milky Way's centre
+Ophiuchus eruption | 1500000 ly | structure | sphere | #ff5ad1 | note:The biggest explosion since the Big Bang

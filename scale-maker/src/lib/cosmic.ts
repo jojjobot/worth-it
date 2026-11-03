@@ -18,6 +18,14 @@ export type CosmicKind = (typeof COSMIC_KINDS)[number]
 
 /** How far the drawn square reaches, in radii (glow and spike tips past the shape). */
 export const COSMIC_REACH = 1.35
+/**
+ * ...but never more than this many screen px past the shape (2026-11-03): uncapped, the Fermi bubbles waiting
+ * off the right edge at a fireball's zoom reached 35% of a radius of billions of px over the whole frame (teal
+ * floods, grey rectangles). At an arrival (~300 px radius) the glow is ~105 px, under the cap - unchanged.
+ */
+export const COSMIC_GLOW_MAX_PX = 160
+/** The drawn square's reach in radii for a shape `rPx` screen px in radius. */
+export const cosmicReach = (rPx: number) => Math.min(COSMIC_REACH, 1 + COSMIC_GLOW_MAX_PX / Math.max(rPx, 1e-6))
 
 export type CosmicLook = { kind: CosmicKind; colour: [number, number, number]; seed: number }
 

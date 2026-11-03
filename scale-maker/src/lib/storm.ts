@@ -109,7 +109,13 @@ export function stormLook(kind: StormKind, name: string, colour: string | null, 
 export const aspectOf = (look: StormLook) => (look.topDown ? 1 : STORM_ASPECT[look.kind])
 
 /** The drawn rectangle's half-sides in px, from the box's half-sides on screen. */
-export function stormRect(look: StormLook, halfW: number, halfH: number): { x: number; y: number } {
+export function stormRect(look: StormLook, halfW: number, halfH: number, capped = false): { x: number; y: number } {
   const reach = STORM_REACH[look.topDown ? 'hurricane' : look.kind]
-  return { x: halfW * reach.x, y: halfH * (look.bands ? BANDS_TALL * 1.04 : reach.y) }
+  const r = { x: halfW * reach.x, y: halfH * (look.bands ? BANDS_TALL * 1.04 : reach.y) }
+  if (!capped) return r
+  // Drawn on screen, the margin past the storm's box is capped in px (2026-11-03): a 12,000 km storm waiting
+  // off the right edge at a fireball's zoom reached 6% of millions of px across the whole frame (an orange flood).
+  return { x: Math.min(r.x, halfW + STORM_MARGIN_MAX_PX), y: look.bands ? r.y : Math.min(r.y, halfH + STORM_MARGIN_MAX_PX) }
 }
+/** See stormRect: at an arrival (~300 px) the margin is ~20-40 px, far under this. */
+export const STORM_MARGIN_MAX_PX = 200

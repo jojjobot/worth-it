@@ -116,7 +116,7 @@ function CosmicMesh({ ball, seconds, beat }: { ball: Ball3D; seconds: number; be
   const look = ball.cosmic!.look
   const material = useMemo(() => makeCosmicMaterial(look), [look])
   useEffect(() => () => material.dispose(), [material])
-  setCosmicFrame(material, seconds, ball.r, beat, ball.cosmic!.alpha)
+  setCosmicFrame(material, seconds, ball.r, beat, ball.cosmic!.alpha, ball.cosmic!.half / Math.max(ball.r, 1e-6))
   return (
     <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
       <planeGeometry args={[2 * ball.cosmic!.half, 2 * ball.cosmic!.half]} />

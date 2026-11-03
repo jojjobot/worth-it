@@ -172,7 +172,8 @@ export function makeCosmicMaterial(look: CosmicLook): THREE.ShaderMaterial {
 }
 
 /** Each frame: the time, the shape's radius on screen (px) and the beat (period 0 = none). */
-export function setCosmicFrame(m: THREE.ShaderMaterial, seconds: number, radiusPx: number, beat: { period: number; offset: number } | null, alpha = 1) {
+export function setCosmicFrame(m: THREE.ShaderMaterial, seconds: number, radiusPx: number, beat: { period: number; offset: number } | null, alpha = 1, reach = COSMIC_REACH) {
+  m.uniforms.uReach.value = reach
   m.uniforms.uAlpha.value = alpha
   m.uniforms.uTime.value = seconds
   m.uniforms.uPx.value = radiusPx

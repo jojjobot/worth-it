@@ -1,0 +1,13 @@
+BANNER: THE BIGGEST EXPLOSIONS EVER
+HOOK: THE LAST ONE COULD SWALLOW 15 MILKY WAYS
+PRESET: anki-rings-copy-87bpm-stars
+
+OBJECTS:
+Hiroshima fireball | 370 m | star3d | 6000K | note:1945, about 15 kilotons
+Meteor Crater | 1186 m | crater | #c98d5a | fresh | note:Dug in seconds, 50,000 years ago
+Tsar Bomba fireball | 8 km | star3d | 4500K | note:The biggest bomb ever tested, 50 megatons
+Chicxulub crater | 180 km | crater | #a3a07a | multiring | note:The impact that ended the dinosaurs
+Comet scar on Jupiter | 12000 km | storm | oval | #b0704a | note:Shoemaker-Levy 9, 1994
+Crab Nebula | 11 ly | cosmic | #ff7a3d | note:A star that exploded in the year 1054
+Fermi bubbles | 50000 ly | cosmic | #6ad7ff | note:Blasted out of the Milky Way's centre
+Ophiuchus eruption | 1500000 ly | structure | sphere | #ff5ad1 | note:The biggest explosion since the Big Bang

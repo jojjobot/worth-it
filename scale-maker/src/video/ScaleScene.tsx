@@ -10,7 +10,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres } from '../lib/parse'
-import { COSMIC_REACH } from '../lib/cosmic'
+import { COSMIC_REACH, cosmicReach } from '../lib/cosmic'
 import {
   camerasAt, splitPanes, paneShift, SPLIT, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
@@ -668,7 +668,7 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
     if (item.draw.kind === 'storm') {
       const box = onScreen(item, camFor(item), stage)
       const half = { x: box.width / 2, y: box.height / 2 }
-      const rect = stormRect(item.draw.look, half.x, half.y)
+      const rect = stormRect(item.draw.look, half.x, half.y, true)
       const cx = box.left + box.width / 2
       if (cx - rect.x > WIDTH || cx + rect.x < 0 || Math.max(half.x, half.y) < 0.4) continue
       out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: topFor(box.height, stage) + half.y, r: Math.max(half.x, half.y), texture: null, ring: null, kelvin: null, storm: { look: item.draw.look, half, rect } })
@@ -677,7 +677,7 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
     if (item.draw.kind === 'cosmic') {
       const box = onScreen(item, camFor(item), stage)
       const r = box.width / 2
-      const half = r * COSMIC_REACH
+      const half = r * cosmicReach(r) // glow capped in px: a giant waiting off-screen must not flood the frame
       const cx = box.left + r
       if (cx - half > WIDTH || cx + half < 0 || r < 0.4) continue
       out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: topFor(box.height, stage) + r, r, texture: null, ring: null, kelvin: null, cosmic: { look: item.draw.look, half, alpha: alphaOf ? alphaOf(item) : 1 } })

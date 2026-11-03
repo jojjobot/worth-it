@@ -368,7 +368,10 @@ void main() {
 #endif
 
   // ---- shared ending: feathered into the rectangle's edge so nothing is ever cut straight off
-  float edge = 1.0 - smoothstep(0.93, 1.0, max(abs(vXY.x) / uRect.x, abs(vXY.y) / uRect.y));
+  // The feather is the outer 7% of the rectangle - but never deeper than the margin past the storm's box
+  // (+1.45% of it, as before), so a px-capped rectangle (stormRect) never fades the storm itself.
+  vec2 feather = min(uRect * 0.07, uRect - uHalf + uHalf * 0.0145);
+  float edge = 1.0 - max(smoothstep(uRect.x - feather.x, uRect.x, abs(vXY.x)), smoothstep(uRect.y - feather.y, uRect.y, abs(vXY.y)));
   a = clamp(a * edge, 0.0, 1.0);
   vec3 straight = clamp(col, 0.0, 1.0);
   gl_FragColor = vec4(toSrgb(straight) * a, a);
