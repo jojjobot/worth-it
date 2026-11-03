@@ -3,11 +3,21 @@
 import { Player } from '@remotion/player'
 import { Audio } from 'remotion'
 import { ImpactScene } from '../video/ImpactScene'
+import { MagnitudeScene } from '../video/MagnitudeScene'
+import { MAG_SONG } from '../lib/magnitude'
 import { useState } from 'react'
 import { IMPACT_SONG, IMPACTORS } from '../lib/impact'
 import { FPS, HEIGHT, WIDTH } from '../lib/layout'
 
 // The page talks to the engine through Vite's /api proxy, so the engine address is just "".
+// The magnitude video (meteors on an earthquake-magnitude gauge), with its own song.
+const Magnitude = (_: { impactor: string }) => (
+  <>
+    <MagnitudeScene engine="" />
+    <Audio src={`/api/sound/file/${encodeURIComponent(MAG_SONG.file)}`} />
+  </>
+)
+
 const WithSong = ({ impactor }: { impactor: string }) => (
   <>
     <ImpactScene engine="" impactor={impactor} />
@@ -17,7 +27,8 @@ const WithSong = ({ impactor }: { impactor: string }) => (
 
 export function ImpactPreview() {
   const h = Math.min(window.innerHeight - 150, 900)
-  const [which, setWhich] = useState('moon')
+  const [which, setWhich] = useState(new URLSearchParams(window.location.search).has('magnitude') ? 'magnitude' : 'moon')
+  const mag = which === 'magnitude'
   return (
     <div style={{ minHeight: '100vh', background: '#0b0d12', color: '#fff', fontFamily: '"Segoe UI", Arial, sans-serif', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 16, boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', gap: 16, alignItems: 'baseline', marginBottom: 10 }}>
@@ -31,12 +42,16 @@ export function ImpactPreview() {
             {im.key === 'rock' ? 'Giant rocks' : im.name}
           </button>
         ))}
+        <button onClick={() => setWhich('magnitude')}
+          style={{ padding: '6px 14px', background: mag ? '#ffcf8a' : '#1b2030', color: mag ? '#0b0d12' : '#fff', border: 0, fontWeight: 700, cursor: 'pointer' }}>
+          Magnitude 18
+        </button>
       </div>
       <Player
         key={which}
-        component={WithSong}
+        component={mag ? Magnitude : WithSong}
         inputProps={{ impactor: which }}
-        durationInFrames={Math.round(IMPACT_SONG.seconds * FPS)}
+        durationInFrames={Math.round((mag ? MAG_SONG.seconds : IMPACT_SONG.seconds) * FPS)}
         fps={FPS}
         compositionWidth={WIDTH}
         compositionHeight={HEIGHT}
