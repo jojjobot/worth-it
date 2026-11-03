@@ -12,9 +12,10 @@ import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HEIGHT, WIDTH } from '../lib/layout'
 import { add, cross, mul, norm, rng, sub, type Vec } from '../lib/impact'
-import { burstHeight, burstScale, dipAt, FACTS, insertAt, SUN_DIR, hitPoint, magAt, magCamera, RECORD, rockAt, stateAt, stepAt, STEPS, timeOf } from '../lib/magnitude'
+import { burstHeight, burstScale, cloudAt, dipAt, FACTS, insertAt, povAt, SUN_DIR, hitPoint, magAt, magCamera, RECORD, rockAt, stateAt, stepAt, STEPS, timeOf } from '../lib/magnitude'
 import { DrawNow, useTextures } from './Planets3D'
 import { GroundScene } from './GroundScene'
+import { HillView } from './HillView'
 import { Narrator } from './Narrator'
 import { Facing, FIRE, makeAtmosphereMaterial, makeDebrisMaterial, makeFireballMaterial, makeGlowMaterial, makeNightMaterial, makeTrailMaterial, NOISE, rockGeometry } from './ImpactScene'
 
@@ -288,7 +289,7 @@ function World({ t, engine, debug }: { t: number; engine: string; debug: string 
   const ins = insertAt(t)
   if (ins) return (
     <>
-      <GroundScene insert={ins} t={t} moonMap={maps.get(urls.moon) ?? null} debug={debug} />
+      {ins.scene === 'hill' ? <HillView t={t} /> : <GroundScene insert={ins} t={t} moonMap={maps.get(urls.moon) ?? null} debug={debug} />}
       <DrawNow version={version} onDrawn={drawn} />
     </>
   )
@@ -491,7 +492,10 @@ export function MagnitudeScene({ engine, debug = '' }: MagnitudeProps) {
       <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 50%, rgba(0,0,0,0.6) 100%)' }} />
       <AbsoluteFill style={{ background: 'linear-gradient(rgba(10,12,18,0.55) 0%, rgba(10,12,18,0) 22%)' }} />
       {/* the narrator: watching from space, not in the ground close-ups or the opening dive */}
-      {t > 4.6 && !insertAt(t) && <div style={{ position: 'absolute', inset: 0, opacity: Math.min(1, (t - 4.6) / 0.8) }}><Narrator t={t} light={narratorLight(t)} /></div>}
+      {!insertAt(t) && t > 4 && <Narrator t={t} light={narratorLight(t)} />}
+      {/* on the hill: over his shoulder as the dive lands, then the camera passes into his helmet (he grows and fades) */}
+      {t >= 2.8 && t < 5.6 && <Narrator t={t} light={{ flash: 0, fire: 0, shield: 0, blown: 0 }} pose={{ x: 470, y: 2470 + 900 * povAt(t), scale: 2.5 + 4 * povAt(t), opacity: Math.min(1, (t - 2.8) / 0.5) * (1 - povAt(t)), ledge: false }} />}
+      {cloudAt(t) > 0.01 && <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 50% 50%, #ffffff 0%, #e8edf2 70%, #c9d3dc 100%)', opacity: cloudAt(t) }} />}
       {flash > 0.002 && <AbsoluteFill style={{ background: '#fff6e8', opacity: insertAt(t) ? flash * 0.4 : flash }} />}
       {dipAt(t) > 0.01 && <AbsoluteFill style={{ background: '#000', opacity: dipAt(t) }} />}
       <Title t={t} m={m} shake={shake} />

@@ -14,7 +14,7 @@ import { FIRE, makeDebrisMaterial, makeFireballMaterial, makeGlowMaterial, makeT
 const sm = (e0: number, e1: number, x: number) => { const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u) }
 
 /** Sky dome: blue to pale at the horizon, pushed to white by a flash, to red by fire, to grey by steam, to dusk. */
-function makeSkyMaterial() {
+export function makeSkyMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
@@ -36,7 +36,7 @@ function makeSkyMaterial() {
 }
 
 /** Ground: grass and dirt from noise (or SEA), faded into the horizon colour with distance; scorched/lit by fire. */
-function makeGroundMaterial(sea: boolean) {
+export function makeGroundMaterial(sea: boolean) {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
@@ -66,7 +66,7 @@ function makeGroundMaterial(sea: boolean) {
 }
 
 /** Windows: a little canvas of lit and dark panes, tiled up every building. */
-function windowTexture() {
+export function windowTexture() {
   const c = document.createElement('canvas')
   c.width = 64; c.height = 128
   const g = c.getContext('2d')!
@@ -80,7 +80,7 @@ function windowTexture() {
 }
 
 /** A meteor crossing the sky towards `to`, arriving at age 0. */
-function Streak({ age, to, from, size }: { age: number; to: Vec; from: Vec; size: number }) {
+export function Streak({ age, to, from, size }: { age: number; to: Vec; from: Vec; size: number }) {
   const { camera } = useThree()
   const trail = useMemo(() => makeTrailMaterial(), [])
   const glow = useMemo(() => makeGlowMaterial(), [])
@@ -108,7 +108,7 @@ function Streak({ age, to, from, size }: { age: number; to: Vec; from: Vec; size
 const len3 = (a: Vec) => Math.hypot(a[0], a[1], a[2])
 
 /** A fireball / blast cloud that is hidden behind buildings and the horizon (depth-tested). */
-function Fireball({ pos, size, age, cool, seed, fade = 1 }: { pos: Vec; size: number; age: number; cool: number; seed: number; fade?: number }) {
+export function Fireball({ pos, size, age, cool, seed, fade = 1 }: { pos: Vec; size: number; age: number; cool: number; seed: number; fade?: number }) {
   const m = useMemo(() => { const x = makeFireballMaterial(seed); x.depthTest = true; return x }, [seed])
   m.uniforms.uAge.value = Math.max(0, age)
   m.uniforms.uCool.value = cool

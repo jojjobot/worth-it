@@ -11,7 +11,11 @@ import { WIDTH, HEIGHT } from '../lib/layout'
 
 export type NarratorLight = { flash: number; fire: number; shield: number; blown: number }
 
-export function Narrator({ t, light }: { t: number; light: NarratorLight }) {
+/** Where he is drawn: his feet's point on screen, his size, how visible, and whether the space ledge is under him. */
+export type NarratorPose = { x: number; y: number; scale: number; opacity: number; ledge: boolean }
+const ON_LEDGE: NarratorPose = { x: 880, y: 1792, scale: 1, opacity: 1, ledge: true }
+
+export function Narrator({ t, light, pose = ON_LEDGE }: { t: number; light: NarratorLight; pose?: NarratorPose }) {
   const bob = Math.sin(t * 1.6) * 3
   const sway = Math.sin(t * 0.7) * 1.5
   const look = Math.sin(t * 0.35) * 5
@@ -47,9 +51,11 @@ export function Narrator({ t, light }: { t: number; light: NarratorLight }) {
         <filter id="nar-rim"><feDropShadow dx="0" dy="0" stdDeviation="3.5" floodColor={rimCol} /></filter>
       </defs>
       {/* the ledge he stands on */}
+      {pose.ledge && <>
       <path d="M 610 1920 L 640 1838 L 700 1808 L 760 1800 L 860 1790 L 960 1786 L 1030 1772 L 1080 1760 L 1080 1920 Z" fill="url(#nar-rock)" />
       <path d="M 640 1838 L 700 1808 L 760 1800 L 860 1790 L 960 1786 L 1030 1772 L 1080 1760" stroke="rgba(220,215,205,0.35)" strokeWidth="3" fill="none" />
-      <g opacity={fade} transform={`translate(${880 + fx}, ${1792 + fy}) rotate(${rot}) translate(0, ${bob * (1 - b)}) rotate(${sway})`} filter="url(#nar-rim)">
+      </>}
+      <g opacity={fade * pose.opacity} transform={`translate(${pose.x + fx}, ${pose.y + fy}) scale(${pose.scale}) rotate(${rot}) translate(0, ${bob * (1 - b)}) rotate(${sway})`} filter="url(#nar-rim)">
         {/* legs and boots */}
         <rect x={-46} y={-150} width={38} height={120} rx={16} fill="url(#nar-suit)" />
         <rect x={8} y={-150} width={38} height={120} rx={16} fill="url(#nar-suit)" />

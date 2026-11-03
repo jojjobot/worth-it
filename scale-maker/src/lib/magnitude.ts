@@ -115,7 +115,8 @@ const EAST = norm(cross([0, 1, 0], C))
 const NORTH = cross(C, EAST)
 
 /** Camera height over the ground (Earth radii), log-spaced keys: the dive in, then a steady pull-back as it gets worse. */
-const HEIGHT: [number, number][] = [[0, 2.6], [4.8, 0.065], [12, 0.075], [17.6, 0.09], [22.8, 0.12], [28, 0.19], [33.2, 0.3], [37.8, 0.6], [48, 1.5], [60, 2.3], [66.4, 2.9], [72.8, 3.6], [80.2, 4.1], [90, 4.8]]
+// (2.8 - 30.6 s the HILL close-up covers the picture: the dive only has to reach low by then.)
+const HEIGHT: [number, number][] = [[0, 2.6], [2.9, 0.035], [30.6, 0.22], [33.2, 0.3], [37.8, 0.6], [48, 1.5], [60, 2.3], [66.4, 2.9], [72.8, 3.6], [80.2, 4.1], [90, 4.8]]
 export function heightAt(t: number): number {
   for (let i = 1; i < HEIGHT.length; i++) {
     const [t0, h0] = HEIGHT[i - 1], [t1, h1] = HEIGHT[i]
@@ -193,10 +194,11 @@ export function stateAt(t: number) {
  * sky - shows what the blast does where people would be, then cuts back out to space. Units in these scenes: km.
  * NOT to scale in time: Chelyabinsk's shock took ~2 minutes to reach the city; here it takes ~1.3 s.
  */
-export type Insert = { k: number; from: number; to: number; scene: 'city' | 'forest' | 'ejecta' | 'ocean' | 'moon'; where: string }
+export type Insert = { k: number; from: number; to: number; scene: 'hill' | 'city' | 'forest' | 'ejecta' | 'ocean' | 'moon'; where: string }
 export const INSERTS: Insert[] = [
-  { k: 2, from: 16.85, to: 20.3, scene: 'city', where: 'On the ground, 40 km away' },
-  { k: 3, from: 22.05, to: 25.6, scene: 'forest', where: 'On the ground, 12 km away' },
+  // 2026-11-03 (the user): the small ones are watched by OUR GUY from a hill over a city - third person as the dive lands,
+  // then through his eyes - until Apophis is too strong to watch from there (its blast flattens the city).
+  { k: 4, from: 2.8, to: 30.6, scene: 'hill', where: 'A hill outside the city' },
   { k: 6, from: 37.05, to: 40.9, scene: 'ejecta', where: 'On the ground, 1,000 km away' },
   { k: 7, from: 47.45, to: 51.3, scene: 'ocean', where: 'Out at sea, across the world' },
   { k: 9, from: 62.6, to: 66.42, scene: 'moon', where: 'Looking up' },
@@ -209,6 +211,10 @@ export function insertAt(t: number) {
 /** A quick dip to black at every cut into or out of a close-up (0..1). */
 export function dipAt(t: number) {
   let d = 0
-  for (const i of INSERTS) for (const c of [i.from, i.to]) d = Math.max(d, 1 - Math.min(1, Math.abs(t - c) / 0.14))
+  for (const i of INSERTS) for (const c of i.scene === 'hill' ? [i.to] : [i.from, i.to]) d = Math.max(d, 1 - Math.min(1, Math.abs(t - c) / 0.14))
   return d
 }
+/** The dive comes down through cloud into the hill scene: white, peaking at 2.8 s. */
+export const cloudAt = (t: number) => Math.max(0, 1 - Math.abs(t - 2.8) / 0.32)
+/** Our guy on the hill: third person (over his shoulder) until 4.8 s, into his eyes by 5.6 s. 0 = behind him, 1 = his eyes. */
+export const povAt = (t: number) => smooth((t - 4.8) / 0.8)
