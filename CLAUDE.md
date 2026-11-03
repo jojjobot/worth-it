@@ -26,6 +26,7 @@ To play any game: open the `.html` file directly in a browser.
 | `video-analyser/` | **Exception to the single-file rule** — but zero npm dependencies: a Node command-line tool driving system ffmpeg. Drop a video in `input/`, run `npm run analyse -- input/x.mp4`, get `output/x/`: the exact first frame, cuts with statistics, a contact sheet, a waveform with the cuts drawn on, audio measurements, OCR'd on-screen text and a report — so someone else's Short can be studied by an AI. Built in 7 stages (see its README.md). Replaced ranking-maker on 2026-10-09. `Analyse Video.bat` in the main folder: drag videos onto it (copied into input/, analysed, results folder opens) or double-click to analyse every new video in input/. |
 | `tiktok-saver/` | **Exception to the single-file rule** — but zero dependencies: plain `node:http` serving one HTML page, shelling out to yt-dlp + ffmpeg. Paste a link, save it as MP4, MP3 or both. Run with `Start TikTok Saver.bat` or `node start.mjs`. See its own README.md. |
 | `fortnite-drop-index/index.html` | Not a game — a reference page. Every named Fortnite POI from C1 S1 to C7 S4 (220 across 40 seasons), tier-ranked S–D on the loot-rarity palette. Board view (tier rows) + Dossier view (by season), filters, click-through detail drawer. Open via `Fortnite Drop Index.url`. |
+| `workout-tracker/index.html` | Not a game — a phone-first home-workout tracker ("Reps"). Log reps/seconds per exercise each day; streak, best day, 7-day total, 7/30/90-day bar chart with a 7-day average, history with records. Data lives in the phone's localStorage (the one deliberate exception to the no-localStorage rule) with Save/Load backup as a JSON file. |
 | `scale-maker/` | **Exception to the single-file rule** — Vite + React + TypeScript page (5194) and an Express engine (5193), Makes vertical SCALE-COMPARISON Shorts: objects side by side on one ground line at true relative size, one camera pull-back. All six planned stages built 2026-09-26 (paste box, true-scale picture, pull-back, labels, narration + music, export) and replaced by an arrive/hold/travel TOUR the same day; Remotion draws, system ffmpeg adds the sound. 2026-10-04: storm shapes, a `@zoomfrom` dive-in opening, and a Punch/Natural Style (Punch default). 2026-10-05: `ring` systems (a tilted band with a hole, optional body in the middle). Run with `Start Scale Maker.bat`. See its own README.md. |
 
 ## fortnite-org-sim (APEX ORG)
@@ -301,6 +302,10 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   convection cells) / granules / filaments (ridged veins) / swirl (sheared latitude bands), 3D noise on the sphere mixed
   over the texture (`mix` 0.45-0.7), churning with time (`boil`). Cell edges are BENT by fbm first - straight-edged
   cells read as the rejected Voronoi tiles. Never name a GLSL variable `active` (reserved: the stars drew black).
+  **2026-10-26 tints + two more characters** (the user: "more variety, change some colours around"): + marble (folded fbm
+  ribbons) and flares (dark surface, flickering hot plumes) = six characters; `STAR_TINTS` (five, by the same k) turn the ramp's hue
+  (+16 amber, -20 rose, +7 deep, -9 icy), lift saturation and mix an accent into the light end - `starLook(kelvin, k)`, also used by
+  the glow and the flat stand-in (STAR_NO). Three red supergiants now come out crimson-rose / orange / pure red.
 - **Rings on any sphere3d (step 5)**: `rings:<file.png> [inner-outer] [tilt deg]` on the line
   (`readRings` in parse.ts; a pipe line may now have 5 fields). Refused on star3d ("stars do
   not get rings") and on circle/rect (a ring must pass BEHIND the planet; a flat CSS shape
@@ -524,7 +529,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   on (`holesApart` in ScaleScene): Punch's rim lit a grey crescent INSIDE the black disc. Looks: `LOOKS`
   in turn (colour, tilt, roll, spin, jets) but `HOLE.disc` the SAME for all, so no look reads as size.
   (Same day the user first asked for one uniform look, then for every hole visibly different.)
-- **`| nojets`** on a blackhole line (2026-10-15, `NO_JETS` in parse.ts -> `Thing.noJets` -> look.jets 0 in `drawFor`): the looks hand out jets in turn (quasar 1, ember 0.7) and a jet reads as size. Refused on any other shape.
+- **`| nojets`** on a blackhole line (2026-10-15, `NO_JETS` in parse.ts -> `Thing.noJets` -> look.jets 0 in `drawFor`): the looks hand out jets in turn (quasar 1, ember 0.7) and a jet reads as size. Refused on any other shape. **`| jets`** (2026-10-24, the user: bring back "the light coming out of the black hole" from the ~50k-view black hole video) is the opposite: jets at full strength (1) whichever look it gets; refused with nojets or on another shape. Same day the jets were made VISIBLE: their light had no alpha, so the page's canvas compositing dropped it (the photon ring's old trap) - now gathered in `jetGlow` and given its own alpha after the march; JET_GAIN 1.1 (was 0.3) + a thin bright core (JET_CORE 1.6). The first render showed the far jet DOTTED (march steps longer than the core is wide): core and sheath are never drawn thinner than 0.7 x the step, dimmed by as much (unverified by a render).
 - **`blackhole` shape** (2026-10-01; `src/lib/blackholes.ts`, `src/video/blackHoleShader.ts`): the
   size = EVENT HORIZON diameter (label); footprint w = SHADOW (2.598) x that, h = TALL (1.75) x w for
   the bent light, pad = disc edge. Drawn by a fragment shader on a camera-facing square that RAY
@@ -661,6 +666,22 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   direction) gets the k-th map + colour - Moon grey, Mars rust, Callisto icy blue, Ganymede-ground sulphur yellow,
   Triton pink, Mercury tan, Europa pale ice, Pluto peach. `look.ground` is in the recipe. A typed colour keeps its
   style's map. io.jpg is NOT used: its seam drew a hard line down the ball.
+- **Orbits in distance videos** (2026-10-30, today.txt `ORBIT: yes`, setting `distanceOrbit`, page tick; no line = off; the user: "the planets actually
+  orbit the sun ... and it also shows the line of orbit"): `spotsAt` in distance.ts turns every spot round the hub, at its fan angle the moment
+  its line connects, anticlockwise, already turning while it flies in (spirals in); lap `DISTANCE.orbit` 16 s for the first, x line length ^1 after
+  (inner faster, NOT real speeds). The camera fits where things are NOW, and there is NO last pull-back (eight orbits never fit; Neptune went half off
+  the edge) - it stays on hub + newest. Each orbit = a faint ring round the hub at the object's on-screen radius (ladder included), fading in with
+  its line. Distance labels flip when a line points left. The hub's name now goes under/beside the hub when a line runs through it (all distance
+  videos). `--stills` now works for distance videos too.
+- **`galaxy` shape in SIZE videos + the `ly` unit** (2026-10-24, the galaxies-to-scale video): `Name | 152000 ly | galaxy |
+  spiral|barred|elliptical|irregular [| colour]` - galaxy.ts's painted picture (the distance videos' own), `FlatGalaxy` in ScaleScene.tsx,
+  flat path (no WebGL). The size is the WIDTH: tipped by `tiltOf`'s inclination (box height = cos(incl) x width) but NEVER turned in
+  the picture's plane, so it stays as wide as the number; it spins in its own plane (28-42 s a turn). `GALAXY_KINDS` now live in parse.ts
+  (distance.ts re-exports). "irregular" is also an icy look (rubble): on a line with the word galaxy it is the galaxy's kind.
+  `ly` = 9,460,730,472,580,800 m, shown as typed ("18,900 ly"). The painted disc fades out from 62% of its radius, so what reads as
+  the edge is a little inside the box - the same for every galaxy, so proportions stay exact.
+- **`structure` shape** (2026-10-26, `src/lib/structure.ts`, `FlatStructure` in ScaleScene.tsx; the universe-zoom brief): `Name | 500000000 ly | structure |  cluster|supercluster|wall|sphere [| colour]`. Painted from POINTS (galaxies) + faint gas, light on transparent, flat path like the  galaxy shape, never shaded like a body: cluster = Plummer swarm with a few big members; supercluster = 16 nodes joined to their 3  nearest by filaments; wall = the same web in a plane seen ~70 deg from face-on and leaned (box `WALL_ASPECT` 2.6x as wide as tall,  never turned); sphere = a HORIZON - see-through ridged-noise web, brighter towards the rim, a glowing shell, no lamp (so not a  planet). Size = WIDTH (a wall's length). k-th structure = k-th `STRUCTURE_PALETTES` (+ variety). parse.ts reads the kind BEFORE  shapes: "sphere" alone is a circle. `verify:parse` covers it.
+- **Every video looks different by itself** (2026-10-24, the user: "change the textures around a bit so we don't have the same ones every vid"): `TourOptions.variety` = a hash of the BANNER (`varietyOf` in scene.ts, 0-839; no banner = 0 = as before, snapshots identical). Every look handed out in turn starts that many steps along: black holes, cosmic, galaxy palettes + shapes (layout.ts), star characters + plain-sphere surfaces (ScaleScene.tsx). Craters and real planet textures are NOT shuffled. Galaxy shapes per kind: irregular clouds / starburst, spiral flocculent / ringed, barred four-arm / stretched, elliptical shells (0) / jet (2) - radio LOBES (1) only when the line's note says lobes (else they read as size).
 - **Layout 'Mirror floor'** (`settings.layout: 'mirror'`, 2026-10-18, copied from An-Ki's exoplanet Short): grounded
   (tourOf maps it to stage 'grounded'; `look.mirror`), no ground line drawn. ScaleScene cuts the objects layers at GROUND_Y and
   reflects them with Chrome's `-webkit-box-reflect` (the FINAL pixels, so 3D, holes and Punch's rim all mirror with no second
@@ -830,6 +851,65 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   pull-back swept everything off screen). Names and notes take the first of several spots, slid sideways, clear of objects, names and
   every LINE (`pick`; outward from the hub first); writing that drifts under the title fades (`clearOfTitle`). Galaxies turn every 28-42 s (was 90-150). Check script idea: positions
   and edge gaps per second from distance.ts alone.
+- **Two-part videos** (`settings.secondPart`, 2026-10-25, copied from An-Ki's "How Big is the Outerverse"): the first
+  `first` objects play with every other setting (e.g. Mirror-floor slides), then the video CUTS (at the first part's tour
+  end) to a second part that opens on the first part's LAST object (hold 0, same arrival size) and zooms out one inside
+  the next (`secondPartOf` in scene.ts; `part2` in SceneProps -> `TwoParts` in ScaleScene.tsx = two Remotion Sequences, the
+  preview's sound outside both). `arrivals`/`end` are WHOLE-video seconds; every part-2 hold is `hold`. `snap` = An-Ki's
+  move (`snapEase`: two ease-outs - the old one whips away, the middle passes in black, the next brakes in); with x1e6 size
+  steps it measured gone +0.30 s / black 1.0 s / in view +1.30 s of a 1.95 s move (An-Ki 0.15 / 0.85 / 1.0). Look step
+  "Two parts" tick. Off = one part, unchanged. LEFTOVER TRAP: it stays on for the next video until unticked.
+- **The snap move, frame by frame** (2026-10-25 2nd round, An-Ki's 31.0 s jump at 10 fps): `snapPhases` in layout.ts - the old
+  level shrinks to a 6 px dot by 13% of the move, the dot lingers to 2 px until 28%, gone by 33%; black; the next APPEARS at 56%
+  ~2.2 screens wide (faded in by 64%) and brakes into place, with `snapBlur` (up to 26 px, only on the arriving one) clearing as
+  it settles; the caption leaves within 0.07 s of the move starting. Measured: gone T+0.57, black to T+1.13, settled T+1.95
+  (An-Ki ~0.6 / ~1.1 / 1.9). The music has NO hit at the jumps (strongest onset scattered -0.1..+2 s) - the tie is the steady 4 s.
+- **Split screen** (`settings.split` {on, first}, 2026-10-30, copied from An-Ki's "Evolution of Life vs Cosmic History vs End
+  of Time"; today.txt `SPLIT: same` or `SPLIT: 6`, no SPLIT line switches a leftover one OFF): two ordinary videos on ONE
+  screen and clock, cut by a 4 px WHITE LINE (`SPLIT` / `splitPanes` / `paneShift` in layout.ts, panes 958 px). The user's call
+  (same day, after a version with topic bars): "treat both these like normal vids just on the same screen" - so NO topic bars;
+  each half has its OWN hook line, the normal white bar that drops in and leaves: BANNER = the TOP half's hook line, HOOK = the
+  BOTTOM half's (hung at the hook panel's barTop / just under the line). `first` 0 = the same list in both halves, the bottom
+  one the other way; 2-10 = the first N LINES AS TYPED on top, the rest underneath; the bottom half always goes the OTHER way (biggest first) (parse.ts sorts the whole list by size, so
+  splitOf goes by `order`); today --setup checks each half's steps on its own. Each half is a WHOLE-FRAME SizeScene with its
+  centre line at 50%, moved so that line lands on `objectY` and clipped to its pane; objects held to 480 px tall via
+  TourOptions.bottom (`splitOf` in scene.ts). Title box/counter/peek/tease off; caption = An-Ki's left block (`paneCaption`,
+  PANE_CAPTION) next to the line - above it on top, under the hook bar below. Both halves get the same last shot.
+  The 2-12 object limit counts both lists (6 + 6).
+  Beats Two parts (ignored while on). Off = snapshot-tour byte-identical. Preset `anki-split-105bpm`: 3 s slide + 1.5716 s
+  hold = 8 beats of An-Ki's song (105 BPM), with the cut `data/audio/frownies-lovely-bastards-from-9.505s.wav` object 7
+  starts sliding on the beat's entry.
+- **`| face:<monster>` on a `circle`** (2026-10-30, the Halloween planets, the user: "put a face of the creature on the planet"):
+  goblin / skeleton / zombie / witch / werewolf / vampire / ghost / pumpkin, drawn by `src/video/MonsterFace.tsx` as a 100x100 SVG
+  over the ball, clipped to it, shaded upper-left by a dark wash masked to the features. Moves from the frame time: eyes look about
+  and blink every 3.4 s, skeleton pupils pulse, vampire blood drips, pumpkin flickers. Refused on any other shape. sphere3d + a bare
+  hex FAILS (a colour only tints a texture) - for a plain colour use `circle`.
+- **MAGNITUDE videos** (2026-11-03, `src/lib/magnitude.ts`, `MagnitudeScene.tsx`, `HillView.tsx`, `Narrator.tsx`; composition "MagnitudeVideo"): a copy of OutwardAnimates' "Earthquake Magnitude 18" with meteors - energy as an earthquake magnitude on a gauge (left), 12 rungs whose ROLES are fixed by place (`STEP_KINDS`: 4 small ground hits watched by our astronaut from a hill over a city, the 5th flattens the city, space impacts, ocean-boiler, 2 giants melt Earth, Earth breaks). Everything that changes per video is a story file `scale-maker/stories/<name>.json` (`node scripts/impact.mjs --story X --check | --stills a,b | (render)`). **Use the project skill `/magnitude-video`** - it holds the workflow and every trap (17-degree tall frame, camera.up flips, Vite stale files, hidden valley floor).
+- **IMPACT videos** (2026-11-03, `src/lib/impact.ts` + `src/video/ImpactScene.tsx`, composition "ImpactVideo"; NOT a size row): "What if X hit Earth?" - Earth (8k map, clouds, city lights on the night side, atmosphere rim) seen from ~13 camera shots cut like Space Journey's white-dwarf Short, small rocks raining in with fiery trails, impacts ON THE SONG'S HITS (`IMPACT_SONG`, 19.67 s cut of that Short), the giant one at 11.10 s (white flash, bar 'WHAT IF:' -> 'Pov:', melt spreading from the impact point, glowing debris cloud). `IMPACTORS`: rock / moon / mars / ceres / vesta at TRUE diameter over Earth's 12,742 km (from memory, unverified). `node scripts/impact.mjs [--impactor moon] [--stills a,b]` (~30 s render, song levelled to -14 LUFS, into output/); page preview at http://localhost:5194/?impact. Traps found: fireballs need depthTest off + a hand-made far-side fade (a depth-tested square cut the dome in a straight line); weld an icosphere (mergeVertices) before displacing it or it draws facets; a body seen from behind needs its map as a faint emissiveMap or it reads as a brown ball.
+- **`| surface:<marble|banded|cratered|swirl|cells|spotted>` on a `circle`** (2026-11-03, Saturn's/Jupiter's small moons): picks the ball's surface instead of the one handed out in turn (in turn gave a rock gas-giant BANDS and another TILES). Refused on other shapes.
+- **`| norings` on a `sphere3d`** (2026-11-03): no rings even where the NAME finds a ring picture (any object called Saturn gets saturn-ring.png). For Saturn "without its rings" next to a bigger planet - the rings (2.27x) would read as a size.
+- **`backdrop: 'halloween'`** (2026-10-30, `src/video/Halloween.tsx`, Look step "Halloween night", presets `"background": "halloween"`):
+  purple night sky, full moon (a witch on a broom crosses it every 12 s), 7 flapping bats, fog, a graveyard with a crooked tree and
+  a black cat whose tail swishes - all SVG from the frame number, fixed to the screen, NOT dimmed by backdropBrightness. With Size
+  number off, a glued caption's note is drawn bigger (54 instead of 36) since it is all there is under the name.
+  It also spells HAPPY HALLOWEEN in the sky ONE LETTER AT A TIME (`HALLOWEEN.words`): first at 3 s, last 1.2 s before the end
+  (from useVideoConfig's length), evenly between - ~2.9 s a letter in a 42 s video - each popping in with a glow flash.
+- **Stills, never a video** (2026-10-30): `npm run today -- --setup --stills 0,100,515` draws those FRAMES as PNGs into
+  git-ignored `data/stills/<stamp>/` (`POST /api/stills` -> `makeStills` in render.js -> `server/still-worker.mjs`, through the
+  same junction as the export). Writes nothing to output/. This is how a drawing change is checked.
+- **`scripts/verse-pictures.mjs`** paints assets/objects/megaverse, gigaverse, hyperverse, omniverse, the-box, outerverse.png -
+  An-Ki's later levels are FLAT illustrated discs with glowing rims (and a wire cube), so they use the `image` shape. Pictures
+  get no object-colour CSS halo any more (it was cyan round everything); Punch's glow pass smears fine dots - keep it ~45.
+- **`hook.captionPlace: 'topLeft'`** (Hook panel "Caption top-left"): An-Ki's left-aligned block (name bold, note thin,
+  3 lines, `TOP_LEFT` in ScaleScene.tsx). With "Size number" off the comparison line is hidden too (it is a size).
+- **"Evenly lit"** (`settings.evenLight`, Look step, off by default; 2026-10-25, the user: "glowier, more vibrant, like the video"):
+  3D globes get EVEN_LIGHT (fill 3.5, lamp 1.6 - measured: An-Ki's pale CMB sphere averages 226/234/203, ours 212/229/207; at fill 1.15 it was a grey 136/144/134) instead of the hard Punch lamp - no dark night side - and ring shadows
+  drop to EVEN_SHADE 0.25 (uniform `uShade`; at 0.85 the band went pitch black on an evenly lit globe). With the caption
+  top-left, centred objects may grow down to BOTTOM_CLEAR (84% of the height, `Stage.bottom`) instead of stopping above
+  the under-caption.
+- Slides may now be up to 5 s (`slideSeconds`; was 3). `micro` is now in the export's GPU-shape list (draw-worker.mjs).
+- **`scripts/verse-textures.mjs`** makes cmb.jpg (HIGH-KEY like the Planck map An-Ki uses: mostly white, pastel gold/sky-blue worm blobs), cmb-blue.jpg (leaning blue-white), cmb-dark.jpg (royal blue, orange blobs with a thin DARK outline), megaverse/hyperverse/omniverse/outerverse.jpg and
+  verse-ring-blue/orange.png (fixed seeds, no credit) into assets/textures. Not part of fetch-textures yet.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.
