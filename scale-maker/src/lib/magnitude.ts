@@ -14,7 +14,31 @@
  */
 import { add, cross, latLon, lerp, mul, norm, smooth, type Vec } from './impact.ts'
 
-export const MAG_SONG = { file: 'outwardanimates-magnitude-18 [mgw0J41VgQs].mp3', seconds: 89.8 }
+/**
+ * A STORY = everything that changes from one magnitude video to the next (2026-11-03, the skill "magnitude-video"):
+ * the title on top, the intro question, the closing line, the song, the 12 rungs and the pop-up facts. Kept in
+ * scale-maker/stories/<name>.json, handed to the scene as a prop (setStory), checked by `node scripts/impact.mjs --check`.
+ * Each rung's ROLE is fixed by its place (STEP_KINDS) - the pictures are built for that order.
+ */
+export type StoryStep = { t: number; joules: number; label: string; caption: string; rock?: number; blast?: number; texture?: string }
+export type Story = {
+  name: string
+  title: string
+  intro: string
+  endLine: string
+  song: { file: string; seconds: number; credit?: string }
+  steps: StoryStep[]
+  facts: { joules: number; text: string }[]
+}
+/** The role of each of the 12 rungs: 4 small ones hit the ground before our guy's city, the 5th flattens the city from the
+ *  horizon, 3 space impacts, the 8th (index 7) boils the oceans, the 9th a big one, 2 giants melt Earth, the 12th breaks it. */
+export const STEP_KINDS = ['burst', 'burst', 'burst', 'burst', 'ground', 'ground', 'ground', 'ground', 'ground', 'giant', 'giant', 'break'] as const
+/** Drawn rock radius (Earth radii) and blast size (angle) per rung when the story gives none. */
+const DEFAULT_ROCK = [0.0005, 0.0009, 0.0016, 0.003, 0.006, 0.012, 0.03, 0.05, 0.0737, 0.273, 0.532, 0.532]
+const DEFAULT_BLAST = [0.004, 0.008, 0.016, 0.03, 0.035, 0.06, 0.13, 0.32, 0.55, 0, 0, 0]
+
+export let MAG_SONG = { file: 'outwardanimates-magnitude-18 [mgw0J41VgQs].mp3', seconds: 89.8 }
+export let STORY_TEXT = { title: 'MAGNITUDE 18', intro: 'What if a meteor hit with the energy of a magnitude 18 earthquake?', endLine: "Earth's own gravity holds it together with about 2 × 10³² joules. Magnitude 18.4 is more." }
 
 /** Energy (J) -> magnitude, and back. */
 export const magOf = (joules: number) => (Math.log10(joules) - 4.8) / 1.5
@@ -42,7 +66,7 @@ export type Step = {
 const J = (x: number) => magOf(x)
 const MT = 4.184e15 // one megaton of TNT, J
 /** The ladder. Energies (mine, unverified): see each comment. */
-export const STEPS: Step[] = [
+const DEFAULT_STEPS: Step[] = [
   // ~1 g grain at ~20 km/s: 2e5 J
   { t: 6.0, m: J(2e5), label: 'A SHOOTING STAR', caption: 'Most of these burn up 80 km above you.', kind: 'burst', rock: 0.0005, blast: 0.004 },
   // ~5 kilotons
@@ -70,7 +94,7 @@ export const STEPS: Step[] = [
 ]
 
 /** The pop-up facts, shown when the count passes their magnitude. Energies mine (unverified). */
-export const FACTS: { m: number; text: string }[] = [
+const DEFAULT_FACTS: { m: number; text: string }[] = [
   { m: J(50 * MT), text: 'The Tsar Bomba, the biggest bomb ever set off' },
   { m: RECORD, text: 'The strongest earthquake ever measured: Chile, 1960' },
   { m: J(1.8e21), text: 'About three years of all the energy humans use' },
@@ -80,8 +104,11 @@ export const FACTS: { m: number; text: string }[] = [
   { m: J(3.3e31), text: 'Everything the Sun gives off in one day' },
 ]
 
+export let STEPS: Step[] = DEFAULT_STEPS
+export let FACTS: { m: number; text: string }[] = DEFAULT_FACTS
+
 /** The count: 0 until the intro ends, then straight lines between the steps (it always climbs, like the Short's). */
-const ANCHORS: [number, number][] = [[4.6, 0], ...STEPS.map((s) => [s.t, s.m] as [number, number])]
+let ANCHORS: [number, number][] = []
 export function magAt(t: number): number {
   if (t <= ANCHORS[0][0]) return 0
   for (let i = 1; i < ANCHORS.length; i++) {
@@ -116,7 +143,7 @@ const NORTH = cross(C, EAST)
 
 /** Camera height over the ground (Earth radii), log-spaced keys: the dive in, then a steady pull-back as it gets worse. */
 // (2.8 - 30.6 s the HILL close-up covers the picture: the dive only has to reach low by then.)
-const HEIGHT: [number, number][] = [[0, 2.6], [2.9, 0.035], [30.6, 0.22], [33.2, 0.3], [37.8, 0.6], [48, 1.5], [60, 2.3], [66.4, 2.9], [72.8, 3.6], [80.2, 4.1], [90, 4.8]]
+let HEIGHT: [number, number][] = []
 export function heightAt(t: number): number {
   for (let i = 1; i < HEIGHT.length; i++) {
     const [t0, h0] = HEIGHT[i - 1], [t1, h1] = HEIGHT[i]
@@ -195,11 +222,9 @@ export function stateAt(t: number) {
  * NOT to scale in time: Chelyabinsk's shock took ~2 minutes to reach the city; here it takes ~1.3 s.
  */
 export type Insert = { k: number; from: number; to: number; scene: 'hill' | 'city' | 'forest' | 'ejecta' | 'ocean' | 'moon'; where: string }
-export const INSERTS: Insert[] = [
-  // 2026-11-03 (the user): the small ones are watched by OUR GUY from a hill over a city - third person as the dive lands,
-  // then through his eyes - until Apophis is too strong to watch from there (its blast flattens the city).
-  { k: 4, from: 2.8, to: 30.6, scene: 'hill', where: 'A hill outside the city' },
-]
+// 2026-11-03 (the user): the small ones are watched by OUR GUY from a hill over a city - third person as the dive lands,
+// then through his eyes - until rung 5 is too strong to watch from there (its blast flattens the city).
+export let INSERTS: Insert[] = []
 /** The close-up running at t (null = the space view), and how far into its step we are (seconds after it lands). */
 export function insertAt(t: number) {
   const i = INSERTS.find((x) => t >= x.from && t < x.to)
@@ -215,3 +240,55 @@ export function dipAt(t: number) {
 export const cloudAt = (t: number) => Math.max(0, 1 - Math.abs(t - 2.8) / 0.32)
 /** Our guy on the hill: third person (over his shoulder) until 4.8 s, into his eyes by 5.6 s. 0 = behind him, 1 = his eyes. */
 export const povAt = (t: number) => smooth((t - 4.8) / 0.8)
+
+// ---------------------------------------------------------------- stories
+
+/** Everything that hangs on the rungs' times: the count, the camera heights, the hill scene. */
+function rebuild() {
+  ANCHORS = [[4.6, 0], ...STEPS.map((s) => [s.t, s.m] as [number, number])]
+  const T = STEPS.map((s) => s.t)
+  const hillEnd = T[4] + 2.57
+  HEIGHT = [[0, 2.6], [2.9, 0.035], [hillEnd, 0.22], [T[5], 0.3], [T[6], 0.6], [T[7], 1.5], [T[8], 2.3], [T[9], 2.9], [T[10], 3.6], [T[11], 4.1], [Math.max(T[11] + 1, MAG_SONG.seconds), 4.8]]
+  INSERTS = [{ k: 4, from: 2.8, to: hillEnd, scene: 'hill', where: 'A hill outside the city' }]
+}
+rebuild()
+
+const DEFAULTS = { steps: DEFAULT_STEPS, facts: DEFAULT_FACTS, song: MAG_SONG, text: STORY_TEXT }
+
+/** Turns a story's rungs into Steps (magnitudes from the energies, roles and sizes from the place). */
+export function stepsOf(story: Story): Step[] {
+  return story.steps.map((s, k) => ({
+    t: s.t, m: magOf(s.joules), label: s.label, caption: s.caption, kind: STEP_KINDS[k],
+    rock: s.rock ?? DEFAULT_ROCK[k], blast: s.blast ?? DEFAULT_BLAST[k], texture: s.texture,
+  }))
+}
+
+/** Problems with a story, in plain words (empty = good). The pictures need exactly this shape. */
+export function storyProblems(story: Story): string[] {
+  const out: string[] = []
+  if (!story?.steps || story.steps.length !== 12) return [`It needs exactly 12 rungs (steps) - it has ${story?.steps?.length ?? 0}. Their roles: ${STEP_KINDS.join(', ')}.`]
+  const st = stepsOf(story)
+  if (st[0].t < 5.8) out.push(`Rung 1 lands at ${st[0].t} s - it must be 5.8 s or later (the dive and the move into his eyes come first).`)
+  st.forEach((s, k) => {
+    if (k && s.t <= st[k - 1].t) out.push(`Rung ${k + 1} (${s.label}) lands at ${s.t} s, not after rung ${k} (${st[k - 1].t} s).`)
+    if (k && s.m <= st[k - 1].m) out.push(`Rung ${k + 1} (${s.label}) is M ${s.m.toFixed(2)} - not bigger than rung ${k} (M ${st[k - 1].m.toFixed(2)}). The count must always climb.`)
+    if (!(story.steps[k].joules > 0)) out.push(`Rung ${k + 1} has no energy (joules).`)
+  })
+  if (st[5].t - (st[4].t + 2.57) < 2.3) out.push(`Rung 6 lands ${(st[5].t - st[4].t).toFixed(2)} s after rung 5 - give it at least 4.9 s (the hill scene runs 2.6 s past rung 5, then the space rock needs ~2.2 s).`)
+  if (story.song?.seconds < st[11].t + 6) out.push(`The song (${story.song?.seconds} s) ends less than 6 s after the last rung (${st[11].t} s) - Earth breaking needs ~6 s.`)
+  for (const f of story.facts ?? []) if (!(f.joules > 0)) out.push(`The fact "${f.text}" has no energy.`)
+  return out
+}
+
+/** Switches the scene to a story (or back to the built-in meteor one). Called first thing by MagnitudeScene. */
+export function setStory(story: Story | null | undefined) {
+  if (!story) {
+    STEPS = DEFAULTS.steps; FACTS = DEFAULTS.facts; MAG_SONG = DEFAULTS.song; STORY_TEXT = DEFAULTS.text
+  } else {
+    STEPS = stepsOf(story)
+    FACTS = (story.facts ?? []).map((f) => ({ m: magOf(f.joules), text: f.text }))
+    MAG_SONG = { file: story.song.file, seconds: story.song.seconds }
+    STORY_TEXT = { title: story.title, intro: story.intro, endLine: story.endLine }
+  }
+  rebuild()
+}

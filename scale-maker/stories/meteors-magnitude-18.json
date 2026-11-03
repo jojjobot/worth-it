@@ -1,0 +1,31 @@
+{
+  "_about": "The first MAGNITUDE video (2026-11-03): meteors on an earthquake-magnitude gauge, copied from OutwardAnimates' 'What if an Earthquake hit Magnitude 18'. Every energy is from memory and UNVERIFIED - check before posting. Magnitude = (log10 joules - 4.8) / 1.5. The 12 rungs' ROLES are fixed by their place (see the skill). Times = seconds on the song.",
+  "name": "WHAT IF A METEOR HIT MAGNITUDE 18",
+  "title": "MAGNITUDE 18",
+  "intro": "What if a meteor hit with the energy of a magnitude 18 earthquake?",
+  "endLine": "Earth's own gravity holds it together with about 2 × 10³² joules. Magnitude 18.4 is more.",
+  "song": { "file": "outwardanimates-magnitude-18 [mgw0J41VgQs].mp3", "seconds": 89.8, "credit": "OutwardAnimates' Short audio (song name unknown)" },
+  "steps": [
+    { "t": 6.0, "joules": 2e5, "label": "A SHOOTING STAR", "caption": "Most of these burn up 80 km above you." },
+    { "t": 12.0, "joules": 2.092e13, "label": "A CAR-SIZED ASTEROID", "caption": "Earth is hit by one about once a year." },
+    { "t": 17.62, "joules": 2.092e15, "label": "CHELYABINSK, 2013", "caption": "The real one burst in the air and broke windows in six cities." },
+    { "t": 22.84, "joules": 5.0208e16, "label": "TUNGUSKA, 1908", "caption": "The real one burst over Siberia and flattened 80 million trees." },
+    { "t": 28.03, "joules": 5.0208e18, "label": "APOPHIS, 370 M", "caption": "In 2029 it flies past closer than our satellites.", "texture": "apophis.jpg" },
+    { "t": 33.19, "joules": 3.1e20, "label": "A 1 KM ASTEROID", "caption": "Enough to start a global winter.", "texture": "bennu.jpg" },
+    { "t": 37.79, "joules": 4.2e23, "label": "CHICXULUB, 10 KM", "caption": "The impact that ended the dinosaurs.", "texture": "eros.jpg" },
+    { "t": 48.0, "joules": 8.5e27, "label": "A 300 KM ASTEROID", "caption": "Every ocean on Earth boils away.", "texture": "vesta.jpg" },
+    { "t": 60.15, "joules": 1.9e29, "label": "CERES, 940 KM", "caption": "The biggest thing in the asteroid belt.", "texture": "ceres.jpg" },
+    { "t": 66.35, "joules": 4.6e30, "label": "THE MOON", "caption": "Earth's whole surface melts.", "texture": "moon.jpg" },
+    { "t": 72.77, "joules": 4.0e31, "label": "A MARS-SIZED WORLD", "caption": "Something like this probably made our Moon.", "texture": "mars.jpg" },
+    { "t": 80.18, "joules": 2.2e32, "label": "MARS AT 25 KM/S", "caption": "Earth breaks apart.", "texture": "mars.jpg" }
+  ],
+  "facts": [
+    { "joules": 2.092e17, "text": "The Tsar Bomba, the biggest bomb ever set off" },
+    { "joules": 1.122e19, "text": "The strongest earthquake ever measured: Chile, 1960" },
+    { "joules": 1.8e21, "text": "About three years of all the energy humans use" },
+    { "joules": 5.5e24, "text": "A whole year of sunlight hitting Earth" },
+    { "joules": 3.8e26, "text": "Everything the Sun gives off in one second" },
+    { "joules": 3.7e27, "text": "Enough to boil every ocean" },
+    { "joules": 3.3e31, "text": "Everything the Sun gives off in one day" }
+  ]
+}

@@ -12,20 +12,21 @@ import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HEIGHT, WIDTH } from '../lib/layout'
 import { add, cross, mul, norm, rng, sub, type Vec } from '../lib/impact'
-import { burstHeight, burstScale, cloudAt, dipAt, FACTS, insertAt, povAt, SUN_DIR, hitPoint, magAt, magCamera, RECORD, rockAt, stateAt, stepAt, STEPS, timeOf } from '../lib/magnitude'
+import { burstHeight, burstScale, cloudAt, dipAt, FACTS, insertAt, povAt, SUN_DIR, hitPoint, magAt, magCamera, RECORD, rockAt, setStory, stateAt, stepAt, STEP_KINDS, STEPS, STORY_TEXT, timeOf, type Story } from '../lib/magnitude'
 import { DrawNow, useTextures } from './Planets3D'
 import { GroundScene } from './GroundScene'
 import { HillView } from './HillView'
 import { Narrator } from './Narrator'
 import { Facing, FIRE, makeAtmosphereMaterial, makeDebrisMaterial, makeFireballMaterial, makeGlowMaterial, makeNightMaterial, makeTrailMaterial, NOISE, rockGeometry } from './ImpactScene'
 
-export type MagnitudeProps = { engine: string; debug?: string }
+export type MagnitudeProps = { engine: string; debug?: string; story?: Story | null }
 
 const SERIF = '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif'
 const SUN: Vec = SUN_DIR
 const tex = (engine: string, f: string) => `${engine}/api/textures/file/${encodeURIComponent(f)}`
-const GROUND = STEPS.map((s, k) => ({ s, k })).filter((x) => x.s.kind === 'ground')
-const N = GROUND.length
+/** The ground-impact rungs of the CURRENT story (a story can change them - always read it fresh). */
+const groundSteps = () => STEPS.map((s, k) => ({ s, k })).filter((x) => x.s.kind === 'ground')
+const N = STEP_KINDS.filter((k) => k === 'ground').length
 
 // ------------------------------------------------------------------ the ground: scars, steam, melt, cracks
 
@@ -82,9 +83,9 @@ function makeGroundMaterial() {
         gl_FragColor = vec4(min(col, vec3(1.0)), clamp(a, 0.0, 1.0));
       }`,
     uniforms: {
-      uDir: { value: GROUND.map(({ k }) => new THREE.Vector3(...hitPoint(k))) },
-      uSize: { value: GROUND.map(({ s }) => s.blast) },
-      uAge: { value: GROUND.map(() => -1) },
+      uDir: { value: groundSteps().map(({ k }) => new THREE.Vector3(...hitPoint(k))) },
+      uSize: { value: groundSteps().map(({ s }) => s.blast) },
+      uAge: { value: groundSteps().map(() => -1) },
       uMeltDir: { value: new THREE.Vector3(...hitPoint(9)) },
       uMelt: { value: 0 }, uBoil: { value: 0 }, uCrack: { value: 0 }, uTime: { value: 0 },
     },
@@ -118,7 +119,7 @@ function Earth({ t, maps, urls }: { t: number; maps: Map<string, THREE.Texture |
   const atmo = useMemo(() => makeAtmosphereMaterial(), [])
   const st = stateAt(t)
   const melt = Math.min(1, st.melt / Math.PI)
-  ground.uniforms.uAge.value = GROUND.map(({ s }) => t - s.t)
+  ground.uniforms.uAge.value = groundSteps().map(({ s }) => t - s.t)
   ground.uniforms.uMelt.value = st.melt
   ground.uniforms.uBoil.value = st.boil * (1 - melt)
   ground.uniforms.uCrack.value = st.breakAge > -1.2 ? Math.min(1, (st.breakAge + 1.2) / 1.0) : 0
@@ -409,7 +410,7 @@ function Facts({ t }: { t: number }) {
 function Title({ t, m, shake }: { t: number; m: number; shake: number }) {
   const past = m >= 10
   const colour = past ? '#ffb3a0' : '#f4f0e8'
-  const text = 'MAGNITUDE 18'
+  const text = STORY_TEXT.title
   return (
     <div style={{ position: 'absolute', top: 196, width: WIDTH, textAlign: 'center', fontFamily: SERIF, fontSize: 58, letterSpacing: '0.16em', color: colour, textShadow: past ? '0 0 18px rgba(255,80,60,0.6)' : '0 2px 14px rgba(0,0,0,0.7)' }}>
       {text.split('').map((ch, i) => (
@@ -449,7 +450,7 @@ function Intro({ t }: { t: number }) {
   if (o <= 0) return null
   return (
     <div style={{ position: 'absolute', top: 300, left: 110, width: WIDTH - 220, textAlign: 'center', fontFamily: SERIF, fontSize: 52, color: '#f4f0e8', opacity: o, lineHeight: 1.25, textShadow: '0 2px 16px rgba(0,0,0,0.85)' }}>
-      What if a meteor hit with the energy of a magnitude 18 earthquake?
+      {STORY_TEXT.intro}
     </div>
   )
 }
@@ -464,7 +465,8 @@ function Sky({ t, engine }: { t: number; engine: string }) {
   return <Img src={tex(engine, 'stars.jpg')} style={{ position: 'absolute', left: x, top: y, width: W, height: H, objectFit: 'cover', filter: 'brightness(2) contrast(1.1)' }} />
 }
 
-export function MagnitudeScene({ engine, debug = '' }: MagnitudeProps) {
+export function MagnitudeScene({ engine, debug = '', story = null }: MagnitudeProps) {
+  setStory(story) // first: everything below reads the story's rungs, words and song
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const t = frame / fps
@@ -507,7 +509,7 @@ export function MagnitudeScene({ engine, debug = '' }: MagnitudeProps) {
       {end > 0 && (
         <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', opacity: end }}>
           <div style={{ marginTop: 520, fontFamily: SERIF, fontStyle: 'italic', fontSize: 46, color: '#f4f0e8', textShadow: '0 2px 14px rgba(0,0,0,0.9)', textAlign: 'center', width: WIDTH - 200 }}>
-            Earth's own gravity holds it together with about 2 × 10³² joules. Magnitude 18.4 is more.
+            {STORY_TEXT.endLine}
           </div>
         </AbsoluteFill>
       )}
