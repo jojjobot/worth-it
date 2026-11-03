@@ -23,7 +23,7 @@ try {
     rootDir: ROOT,
     webpackOverride: (c) => ({ ...c, resolve: { ...c.resolve, symlinks: false } }),
   })
-  const composition = await selectComposition({ serveUrl, id: 'ImpactVideo', inputProps: job.inputProps, chromiumOptions })
+  const composition = await selectComposition({ serveUrl, id: job.id ?? 'ImpactVideo', inputProps: job.inputProps, chromiumOptions })
   if (job.frames) {
     const files = []
     for (const frame of job.frames) {

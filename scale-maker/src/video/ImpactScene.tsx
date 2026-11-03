@@ -25,7 +25,7 @@ const tex = (engine: string, f: string) => `${engine}/api/textures/file/${encode
 
 // ------------------------------------------------------------------ GLSL bits
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -35,7 +35,7 @@ float vnoise(vec3 x) {
 float fbm(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
 `
 /** heat 0..1 -> smoke, dark red, orange, yellow, white. */
-const FIRE = /* glsl */ `
+export const FIRE = /* glsl */ `
 vec3 fire(float h) {
   vec3 c = mix(vec3(0.09, 0.075, 0.07), vec3(0.55, 0.07, 0.02), smoothstep(0.0, 0.25, h));
   c = mix(c, vec3(1.0, 0.42, 0.06), smoothstep(0.25, 0.5, h));
@@ -111,7 +111,7 @@ function makeSurfaceMaterial() {
 }
 
 /** City lights, only where the ground is in night (sun direction in world space). */
-function makeNightMaterial(map: THREE.Texture) {
+export function makeNightMaterial(map: THREE.Texture) {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `varying vec2 vUv; varying vec3 vW; void main() { vUv = uv; vW = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
@@ -128,7 +128,7 @@ function makeNightMaterial(map: THREE.Texture) {
 }
 
 /** The atmosphere: a rim of light round the planet (back faces of a slightly bigger sphere). Turns orange as it melts. */
-function makeAtmosphereMaterial() {
+export function makeAtmosphereMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: /* glsl */ `
@@ -146,7 +146,7 @@ function makeAtmosphereMaterial() {
 }
 
 /** A camera-facing fireball: turbulent edge, hot core cooling to smoke. Premultiplied. */
-function makeFireballMaterial(seed: number) {
+export function makeFireballMaterial(seed: number) {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
@@ -171,7 +171,7 @@ function makeFireballMaterial(seed: number) {
 }
 
 /** A soft additive glow disc (flashes, a rock's burning head). */
-function makeGlowMaterial() {
+export function makeGlowMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
@@ -183,7 +183,7 @@ function makeGlowMaterial() {
 }
 
 /** Glowing debris points (additive), heat per point. */
-function makeDebrisMaterial() {
+export function makeDebrisMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `
       attribute float aHeat; attribute float aSize; varying float vHeat; uniform float uScale;
@@ -197,7 +197,7 @@ function makeDebrisMaterial() {
 }
 
 /** The fiery streak behind every rock: one geometry, rebuilt each frame. */
-function makeTrailMaterial() {
+export function makeTrailMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `attribute vec3 aT; varying vec3 vT; void main() { vT = aT; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
@@ -216,7 +216,7 @@ function makeTrailMaterial() {
 // ------------------------------------------------------------------ rocks
 
 /** A lumpy rock: an icosphere pushed in and out by value noise (seeded, so the same every frame). */
-function rockGeometry(seed: number, lumpy: number) {
+export function rockGeometry(seed: number, lumpy: number) {
   // Welded first: an icosphere has its own copy of every corner per face, which pushed apart drew flat facets.
   const ico = new THREE.IcosahedronGeometry(1, 5)
   ico.deleteAttribute('normal')
@@ -264,7 +264,7 @@ function CameraRig({ t }: { t: number }) {
 }
 
 /** A square that always faces the camera (copies the camera's turn; CameraRig has already set it this frame). */
-function Facing({ pos, size, material, order = 3 }: { pos: Vec; size: number; material: THREE.Material; order?: number }) {
+export function Facing({ pos, size, material, order = 3 }: { pos: Vec; size: number; material: THREE.Material; order?: number }) {
   const { camera } = useThree()
   return (
     <mesh position={pos} quaternion={camera.quaternion.clone()} scale={[size, size, 1]} material={material} renderOrder={order}>

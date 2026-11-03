@@ -2,6 +2,8 @@ import { Composition } from 'remotion'
 import { FPS, HEIGHT, WIDTH } from '../lib/layout'
 import { ScaleScene, type SceneProps } from './ScaleScene'
 import { ImpactScene } from './ImpactScene'
+import { MagnitudeScene } from './MagnitudeScene'
+import { MAG_SONG } from '../lib/magnitude'
 import { IMPACT_SONG } from '../lib/impact'
 
 type RenderProps = SceneProps & { durationInFrames: number }
@@ -33,5 +35,8 @@ export const Root = () => (
   {/* IMPACT videos (src/lib/impact.ts, 2026-11-03): not a size row - rendered by scripts/impact.mjs. */}
   <Composition id="ImpactVideo" component={ImpactScene} width={WIDTH} height={HEIGHT} fps={FPS}
     durationInFrames={Math.round(IMPACT_SONG.seconds * FPS)} defaultProps={{ engine: 'http://localhost:5193', impactor: 'rock' }} />
+  {/* MAGNITUDE video (src/lib/magnitude.ts, 2026-11-03): meteors on an earthquake-magnitude gauge. scripts/impact.mjs --magnitude. */}
+  <Composition id="MagnitudeVideo" component={MagnitudeScene} width={WIDTH} height={HEIGHT} fps={FPS}
+    durationInFrames={Math.round(MAG_SONG.seconds * FPS)} defaultProps={{ engine: 'http://localhost:5193' }} />
   </>
 )
