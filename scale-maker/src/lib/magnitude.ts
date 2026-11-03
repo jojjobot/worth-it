@@ -44,13 +44,13 @@ const MT = 4.184e15 // one megaton of TNT, J
 /** The ladder. Energies (mine, unverified): see each comment. */
 export const STEPS: Step[] = [
   // ~1 g grain at ~20 km/s: 2e5 J
-  { t: 6.0, m: J(2e5), label: 'A SHOOTING STAR', caption: 'A grain of rock burning up 80 km above you.', kind: 'burst', rock: 0.0005, blast: 0.004 },
+  { t: 6.0, m: J(2e5), label: 'A SHOOTING STAR', caption: 'Most of these burn up 80 km above you.', kind: 'burst', rock: 0.0005, blast: 0.004 },
   // ~5 kilotons
   { t: 12.0, m: J(0.005 * MT), label: 'A CAR-SIZED ASTEROID', caption: 'Earth is hit by one about once a year.', kind: 'burst', rock: 0.0009, blast: 0.008 },
   // ~500 kilotons
-  { t: 17.62, m: J(0.5 * MT), label: 'CHELYABINSK, 2013', caption: 'The blast broke windows in six cities.', kind: 'burst', rock: 0.0016, blast: 0.016 },
+  { t: 17.62, m: J(0.5 * MT), label: 'CHELYABINSK, 2013', caption: 'The real one burst in the air and broke windows in six cities.', kind: 'burst', rock: 0.0016, blast: 0.016 },
   // ~12 megatons
-  { t: 22.84, m: J(12 * MT), label: 'TUNGUSKA, 1908', caption: 'It flattened 80 million trees.', kind: 'burst', rock: 0.003, blast: 0.03 },
+  { t: 22.84, m: J(12 * MT), label: 'TUNGUSKA, 1908', caption: 'The real one burst over Siberia and flattened 80 million trees.', kind: 'burst', rock: 0.003, blast: 0.03 },
   // Apophis ~1,200 megatons
   { t: 28.03, m: J(1200 * MT), label: 'APOPHIS, 370 M', caption: 'In 2029 it flies past closer than our satellites.', kind: 'ground', rock: 0.006, blast: 0.035, texture: 'apophis.jpg' },
   // a 1 km stony asteroid at 20 km/s: ~3e20 J
@@ -199,9 +199,6 @@ export const INSERTS: Insert[] = [
   // 2026-11-03 (the user): the small ones are watched by OUR GUY from a hill over a city - third person as the dive lands,
   // then through his eyes - until Apophis is too strong to watch from there (its blast flattens the city).
   { k: 4, from: 2.8, to: 30.6, scene: 'hill', where: 'A hill outside the city' },
-  { k: 6, from: 37.05, to: 40.9, scene: 'ejecta', where: 'On the ground, 1,000 km away' },
-  { k: 7, from: 47.45, to: 51.3, scene: 'ocean', where: 'Out at sea, across the world' },
-  { k: 9, from: 62.6, to: 66.42, scene: 'moon', where: 'Looking up' },
 ]
 /** The close-up running at t (null = the space view), and how far into its step we are (seconds after it lands). */
 export function insertAt(t: number) {

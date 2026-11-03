@@ -17,19 +17,38 @@ import { Fireball, makeGroundMaterial, makeSkyMaterial, Streak, windowTexture } 
 
 const sm = (e0: number, e1: number, x: number) => { const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u) }
 
-export const HILL_TOP = 0.119
+// He stands at the FRONT EDGE of the hill, looking down into the valley: on its top, the hill's own curve hid the
+// valley floor and every ground hit (2026-11-03).
+const HILL = { z: 0.62, r: 0.7, h: 0.125 }
 /** Where each of the first five goes off, as seen from the hill (km): high air bursts, then Apophis on the horizon. */
-const BLASTS: Vec[] = [[-12, 35, -60], [-8, 22, -45], [7, 13, -45], [-6, 8, -20], [5, 0, -55]]
+// All inside the picture: a tall frame sees only ~17 degrees either side (the first try had them 30-58 degrees off,
+// so not one showed). In the field below him, before the city, behind the city, in the forest beyond, the horizon.
+const BLASTS: Vec[] = [[-0.07, 0, -0.5], [0.16, 0, -0.68], [0.45, 0, -3.7], [-0.9, 0, -6.0], [5, 0, -55]]
+/**
+ * 2026-11-03 (the user: "make them actually hit the ground"; the first seconds showed "basically nothing"): the first
+ * four HIT THE GROUND in front of him, each bigger - just down his hill, the field before the city, beside the city,
+ * the forest - instead of bursting high in the sky (what Chelyabinsk and Tunguska really did - the report says so).
+ * Fireball size (km), crater radius (km), debris count.
+ */
+const HITS = [
+  { size: 0.06, crater: 0.008, debris: 60 },
+  { size: 0.16, crater: 0.025, debris: 140 },
+  { size: 0.7, crater: 0.09, debris: 260 },
+  { size: 1.8, crater: 0.28, debris: 420 },
+]
+/** Where each hits, standing on the hill where it is on the hill. */
+const hitAt = (k: number): Vec => [BLASTS[k][0], hillHeight(BLASTS[k][0], BLASTS[k][2]), BLASTS[k][2]]
 const FLASH_SIZE = [0.12, 0.5, 1, 1.3, 1.7]
 const FLASH_FADE = [8, 4, 3.2, 2.5, 1.5]
 /** The blast front sweeping in from the far side of the city towards the hill (its z, km) for steps 2, 3, 4. */
 export const frontOf = (k: number, a: number) => (k === 2 ? -3.6 + (a - 0.5) * 2.2 : k === 3 ? -3.6 + (a - 0.4) * 3.0 : -3.6 + (a - 0.9) * 2.6)
 
-/** The hill under him: a smooth mound centred at (0, 0.25) km, 0.119 km high at his feet. */
+/** The hill under him: a smooth mound behind him (centre z 0.62 km); he stands near its front edge. */
 export function hillHeight(x: number, z: number) {
-  const u = Math.hypot(x / 0.8, (z - 0.25) / 0.8)
-  return u >= 1 ? 0 : 0.125 * Math.sqrt(1 - u * u)
+  const u = Math.hypot(x / HILL.r, (z - HILL.z) / HILL.r)
+  return u >= 1 ? 0 : HILL.h * Math.sqrt(1 - u * u)
 }
+export const HILL_TOP = hillHeight(0, 0)
 
 function City({ t }: { t: number }) {
   const tex = useMemo(() => windowTexture(), [])
@@ -98,8 +117,8 @@ function Trees({ t }: { t: number }) {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), [])
   const trees = useMemo(() => {
     const r = rng(37), out: { x: number; z: number; h: number }[] = []
-    while (out.length < 2400) {
-      const x = (r() - 0.5) * 6, z = 0.2 - r() * 4.2
+    while (out.length < 3600) {
+      const x = (r() - 0.5) * 7, z = 0.2 - r() * 7.8
       if (Math.abs(x) < 1.45 && z < -0.7 && z > -3.35) continue // the city
       if (hillHeight(x, z) > 0.001 || Math.hypot(x, z) < 0.6) continue // nothing on his hill or right in front of him (cones filled his view)
       out.push({ x, z, h: 0.018 + r() * 0.014 })
@@ -110,7 +129,7 @@ function Trees({ t }: { t: number }) {
   const green = new THREE.Color(0x1f3a1c), dead = new THREE.Color(0x4a3a24)
   const a3 = t - STEPS[3].t, a4 = t - STEPS[4].t
   const gz = BLASTS[3]
-  const reach = Math.hypot(gz[0], gz[2]) - 4.2 + Math.max(0, a3 - 0.4) * 3.0 // the Tunguska front, out from ground zero
+  const reach = Math.max(0, a3 - 0.25) * 3.2 // the Tunguska front, out from where it hit the forest
   const f4 = frontOf(4, a4)
   const o = new THREE.Object3D()
   trees.forEach((tr, i) => {
@@ -127,6 +146,63 @@ function Trees({ t }: { t: number }) {
   mesh.instanceMatrix.needsUpdate = true
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   return <primitive object={mesh} />
+}
+
+/** A crater left in the ground: dark, with a rim glowing hot and cooling. */
+function makeCraterMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; uniform float uHeat; uniform float uOpen;
+      void main() {
+        float r = length(vUv * 2.0 - 1.0) / max(uOpen, 0.001);
+        if (r > 1.35) discard;
+        float inner = 1.0 - smoothstep(0.6, 0.95, r);
+        float rim = exp(-pow((r - 1.0) / 0.12, 2.0));
+        vec3 c = mix(vec3(0.07, 0.05, 0.04), vec3(0.28, 0.2, 0.14), rim);
+        c += vec3(1.0, 0.45, 0.1) * uHeat * (inner * 0.9 + rim * 0.6);
+        float a = max(inner, rim * 0.9) * (1.0 - smoothstep(1.1, 1.35, r));
+        gl_FragColor = vec4(c, a);
+      }`,
+    uniforms: { uHeat: { value: 1 }, uOpen: { value: 1 } },
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
+  })
+}
+
+/** One of the first four hitting the ground: flash, a fireball rising off the ground, rock thrown up, a crater left. */
+function GroundHit({ k, age }: { k: number; age: number }) {
+  const crater = useMemo(() => makeCraterMaterial(), [])
+  const debrisMat = useMemo(() => makeDebrisMaterial(), [])
+  const geom = useMemo(() => new THREE.BufferGeometry(), [])
+  const h = HITS[k], p = hitAt(k)
+  const bits = useMemo(() => { const r = rng(500 + k); return Array.from({ length: HITS[k].debris }, () => ({ phi: r() * Math.PI * 2, el: 0.35 + r() * 1.0, v: 0.5 + r(), s: 0.5 + r(), cool: 0.5 + r() })) }, [k])
+  crater.uniforms.uOpen.value = Math.min(1, age / 0.35)
+  crater.uniforms.uHeat.value = Math.exp(-age / 1.6)
+  debrisMat.uniforms.uScale.value = 1100
+  const grow = 1 - Math.exp(-age * 3.2)
+  const pos: number[] = [], heat: number[] = [], size: number[] = []
+  const speed = h.size * 1.4, g = h.size * 1.6
+  for (const b of bits) {
+    const up = b.v * speed * Math.sin(b.el) * age - 0.5 * g * age * age
+    if (up < 0) continue
+    const out = b.v * speed * Math.cos(b.el) * age
+    pos.push(p[0] + Math.cos(b.phi) * out, p[1] + up, p[2] + Math.sin(b.phi) * out)
+    heat.push(Math.exp(-age / b.cool))
+    size.push(h.size * 0.02 * b.s)
+  }
+  if (pos.length) {
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geom.setAttribute('aHeat', new THREE.Float32BufferAttribute(heat, 1))
+    geom.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1))
+  }
+  return (
+    <>
+      <mesh material={crater} position={[p[0], p[1] + 0.0005, p[2]]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}><planeGeometry args={[h.crater * 2.7, h.crater * 2.7]} /></mesh>
+      {age < 3.6 && <Fireball pos={[p[0], p[1] + h.size * 0.35 * grow, p[2]]} size={h.size * (0.35 + 0.65 * grow)} age={age} cool={0.9} seed={20 + k} fade={Math.max(0, 1 - age / 3.6)} />}
+      {age < 4.2 && age > 0.2 && <Fireball pos={[p[0] + h.size * 0.5, p[1] + h.size * 0.15, p[2]]} size={h.size * 1.3 * Math.min(1, age)} age={1.6 + age} cool={0.4} seed={30 + k} fade={0.55 * Math.max(0, 1 - age / 4.2)} />}
+      {pos.length > 0 && <points geometry={geom} material={debrisMat} frustumCulled={false} renderOrder={5} />}
+    </>
+  )
 }
 
 export function HillView({ t }: { t: number }) {
@@ -154,7 +230,7 @@ export function HillView({ t }: { t: number }) {
   cam.near = 0.0008
   cam.far = 9000
   cam.up.set(0, 1, 0)
-  cam.lookAt(0, 0.04 + (1 - landE) * 0.1, -2.6)
+  cam.lookAt(0, 0.0 + (1 - landE) * 0.1, -2.6)
   cam.updateProjectionMatrix()
   cam.updateMatrixWorld()
 
@@ -178,13 +254,13 @@ export function HillView({ t }: { t: number }) {
       <directionalLight position={[-0.4, 0.8, 0.3]} intensity={2.2} />
       <mesh material={sky} renderOrder={-1}><sphereGeometry args={[2500, 48, 24]} /></mesh>
       <mesh material={ground} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -2000]}><planeGeometry args={[8000, 8000, 1, 1]} /></mesh>
-      <mesh material={hill} position={[0, 0, 0.25]} scale={[0.8, 0.125, 0.8]}><sphereGeometry args={[1, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+      <mesh material={hill} position={[0, 0, HILL.z]} scale={[HILL.r, HILL.h, HILL.r]}><sphereGeometry args={[1, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
       <City t={t} />
       <Trees t={t} />
       {ages.map((a, k) => (k < 4
-        ? <Streak key={k} age={a} to={BLASTS[k]} from={add(BLASTS[k], [-30, 22, 15])} size={[0.3, 0.4, 0.5, 0.7][k]} />
+        ? <Streak key={k} age={a} to={hitAt(k)} from={add(hitAt(k), mul([-0.55, 1, 0.35], 4 + HITS[k].size * 14))} size={[0.012, 0.03, 0.09, 0.22][k]} />
         : <Streak key={k} age={a} to={BLASTS[4]} from={add(BLASTS[4], [-40, 45, 10])} size={1.6} />))}
-      {[1, 2, 3].map((k) => ages[k] >= 0 && ages[k] < 4 && <Fireball key={k} pos={BLASTS[k]} size={[0, 4, 10, 14][k] * (0.4 + 0.6 * (1 - Math.exp(-ages[k] * 3)))} age={ages[k]} cool={1.2} seed={10 + k} fade={Math.max(0, 1 - ages[k] / 3.5)} />)}
+      {[0, 1, 2, 3].map((k) => ages[k] >= 0 && ages[k] < 4.5 && <GroundHit key={k} k={k} age={ages[k]} />)}
       {a4 >= 0 && <Fireball pos={[5, 2 + a4 * 7, -55]} size={18 + a4 * 26} age={a4 * 0.7} cool={3} seed={14} />}
     </>
   )
