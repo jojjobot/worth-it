@@ -1,8 +1,8 @@
 {
-  "voice": "am_michael:70+am_fenrir:30",
-  "speed": 1.05,
+  "voice": "am_fenrir:85+am_michael:15",
+  "speed": 0.95,
   "target_seconds": 45,
-  "sentence_pause": 0.55,
-  "comma_pause": 0.22,
-  "beat_pause": 0.95
+  "sentence_pause": 0.3,
+  "comma_pause": 0.16,
+  "beat_pause": 0.75
 }

@@ -11,6 +11,7 @@ A script file may start with a line "TITLE: ..." - that names the output; otherw
 Every output: silence trimmed at both ends, then two-pass loudness normalisation to -14 LUFS, true peak -1.5 dBTP.
 """
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -139,7 +140,41 @@ def tight(a: np.ndarray, rate: int) -> tuple[np.ndarray, float]:
     return a[first: loud[-1] + int(0.06 * rate)], first / rate
 
 
-def place_pauses(a: np.ndarray, rate: int, timings) -> tuple[np.ndarray, list[float]]:
+NEW_BEAT = re.compile(r"^(and|but|so|then|now|until|or)\b", re.I)
+
+
+def pause_plan(text: str) -> list[float]:
+    """How long to pause at each punctuation mark of `text`, in order - VARIED like a narrator, not one fixed length
+    (2026-11-03, the user: "the pauses are weird"; measured on the reference narrator's opening: 0.1-0.65 s, short
+    where sentences flow on, long on a beat). A question or a sentence that turns the story ("And...", "But...",
+    "So...") gets a longer beat, a punchy fragment (<= 3 words) a bit more than a plain sentence, and every pause
+    is nudged +-12% so the rhythm never ticks like a metronome."""
+    marks = list(re.finditer(r"[.!?,;:]", text))
+    plan = []
+    for i, m in enumerate(marks):
+        if m.group() in ",;:":
+            plan.append(COMMA_PAUSE)
+            continue
+        start = 0
+        for prev in reversed(marks[:i]):
+            if prev.group() in ".!?":
+                start = prev.end()
+                break
+        sentence = text[start:m.start()].strip()
+        after = text[m.end():].strip()
+        want = SENTENCE_PAUSE
+        if m.group() == "?":
+            want = SENTENCE_PAUSE * 1.45
+        elif len(re.findall(r"[A-Za-z0-9']+", sentence)) <= 3 and after:
+            want = SENTENCE_PAUSE * 1.2
+        if NEW_BEAT.match(after):
+            want = max(want, SENTENCE_PAUSE * 1.45)
+        nudge = 1 + 0.12 * math.sin(len(sentence) * 2.3 + i * 1.7)
+        plan.append(round(want * nudge, 3))
+    return plan
+
+
+def place_pauses(a: np.ndarray, rate: int, timings, plan: list[float] | None = None) -> tuple[np.ndarray, list[float]]:
     """Make the pause after every ".", "!", "?" SENTENCE_PAUSE long and after every "," COMMA_PAUSE long.
     Kokoro's own pause option only lengthens a gap it can find, and it often leaves none at all ("Pick up
     game. Last pick." ran together, measured: no silence at the full stop). So: a quiet stretch within
@@ -153,9 +188,12 @@ def place_pauses(a: np.ndarray, rate: int, timings) -> tuple[np.ndarray, list[fl
     quiet = level <= (level.max() if n else 0) * 10 ** (-52 / 20)
     edits = []  # (sample where silence goes, seconds to add)
     # Every mark except one at the very end of the text (the stretch's own end needs no pause inside it).
-    marks = [t for t in timings if t.phoneme and t.phoneme in ".!?,;:" and t.start < len(a) / rate - 0.15]
-    for t in marks:
+    every = [t for t in timings if t.phoneme and t.phoneme in ".!?,;:"]
+    marks = [(j, t) for j, t in enumerate(every) if t.start < len(a) / rate - 0.15]
+    for j, t in marks:
         want = SENTENCE_PAUSE if t.phoneme in ".!?" else COMMA_PAUSE
+        if plan and len(plan) == len(every):
+            want = plan[j]
         if want <= 0:
             continue
         at = int(t.start / 0.01)
@@ -214,7 +252,7 @@ def speak(k: Kokoro, text: str, voice: str, speed: float, spans: list | None = N
         # Raw reading (no pauses of the library's own), then our pauses placed from the timings.
         samples, rate, timings = k.create_timed(text, voice=style, speed=min(sp, 2.0), lang=lang,
                                                 sentence_pause=0.0, clause_pause=0.0)
-        paused, ends = place_pauses(np.asarray(samples, dtype=np.float32), rate, timings)
+        paused, ends = place_pauses(np.asarray(samples, dtype=np.float32), rate, timings, pause_plan(text))
         audio, cut = tight(paused, rate)
         start = sum(len(c) for c in chunks) / rate
         chunks.append(audio)
@@ -268,7 +306,8 @@ TRIM = ("silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05,
         "areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.15,areverse,"
         # Gentle voice compression + a fast limiter: speech peaks are sharp, and without this the -1.5 dBTP
         # ceiling held the voices at -14.2 to -16.0 LUFS instead of -14 (measured on the first audition).
-        "acompressor=threshold=-24dB:ratio=3:attack=5:release=80:makeup=2,"
+        "acompressor=threshold=-18dB:ratio=1.6:attack=15:release=150:makeup=1,"  # gentle (was 3:1): the reference narrator's loudness swings 5.4 dB, ours was squashed to 2.7 (2026-11-03)
+        
         "alimiter=limit=0.6:attack=2:release=50:level=false")
 
 
@@ -278,9 +317,18 @@ def finish(ff: str, raw: Path, wav: Path, mp3: Path | None) -> dict:
                             f"{TRIM},loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA=11:print_format=json", "-f", "null", "-"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
     m = json.loads(first.stderr[first.stderr.rfind("{"):first.stderr.rfind("}") + 1])
-    norm = (f"{TRIM},loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
-            f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
-    subprocess.run([ff, "-y", "-v", "error", "-i", str(raw), "-af", norm, "-ar", "48000", "-c:a", "pcm_s16le", str(wav)], check=True)
+    # A plain gain to the target, then a peak limiter at -1.5 dB (2026-11-03). loudnorm's own second pass refused to
+    # lift the expressive (gently compressed) voice past -16/-17 LUFS; a limiter only touches the brief spikes.
+    gain = TARGET_LUFS - float(m["input_i"])
+    # Limiting the peaks pulls the loudness down again, so: measure, add what is missing, up to 4 rounds (+-0.3 LU).
+    for _ in range(4):
+        norm = (f"{TRIM},volume={gain:.2f}dB,aresample=192000,alimiter=limit={10 ** ((TARGET_TP - 0.3) / 20):.4f}"
+                f":attack=1:release=60:level=false,aresample=48000")
+        subprocess.run([ff, "-y", "-v", "error", "-i", str(raw), "-af", norm, "-ar", "48000", "-c:a", "pcm_s16le", str(wav)], check=True)
+        got = measure(ff, wav)["lufs"]
+        if got is None or abs(got - TARGET_LUFS) <= 0.3:
+            break
+        gain += TARGET_LUFS - got
     if mp3:
         subprocess.run([ff, "-y", "-v", "error", "-i", str(wav), "-c:a", "libmp3lame", "-b:a", "192k", str(mp3)], check=True)
     return measure(ff, wav)
