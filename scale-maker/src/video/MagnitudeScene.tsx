@@ -12,15 +12,16 @@ import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HEIGHT, WIDTH } from '../lib/layout'
 import { add, cross, mul, norm, rng, sub, type Vec } from '../lib/impact'
-import { burstHeight, burstScale, dipAt, FACTS, insertAt, hitPoint, magAt, magCamera, RECORD, rockAt, stateAt, stepAt, STEPS, timeOf } from '../lib/magnitude'
+import { burstHeight, burstScale, dipAt, FACTS, insertAt, SUN_DIR, hitPoint, magAt, magCamera, RECORD, rockAt, stateAt, stepAt, STEPS, timeOf } from '../lib/magnitude'
 import { DrawNow, useTextures } from './Planets3D'
 import { GroundScene } from './GroundScene'
+import { Narrator } from './Narrator'
 import { Facing, FIRE, makeAtmosphereMaterial, makeDebrisMaterial, makeFireballMaterial, makeGlowMaterial, makeNightMaterial, makeTrailMaterial, NOISE, rockGeometry } from './ImpactScene'
 
 export type MagnitudeProps = { engine: string; debug?: string }
 
 const SERIF = '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif'
-const SUN: Vec = norm([-0.45, 0.6, 0.65])
+const SUN: Vec = SUN_DIR
 const tex = (engine: string, f: string) => `${engine}/api/textures/file/${encodeURIComponent(f)}`
 const GROUND = STEPS.map((s, k) => ({ s, k })).filter((x) => x.s.kind === 'ground')
 const N = GROUND.length
@@ -100,7 +101,7 @@ function Rig({ t }: { t: number }) {
   cam.fov = c.fov
   cam.near = 0.0005
   cam.far = 200
-  cam.up.set(...norm(c.pos))
+  cam.up.set(...c.up)
   cam.lookAt(...c.target)
   cam.updateProjectionMatrix()
   cam.updateMatrixWorld()
@@ -395,7 +396,7 @@ function Facts({ t }: { t: number }) {
   const pop = interpolate(a, [0, 0.18, 0.32], [0.6, 1.06, 1], { extrapolateRight: 'clamp' })
   const o = Math.min(1, a / 0.15) * Math.min(1, (3.8 - a) / 0.35)
   return (
-    <div style={{ position: 'absolute', left: 120, width: WIDTH - 240, top: 1470, display: 'flex', justifyContent: 'center', opacity: o, transform: `scale(${pop})` }}>
+    <div style={{ position: 'absolute', left: 60, width: 640, top: 1440, display: 'flex', justifyContent: 'flex-start', opacity: o, transform: `scale(${pop})`, transformOrigin: 'left center' }}>
       <div style={{ background: 'rgba(12,14,20,0.78)', border: '1px solid rgba(255,214,150,0.55)', borderRadius: 10, padding: '18px 30px', textAlign: 'center', boxShadow: '0 10px 40px rgba(0,0,0,0.6)' }}>
         <div style={smallCaps(17, { color: '#ffcf8a', marginBottom: 8 })}>✦ Same energy as ✦</div>
         <div style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 38, color: '#fff', lineHeight: 1.2 }}>{f.text}</div>
@@ -415,6 +416,23 @@ function Title({ t, m, shake }: { t: number; m: number; shake: number }) {
       ))}
     </div>
   )
+}
+
+/** What the narrator sees: how bright it is, how fiery, whether he shields his eyes, how far he has been blown away. */
+function narratorLight(t: number) {
+  let flash = 0, shield = 0
+  for (const s of STEPS) {
+    const a = t - s.t
+    if (a < 0 || a > 4) continue
+    const big = s.kind === 'break' || s.kind === 'giant' ? 1 : s.kind === 'ground' ? 0.5 + 0.05 * (s.m - 9) : 0.25
+    flash = Math.max(flash, big * Math.exp(-a * 2.5))
+    // he lifts his arm for the big ones, holds it, lowers it
+    if (s.m >= 12) shield = Math.max(shield, Math.min(1, a / 0.35) * (a < 2.2 ? 1 : Math.max(0, 1 - (a - 2.2) / 0.8)))
+  }
+  const st = stateAt(t)
+  const fire = Math.max(Math.min(1, st.melt / 1.2), t > STEPS[6].t && t < STEPS[6].t + 4 ? 0.5 : 0)
+  const blown = st.broken ? Math.min(1, Math.max(0, (st.breakAge - 0.3) / 2.2)) : 0
+  return { flash, fire, shield: blown > 0 ? 1 : shield, blown }
 }
 
 /** The small-caps "where are we" line during a ground close-up. */
@@ -472,6 +490,8 @@ export function MagnitudeScene({ engine, debug = '' }: MagnitudeProps) {
       {/* The Short's soft, hazy grade: a vignette and a faint haze over the top. */}
       <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 50%, rgba(0,0,0,0.6) 100%)' }} />
       <AbsoluteFill style={{ background: 'linear-gradient(rgba(10,12,18,0.55) 0%, rgba(10,12,18,0) 22%)' }} />
+      {/* the narrator: watching from space, not in the ground close-ups or the opening dive */}
+      {t > 4.6 && !insertAt(t) && <div style={{ position: 'absolute', inset: 0, opacity: Math.min(1, (t - 4.6) / 0.8) }}><Narrator t={t} light={narratorLight(t)} /></div>}
       {flash > 0.002 && <AbsoluteFill style={{ background: '#fff6e8', opacity: insertAt(t) ? flash * 0.4 : flash }} />}
       {dipAt(t) > 0.01 && <AbsoluteFill style={{ background: '#000', opacity: dipAt(t) }} />}
       <Title t={t} m={m} shake={shake} />

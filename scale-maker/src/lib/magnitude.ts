@@ -12,7 +12,7 @@
  * Every energy below is MY figure from memory (unverified) - the report says so. The magnitudes are computed from them.
  * Units: Earth radius = 1, Earth at the origin, it does not turn (the camera moves instead).
  */
-import { add, cross, lerp, mul, norm, smooth, type Vec } from './impact.ts'
+import { add, cross, latLon, lerp, mul, norm, smooth, type Vec } from './impact.ts'
 
 export const MAG_SONG = { file: 'outwardanimates-magnitude-18 [mgw0J41VgQs].mp3', seconds: 89.8 }
 
@@ -103,8 +103,14 @@ export const stepAt = (t: number) => [...STEPS].reverse().find((s) => t >= s.t) 
 
 // ---------------------------------------------------------------- where things are
 
-/** Everything happens round this point of the globe (north Africa, under the sun). */
-const C: Vec = norm([0.25, 0.42, 0.87])
+/**
+ * Everything happens round this point of the globe: northern India under the Himalayas - LAND, so the small ones are
+ * seen hitting plains and mountains (2026-11-03, the user: "show the smaller asteroids on land, not just sea"; the first
+ * point was the Bahamas). The sun is set from it, so the spot is always in daylight.
+ */
+const C: Vec = latLon(28, 80)
+/** Sunlight comes from over the camera's left shoulder as seen above C. */
+export const SUN_DIR: Vec = norm(add(add(mul(C, 0.9), mul(norm(cross([0, 1, 0], C)), -0.5)), mul(cross(C, norm(cross([0, 1, 0], C))), 0.35)))
 const EAST = norm(cross([0, 1, 0], C))
 const NORTH = cross(C, EAST)
 
@@ -121,7 +127,7 @@ export function heightAt(t: number): number {
   return HEIGHT[HEIGHT.length - 1][1]
 }
 
-export type MagCam = { pos: Vec; target: Vec; fov: number }
+export type MagCam = { pos: Vec; target: Vec; fov: number; up: Vec }
 /** Low down it looks ACROSS the ground towards the horizon (sky above, like the Short's lookout); high up, at Earth. */
 export function magCamera(t: number): MagCam {
   const h = heightAt(t)
@@ -131,7 +137,11 @@ export function magCamera(t: number): MagCam {
   const ahead = norm(add(mul(C, Math.cos(1.2 * h)), mul(EAST, Math.sin(1.2 * h))))
   const s = smooth((h - 0.12) / 1.4)
   const drift = 0.03 * Math.sin(t * 0.21) * h
-  return { pos: add(pos, mul(NORTH, drift)), target: lerp(mul(ahead, 1 + 0.25 * h), [0, 0, 0], s), fov: 46 }
+  // "Up": away from the ground when low, Earth's NORTH when looking down at the planet. Away-from-the-ground alone
+  // points straight along the view once it looks at Earth's centre, and lookAt then flips on some frames (the planet
+  // jumped off the screen at 57 s and in the opening dive).
+  const up = norm(lerp(norm(pos), NORTH, smooth((h - 0.15) / 0.5)))
+  return { pos: add(pos, mul(NORTH, drift)), target: lerp(mul(ahead, 1 + 0.25 * h), [0, 0, 0], s), fov: 46, up }
 }
 
 /** Where step k lands: near C, spread by the camera height so it is in the picture. */
