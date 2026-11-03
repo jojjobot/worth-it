@@ -1,13 +1,13 @@
-BANNER: THE BIGGEST EXPLOSIONS EVER
-HOOK: THE LAST ONE COULD SWALLOW 15 MILKY WAYS
-PRESET: anki-rings-copy-87bpm-stars
+BANNER: THE BIGGEST PLANETS EVER FOUND
+HOOK: THE TWO BIGGEST PROBABLY AREN'T PLANETS
+PRESET: anki-rings-copy-stars
 
 OBJECTS:
-Hiroshima fireball | 370 m | star3d | 6000K | note:1945, about 15 kilotons
-Meteor Crater | 1186 m | crater | #c98d5a | fresh | note:Dug in seconds, 50,000 years ago
-Tsar Bomba fireball | 8 km | star3d | 4500K | note:The biggest bomb ever tested, 50 megatons
-Chicxulub crater | 180 km | crater | #a3a07a | multiring | note:The impact that ended the dinosaurs
-Comet scar on Jupiter | 12000 km | storm | oval | #b0704a | note:Shoemaker-Levy 9, 1994
-Crab Nebula | 11 ly | cosmic | #ff7a3d | note:A star that exploded in the year 1054
-Fermi bubbles | 50000 ly | cosmic | #6ad7ff | note:Blasted out of the Milky Way's centre
-Ophiuchus eruption | 1500000 ly | structure | sphere | #ff5ad1 | note:The biggest explosion since the Big Bang
+Mercury | 4879 km | sphere3d | mercury.jpg
+Mars | 6792 km | sphere3d | mars.jpg
+Earth | 12756 km | sphere3d | earth.jpg
+Neptune | 49528 km | sphere3d | neptune.jpg
+Jupiter | 142984 km | sphere3d | jupiter.jpg | note:Saturn is only 1.19x narrower
+HAT-P-67b | 305986 km | circle | #d8a86a | surface:banded | note:2.14 times the width of Jupiter
+ROXs 12 b | 693472 km | circle | #b8705a | surface:swirl | note:Probably a brown dwarf, not a planet
+V2376 Orionis b | 1112416 km | circle | #9a4a44 | surface:banded | note:Also probably not a planet

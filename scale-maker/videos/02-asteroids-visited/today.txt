@@ -1,0 +1,13 @@
+BANNER: ASTEROIDS WE HAVE ACTUALLY VISITED
+HOOK: WE CRASHED A SPACECRAFT INTO THE FIRST ONE
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Dimorphos | 0.151 km | circle | #8a8278 | surface:cratered | note:We changed its shape on purpose
+Itokawa | 0.311 km | circle | #b4a489 | surface:spotted
+Bennu | 0.49 km | circle | #76726c | surface:marble | note:The only single figure on this list
+Eros | 17.7 km | circle | #c0ae92 | surface:cratered | note:2.5 times longer than it is thick
+Mathilde | 52.6 km | circle | #706c68 | surface:spotted
+Lutetia | 100 km | circle | #a8a298 | surface:marble
+Vesta | 523 km | sphere3d | vesta.jpg | note:Its own biggest crater is 505 km
+Ceres | 938 km | sphere3d | ceres.jpg | note:965 x 961 x 891 km, averaged

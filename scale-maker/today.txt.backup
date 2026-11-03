@@ -1,18 +1,13 @@
-BANNER: HOW BIG IS JUPITER REALLY?
-HOOK: WHICH RING IS THE BIGGEST?
-PRESET: anki-rings-copy
-SPLIT: 6
+BANNER: THE BIGGEST EXPLOSIONS EVER
+HOOK: THE LAST ONE COULD SWALLOW 15 MILKY WAYS
+PRESET: anki-rings-copy-87bpm-stars
 
 OBJECTS:
-Pluto | 2376 km | sphere3d | pluto.jpg | note:A dwarf planet
-Mercury | 4879 km | sphere3d | mercury.jpg
-Mars | 6779 km | sphere3d | mars.jpg
-Earth | 12742 km | sphere3d | earth.jpg
-Neptune | 49244 km | sphere3d | neptune.jpg
-Jupiter | 139820 km | sphere3d | jupiter.jpg
-Saturn's Phoebe ring | 32562000 km | ring | 0.25 | #a89a8c | body:saturn.jpg small | tilt:35 | faint | note:270 times wider than Saturn itself
-Jupiter's Thebe ring | 452000 km | ring | 0.57 | #8c7a6e | body:jupiter.jpg 142984 km | tilt:15 | faint
-Saturn's main rings | 273550 km | ring | 0.49 | #e3d3a8 | body:saturn.jpg 120536 km | tilt:25 | busy | note:The outer edge of the A ring
-Uranus's epsilon ring | 102298 km | ring | 0.95 | #7fb6c4 | body:uranus.jpg 51118 km | tilt:75
-Quaoar's outer ring | 8120 km | ring | 0.95 | #8fa0ab | body:quaoar.jpg 1100 km | tilt:60 | note:Seven times wider than Quaoar
-Chariklo's outer ring | 810 km | ring | 0.95 | #b08968 | body:chariklo.jpg 250 km | tilt:70 | note:Wider than Chariklo itself
+Hiroshima fireball | 370 m | star3d | 6000K | note:1945, about 15 kilotons
+Meteor Crater | 1186 m | crater | #c98d5a | fresh | note:Dug in seconds, 50,000 years ago
+Tsar Bomba fireball | 8 km | star3d | 4500K | note:The biggest bomb ever tested, 50 megatons
+Chicxulub crater | 180 km | crater | #a3a07a | multiring | note:The impact that ended the dinosaurs
+Comet scar on Jupiter | 12000 km | storm | oval | #b0704a | note:Shoemaker-Levy 9, 1994
+Crab Nebula | 11 ly | cosmic | #ff7a3d | note:A star that exploded in the year 1054
+Fermi bubbles | 50000 ly | cosmic | #6ad7ff | note:Blasted out of the Milky Way's centre
+Ophiuchus eruption | 1500000 ly | structure | sphere | #ff5ad1 | note:The biggest explosion since the Big Bang

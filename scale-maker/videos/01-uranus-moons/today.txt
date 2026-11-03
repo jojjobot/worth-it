@@ -1,0 +1,13 @@
+BANNER: URANUS AND EIGHT OF ITS MOONS
+HOOK: TITANIA IS 88 TIMES WIDER THAN CUPID
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Cupid | 18 km | circle | #6e7682 | surface:cratered | note:The smallest moon in the table
+Perdita | 30 km | circle | #a2aab6 | surface:spotted
+Cordelia | 43 km | circle | #7e8692 | surface:marble
+Desdemona | 72 km | circle | #b0b8c4 | surface:cratered | note:Rosalind is the same size, to the km
+Belinda | 136 km | circle | #88909c | surface:spotted
+Miranda | 474 km | sphere3d | miranda.jpg
+Ariel | 1159 km | sphere3d | ariel.jpg | note:Umbriel is 1% wider and cannot fit
+Titania | 1578 km | sphere3d | titania.jpg | note:The largest moon of Uranus

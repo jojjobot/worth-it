@@ -40,6 +40,11 @@ const BORROWED = [
   { save: 'tethys.jpg', from: 'rhea.jpg', ramp: [[104, 102, 98], [190, 187, 180], [250, 248, 242]], contrast: 1.15 },
   { save: 'charon.jpg', from: 'titania.jpg', ramp: [[70, 70, 74], [146, 145, 148], [222, 220, 220]], contrast: 1.2,
     spot: { u: 0.5, v: 0.02, ru: 0.9, rv: 0.16, colour: [128, 66, 48], strength: 0.85 } },
+  // 2026-11-03 (Uranus's moons video): no Miranda / Ariel map on disk, downloading forbidden by the brief.
+  //  - miranda.jpg from triton.jpg: Triton's patchy 'cantaloupe' ground read as Miranda's patchwork, made neutral grey.
+  //  - ariel.jpg from rhea.jpg: Ariel is the brightest Uranian moon - pale, cool grey (Tethys and Haumea use rhea too, other videos).
+  { save: 'miranda.jpg', from: 'triton.jpg', ramp: [[58, 60, 64], [136, 138, 142], [214, 214, 216]], contrast: 1.35 },
+  { save: 'ariel.jpg', from: 'rhea.jpg', ramp: [[96, 104, 114], [176, 184, 192], [240, 244, 248]], contrast: 1.25 },
 ]
 
 function make(b) {
