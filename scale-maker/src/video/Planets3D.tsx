@@ -489,7 +489,7 @@ const loaded = new Map<string, THREE.Texture | null>()
  *    arriving mid-frame never reach the picture. <DrawNow> redraws the canvas itself and
  *    only then lets go of the hold.
  */
-function useTextures(urls: string[]) {
+export function useTextures(urls: string[]) {
   const key = urls.join('\n')
   const waiting = () => urls.some((u) => !loaded.has(u))
   const [hold, setHold] = useState<number | null>(() => (waiting() ? delayRender('Loading planet textures') : null))
@@ -530,7 +530,7 @@ function useTextures(urls: string[]) {
 }
 
 /** Inside the canvas: redraw it whenever textures arrive, then report back. */
-function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => void }) {
+export function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => void }) {
   const { advance } = useThree()
   useLayoutEffect(() => {
     advance(performance.now())
