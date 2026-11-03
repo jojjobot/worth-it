@@ -43,7 +43,8 @@ HOOK_WORDS = 8
 HOOK_SPEEDUP = 1.06
 TARGET_LUFS = -14.0
 TARGET_TP = -1.5  # a little under YouTube's -1 dBTP, so MP3 encoding cannot push it over
-DEFAULTS = {"voice": "am_michael", "speed": 1.0, "target_seconds": 45}
+# Pause lengths in seconds (2026-11-03, the user: "it seems super rushed" at 0.3 / 0.15 / 0.55) - tune them in config.json.
+DEFAULTS = {"voice": "am_michael", "speed": 1.0, "target_seconds": 45, "sentence_pause": 0.55, "comma_pause": 0.22, "beat_pause": 0.95}
 
 # Audition: mostly male storytellers, plus two female voices for comparison.
 AUDITION_VOICES = ["am_michael", "am_adam", "am_fenrir", "am_puck", "bm_george", "bm_lewis", "bm_fable", "af_heart", "af_bella"]
@@ -71,9 +72,19 @@ def ffmpeg() -> str:
 
 def load_config() -> dict:
     try:
-        return {**DEFAULTS, **json.loads(CONFIG.read_text(encoding="utf-8"))}
+        cfg = {**DEFAULTS, **json.loads(CONFIG.read_text(encoding="utf-8"))}
     except (OSError, ValueError):
-        return dict(DEFAULTS)
+        cfg = dict(DEFAULTS)
+    use_pauses(cfg)
+    return cfg
+
+
+def use_pauses(cfg: dict) -> None:
+    """The pause lengths from the config (full stop / comma / "...") replace the built-in ones for this run."""
+    global SENTENCE_PAUSE, COMMA_PAUSE, PAUSE
+    SENTENCE_PAUSE = float(cfg.get("sentence_pause", SENTENCE_PAUSE))
+    COMMA_PAUSE = float(cfg.get("comma_pause", COMMA_PAUSE))
+    PAUSE = float(cfg.get("beat_pause", PAUSE))
 
 
 def lang_of(voice: str) -> str:
@@ -137,7 +148,9 @@ def place_pauses(a: np.ndarray, rate: int, timings) -> tuple[np.ndarray, list[fl
     frame = int(0.01 * rate)
     n = len(a) // frame
     level = np.sqrt((a[:n * frame].reshape(n, frame) ** 2).mean(1)) if n else np.zeros(0)
-    quiet = level <= (level.max() if n else 0) * 10 ** (-40 / 20)
+    # -52 dB (was -40): counted at -40, fading word endings that the compressor and levelling later lift into
+    # earshot passed for silence, so seven full stops came out 0.25-0.45 s instead of the wanted length (2026-11-03).
+    quiet = level <= (level.max() if n else 0) * 10 ** (-52 / 20)
     edits = []  # (sample where silence goes, seconds to add)
     # Every mark except one at the very end of the text (the stretch's own end needs no pause inside it).
     marks = [t for t in timings if t.phoneme and t.phoneme in ".!?,;:" and t.start < len(a) / rate - 0.15]
@@ -146,14 +159,20 @@ def place_pauses(a: np.ndarray, rate: int, timings) -> tuple[np.ndarray, list[fl
         if want <= 0:
             continue
         at = int(t.start / 0.01)
-        near = [i for i in range(max(0, at - 15), min(n, at + 16)) if quiet[i]]
+        near = [i for i in range(max(0, at - 20), min(n, at + 21)) if quiet[i]]
         if near:
-            i = min(near, key=lambda j: abs(j - at))
-            s = e = i
-            while s > 0 and quiet[s - 1]:
-                s -= 1
-            while e + 1 < n and quiet[e + 1]:
-                e += 1
+            # The LONGEST quiet stretch near the mark is the real gap between sentences. The NEAREST one was sometimes
+            # a dip inside a word (the stop in "buds"), so the pause went mid-word and the real gap stayed short
+            # (2026-11-03: seven full stops measured 0.25-0.45 s instead of 0.55).
+            runs = []
+            for i in near:
+                s = e = i
+                while s > 0 and quiet[s - 1]:
+                    s -= 1
+                while e + 1 < n and quiet[e + 1]:
+                    e += 1
+                runs.append((e - s + 1, -abs((s + e) // 2 - at), s, e))
+            _, _, s, e = max(runs)
             have = (e - s + 1) * 0.01
             if have < want:
                 edits.append(((s + e + 1) // 2 * frame, want - have, t.phoneme in ".!?"))
