@@ -12,12 +12,12 @@ import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { HEIGHT, WIDTH } from '../lib/layout'
 import {
-  barAt, cameraAt, giantAt, GIANT, IMPACTS, impactsAt, norm, rocksAt, rng, spinAt, sub, cross, add, mul, dot, type RockAt, type Vec,
+  barAt, cameraAt, giantAt, GIANT, IMPACTS, impactsAt, impactor, norm, rocksAt, rng, setImpactor, spinAt, sub, cross, add, mul, dot, type RockAt, type Vec,
 } from '../lib/impact'
 import { DrawNow, useTextures } from './Planets3D'
 import { HOOK_FONT, SAFE } from './hook/safe'
 
-export type ImpactProps = { engine: string }
+export type ImpactProps = { engine: string; impactor?: string }
 
 /** Sunlight comes from the front left, so the first shots are day and the third shot looks at the night side. */
 const SUN: Vec = norm([-0.6, 0.45, 0.7])
@@ -353,12 +353,12 @@ function Trails({ rocks }: { rocks: RockAt[] }) {
   const eye: Vec = [camera.position.x, camera.position.y, camera.position.z]
   for (const r of rocks) {
     if (r.burning <= 0.01) continue
-    const giant = r.r > 0.2
+    const giant = !!r.giant
     const L = Math.min(giant ? 3.2 : 1.4, r.speed * (giant ? 0.9 : 0.4) + r.r * 6) * r.burning
     const head = add(r.pos, mul(r.dir, r.r * 0.4))
     const tail = add(r.pos, mul(r.dir, -L))
     const side = norm(cross(r.dir, norm(sub(head, eye))))
-    const w0 = r.r * (giant ? 1.15 : 1.8), w1 = w0 * (giant ? 0.5 : 0.25)
+    const w0 = r.r * (giant ? 0.85 : 1.8), w1 = w0 * (giant ? 0.55 : 0.25)
     const base = p.length / 3
     p.push(...add(head, mul(side, w0)), ...add(head, mul(side, -w0)), ...add(tail, mul(side, w1)), ...add(tail, mul(side, -w1)))
     const a = r.alpha * r.burning * (giant ? 2.4 : 1)
@@ -372,20 +372,23 @@ function Trails({ rocks }: { rocks: RockAt[] }) {
   return <mesh geometry={geom} material={material} renderOrder={3} frustumCulled={false} />
 }
 
-function Rocks({ rocks, map }: { rocks: RockAt[]; map: THREE.Texture | null }) {
+function Rocks({ rocks, map, giantMap, round }: { rocks: RockAt[]; map: THREE.Texture | null; giantMap: THREE.Texture | null; round: boolean }) {
   const geoms = useMemo(() => [rockGeometry(1, 0.55), rockGeometry(2, 0.5), rockGeometry(3, 0.6), rockGeometry(4, 0.45), rockGeometry(9, 0.7)], [])
   const material = useMemo(() => new THREE.MeshStandardMaterial({ map: map ?? undefined, color: new THREE.Color(0.85, 0.8, 0.75), roughness: 1, metalness: 0, emissive: new THREE.Color(1, 0.35, 0.06), emissiveIntensity: 0 }), [map])
   const glow = useMemo(() => makeGlowMaterial(), [])
   // The giant rock glows faintly all over (entry heat) as well as at its front.
-  const hot = useMemo(() => { const m = material.clone(); m.emissiveIntensity = 0.09; return m }, [material])
+  // Its own map also glows faintly (emissiveMap), so seen from behind - on its night side - the Moon still reads as
+  // the Moon and Mars as Mars instead of a flat brown ball; tinted warm by the entry heat.
+  const hot = useMemo(() => new THREE.MeshStandardMaterial({ map: giantMap ?? undefined, roughness: 1, metalness: 0, emissive: new THREE.Color(1, 0.82, 0.7), emissiveMap: giantMap ?? undefined, emissiveIntensity: 0.32 }), [giantMap])
+  const sphere = useMemo(() => new THREE.SphereGeometry(1, 96, 96), [])
   return (
     <>
       {rocks.map((r) => {
-        const giant = r.r > 0.2
+        const giant = !!r.giant
         const spin = r.key * 1.3
         return (
           <group key={r.key}>
-            <mesh geometry={geoms[giant ? 4 : r.key % 4]} material={giant ? hot : material} position={r.pos} scale={r.r} rotation={[spin + r.pos[0] * 2, spin * 0.7 + r.pos[1] * 3, r.pos[2]]} renderOrder={2} />
+            <mesh geometry={giant && round ? sphere : geoms[giant ? 4 : r.key % 4]} material={giant ? hot : material} position={r.pos} scale={r.r} rotation={[spin + r.pos[0] * 2, spin * 0.7 + r.pos[1] * 3, r.pos[2]]} renderOrder={2} />
             {!giant && <Facing pos={r.pos} size={r.r * 3.2 * r.burning} material={glow} order={5} />}
             {giant && <Facing pos={add(r.pos, mul(r.dir, r.r * 0.9))} size={r.r * 2.2 * r.burning} material={glow} order={5} />}
           </group>
@@ -432,7 +435,7 @@ function Moon({ map }: { map: THREE.Texture | null }) {
 }
 
 function World({ t, engine }: { t: number; engine: string }) {
-  const urls = useMemo(() => ({ day: tex(engine, 'earth-8k.jpg'), clouds: tex(engine, 'earth-clouds.jpg'), night: tex(engine, 'earth-night.jpg'), rock: tex(engine, 'bennu.jpg'), moon: tex(engine, 'moon.jpg') }), [engine])
+  const urls = useMemo(() => ({ day: tex(engine, 'earth-8k.jpg'), clouds: tex(engine, 'earth-clouds.jpg'), night: tex(engine, 'earth-night.jpg'), rock: tex(engine, 'bennu.jpg'), moon: tex(engine, 'moon.jpg'), giant: tex(engine, impactor().texture) }), [engine, impactor().texture])
   const { maps, version, drawn } = useTextures(Object.values(urls))
   const c = cameraAt(t)
   const scale = HEIGHT / (2 * Math.tan(((c.fov / 2) * Math.PI) / 180))
@@ -446,8 +449,8 @@ function World({ t, engine }: { t: number; engine: string }) {
       <directionalLight position={SUN} intensity={2.7} />
       {g.age >= 0 && <pointLight position={hit} intensity={30 * Math.exp(-g.age * 1.2)} decay={0} distance={0} color={new THREE.Color(1, 0.6, 0.25)} />}
       <Earth t={t} maps={maps} urls={urls} />
-      <Moon map={maps.get(urls.moon) ?? null} />
-      <Rocks rocks={rocks} map={maps.get(urls.rock) ?? null} />
+      {impactor().key !== 'moon' && <Moon map={maps.get(urls.moon) ?? null} />}
+      <Rocks rocks={rocks} map={maps.get(urls.rock) ?? null} giantMap={maps.get(urls.giant) ?? null} round={impactor().round} />
       <Trails rocks={rocks} />
       {impactsAt(t).map((im) => <Explosion key={im.i} i={im.i} age={im.age} world={im.world} size={im.size} giant={im.giant} />)}
       <Debris t={t} scale={scale} />
@@ -480,7 +483,8 @@ function Bar({ t }: { t: number }) {
   )
 }
 
-export function ImpactScene({ engine }: ImpactProps) {
+export function ImpactScene({ engine, impactor: which }: ImpactProps) {
+  setImpactor(which) // first: everything below reads the timeline
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const t = frame / fps

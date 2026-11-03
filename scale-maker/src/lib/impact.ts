@@ -103,8 +103,33 @@ export const IMPACTS: Impact[] = (() => {
 
 export const GIANT = IMPACTS.find((i) => i.giant)!
 
+/**
+ * WHAT hits Earth on the last strong hit (2026-11-03, the user: "make it like what if *famous star or meteor* hit
+ * earth"). The size is its TRUE diameter over Earth's 12,742 km (figures from memory, unverified - say so); a round
+ * body is drawn as a textured sphere, a lumpy one as a rock wearing its map. Stars are left out on purpose: a star
+ * swallows Earth long before anything that reads as an impact.
+ */
+export type Impactor = { key: string; name: string; texture: string; radius: number; round: boolean; line: string; km: number }
+const EARTH_KM = 12742
+const body = (key: string, name: string, km: number, texture: string, round: boolean, line: string): Impactor =>
+  ({ key, name, km, texture, radius: km / EARTH_KM, round, line })
+export const IMPACTORS: Record<string, Impactor> = {
+  rock: { key: 'rock', name: 'a giant rock', km: 0, texture: 'bennu.jpg', radius: 0.32, round: false, line: 'Giant Rocks Rained On Earth ☄️' },
+  moon: body('moon', 'the Moon', 3474.8, 'moon.jpg', true, 'The Moon Crashed Into Earth 🌕'),
+  mars: body('mars', 'Mars', 6779, 'mars.jpg', true, 'Mars Crashed Into Earth 🔴'),
+  ceres: body('ceres', 'Ceres', 939.4, 'ceres.jpg', true, 'Ceres Crashed Into Earth ☄️'),
+  vesta: body('vesta', 'Vesta', 525.4, 'vesta.jpg', false, 'Vesta Crashed Into Earth ☄️'),
+}
+let current: Impactor = IMPACTORS.rock
+/** Picks the impactor for this render (ImpactScene calls it first thing). The timeline reads it from here on. */
+export function setImpactor(key: string | undefined) {
+  current = IMPACTORS[key ?? 'rock'] ?? IMPACTORS.rock
+  GIANT.rock = current.radius
+}
+export const impactor = () => current
+
 /** A rock in flight: where it is, its velocity direction, and how much of it shows (fades in far away). */
-export type RockAt = { key: number; pos: Vec; dir: Vec; r: number; speed: number; alpha: number; burning: number }
+export type RockAt = { key: number; pos: Vec; dir: Vec; r: number; speed: number; alpha: number; burning: number; giant?: boolean }
 
 /** Where impact i's rock is at time t (null = not flying). It flies a straight line, speeding up a little. */
 function rockOf(i: number, im: Impact, t: number): RockAt | null {
@@ -120,7 +145,7 @@ function rockOf(i: number, im: Impact, t: number): RockAt | null {
   const pos = lerp(start, surface, k)
   const dir = norm(sub(surface, start))
   const speed = (dist * 1.35 * Math.pow(Math.max(u, 0.02), 0.35)) / im.flight
-  return { key: i, pos, dir, r: im.rock, speed, alpha: smooth(u * 5), burning: smooth((u - 0.35) * 2.5) }
+  return { key: i, pos, dir, r: im.rock, speed, alpha: smooth(u * 5), burning: smooth((u - 0.35) * 2.5), giant: !!im.giant }
 }
 
 /** Decorative rocks that streak in and BURN UP in the air (the "rain"): no impact, a flare where they die. */
@@ -204,7 +229,8 @@ export const SHOTS: Shot[] = [
     const g = rockOf(IMPACTS.indexOf(GIANT), GIANT, t)
     if (!g) return { pos: [3, 1, 3], target: [0, 0, 0], fov: 46 }
     const side = norm(cross(g.dir, [0, 1, 0]))
-    return { pos: add(add(add(g.pos, mul(g.dir, -2.6)), [0, 0.55, 0]), mul(side, 0.7)), target: lerp(g.pos, [0, 0, 0], 0.72), fov: 46 }
+    const k = Math.max(0.45, g.r / 0.32)
+    return { pos: add(add(add(g.pos, mul(g.dir, -2.6 * k)), [0, 0.55 * k, 0]), mul(side, 0.7 * k)), target: lerp(g.pos, [0, 0, 0], 0.72), fov: 46 }
   } },
   // 4b. Wide from the side: the gap between Earth and the giant rock closing; small hits still landing.
   { from: 9.95, to: 11.1, at: (u) => {
@@ -241,6 +267,6 @@ export function cameraAt(t: number): Cam & { shot: number } {
 /** The top bar: "WHAT IF:" then, from the giant impact, "Pov:" - like the Short (our own words). */
 export function barAt(t: number) {
   return t < GIANT.t + 0.15
-    ? { top: 'WHAT IF:', line: 'Giant Rocks Rained On Earth ☄️' }
+    ? { top: 'WHAT IF:', line: current.line }
     : { top: 'Pov:', line: 'Earth Just Went BOOM... 💀' }
 }

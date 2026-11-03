@@ -3,27 +3,39 @@
 import { Player } from '@remotion/player'
 import { Audio } from 'remotion'
 import { ImpactScene } from '../video/ImpactScene'
-import { IMPACT_SONG } from '../lib/impact'
+import { useState } from 'react'
+import { IMPACT_SONG, IMPACTORS } from '../lib/impact'
 import { FPS, HEIGHT, WIDTH } from '../lib/layout'
 
 // The page talks to the engine through Vite's /api proxy, so the engine address is just "".
-const WithSong = () => (
+const WithSong = ({ impactor }: { impactor: string }) => (
   <>
-    <ImpactScene engine="" />
+    <ImpactScene engine="" impactor={impactor} />
     <Audio src={`/api/sound/file/${encodeURIComponent(IMPACT_SONG.file)}`} />
   </>
 )
 
 export function ImpactPreview() {
-  const h = Math.min(window.innerHeight - 110, 900)
+  const h = Math.min(window.innerHeight - 150, 900)
+  const [which, setWhich] = useState('moon')
   return (
     <div style={{ minHeight: '100vh', background: '#0b0d12', color: '#fff', fontFamily: '"Segoe UI", Arial, sans-serif', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 16, boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', gap: 16, alignItems: 'baseline', marginBottom: 10 }}>
-        <strong style={{ letterSpacing: '0.08em' }}>IMPACT VIDEO - WHAT IF GIANT ROCKS RAINED ON EARTH</strong>
+        <strong style={{ letterSpacing: '0.08em' }}>IMPACT VIDEO - WHAT IF ... HIT EARTH</strong>
         <a href="/" style={{ color: '#3ec5ff' }}>back to Scale Maker</a>
       </div>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+        {Object.values(IMPACTORS).map((im) => (
+          <button key={im.key} onClick={() => setWhich(im.key)}
+            style={{ padding: '6px 14px', background: which === im.key ? '#3ec5ff' : '#1b2030', color: which === im.key ? '#0b0d12' : '#fff', border: 0, fontWeight: 700, cursor: 'pointer' }}>
+            {im.key === 'rock' ? 'Giant rocks' : im.name}
+          </button>
+        ))}
+      </div>
       <Player
+        key={which}
         component={WithSong}
+        inputProps={{ impactor: which }}
         durationInFrames={Math.round(IMPACT_SONG.seconds * FPS)}
         fps={FPS}
         compositionWidth={WIDTH}

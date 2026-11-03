@@ -32,6 +32,6 @@ export const Root = () => (
   />
   {/* IMPACT videos (src/lib/impact.ts, 2026-11-03): not a size row - rendered by scripts/impact.mjs. */}
   <Composition id="ImpactVideo" component={ImpactScene} width={WIDTH} height={HEIGHT} fps={FPS}
-    durationInFrames={Math.round(IMPACT_SONG.seconds * FPS)} defaultProps={{ engine: 'http://localhost:5193' }} />
+    durationInFrames={Math.round(IMPACT_SONG.seconds * FPS)} defaultProps={{ engine: 'http://localhost:5193', impactor: 'rock' }} />
   </>
 )
