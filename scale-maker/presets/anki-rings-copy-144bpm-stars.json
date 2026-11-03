@@ -1,0 +1,30 @@
+{
+  "_about": "STARS version of anki-rings-copy-144bpm (2026-11-03): identical timing, starfield background at full brightness. Copy of anki-rings-copy timed to MEMORY REBOOT (SLOWED) (VØJ x Narvent, PHONK DOMAIN upload, 144.20 BPM, beat 0.4161 s): 3 s slide + 1.993 s hold = 12 beats a move, last hold 6.99 s, 44.94 s = 108 beats. Made 2026-10-21 for the black holes video; the song starts 143.20 s in (beat 344) so its drop (173.17 s) lands as object 7 starts sliding (29.96 s).",
+  "direction": "ascending",
+  "hold": 1.9932,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "stars",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 3,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.75,
+    "centreLine": 0.47,
+    "finalShot": true,
+    "layout": "centred",
+    "slideEmpty": 0,
+    "finalMoveSeconds": 4.19,
+    "backdropBrightness": 100
+  },
+  "_ending": "2026-10-22 (the user): no long last hold - the last object holds like the others, then the camera pulls back to the whole row; pull-back starts 39.95 s (song beat 96), 4.19 s + 0.8 s still = 44.93 s."
+}

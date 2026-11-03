@@ -166,7 +166,7 @@ export default function ThingList({ result, empty, pictures, photos, textures, c
                   <div className="muted small">
                     Line {t.line} · {t.shape === 'sphere3d'
                       ? textureFor(t, textures)
-                        ? <span className="good-text">3D planet, texture {fileOf(textureFor(t, textures)!.url)}{ringFor(t, textures) && <>, rings {fileOf(ringFor(t, textures)!.url)}</>}</span>
+                        ? <span className="good-text">3D planet, texture {fileOf(textureFor(t, textures)!.url)}{!t.noRings && ringFor(t, textures) && <>, rings {fileOf(ringFor(t, textures)!.url)}</>}</span>
                         : <span className="warn-text">texture not found, so a flat circle for now</span>
                       : t.shape === 'star3d'
                       ? <>star, {t.kelvin?.toLocaleString('en-US')}K</>

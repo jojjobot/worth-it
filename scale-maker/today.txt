@@ -1,17 +1,13 @@
-BANNER: HOW FAR AWAY ARE OTHER GALAXIES?
-HOOK: THE LAST ONE IS 13.4 BILLION LIGHT-YEARS AWAY
-PRESET: anki-rings-copy
-FOOTER: 1 light year = 9.46 trillion km
-CONNECT: 2.22 5.07 10.03 12.84 16.44 22.87 26.41 31.35
-END: 35.69
+BANNER: FROM A MOON OF PLUTO TO THE BIGGEST PLANET FOUND
+HOOK: THE SMALLEST PLANET WE KNOW IS BETWEEN PLUTO AND MARS
+PRESET: anki-rings-copy-144bpm-stars
 
 OBJECTS:
-@from Milky Way | galaxy | barred
-Small Magellanic Cloud | 203,700 ly | galaxy | irregular
-Andromeda | 2,500,000 ly | galaxy | spiral
-Centaurus A | 12,000,000 ly | galaxy | elliptical | #ffcf8a
-Whirlpool (M51) | 27,984,217 ly | galaxy | spiral | #8fd0ff
-Messier 87 | 53,489,646 ly | galaxy | elliptical | #fff0c8
-Coma Cluster | 322,894,814 ly | galaxy | irregular | #c9a8ff
-IC 1101 | 1,154,593,577 ly | galaxy | elliptical | #ffb070
-GN-z11 | 13,400,000,000 ly | galaxy | irregular | #ff7a9c | note:Light-travel distance
+Charon | 1207 km | sphere3d | charon.jpg | note:Half the width of Pluto
+Pluto | 2376 km | sphere3d | pluto.jpg
+Kepler-37b | 3947 km | circle | #b4a68e | surface:cratered | note:The smallest exoplanet known
+Mars | 6792 km | sphere3d | mars.jpg
+Earth | 12756 km | sphere3d | earth.jpg
+Neptune | 49528 km | sphere3d | neptune.jpg
+Saturn | 120536 km | sphere3d | saturn.jpg | norings | note:Without its rings
+HAT-P-67b | 305986 km | circle | #d8a86a | surface:banded | note:2.14 times the width of Jupiter

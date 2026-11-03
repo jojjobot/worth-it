@@ -34,6 +34,12 @@ const BORROWED = [
     spot: { u: 0.45, v: 0.54, ru: 0.1, rv: 0.17, colour: [156, 74, 56], strength: 0.9 } },
   { save: 'chariklo.jpg', from: 'callisto.jpg', ramp: [[62, 44, 36], [128, 96, 78], [206, 182, 160]], contrast: 1.15 },
   { save: 'quaoar.jpg', from: 'oberon.jpg', ramp: [[78, 46, 38], [150, 98, 80], [222, 190, 170]], contrast: 1.2 },
+  // 2026-11-03 (Saturn's moons + Pluto videos): no Tethys / Charon map on disk, and the brief forbade downloading.
+  //  - tethys.jpg from rhea.jpg: Tethys is bright, nearly pure water ice, faintly cream - a neutral pale ramp.
+  //  - charon.jpg from titania.jpg (Voyager 2): grey water ice with the red-brown polar cap (Mordor Macula).
+  { save: 'tethys.jpg', from: 'rhea.jpg', ramp: [[104, 102, 98], [190, 187, 180], [250, 248, 242]], contrast: 1.15 },
+  { save: 'charon.jpg', from: 'titania.jpg', ramp: [[70, 70, 74], [146, 145, 148], [222, 220, 220]], contrast: 1.2,
+    spot: { u: 0.5, v: 0.02, ru: 0.9, rv: 0.16, colour: [128, 66, 48], strength: 0.85 } },
 ]
 
 function make(b) {

@@ -1,0 +1,13 @@
+BANNER: SATURN HAS 274 MOONS. HERE ARE EIGHT.
+HOOK: THE FIRST ONE IS SMALLER THAN A CITY
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Daphnis | 8 km | circle | #b5ada0 | surface:spotted | note:It makes waves in Saturn's rings
+Helene | 35 km | circle | #e2dfd6 | surface:cratered
+Pandora | 82 km | circle | #8f9cab | surface:marble | note:A shepherd of the F ring
+Janus | 179 km | circle | #cdb994 | surface:spotted | note:It swaps orbits with Epimetheus
+Hyperion | 270 km | circle | #a8774f | surface:cratered | note:1.75 times longer than it is thick
+Mimas | 397 km | sphere3d | mimas.jpg
+Tethys | 1061 km | sphere3d | tethys.jpg
+Titan | 5150 km | sphere3d | titan.jpg | note:Bigger than the planet Mercury

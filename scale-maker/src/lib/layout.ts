@@ -170,6 +170,7 @@ export function ringFor(thing: Thing, textures: Textures): Texture | null {
 
 /** The rings to draw round this planet, or null: none asked for, or the picture is not there. */
 export function ringOf(thing: Thing, textures: Textures): RingDraw | null {
+  if (thing.noRings) return null // `| norings` (2026-11-03): Saturn "without its rings"
   const t = ringFor(thing, textures)
   if (!t) return null
   const spec = thing.rings

@@ -1,0 +1,13 @@
+BANNER: JUPITER AND ITS MOONS
+HOOK: ONLY TWO OF THE FOUR BIG MOONS WILL FIT
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Adrastea | 16 km | circle | #9a948c | surface:cratered
+Metis | 43 km | circle | #b8a689 | surface:spotted
+Thebe | 99 km | circle | #b98366 | surface:marble | note:Reddened by Io's volcanoes
+Amalthea | 167 km | circle | #c4553a | surface:cratered | note:The reddest object in the solar system
+Europa | 3122 km | sphere3d | europa.jpg | note:An ocean under the ice
+Ganymede | 5262 km | sphere3d | ganymede.jpg | note:The largest moon in the solar system
+Earth | 12756 km | sphere3d | earth.jpg | note:For scale
+Jupiter | 142984 km | sphere3d | jupiter.jpg

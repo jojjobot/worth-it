@@ -1,13 +1,18 @@
-BANNER: HALLOWEEN PLANETS
-HOOK: THE SIZES ARE REAL. THE MONSTERS ARE NOT.
-PRESET: anki-rings-copy-154bpm
+BANNER: HOW BIG IS JUPITER REALLY?
+HOOK: WHICH RING IS THE BIGGEST?
+PRESET: anki-rings-copy
+SPLIT: 6
 
 OBJECTS:
-Goblin | 952 km | circle | #4f9e3f | face:goblin | note:Goblin sharks shoot their jaws out to grab prey
-Skeleton | 2376 km | circle | #ece5d8 | face:skeleton | note:Babies have about 300 bones. Adults have 206
-Zombie | 3475 km | circle | #8a9a7b | face:zombie | note:A real fungus turns ants into zombies
-Witch | 4879 km | circle | #6b4a8f | face:witch | note:Witch hazel is a real plant that flowers in winter
-Werewolf | 6792 km | circle | #7a5c3a | face:werewolf | note:Bad news: there's a full moon every 29.5 days
-Vampire | 12756 km | circle | #8b1a1a | face:vampire | note:Vampire bats really drink blood, about 2 spoonfuls a night
-Ghost | 49528 km | circle | #cfe3ef | face:ghost | note:Ghost peppers score over 1 million on the heat scale
-Pumpkin | 142984 km | circle | #e8701a | face:pumpkin | note:The first jack-o'-lanterns were carved from turnips
+Pluto | 2376 km | sphere3d | pluto.jpg | note:A dwarf planet
+Mercury | 4879 km | sphere3d | mercury.jpg
+Mars | 6779 km | sphere3d | mars.jpg
+Earth | 12742 km | sphere3d | earth.jpg
+Neptune | 49244 km | sphere3d | neptune.jpg
+Jupiter | 139820 km | sphere3d | jupiter.jpg
+Saturn's Phoebe ring | 32562000 km | ring | 0.25 | #a89a8c | body:saturn.jpg small | tilt:35 | faint | note:270 times wider than Saturn itself
+Jupiter's Thebe ring | 452000 km | ring | 0.57 | #8c7a6e | body:jupiter.jpg 142984 km | tilt:15 | faint
+Saturn's main rings | 273550 km | ring | 0.49 | #e3d3a8 | body:saturn.jpg 120536 km | tilt:25 | busy | note:The outer edge of the A ring
+Uranus's epsilon ring | 102298 km | ring | 0.95 | #7fb6c4 | body:uranus.jpg 51118 km | tilt:75
+Quaoar's outer ring | 8120 km | ring | 0.95 | #8fa0ab | body:quaoar.jpg 1100 km | tilt:60 | note:Seven times wider than Quaoar
+Chariklo's outer ring | 810 km | ring | 0.95 | #b08968 | body:chariklo.jpg 250 km | tilt:70 | note:Wider than Chariklo itself
