@@ -12,11 +12,12 @@ import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HEIGHT, WIDTH } from '../lib/layout'
 import { add, cross, mul, norm, rng, sub, type Vec } from '../lib/impact'
-import { burstHeight, burstScale, FACTS, hitPoint, magAt, magCamera, RECORD, rockAt, stateAt, stepAt, STEPS, timeOf } from '../lib/magnitude'
+import { burstHeight, burstScale, dipAt, FACTS, insertAt, hitPoint, magAt, magCamera, RECORD, rockAt, stateAt, stepAt, STEPS, timeOf } from '../lib/magnitude'
 import { DrawNow, useTextures } from './Planets3D'
+import { GroundScene } from './GroundScene'
 import { Facing, FIRE, makeAtmosphereMaterial, makeDebrisMaterial, makeFireballMaterial, makeGlowMaterial, makeNightMaterial, makeTrailMaterial, NOISE, rockGeometry } from './ImpactScene'
 
-export type MagnitudeProps = { engine: string }
+export type MagnitudeProps = { engine: string; debug?: string }
 
 const SERIF = '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif'
 const SUN: Vec = norm([-0.45, 0.6, 0.65])
@@ -275,13 +276,21 @@ function Moon({ map }: { map: THREE.Texture | null }) {
   return <mesh material={mat} position={[-4.2, 2.6, -6.5]}><sphereGeometry args={[0.27, 64, 64]} /></mesh>
 }
 
-function World({ t, engine }: { t: number; engine: string }) {
+function World({ t, engine, debug }: { t: number; engine: string; debug: string }) {
   const urls = useMemo(() => ({ day: tex(engine, 'earth-8k.jpg'), clouds: tex(engine, 'earth-clouds.jpg'), night: tex(engine, 'earth-night.jpg'), moon: tex(engine, 'moon.jpg') }), [engine])
   const all = useMemo(() => [...Object.values(urls), ...[...new Set(STEPS.map((s) => s.texture).filter(Boolean) as string[])].map((f) => tex(engine, f))], [urls, engine])
   const { maps, version, drawn } = useTextures(all)
   const c = magCamera(t)
   const scale = HEIGHT / (2 * Math.tan(((c.fov / 2) * Math.PI) / 180))
   const moonGone = t >= STEPS[9].t - 4.5
+  // A ground close-up replaces the space view while it runs (src/lib/magnitude.ts INSERTS).
+  const ins = insertAt(t)
+  if (ins) return (
+    <>
+      <GroundScene insert={ins} t={t} moonMap={maps.get(urls.moon) ?? null} debug={debug} />
+      <DrawNow version={version} onDrawn={drawn} />
+    </>
+  )
   return (
     <>
       <Rig t={t} />
@@ -408,6 +417,14 @@ function Title({ t, m, shake }: { t: number; m: number; shake: number }) {
   )
 }
 
+/** The small-caps "where are we" line during a ground close-up. */
+function Where({ t }: { t: number }) {
+  const ins = insertAt(t)
+  if (!ins) return null
+  const o = Math.min(1, (t - ins.from) / 0.4) * Math.min(1, (ins.to - t) / 0.3)
+  return <div style={{ position: 'absolute', top: 1160, width: WIDTH, textAlign: 'center', opacity: o, ...smallCaps(22, { color: '#f4f0e8', textShadow: '0 2px 10px rgba(0,0,0,0.9)' }) }}>{ins.where}</div>
+}
+
 function Intro({ t }: { t: number }) {
   const o = Math.min(1, t / 0.5) * Math.max(0, Math.min(1, (4.6 - t) / 0.7))
   if (o <= 0) return null
@@ -428,7 +445,7 @@ function Sky({ t, engine }: { t: number; engine: string }) {
   return <Img src={tex(engine, 'stars.jpg')} style={{ position: 'absolute', left: x, top: y, width: W, height: H, objectFit: 'cover', filter: 'brightness(2) contrast(1.1)' }} />
 }
 
-export function MagnitudeScene({ engine }: MagnitudeProps) {
+export function MagnitudeScene({ engine, debug = '' }: MagnitudeProps) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const t = frame / fps
@@ -449,16 +466,18 @@ export function MagnitudeScene({ engine }: MagnitudeProps) {
       <AbsoluteFill style={{ transform: `translate(${sx}px, ${sy}px) scale(1.03)` }}>
         <Sky t={t} engine={engine} />
         <ThreeCanvas width={WIDTH} height={HEIGHT} flat camera={{ fov: 46, near: 0.0005, far: 200, position: [0, 0, 4] }} style={{ position: 'absolute', left: 0, top: 0, filter: 'saturate(0.86) contrast(1.05)' }}>
-          <World t={t} engine={engine} />
+          <World t={t} engine={engine} debug={debug} />
         </ThreeCanvas>
       </AbsoluteFill>
       {/* The Short's soft, hazy grade: a vignette and a faint haze over the top. */}
       <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 50%, rgba(0,0,0,0.6) 100%)' }} />
       <AbsoluteFill style={{ background: 'linear-gradient(rgba(10,12,18,0.55) 0%, rgba(10,12,18,0) 22%)' }} />
-      {flash > 0.002 && <AbsoluteFill style={{ background: '#fff6e8', opacity: flash }} />}
+      {flash > 0.002 && <AbsoluteFill style={{ background: '#fff6e8', opacity: insertAt(t) ? flash * 0.4 : flash }} />}
+      {dipAt(t) > 0.01 && <AbsoluteFill style={{ background: '#000', opacity: dipAt(t) }} />}
       <Title t={t} m={m} shake={shake} />
       <Intro t={t} />
       {t >= 4.2 && <div style={{ opacity: Math.min(1, (t - 4.2) / 0.6) }}><Gauge m={m} t={t} /><Readout m={m} t={t} /></div>}
+      <Where t={t} />
       <Caption t={t} />
       <Facts t={t} />
       {end > 0 && (

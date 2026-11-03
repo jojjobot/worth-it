@@ -57,7 +57,7 @@ const which = ia > 0 ? process.argv[ia + 1] : 'rock'
 if (!IMPACTORS[which]) throw new Error(`Unknown impactor "${which}" - one of ${Object.keys(IMPACTORS).join(', ')}`)
 const magnitude = process.argv.includes('--magnitude')
 const id = magnitude ? 'MagnitudeVideo' : 'ImpactVideo'
-const inputProps = magnitude ? { engine: ENGINE } : { engine: ENGINE, impactor: which }
+const inputProps = magnitude ? { engine: ENGINE, debug: process.env.IMPACT_DEBUG ?? '' } : { engine: ENGINE, impactor: which }
 
 if (frames) {
   const outDir = path.join(ROOT, 'data', 'stills', `impact-${stamp}`)

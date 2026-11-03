@@ -174,3 +174,31 @@ export function stateAt(t: number) {
   const brk = (t - STEPS[11].t)
   return { boil, melt, breakAge: brk, broken: brk >= 0 }
 }
+
+// ---------------------------------------------------------------- ground close-ups
+
+/**
+ * Close-ups ON THE GROUND (2026-11-03, the user: "so you can see what these are actually doing, not just the space view -
+ * zoom in every once in a while"). Each one starts just before its step lands - the rock is seen streaking across the
+ * sky - shows what the blast does where people would be, then cuts back out to space. Units in these scenes: km.
+ * NOT to scale in time: Chelyabinsk's shock took ~2 minutes to reach the city; here it takes ~1.3 s.
+ */
+export type Insert = { k: number; from: number; to: number; scene: 'city' | 'forest' | 'ejecta' | 'ocean' | 'moon'; where: string }
+export const INSERTS: Insert[] = [
+  { k: 2, from: 16.85, to: 20.3, scene: 'city', where: 'On the ground, 40 km away' },
+  { k: 3, from: 22.05, to: 25.6, scene: 'forest', where: 'On the ground, 12 km away' },
+  { k: 6, from: 37.05, to: 40.9, scene: 'ejecta', where: 'On the ground, 1,000 km away' },
+  { k: 7, from: 47.45, to: 51.3, scene: 'ocean', where: 'Out at sea, across the world' },
+  { k: 9, from: 62.6, to: 66.42, scene: 'moon', where: 'Looking up' },
+]
+/** The close-up running at t (null = the space view), and how far into its step we are (seconds after it lands). */
+export function insertAt(t: number) {
+  const i = INSERTS.find((x) => t >= x.from && t < x.to)
+  return i ? { ...i, age: t - STEPS[i.k].t, u: (t - i.from) / (i.to - i.from) } : null
+}
+/** A quick dip to black at every cut into or out of a close-up (0..1). */
+export function dipAt(t: number) {
+  let d = 0
+  for (const i of INSERTS) for (const c of [i.from, i.to]) d = Math.max(d, 1 - Math.min(1, Math.abs(t - c) / 0.14))
+  return d
+}
