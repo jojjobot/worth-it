@@ -1,0 +1,13 @@
+BANNER: EVERYTHING YOU CAN SEE WITH YOUR OWN EYES
+HOOK: YOU CAN SEE ALL OF THESE WITHOUT A TELESCOPE
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+The Moon | 3475 km | sphere3d | moon.jpg | note:The only one anyone has stood on
+Venus | 12104 km | sphere3d | venus.jpg | note:Almost exactly Earth's size
+Jupiter | 142984 km | sphere3d | jupiter.jpg
+The Sun | 1391400 km | star3d | 5777K
+Sirius A | 2383468 km | star3d | 9845K | note:Only 1.71 times the Sun's width
+Betelgeuse | 1063029600 km | star3d | 3779K | note:Published radii run 640 to 1,200 Suns
+Milky Way | 87400 ly | galaxy | barred | note:You are inside this one
+Andromeda | 152000 ly | galaxy | spiral | note:The furthest thing visible to the eye
