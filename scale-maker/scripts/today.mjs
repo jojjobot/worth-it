@@ -231,7 +231,7 @@ const started = Date.now()
 const body = firstOnly
   ? { scene: { ...scene, planSeconds: durationInFrames / FPS }, durationInFrames: FPS, firstOnly: true, whooshAt: punchAt(firstPlan) }
   : { scene, durationInFrames, whooshAt: punchAt(firstPlan) }
-const { id } = await engine('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+const { id } = await engine(SLOT ? `/api/render?slot=${encodeURIComponent(SLOT)}` : '/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 let st
 let lastShown = ''
 do {
