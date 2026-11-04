@@ -61,6 +61,7 @@ server/index.js (Express 5193) ── /api/render ──> render.js ──> draw
 - Craters and `icy` moons are drawn by the ENGINE in worker threads into git-ignored `data/craters` /
   `data/icy` (keyed by a hash of the recipe + a `*_VERSION` constant - bump it when the drawing changes);
   page and export load the same PNG.
+- `Name | size | comet | <rock colour>` is a `micro` kind (KIND 6 in `microShader.ts`, look in `cometLook`, micro.ts): ray-marched two-lobed nucleus turning about its LONG axis so its width stays the size typed; Hartley 2 and 67P keep their real shapes by name, the rest are invented potatoes; the k-th comet takes the k-th gas colour. Coma, jets and tails are not to scale and not counted; `haze` keeps a waiting comet's gas off the shot.
 - Distance videos (a `@from` line) take a separate scene: `src/lib/distance.ts` + `DistanceScene.tsx`.
 - Settings: `data/settings.json`, written by the engine, merged over DEFAULTS on load (new options appear
   in old files). Presets: readable JSON in `presets/`, read only by `src/lib/presets.ts`. Settings left

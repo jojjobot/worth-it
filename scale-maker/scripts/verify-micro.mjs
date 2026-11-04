@@ -47,8 +47,16 @@ check('a kind on another shape, two kinds, a temperature or rings: all refused, 
 // 3. Boxes: the size typed is the bigger side.
 const row = placeRow(parseThings(brief).things, {}, {}, {})
 const box = Object.fromEntries(row.items.map((p) => [p.thing.micro, p]))
-check('a bacterium lies along the row, DNA stands up, the rest are round', MICRO_KINDS.every((k) => Math.abs(box[k].w / box[k].h - MICRO_ASPECT[k]) < 1e-9)
-  && box.bacterium.w > box.bacterium.h && box.helix.h > box.helix.w, MICRO_KINDS.map((k) => (box[k].w / box[k].h).toFixed(2)))
+const halley = parseThings('Halley | 9.86 km | comet | #c0ae92\nB | 2 km').things.find((t) => t.name === 'Halley')
+check('"comet" alone means a comet, keeping its colour and size', halley?.shape === 'micro' && halley.micro === 'comet' && halley.colour === '#c0ae92')
+const comets = ['Hartley 2', '67P', 'Tempel', 'Halley', 'Swift', 'Hale', 'UN271', 'Chiron'].map((n, k) => microLook('comet', n, null, k).comet)
+check('eight comets glow in eight colours', new Set(comets.map((c) => c.gas.join())).size === 8)
+check('each nucleus fills the width of its box, whatever its shape (so the size on screen is the size typed)', comets.every((c) => {
+  const lo = Math.min(c.a[0] - c.a[3], c.b[0] - c.b[3]), hi = Math.max(c.a[0] + c.a[3], c.b[0] + c.b[3])
+  return Math.abs(lo + 0.92) < 1e-9 && Math.abs(hi - 0.92) < 1e-9
+}))
+check('a bacterium lies along the row, DNA stands up, the rest are round', MICRO_KINDS.filter((k) => k !== 'comet').every((k) => Math.abs(box[k].w / box[k].h - MICRO_ASPECT[k]) < 1e-9)
+  && box.bacterium.w > box.bacterium.h && box.helix.h > box.helix.w, MICRO_KINDS.filter((k) => k !== 'comet').map((k) => (box[k].w / box[k].h).toFixed(2)))
 check('the bigger side is the size typed', row.items.every((p) => Math.abs(Math.max(p.w, p.h) / p.thing.metres - 1) < 1e-9))
 check('a red blood cell gets the dimple; another cell does not', microLook('cell', 'Red blood cell', null).dimple && !microLook('cell', 'Skin cell', null).dimple)
 check('no colour: the kind\'s own', JSON.stringify(microLook('virus', 'V', null).colour) === JSON.stringify([0x9b / 255, 0x59 / 255, 0xb6 / 255]))

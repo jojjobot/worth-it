@@ -16,6 +16,10 @@
  *              a small bright nucleus with a soft glow. No electrons on orbits - wrong and dated.
  *  - mineral   3D: an irregular chunk cut by 18 planes from its seed, each facet a slightly
  *              different shade, tumbling.
+ *  - comet     3D: a craggy nucleus (two lobes, Hartley 2's bone and 67P's duck by name) turning about its long axis,
+ *              dark rock with bright ice, vents whose jets come on as they turn into the sun and curl as it spins,
+ *              a glowing coma and two tails pointing away from the sun. The NUCLEUS is the size typed; coma, jets
+ *              and tails are not counted, and are not to scale (the real ones are thousands of times bigger).
  * All: lit from the same upper left as the planets, a rim light so they read as solid on black,
  * a faint glow (much weaker than a star's) so they separate from the sky, and slow movement from
  * the TIME only - so the preview and the export match frame for frame. Every shade comes from
@@ -27,7 +31,7 @@ import * as THREE from 'three'
 import { simplex4 } from './starShader'
 import { MINERAL_PLANES, mineralPlanes, type MicroKind, type MicroLook } from '../lib/micro'
 
-const KIND_NUMBER: Record<MicroKind, number> = { cell: 0, bacterium: 1, virus: 2, helix: 3, atom: 4, mineral: 5 }
+const KIND_NUMBER: Record<MicroKind, number> = { cell: 0, bacterium: 1, virus: 2, helix: 3, atom: 4, mineral: 5, comet: 6 }
 
 const num = (x: number) => x.toFixed(6)
 // The planets' sun direction (Planets3D LIGHT.sun), normalised here: GLSL constants cannot call normalize.
@@ -223,7 +227,46 @@ float map(vec3 p) {
 }
 #endif
 
-#if KIND == 1 || KIND == 2 || KIND == 3 || KIND == 5
+#if KIND == 6
+uniform vec4 uLobeA;
+uniform vec4 uLobeB;
+uniform float uNeck;
+uniform vec3 uVentAt[4];
+uniform vec3 uVentDir[4];
+uniform vec3 uGas;
+uniform vec3 uDust;
+uniform float uRoll;
+uniform float uSpin;
+uniform float uHaze; // 0 while it waits off screen, 1 once it has come in: its gas must not shine into the shot before it
+mat3 buildRot() { return rotX(uTime * uSpin + uSeed * 6.28) * rotZ(uRoll); }
+float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+// The lumps of the outline: sines, not noise - map() runs on every step of the march.
+float lumps(vec3 o) {
+  vec3 s = vec3(uSeed * 17.0, uSeed * 29.0, uSeed * 41.0);
+  return 0.05 * sin(o.x * 4.7 + s.x) * sin(o.y * 5.3 + s.y) * sin(o.z * 4.1 + s.z)
+    + 0.022 * sin(o.x * 11.3 + s.y) * sin(o.y * 13.1 + s.z) * sin(o.z * 9.7 + s.x)
+    + 0.008 * sin(o.x * 27.0 + s.z) * sin(o.y * 23.0 + s.x) * sin(o.z * 31.0 + s.y);
+}
+float map(vec3 p) {
+  vec3 o = objRot() * p;
+  float d = smin(length(o - uLobeA.xyz) - uLobeA.w, length(o - uLobeB.xyz) - uLobeB.w, uNeck > 0.0 ? 0.06 : 0.22);
+  if (uNeck > 0.0) {
+    vec3 pa = o - uLobeA.xyz, ba = uLobeB.xyz - uLobeA.xyz;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    d = smin(d, length(pa - ba * h) - uNeck, 0.1);
+  }
+  mat = 0.0;
+  return max((d + lumps(o)) * 0.85, length(p) - 1.0);
+}
+// The surface's height: only worked out where a ray landed.
+float heightAt(vec3 o) {
+  float w = uSeed * 9.0;
+  float ridge = 1.0 - abs(snoise(vec4(o * 4.6, w + 6.0)));
+  return 0.5 * snoise(vec4(o * 3.1, w)) + 0.32 * snoise(vec4(o * 7.3, w + 2.0)) + 0.18 * snoise(vec4(o * 17.0, w + 4.0)) + 0.3 * ridge * ridge * ridge;
+}
+#endif
+
+#if KIND == 1 || KIND == 2 || KIND == 3 || KIND == 5 || KIND == 6
 vec3 normalAt(vec3 p, float e) {
   vec2 k = vec2(1.0, -1.0);
   return normalize(k.xyy * map(p + k.xyy * e) + k.yyx * map(p + k.yyx * e) + k.yxy * map(p + k.yxy * e) + k.xxx * map(p + k.xxx * e));
@@ -296,10 +339,10 @@ void main() {
   glowAt = 0.5;
 #endif
 
-#if KIND == 1 || KIND == 2 || KIND == 3 || KIND == 5
+#if KIND == 1 || KIND == 2 || KIND == 3 || KIND == 5 || KIND == 6
   // ---- the solid ones: one ray straight in from the camera for each pixel
   vec3 ro = vec3(q, 2.0);
-#if KIND == 1 || KIND == 2 || KIND == 5
+#if KIND == 1 || KIND == 2 || KIND == 5 || KIND == 6
   R = buildRot();
 #endif
   float bound = length(q);
@@ -344,7 +387,7 @@ void main() {
     float eps = max(0.3 * px, 0.0004);
 #if KIND == 3
     const float STEP = 0.6;
-#elif KIND == 2
+#elif KIND == 2 || KIND == 6
     const float STEP = 0.85;
 #else
     const float STEP = 0.95;
@@ -411,7 +454,34 @@ void main() {
     c *= 0.94 + 0.12 * snoise(vec4(grainAt * 14.0, uSeed * 40.0));
     gloss = 0.55;
 #endif
+#if KIND == 6
+    {
+      // The surface, in the comet's own coordinates, so it turns with it.
+      vec3 o = objRot() * pClose;
+      vec3 no = objRot() * n;
+      float e = 0.012;
+      float h0 = heightAt(o);
+      vec3 g = vec3(heightAt(o + vec3(e, 0.0, 0.0)), heightAt(o + vec3(0.0, e, 0.0)), heightAt(o + vec3(0.0, 0.0, e))) - h0;
+      g /= e;
+      g -= no * dot(g, no);
+      vec3 nb = normalize((normalize(no - 0.075 * g)) * objRot());
+      float ice = smoothstep(0.38, 0.56, snoise(vec4(o * 2.4, uSeed * 5.0 + 7.0))) * smoothstep(-0.15, 0.3, h0);
+      vec3 rock = toLinear(uColour) * (0.14 + 0.4 * clamp(h0 * 0.5 + 0.5, 0.0, 1.0));
+      vec3 surf = mix(rock, vec3(0.8, 0.9, 1.0), ice * 0.8);
+      float diff = max(dot(nb, SUN), 0.0);
+      float rimLight = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.5);
+      vec3 hv = normalize(SUN + vec3(0.0, 0.0, 1.0));
+      vec3 gasL = toLinear(uGas);
+      col = surf * (0.02 + 2.2 * diff) + surf * gasL * 0.12 + gasL * rimLight * 0.14 + vec3(ice * pow(max(dot(nb, hv), 0.0), 40.0) * 0.8);
+      // The vents glow where the gas comes out.
+      for (int i = 0; i < 4; i++) {
+        vec3 dv = o - uVentAt[i];
+        col += gasL * exp(-dot(dv, dv) * 70.0) * 1.6 * smoothstep(-0.1, 0.45, dot(uVentDir[i] * objRot(), SUN));
+      }
+    }
+#else
     col = lit(c, n, gloss);
+#endif
   }
 
 #if KIND == 1
@@ -452,10 +522,66 @@ void main() {
   // It fades over a seventh of the body's half-size, but never over more than 60 screen px: a
   // virus parked just off the left edge at 235,000 px (the Sun-to-atom slide) otherwise laid
   // a pink wash over the whole picture. At hold sizes (~400 px) the cap never bites.
+#if KIND == 6
+  glowAt = 0.0; // the coma is its glow
+#endif
   float glowA = 0.16 * glowAt * exp(-gap * max(7.0, uBodyPx / 60.0)) * (1.0 - a);
   vec3 glowC = toLinear(mix(uColour, vec3(1.0), 0.35));
   vec3 pre = col * a + glowC * glowA;
   float alpha = a + glowA;
+#if KIND == 6
+  {
+    vec3 gasL = toLinear(uGas), dustL = toLinear(uDust);
+    vec3 behind = vec3(0.0), front = vec3(0.0);
+    // Flying in far bigger than the screen, its haze would flood the picture.
+    float calm = 1.0 - smoothstep(850.0, 1700.0, uBodyPx);
+    float r0 = length(q);
+    vec2 outward = q / max(r0, 1e-4);
+    // The coma: gas streaming outwards, slowly boiling.
+    float cn = 0.72 + 0.4 * snoise(vec4(outward * 1.4, r0 * 1.3 - uTime * 0.35, uSeed * 3.0));
+    behind += gasL * (0.3 * exp(-r0 * r0 / 1.15) + 0.05 * exp(-r0 / 1.0)) * cn;
+    // The tails point away from the sun: a thin straight gas one and a broad curved dust one.
+    vec2 T = -normalize(SUN.xy);
+    vec2 V = vec2(-T.y, T.x);
+    float s = dot(q, T), off = dot(q, V);
+    if (s > 0.0) {
+      float start = smoothstep(0.1, 0.8, s);
+      float rays = 0.65 + 0.5 * snoise(vec4(s * 1.6 - uTime * 0.9, off * 10.0, uSeed * 5.0, 0.0));
+      behind += gasL * start * exp(-s / 0.95) * exp(-pow(off / (0.09 + 0.09 * s), 2.0)) * rays * 0.5;
+      float bent = off + 0.11 * s * s;
+      float wisps = 0.8 + 0.25 * snoise(vec4(s * 1.1 - uTime * 0.4, bent * 3.5, uSeed * 7.0, 1.0));
+      behind += dustL * start * exp(-s / 0.8) * exp(-pow(bent / (0.14 + 0.16 * s), 2.0)) * wisps * 0.24;
+    }
+    // The jets: only from the sunlit side, so they come on and go off as the comet turns.
+    for (int i = 0; i < 4; i++) {
+      vec3 dir = uVentDir[i] * R;
+      vec3 from = uVentAt[i] * R;
+      float on = smoothstep(-0.1, 0.45, dot(dir, SUN));
+      float sideways = length(dir.xy);
+      if (on <= 0.0 || sideways < 0.05) continue;
+      vec2 u = dir.xy / sideways;
+      vec2 v = vec2(-u.y, u.x);
+      vec2 rel = q - from.xy;
+      float along = dot(rel, u);
+      if (along <= 0.0) continue;
+      // It curls behind the turning comet, like water from a sprinkler.
+      float across = dot(rel, v) + (uSpin > 0.0 ? 0.18 : -0.18) * along * along;
+      float width = 0.02 + 0.11 * along;
+      float flick = 0.8 + 0.28 * snoise(vec4(along * 1.8 - uTime * 2.4, across / width * 1.3, float(i), uSeed * 11.0));
+      float I = exp(-along / (0.62 * sideways)) * exp(-pow(across / width, 2.0)) * flick * on * smoothstep(0.0, 0.03, along) * 1.7;
+      // Coming towards you it passes in front of the nucleus; going away, behind it.
+      vec3 light = mix(gasL, vec3(1.0), 0.35 * exp(-along * 2.5)) * I;
+      if (dir.z > 0.0) front += light; else behind += light;
+    }
+    calm *= (1.0 - smoothstep(1.5, 2.3, r0)) * uHaze;
+    behind *= calm;
+    front *= calm;
+    vec3 gas = behind * (1.0 - a) + front;
+    float gasA = clamp(max(gas.r, max(gas.g, gas.b)), 0.0, 1.0);
+    pre += gas;
+    alpha += (1.0 - alpha) * gasA;
+  }
+#endif
   float edge = 1.0 - smoothstep(0.9, 1.0, max(abs(vXY.x), abs(vXY.y)) / uHalfPx);
   alpha *= edge;
   vec3 straight = alpha > 1e-5 ? (pre * edge) / alpha : vec3(0.0);
@@ -466,6 +592,19 @@ void main() {
 
 export function makeMicroMaterial(look: MicroLook): THREE.ShaderMaterial {
   const planes = mineralPlanes(look.seed).map(([x, y, z, w]) => new THREE.Vector4(x, y, z, w))
+  const c = look.comet
+  const cometUniforms: Record<string, THREE.IUniform> = c ? {
+    uLobeA: { value: new THREE.Vector4(...c.a) },
+    uLobeB: { value: new THREE.Vector4(...c.b) },
+    uNeck: { value: c.neck },
+    uVentAt: { value: c.ventAt.map((v) => new THREE.Vector3(...v)) },
+    uVentDir: { value: c.ventDir.map((v) => new THREE.Vector3(...v)) },
+    uGas: { value: new THREE.Vector3(...c.gas) },
+    uDust: { value: new THREE.Vector3(...c.dust) },
+    uRoll: { value: (c.roll * Math.PI) / 180 },
+    uSpin: { value: c.spin },
+    uHaze: { value: 1 },
+  } : {}
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment(KIND_NUMBER[look.kind]),
@@ -477,6 +616,7 @@ export function makeMicroMaterial(look: MicroLook): THREE.ShaderMaterial {
       uSeed: { value: look.seed },
       uDimple: { value: look.dimple ? 1 : 0 },
       uPlanes: { value: planes },
+      ...cometUniforms,
     },
     transparent: true,
     premultipliedAlpha: true,
@@ -486,7 +626,8 @@ export function makeMicroMaterial(look: MicroLook): THREE.ShaderMaterial {
 }
 
 /** Each frame: the time, half the body's bigger side on screen, and half the square. */
-export function setMicroFrame(m: THREE.ShaderMaterial, seconds: number, bodyPx: number, halfPx: number) {
+export function setMicroFrame(m: THREE.ShaderMaterial, seconds: number, bodyPx: number, halfPx: number, haze = 1) {
+  if (m.uniforms.uHaze) m.uniforms.uHaze.value = haze
   m.uniforms.uTime.value = seconds
   m.uniforms.uBodyPx.value = bodyPx
   m.uniforms.uHalfPx.value = halfPx

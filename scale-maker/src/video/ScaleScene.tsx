@@ -489,6 +489,8 @@ function FlatMicro({ look, box }: { look: MicroLook; box: { left: number; top: n
       return <div style={{ ...at, borderRadius: '50%', background: `radial-gradient(circle, #fff 0 3%, ${light} 5%, color-mix(in srgb, ${c} 55%, transparent) 25%, color-mix(in srgb, ${c} 15%, transparent) 55%, transparent 72%)` }} />
     case 'mineral':
       return <div style={{ ...at, clipPath: `polygon(${chunk})`, background: `linear-gradient(135deg, ${light}, ${c} 50%, ${dark})` }} />
+    case 'comet':
+      return <div style={{ ...at, borderRadius: '45% 55% 50% 50%', background: `radial-gradient(circle at 35% 30%, ${c}, ${dark} 70%)`, boxShadow: `0 0 ${box.width / 3}px ${css(look.comet!.gas)}` }} />
   }
 }
 
@@ -662,7 +664,7 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
       const half = body * MICRO_SQUARE[item.draw.look.kind]
       const cx = box.left + box.width / 2
       if (cx - half > WIDTH || cx + half < 0 || body < 0.4) continue
-      out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: box.top + box.height / 2, r: body, texture: null, ring: null, kelvin: null, micro: { look: item.draw.look, body, half } })
+      out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: box.top + box.height / 2, r: body, texture: null, ring: null, kelvin: null, micro: { look: item.draw.look, body, half, haze: 1 - Math.min(1, Math.max(0, (cx - WIDTH * 0.8) / (WIDTH * 0.3))) } })
       continue
     }
     if (item.draw.kind === 'storm') {

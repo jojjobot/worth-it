@@ -12,8 +12,8 @@
  * Plain TS, no imports from the page, so node runs it (verify:micro).
  */
 
-export type MicroKind = 'cell' | 'bacterium' | 'virus' | 'helix' | 'atom' | 'mineral'
-export const MICRO_KINDS: MicroKind[] = ['cell', 'bacterium', 'virus', 'helix', 'atom', 'mineral']
+export type MicroKind = 'cell' | 'bacterium' | 'virus' | 'helix' | 'atom' | 'mineral' | 'comet'
+export const MICRO_KINDS: MicroKind[] = ['cell', 'bacterium', 'virus', 'helix', 'atom', 'mineral', 'comet']
 
 /** The words a line may use for each kind. */
 const KIND_WORDS: Record<string, MicroKind> = {
@@ -23,6 +23,7 @@ const KIND_WORDS: Record<string, MicroKind> = {
   helix: 'helix', dna: 'helix', 'double helix': 'helix',
   atom: 'atom',
   mineral: 'mineral', crystal: 'mineral', grain: 'mineral', rock: 'mineral',
+  comet: 'comet',
 }
 
 export function readMicroKind(raw: string): MicroKind | null {
@@ -42,7 +43,7 @@ export function guessMicroKind(name: string): MicroKind {
 
 /** The colour each kind takes when the line names none. */
 export const MICRO_COLOURS: Record<MicroKind, string> = {
-  cell: '#c0392b', bacterium: '#7fb069', virus: '#9b59b6', helix: '#3498db', atom: '#ecf0f1', mineral: '#d9c7a0',
+  cell: '#c0392b', bacterium: '#7fb069', virus: '#9b59b6', helix: '#3498db', atom: '#ecf0f1', mineral: '#d9c7a0', comet: '#8a8278',
 }
 
 /**
@@ -50,7 +51,7 @@ export const MICRO_COLOURS: Record<MicroKind, string> = {
  * bacterium lies along the row (2:1, plus room to tumble), DNA stands up, the rest are round.
  */
 export const MICRO_ASPECT: Record<MicroKind, number> = {
-  cell: 1, bacterium: 1.8, virus: 1, helix: 0.36, atom: 1, mineral: 1,
+  cell: 1, bacterium: 1.8, virus: 1, helix: 0.36, atom: 1, mineral: 1, comet: 1,
 }
 
 /**
@@ -59,7 +60,7 @@ export const MICRO_ASPECT: Record<MicroKind, number> = {
  * is not counted when spacing the row - like a star's, it may reach into the gap.
  */
 export const MICRO_SQUARE: Record<MicroKind, number> = {
-  cell: 1.3, bacterium: 1.95, virus: 1.3, helix: 1.15, atom: 1.25, mineral: 1.3,
+  cell: 1.3, bacterium: 1.95, virus: 1.3, helix: 1.15, atom: 1.25, mineral: 1.3, comet: 2.4,
 }
 
 export type MicroLook = {
@@ -70,6 +71,61 @@ export type MicroLook = {
   seed: number
   /** A red blood cell: biconcave, so a darker dimple in the middle. */
   dimple: boolean
+  /** A comet only: the nucleus's shape, its vents and its gas colours. */
+  comet?: CometLook
+}
+
+type Vec3 = [number, number, number]
+type Lobe = [number, number, number, number]
+/** Two lobes (x, y, z, radius, the long way along x) and how thick a neck joins them (0 = none). */
+export type CometLook = { a: Lobe; b: Lobe; neck: number; gas: Vec3; dust: Vec3; roll: number; spin: number; ventAt: Vec3[]; ventDir: Vec3[] }
+
+/**
+ * The nuclei (2026-11-04, the user: make the textures more engaging - plain balls read as marbles). Hartley 2 and 67P
+ * are their real shapes, found by NAME; everyone else takes a lumpy potato in turn, the last ones nearly round.
+ */
+const BONE: [Lobe, Lobe, number] = [[-0.62, 0, 0, 0.36], [0.62, 0.03, 0, 0.38], 0.17]
+const DUCK: [Lobe, Lobe, number] = [[-0.42, -0.04, 0, 0.56], [0.54, 0.14, 0.06, 0.4], 0]
+const POTATOES: [Lobe, Lobe, number][] = [
+  [[-0.25, 0, 0, 0.7], [0.42, 0.1, -0.1, 0.52], 0],
+  [[-0.35, 0.12, 0.1, 0.55], [0.3, -0.12, 0, 0.62], 0],
+  [[-0.18, 0, 0, 0.78], [0.5, 0.18, 0.1, 0.42], 0],
+  [[-0.1, -0.05, 0, 0.82], [0.35, 0.25, -0.2, 0.5], 0],
+  [[0, 0, 0, 0.92], [0.1, 0.2, 0.2, 0.7], 0],
+]
+/** The gas each comet in the row glows with, in turn, so neighbours never match. */
+export const COMET_GAS = ['#36f5c8', '#4aa8ff', '#ffc94d', '#7dffa0', '#a88bff', '#3fe0ff', '#ff9d5c', '#d6f4ff']
+/** A spin of 8-11 s a turn, about the LONG axis - so the width on screen stays the size typed. */
+const COMET_SPIN = { least: 0.57, most: 0.79 }
+/** Share of the box the lobes fill; the lumps on them (up to 0.08) take it to the edge. */
+const COMET_FILL = 0.92
+
+export function cometLook(k: number, name: string, seed: number): CometLook {
+  const n = name.toLowerCase()
+  const [a0, b0, neck] = /hartley/.test(n) ? BONE : /67p|churyumov/.test(n) ? DUCK : POTATOES[k % POTATOES.length]
+  const lo = Math.min(a0[0] - a0[3], b0[0] - b0[3]), hi = Math.max(a0[0] + a0[3], b0[0] + b0[3])
+  const scale = (2 * COMET_FILL) / (hi - lo), mid = (lo + hi) / 2
+  const fit = (l: Lobe): Lobe => [(l[0] - mid) * scale, l[1] * scale, l[2] * scale, l[3] * scale]
+  const a = fit(a0), b = fit(b0)
+  let s = Math.floor(seed * 2 ** 31) || 1
+  const rnd = () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917)), ((s >>> 0) % 100000) / 100000)
+  const ventAt: Vec3[] = [], ventDir: Vec3[] = []
+  for (let i = 0; i < 4; i++) {
+    const z = 2 * rnd() - 1, t = 2 * Math.PI * rnd(), r = Math.sqrt(1 - z * z)
+    const d: Vec3 = [r * Math.cos(t), r * Math.sin(t), z]
+    const l = i % 2 ? a : b
+    ventDir.push(d)
+    ventAt.push([l[0] + d[0] * l[3], l[1] + d[1] * l[3], l[2] + d[2] * l[3]])
+  }
+  const gas = hex(COMET_GAS[k % COMET_GAS.length])
+  const warm = hex('#ffd9a0')
+  return {
+    a, b, neck: neck * scale, gas,
+    dust: gas.map((v, i) => v + (warm[i] - v) * 0.7) as Vec3,
+    roll: (rnd() - 0.5) * 28,
+    spin: (k % 2 ? -1 : 1) * (COMET_SPIN.least + (COMET_SPIN.most - COMET_SPIN.least) * rnd()),
+    ventAt, ventDir,
+  }
 }
 
 function hashOf(s: string): number {
@@ -83,12 +139,14 @@ const hex = (c: string): [number, number, number] => {
   return m ? [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255] : [0.8, 0.8, 0.8]
 }
 
-export function microLook(kind: MicroKind, name: string, colour: string | null): MicroLook {
+export function microLook(kind: MicroKind, name: string, colour: string | null, k = 0): MicroLook {
+  const seed = hashOf(kind + ':' + name)
   return {
     kind,
     colour: hex(colour ?? MICRO_COLOURS[kind]),
-    seed: hashOf(kind + ':' + name),
+    seed,
     dimple: kind === 'cell' && /red blood|erythrocyte|\brbc\b/i.test(name),
+    ...(kind === 'comet' ? { comet: cometLook(k, name, seed) } : {}),
   }
 }
 

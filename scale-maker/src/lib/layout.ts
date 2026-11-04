@@ -275,7 +275,7 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
   if (thing.shape === 'cosmic') return { draw: { kind: 'cosmic', look: cosmicLook(holeIndex, thing.name, thing.colour) }, aspect: 1 }
   if (thing.shape === 'micro') {
     const kind = thing.micro ?? 'cell'
-    return { draw: { kind: 'micro', look: microLook(kind, thing.name, thing.colour) }, aspect: MICRO_ASPECT[kind] }
+    return { draw: { kind: 'micro', look: microLook(kind, thing.name, thing.colour, holeIndex) }, aspect: MICRO_ASPECT[kind] }
   }
   if (thing.shape === 'storm') {
     const kind = thing.storm ?? 'hurricane'
@@ -364,11 +364,12 @@ function placeRowItems(things: Thing[], shapes: Shapes, photos: Shapes = {}, tex
   let cosmics = variety
   let galaxies = variety
   let structures = variety
+  let comets = variety
   // Descending: biggest first, so everything that walks the row by index (the camera, the
   // slides, captions, counter, beats) goes from the biggest down without knowing it.
   const ordered = isDescending(camera?.opts) ? [...things].sort((a, b) => b.metres - a.metres || a.order - b.order) : things
   const sized = ordered.map((thing) => {
-    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : thing.shape === 'cosmic' ? cosmics++ : thing.shape === 'galaxy' ? galaxies++ : thing.shape === 'structure' ? structures++ : 0, thing.metres < surface, things, variety)
+    const { draw, aspect } = drawFor(thing, shapes, photos, textures, thing.shape === 'blackhole' ? holes++ : thing.shape === 'cosmic' ? cosmics++ : thing.shape === 'galaxy' ? galaxies++ : thing.shape === 'structure' ? structures++ : thing.micro === 'comet' ? comets++ : 0, thing.metres < surface, things, variety)
     // A black hole's room is its shadow (2.6x the horizon), the bent light above and below,
     // and its disc out to the sides - the label still says the horizon's size.
     if (draw.kind === 'hole') return { thing, ...holeBox(thing.metres, draw.look), draw }

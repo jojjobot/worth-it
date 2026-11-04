@@ -59,6 +59,9 @@ export const LOOKS = [
   { name: 'ember', inner: '#ffd98a', mid: '#ff6418', outer: '#5c1004', tilt: 86, roll: 9, spin: 1, jets: 0.7 },
   { name: 'violet', inner: '#fff0ff', mid: '#d08cff', outer: '#45168c', tilt: 72, roll: -6, spin: -1, jets: 0 },
   { name: 'rose', inner: '#fffaf0', mid: '#ff8ea0', outer: '#7c1c58', tilt: 64, roll: 14, spin: 1, jets: 0.5 },
+  { name: 'emerald', inner: '#f0fff0', mid: '#3dffa8', outer: '#04604e', tilt: 76, roll: 7, spin: -1, jets: 0 },
+  { name: 'ice', inner: '#f2ffff', mid: '#35dcff', outer: '#06407c', tilt: 68, roll: -9, spin: 1, jets: 0 },
+  { name: 'magenta', inner: '#fff4d0', mid: '#ff3fc0', outer: '#3c0a78', tilt: 83, roll: -4, spin: -1, jets: 0 },
 ]
 
 /** What every hole shares: how far the disc reaches (horizon radii) - the same for all, so it never reads as size. */

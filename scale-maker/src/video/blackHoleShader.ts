@@ -153,9 +153,13 @@ void main() {
         float beam = mix(1.0, pow(delta, 3.0), uDoppler);
         float redshift = sqrt(max(0.0, 1.0 - 1.0 / rr));
         // Dark lanes between bright streaks (was 0.35 + 1.1 n s): on a near-white disc the turn did not show.
-        vec3 light = base * profile * beam * redshift * (0.12 + 1.9 * n * streak * streak) * uBright * 3.2;
-        // Towards you the colour runs hotter (whiter), away from you deeper.
-        light = mix(light, vec3(dot(light, vec3(0.3333))), clamp((delta - 1.0) * 0.5, 0.0, 0.45));
+        // 2026-11-04 (the inner disc read as grey plastic): only the bright streaks run white - a dark lane keeps the
+        // look's own colour, where it used to be the inner white turned down, which is grey.
+        float lane = n * streak * streak;
+        base = mix(mix(mid, outc, 0.25 + 0.5 * t), base, smoothstep(0.1, 0.42, lane));
+        vec3 light = base * profile * beam * redshift * (0.12 + 1.9 * lane) * uBright * 3.2;
+        // Towards you the colour runs a little hotter, away from you deeper. (Mixed to plain grey at up to 0.45 it washed the colour out.)
+        light *= 1.0 + 0.5 * clamp(delta - 1.0, 0.0, 1.0);
         float density = clamp((0.3 + 0.9 * n) * (1.0 - smoothstep(0.7, 1.0, t)) * smoothstep(INNER * 0.85, INNER * 1.05, rr), 0.0, 1.0);
         light *= 1.0 + 0.22 * pulse;
         // Hot spots (2026-10-07, "give viewers a reason to stay"): white-hot clumps whipping round
@@ -171,7 +175,7 @@ void main() {
           float along = ahead * rr;
           float sa = ahead > 0.0 ? 0.45 : 2.4;                   // a sharp head, a long tail
           float I = exp(-pow(along / sa, 2.0) - pow((rr - rs) / 0.42, 2.0));
-          light += mix(ini, vec3(1.0), 0.55) * I * 7.0 * beam;
+          light += mix(mid, vec3(1.0), smoothstep(0.45, 1.0, I)) * I * 5.0 * beam;
           density = max(density, clamp(I * 1.4, 0.0, 1.0));
         }
         col += (1.0 - alpha) * light * density;
@@ -230,8 +234,13 @@ void main() {
   // Opaque where it shows: light with no alpha behind it is dropped when the page lays the 3D canvas
   // over the picture (premultiplied colour above its alpha) - first render, the ring hardly showed.
   float ringSeen = ring * (1.0 - alpha);
-  col += mix(ini, vec3(1.0), 0.6) * ringSeen * RING_BRIGHT * uBright;
-  alpha += ringSeen;
+  // 2026-11-04 (an even white line round the disc looked drawn on): the side turning towards you burns, the other side
+  // is faint - the same lopsidedness as the disc - and it flickers a little along its length.
+  float ringAng = atan(q.y, q.x);
+  float ringSide = 0.5 + 0.5 * cos(ringAng) * uSpin;
+  float ringLife = 0.75 + 0.25 * snoise(vec4(cos(ringAng) * 3.0, sin(ringAng) * 3.0, uTime * 0.5, uSeed));
+  col += mix(mid, vec3(1.0), 0.65) * ringSeen * RING_BRIGHT * uBright * mix(0.05, 1.0, ringSide * ringSide) * ringLife;
+  alpha += ringSeen * mix(0.35, 1.0, ringSide);
   // Light too faint to see counts as nothing (sRGB would lift it into a haze), and the square's
   // own edge is feathered so nothing ever ends in a straight line.
   col = max(col - 0.002, vec3(0.0));

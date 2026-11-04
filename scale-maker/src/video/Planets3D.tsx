@@ -66,7 +66,7 @@ export type Ball3D = {
   /** A black hole: its look, and how far (px) its square reaches each way from the centre. `r` is the shadow's radius. */
   hole?: { look: HoleLook; half: number }
   /** Something microscopic: its look, half its body's bigger side (px) and half its square (px). */
-  micro?: { look: MicroLook; body: number; half: number }
+  micro?: { look: MicroLook; body: number; half: number; haze?: number }
   /** A storm: its look, half its box on screen (px) and half the rectangle drawn (px). */
   storm?: { look: StormLook; half: { x: number; y: number }; rect: { x: number; y: number } }
   /** Neon line-work (cosmic): its look, and half its drawn square (px). `r` is the shape's radius. */
@@ -129,7 +129,7 @@ function MicroMesh({ ball, seconds }: { ball: Ball3D; seconds: number }) {
   const look = ball.micro!.look
   const material = useMemo(() => makeMicroMaterial(look), [look])
   useEffect(() => () => material.dispose(), [material])
-  setMicroFrame(material, seconds, ball.micro!.body, ball.micro!.half)
+  setMicroFrame(material, seconds, ball.micro!.body, ball.micro!.half, ball.micro!.haze ?? 1)
   const side = 2 * ball.micro!.half
   return (
     <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
