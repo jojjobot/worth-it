@@ -14,6 +14,7 @@ is plain TS with no enums - the verify scripts import the real code under plain 
 | Command | What it does |
 |---|---|
 | `Start Scale Maker.bat` (repo root) / `npm run dev` | engine on **5193** + Vite page on **5194** (`scripts/dev.mjs`: reinstalls when package.json is newer, kills leftovers via `netstat -ano`) |
+| `node scripts/today.mjs --setup --file videos/x/today.txt --slot x` | load a list into its OWN window, `http://localhost:5194/?slot=x` (`data/settings-x.json`; first use copies the main settings). No slot = the main window, unchanged. **No render.** |
 | `npm run check` | `tsc --noEmit` - the only type check / lint |
 | `npm run verify:<area>` | one test file, e.g. `npm run verify:parse`. Areas: parse camera slide holes beats effects textures stars hook direction micro storm zoom punch ring opening mottle presets |
 | `node scripts/snapshot-tour.mjs > a.txt` | hash of every camera/caption/label per frame for fixed lists - diff before/after a change that must not alter existing videos |

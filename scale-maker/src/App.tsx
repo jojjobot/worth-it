@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { craterLookIn, craterQuery } from './lib/crater'
 import { icyLook, icyQuery } from './lib/icy'
-import { is3D, MIN_THINGS, parseThings } from './lib/parse'
+import { is3D, MAX_THINGS, MIN_THINGS, parseThings, SPLIT_MAX_THINGS } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingPictures, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import { hookOf } from './lib/hook'
 import { firstPartLength, lookOf, secondPartOf, splitOf, tourOf } from './lib/scene'
@@ -12,7 +12,7 @@ import EffectsPanel from './ui/EffectsPanel'
 import BeatPanel from './ui/BeatPanel'
 import PresetPanel from './ui/PresetPanel'
 import {
-  checkEngine, DEFAULT_SETTINGS, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
+  checkEngine, DEFAULT_SETTINGS, SLOT, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
   type EngineState, type Settings, type Silhouettes, type TextureList,
 } from './lib/api'
 import type { SceneProps } from './video/ScaleScene'
@@ -65,7 +65,8 @@ export default function App() {
 
   const change = useCallback((patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })), [])
 
-  const result = useMemo(() => parseThings(settings.paste), [settings.paste])
+  const result = useMemo(() => parseThings(settings.paste, settings.split?.on ? SPLIT_MAX_THINGS : MAX_THINGS), [settings.paste, settings.split?.on])
+  useEffect(() => { if (SLOT) document.title = `Scale Maker - ${SLOT}` }, [])
 
   // Crater pictures are made by the engine the first time they are asked for (up to ~15 s each).
   // Ask for them all once the list has stood still a moment, so the preview and the export find

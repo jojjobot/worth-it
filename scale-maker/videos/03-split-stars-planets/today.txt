@@ -1,0 +1,22 @@
+BANNER: SMALLEST TO BIGGEST
+HOOK: BIGGEST TO SMALLEST
+PRESET: anki-rings-copy
+SPLIT: 8
+
+OBJECTS:
+Mercury | 4879 km | sphere3d | mercury.jpg
+Mars | 6792 km | sphere3d | mars.jpg
+Earth | 12756 km | sphere3d | earth.jpg
+Neptune | 49528 km | sphere3d | neptune.jpg
+Saturn | 120536 km | sphere3d | saturn.jpg
+Jupiter | 142984 km | sphere3d | jupiter.jpg
+Sun | 1391400 km | star3d | 5777K
+Sagittarius A* | 25378082 km | blackhole | nojets
+Jupiter | 142984 km | sphere3d | jupiter.jpg
+Neptune | 49528 km | sphere3d | neptune.jpg
+Earth | 12756 km | sphere3d | earth.jpg
+Mars | 6792 km | sphere3d | mars.jpg
+Mercury | 4879 km | sphere3d | mercury.jpg
+Moon | 3475 km | sphere3d | moon.jpg
+Pluto | 2376 km | sphere3d | pluto.jpg
+Titania | 1578 km | sphere3d | titania.jpg

@@ -25,6 +25,8 @@ import { BODY_FILL, bodyName, RING_HOLE, RING_TILT, type RingSpec as RingSystemS
 
 export const MIN_THINGS = 2
 export const MAX_THINGS = 12
+/** A split-screen video is two lists: 12 for each half. */
+export const SPLIT_MAX_THINGS = 24
 
 export type Thing = {
   name: string
@@ -898,7 +900,7 @@ function readPlainLine(text: string): LineRead {
   return { ok: false, message: 'I couldn\'t find where the name ends and the size begins. Put a | between them, like: Bus | 12' }
 }
 
-export function parseThings(paste: string): ParseResult {
+export function parseThings(paste: string, max: number = MAX_THINGS): ParseResult {
   const problems: Problem[] = []
   const notes: Note[] = []
   const read: Thing[] = []
@@ -1012,11 +1014,11 @@ export function parseThings(paste: string): ParseResult {
   if (meant > 0 && meant < MIN_THINGS) {
     problems.push({ line: 0, text: '', message: `A comparison needs at least ${MIN_THINGS} objects. Add another line.` })
   }
-  if (meant > MAX_THINGS) {
+  if (meant > max) {
     problems.push({
       line: 0,
       text: '',
-      message: `That is ${meant} objects. The most one video can hold is ${MAX_THINGS} - take ${meant - MAX_THINGS} out.`,
+      message: `That is ${meant} objects. The most one video can hold is ${max} - take ${meant - max} out.`,
     })
   }
 

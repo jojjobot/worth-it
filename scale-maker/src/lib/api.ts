@@ -199,10 +199,13 @@ export type EngineState = { kind: 'checking' } | { kind: 'ok' } | { kind: 'no-ff
 
 export const NOT_RUNNING = 'The app is not running. Double-click Start Scale Maker in the games folder, then try again.'
 
+/** `?slot=comets` on the address: this window has its own settings file (see slotOf in server/index.js). */
+export const SLOT = new URLSearchParams(window.location.search).get('slot')
+
 export async function ask<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(url, init)
+    res = await fetch(SLOT ? `${url}${url.includes('?') ? '&' : '?'}slot=${encodeURIComponent(SLOT)}` : url, init)
   } catch {
     throw new Error(NOT_RUNNING)
   }

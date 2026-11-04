@@ -138,7 +138,14 @@ export function checkToday(today: Today, result: ParseResult, textures: Textures
   const fileLine = (pasteLine: number) => (pasteLine > 0 ? today.objectsAt + pasteLine - 1 : 0)
   for (const p of result.problems) problems.push({ line: fileLine(p.line), text: p.text, message: p.message })
   // A note is the parser interpreting or guessing something. The runner does not guess: the line must say it.
-  for (const n of result.notes) problems.push({ line: fileLine(n.line), text: n.text, message: `The app would have to interpret this line: ${n.message} Write the line so it says exactly what is meant.` })
+  // SPLIT: N - the halves are separate lists, so the same name in BOTH is not "drawn twice" in one list.
+  const typedLines = [...result.things].sort((x, y) => x.order - y.order).map((t) => t.line)
+  const halfOf = (line: number) => typedLines.indexOf(line) < today.split! ? 0 : 1
+  const otherHalf = (n: { line: number; message: string }) => {
+    const twin = /is also on line ([0-9]+)/.exec(n.message)
+    return !!today.split && !!twin && halfOf(n.line) !== halfOf(Number(twin[1]))
+  }
+  for (const n of result.notes.filter((x) => !otherHalf(x))) problems.push({ line: fileLine(n.line), text: n.text, message: `The app would have to interpret this line: ${n.message} Write the line so it says exactly what is meant.` })
 
   const pasteLines = today.objects.split('\n')
   pasteLines.forEach((text, i) => {
@@ -156,8 +163,9 @@ export function checkToday(today: Today, result: ParseResult, textures: Textures
 
   // Counted only when every line read: a broken line already says what is wrong with it.
   const n = result.things.length
-  if (!result.problems.length && (n < TODAY_COUNT.min || n > TODAY_COUNT.max)) {
-    problems.push({ line: 0, text: '', message: `There are ${n} objects. A daily video has ${TODAY_COUNT.min} to ${TODAY_COUNT.max}.` })
+  const most = today.split ? TODAY_COUNT.max * 2 : TODAY_COUNT.max
+  if (!result.problems.length && (n < TODAY_COUNT.min || n > most)) {
+    problems.push({ line: 0, text: '', message: `There are ${n} objects. A daily video has ${TODAY_COUNT.min} to ${most}.` })
   }
   return problems.sort((a, b) => a.line - b.line)
 }

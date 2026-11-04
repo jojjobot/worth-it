@@ -1,0 +1,13 @@
+BANNER: COMET NUCLEI, SMALLEST TO LARGEST
+HOOK: THE FIRST ONE IS 2 KM LONG
+PRESET: anki-rings-copy
+
+OBJECTS:
+103P/Hartley 2 | 2 km | circle | #8a8278 | note:2 km long, 0.4 km at its neck
+67P/C-G | 3.09 km | circle | #a89880 | note:Two lobes stuck together
+9P/Tempel 1 | 6.25 km | circle | #76726c
+1P/Halley | 9.86 km | circle | #c0ae92 | note:15 x 8 x 8 km, averaged
+109P/Swift-Tuttle | 26 km | circle | #706c68 | note:It makes the Perseid meteor shower
+Hale-Bopp | 60 km | circle | #a8a298 | note:60 km give or take 20
+C/2014 UN271 | 119 km | circle | #8e8a84 | note:The largest comet from the Oort cloud
+95P/Chiron | 200 km | circle | #b4a489 | note:Published as both 200 and 215 km

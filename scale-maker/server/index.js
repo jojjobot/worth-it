@@ -236,9 +236,17 @@ const RULES = {
     [l.hold, l.speed, l.fill, l.keep].every(Number.isFinite) && typeof l.finalShot === 'boolean'),
 }
 
-function loadSettings() {
+/**
+ * `?slot=comets` on the page's address: that window keeps its own settings file, so several videos can
+ * be open side by side. A new slot starts as a copy of the main settings. No slot = settings.json, as ever.
+ */
+const slotOf = (req) => (/^[a-z0-9-]{1,40}$/i.test(String(req.query.slot ?? '')) ? String(req.query.slot) : null)
+const slotFile = (slot) => (slot ? path.join(DATA, `settings-${slot}.json`) : SETTINGS)
+
+function loadSettings(slot = null) {
   try {
-    const saved = JSON.parse(readFileSync(SETTINGS, 'utf8'))
+    const file = slot && existsSync(slotFile(slot)) ? slotFile(slot) : SETTINGS
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
     // Before the three-way choice the starfield was a tick, shown at full strength. A ticked
     // one comes back as 'stars' at 100%, so a saved look does not quietly change.
     if (typeof saved.stars === 'boolean') {
@@ -254,11 +262,11 @@ function loadSettings() {
 }
 
 /** Written to a side file first and then swapped in, so a crash mid-write cannot blank it. */
-function saveSettings(next) {
+function saveSettings(next, slot = null) {
   mkdirSync(DATA, { recursive: true })
-  const tmp = SETTINGS + '.tmp'
+  const tmp = slotFile(slot) + '.tmp'
   writeFileSync(tmp, JSON.stringify(next, null, 2))
-  renameSync(tmp, SETTINGS)
+  renameSync(tmp, slotFile(slot))
 }
 
 const app = express()
@@ -269,17 +277,17 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, ffmpeg: ff.ok, help: ff.ok ? null : installHelp() })
 })
 
-app.get('/api/settings', (_req, res) => res.json(loadSettings()))
+app.get('/api/settings', (req, res) => res.json(loadSettings(slotOf(req))))
 
 app.put('/api/settings', (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {}
-  const next = { ...loadSettings() }
+  const next = { ...loadSettings(slotOf(req)) }
   // Only keys the app knows about are kept - nothing else gets written to disk.
   for (const [key, ok] of Object.entries(RULES)) {
     if (key in body && ok(body[key])) next[key] = body[key]
   }
   try {
-    saveSettings(next)
+    saveSettings(next, slotOf(req))
     res.json(next)
   } catch {
     res.status(500).json({ error: 'Your settings could not be saved. Check the scale-maker folder is not read-only.' })
@@ -336,8 +344,8 @@ app.get('/api/textures', (_req, res) => res.json(listTextures()))
 app.get('/api/timings', (_req, res) => res.json(loadTimings()))
 
 // The waveform outline of the music, for the beat editor.
-app.get('/api/waveform', (_req, res) => {
-  const music = loadSettings().music
+app.get('/api/waveform', (req, res) => {
+  const music = loadSettings(slotOf(req)).music
   if (!music) return res.status(404).json({ error: 'There is no music yet. Add a music file first.' })
   try {
     res.json({ file: music.file, ...waveform(pathOf(music)) })
@@ -385,10 +393,12 @@ app.get('/api/icy/draw', async (req, res) => {
 app.post('/api/sound/:kind', express.raw({ type: '*/*', limit: '300mb' }), (req, res) => {
   const kind = req.params.kind
   try {
-    const settings = loadSettings()
+    const slot = slotOf(req)
+    const settings = loadSettings(slot)
     const name = decodeURIComponent(String(req.get('X-File-Name') || ''))
-    settings[kind] = bringIn(kind, name, req.body, settings[kind])
-    saveSettings(settings)
+    // In a slot the old file may still be another window's, so it is left on disk.
+    settings[kind] = bringIn(kind, name, req.body, slot ? null : settings[kind])
+    saveSettings(settings, slot)
     res.json(settings)
   } catch (e) {
     res.status(400).json({ error: explain(e, 'BAD_SOUND') })
@@ -398,10 +408,11 @@ app.post('/api/sound/:kind', express.raw({ type: '*/*', limit: '300mb' }), (req,
 app.delete('/api/sound/:kind', (req, res) => {
   const kind = req.params.kind
   if (kind !== 'voice' && kind !== 'music' && kind !== 'whoosh') return res.status(404).json({ error: 'Unknown sound.' })
-  const settings = loadSettings()
-  forget(settings[kind])
+  const slot = slotOf(req)
+  const settings = loadSettings(slot)
+  if (!slot) forget(settings[kind])
   settings[kind] = null
-  saveSettings(settings)
+  saveSettings(settings, slot)
   res.json(settings)
 })
 
@@ -440,7 +451,7 @@ app.post('/api/stills', async (req, res) => {
 
 app.post('/api/render', (req, res) => {
   try {
-    const settings = loadSettings()
+    const settings = loadSettings(slotOf(req))
     const { scene, durationInFrames, firstOnly, whooshAt } = req.body ?? {}
     const { shapes, photos, textures } = addressedFiles()
     const frames = Math.round(Number(durationInFrames))

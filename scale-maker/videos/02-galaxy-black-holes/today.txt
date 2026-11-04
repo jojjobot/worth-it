@@ -1,0 +1,13 @@
+BANNER: THE BLACK HOLE AT THE CENTRE OF EIGHT GALAXIES
+HOOK: OURS IS THE SMALLEST ONE HERE
+PRESET: anki-rings-copy
+
+OBJECTS:
+Sagittarius A* | 25378082 km | blackhole | nojets | note:The Milky Way's, 4.3 million Suns
+M106 | 224428000 km | blackhole | nojets
+M81 | 472480000 km | blackhole | nojets
+Andromeda | 885900000 km | blackhole | nojets | note:150 million Suns
+Centaurus A | 1771800000 km | blackhole | nojets | note:300 million Suns
+Sombrero | 3366420000 km | blackhole | nojets | note:570 million Suns
+M87* | 42641320000 km | blackhole | nojets | note:The one that was photographed
+IC 1101 | 577016200000 km | blackhole | nojets | note:97.7 billion Suns

@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
-import { parseThings, formatMetres } from '../src/lib/parse.ts'
+import { MAX_THINGS, parseThings, formatMetres, SPLIT_MAX_THINGS } from '../src/lib/parse.ts'
 import { checkToday, readToday, roundedOnScreen, smallSteps, STEP_MIN } from '../src/lib/today.ts'
 import { readPreset, presetFile } from '../src/lib/presets.ts'
 import { barTopOf, boxHeight, hookBoxTop, hookOf, hookTextAt, HOOK_TEXT, questionFor, titleBoxAt, titleBoxHeight, titleFor } from '../src/lib/hook.ts'
@@ -23,7 +23,10 @@ import { findFfmpeg } from '../server/ffmpeg.js'
 import { isDistancePaste } from '../src/lib/distance.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const FILE = path.join(ROOT, 'today.txt')
+// --file videos/x/today.txt reads that list instead; --slot x loads it into the window at ?slot=x, not the main one.
+const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null)
+const FILE = flag('--file') ? path.resolve(flag('--file')) : path.join(ROOT, 'today.txt')
+const SLOT = flag('--slot')
 const ENGINE = 'http://127.0.0.1:5193'
 const acceptSteps = process.argv.includes('--accept-steps')
 const acceptRounding = process.argv.includes('--accept-rounding')
@@ -82,7 +85,7 @@ function onDisk() {
   for (const f of existsSync(odir) ? readdirSync(odir) : []) if (/\.(png|svg)$/i.test(f)) photos[path.basename(f, path.extname(f)).toLowerCase()] = { url: f, aspect: 1 }
   return { textures, photos }
 }
-const result = parseThings(today.objects)
+const result = parseThings(today.objects, today.split ? SPLIT_MAX_THINGS : MAX_THINGS)
 const disk = onDisk()
 const problems = checkToday(today, result, disk.textures, disk.photos)
 if (problems.length) {
@@ -135,7 +138,8 @@ async function engine(route, init) {
   if (!res.ok || body === null) stop(`\nThe engine said no (${route}): ${body?.error ?? res.status}`)
   return body
 }
-const current = await engine('/api/settings')
+const settingsRoute = SLOT ? `/api/settings?slot=${encodeURIComponent(SLOT)}` : '/api/settings'
+const current = await engine(settingsRoute)
 
 // ---------- 4. preset ----------
 heading(`4. Preset "${today.preset}"`)
@@ -164,7 +168,7 @@ if (preset.loaded.untouched.length) say(`  Left as they were (the preset does no
 heading('5. Hook panel')
 const hookIn = { ...(preset.loaded.patch.hook ?? current.hook), titleBox: true, titleText: today.banner, hookText: true, question: today.hook }
 const wanted = { ...current, ...preset.loaded.patch, hook: hookIn, paste: today.objects, split: today.split != null ? { on: true, first: today.split } : { on: false, first: current.split?.first ?? 0 } }
-const saved = await engine('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
+const saved = await engine(settingsRoute, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
 // The engine keeps only values it accepts: check every one came back as sent.
 const refused = Object.keys(preset.loaded.patch).concat(['hook', 'paste', 'split']).filter((k) => JSON.stringify(saved[k]) !== JSON.stringify(wanted[k]))
 if (refused.length) stop(`The engine did not keep: ${refused.join(', ')}. Stopped before rendering.`)
