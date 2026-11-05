@@ -131,7 +131,7 @@ const DEFAULTS = {
   /** Split screen - mirrors DEFAULT_SPLIT in src/lib/api.ts. */
   split: { on: false, first: 0 },
   secondPart: { on: false, first: 3, arrivals: [], hold: 2, end: null, centreLine: 0.5, fill: 0.6, snap: true },
-  pairs: { on: false, seconds: 9.566, titles: [] },
+  pairs: { on: false, seconds: 5.5, titles: [], times: [] },
   /** The movement effects: each { on, amount 0-100 }, and a master 0-150 that scales them all. */
   effects: {
     blur: { on: true, amount: 30 },
@@ -220,7 +220,8 @@ const RULES = {
     (v.captionPlace === undefined || v.captionPlace === 'under' || v.captionPlace === 'topLeft'),
   split: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && Number.isInteger(v.first) && v.first >= 0 && v.first <= 11,
   pairs: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && Number.isFinite(v.seconds) && v.seconds >= 3 && v.seconds <= 30 &&
-    Array.isArray(v.titles) && v.titles.length <= 6 && v.titles.every((t) => typeof t === 'string' && t.length <= 60),
+    Array.isArray(v.titles) && v.titles.length <= 7 && v.titles.every((t) => typeof t === 'string' && t.length <= 60) &&
+    Array.isArray(v.times) && v.times.length <= 8 && v.times.every((t) => Number.isFinite(t) && t >= 0 && t <= 180),
   secondPart: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && typeof v.snap === 'boolean' &&
     Number.isInteger(v.first) && v.first >= 1 && v.first <= 11 &&
     Array.isArray(v.arrivals) && v.arrivals.length <= 12 && v.arrivals.every((t) => Number.isFinite(t) && t >= 0 && t <= 180) &&

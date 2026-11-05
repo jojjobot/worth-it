@@ -719,6 +719,8 @@ export type TourOptions = {
    * next decelerates into place - instead of the smooth speed-up/slow-down (`ease`). See `snapEase`. Left out: smooth.
    */
   snap?: boolean
+  /** A pair's move (scene.ts pairsOf): each of the two objects on its own measured camera (pairCameras). */
+  pairMove?: boolean
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Opening = 'static' | 'flyin' | 'flyleft'
@@ -781,6 +783,8 @@ export type Tour = {
   fromLeft?: boolean
   /** Travels use snapEase instead of ease (TourOptions.snap). */
   snap?: boolean
+  /** See TourOptions.pairMove. */
+  pairMove?: boolean
 }
 
 /**
@@ -1131,7 +1135,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch && !still
   const leaving = cams.map((_, i) => held({ cams, drift, punch, still }, row, i, holds[i]))
-  return { legs, finalMove, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still, fromLeft: opts.opening === 'flyleft', ...(opts.snap ? { snap: true } : {}) }
+  return { legs, finalMove, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still, fromLeft: opts.opening === 'flyleft', ...(opts.snap ? { snap: true } : {}), ...(opts.pairMove ? { pairMove: true } : {}) }
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
@@ -1428,7 +1432,53 @@ export function onScreen(item: Placed, cam: Camera, stage: Stage = DEFAULT_STAGE
 export const camOf = (cam: Camera | Camera[], i: number): Camera => (Array.isArray(cam) ? cam[i] : cam)
 
 /** Every object's camera at a moment: the same one for all while travelling, one each while sliding. */
+/**
+ * A pair's move, read frame by frame off An-Ki's "Smallest Vs Largest!" star pair (seconds from the pair's start). The small
+ * one zooms out round ONE fixed point on screen, 29.5% across - where the giant's left edge ends up, so it finishes against
+ * that edge - while the giant's edge comes in from the right and its curve shows for ~2 s. So during the move the two are NOT
+ * at one scale (at 50,000x true scale the edge would be a flat wall until the last moment); once it lands, both are exact.
+ * [second, value]: SMALL = log of the small one's size against its hold; EDGE = the giant's left edge (share of the width);
+ * WIDE = log of the giant's width (in frame widths).
+ */
+const PAIR_SMALL = [[1, 0], [1.2, -0.15], [1.4, -0.54], [1.6, -0.87], [1.8, -1.1], [2, -1.27], [2.2, -1.5], [2.4, -1.7], [2.8, -2.2], [3, -2.4], [3.4, -3.1], [3.8, -4], [4.4, -6]]
+const PAIR_EDGE = [[1, 1.6], [1.4, 1.1], [1.6, 0.97], [1.8, 0.85], [2, 0.76], [2.4, 0.62], [2.8, 0.5], [3.4, 0.38], [3.8, 0.31], [4.2, 0.295], [5, 0.295]]
+const PAIR_WIDE = [[1, 4.6], [1.6, 3.9], [2, 3.2], [2.8, 2.1], [3.4, 1.1], [3.6, 0.64], [4.2, 0.22], [4.4, -0.1], [4.6, -0.42], [4.8, -0.67], [5, -0.89]]
+const PAIR_POINT = 0.295
+export const PAIR_LANDS = 5
+function pairCurve(table: number[][], t: number): number {
+  const at = (x: number) => {
+    if (x <= table[0][0]) return table[0][1]
+    for (let i = 1; i < table.length; i++) {
+      if (x <= table[i][0]) return table[i - 1][1] + ((table[i][1] - table[i - 1][1]) * (x - table[i - 1][0])) / (table[i][0] - table[i - 1][0])
+    }
+    return table[table.length - 1][1]
+  }
+  // Averaged over a moment, or the corners of the table would show as jolts in the speed.
+  return (at(t - 0.1) + at(t - 0.05) + at(t) + at(t + 0.05) + at(t + 0.1)) / 5
+}
+function pairCameras(row: Row, tour: Tour, t: number): Camera[] {
+  const [small, giant] = row.items
+  const [from, to] = tour.cams
+  const point = PAIR_POINT * WIDTH
+  // The small one: never smaller than true scale once landed, and on a small step it goes only as far as that.
+  const truth = Math.log(to.s / from.s)
+  const table = pairCurve(PAIR_SMALL, t) * Math.min(1, -truth / 6)
+  const late = Math.min(1, Math.max(0, (t - 4.4) / (PAIR_LANDS - 4.4)))
+  const r = Math.exp(-truth > 6 ? table + (truth + 6) * late : t >= PAIR_LANDS ? truth : table)
+  const smallCam = { s: from.s * r, left: point + (from.left - point) * r }
+  // The giant: its own width and edge, landing exactly on its arrival shot.
+  const landed = pairCurve(PAIR_WIDE, PAIR_LANDS + 1)
+  const grow = Math.exp(pairCurve(PAIR_WIDE, t) - landed)
+  const s = to.s * grow
+  // The edge that comes in is whatever it draws furthest out: a black hole's disc reaches far past its box, and at this
+  // size it would lie over the small one's whole hold.
+  const half = giant.w / 2 + (giant.draw.kind === 'hole' ? giant.pad : 0)
+  const centre = WIDTH / 2 + (pairCurve(PAIR_EDGE, t) - PAIR_POINT) * WIDTH + half * (s - to.s)
+  return [smallCam, { s, left: centre - (giant.x + giant.w / 2) * s }]
+}
+
 export function camerasAt(row: Row, tour: Tour, t: number): Camera[] {
+  if (tour.pairMove && row.items.length === 2) return pairCameras(row, tour, t)
   if (tour.style === 'slide') return slideCameras(row, tour, t)
   const cam = tourCamera(row, tour, t)
   return row.items.map(() => cam)

@@ -2,7 +2,7 @@
 // call these, so a video made from the command line is made exactly as the page would make it.
 // Plain TS with no enums, so node runs it directly.
 import type { BeatSync, Settings } from './api.ts'
-import { beatSeconds, BOTTOM_CLEAR, HEIGHT, SPLIT } from './layout.ts'
+import { beatSeconds, BOTTOM_CLEAR, HEIGHT, PAIR_LANDS, SPLIT } from './layout.ts'
 import type { Hook } from './hook.ts'
 import type { TourOptions } from './layout.ts'
 
@@ -94,26 +94,29 @@ export function splitOf<T extends { order: number; metres: number }>(s: Settings
 }
 
 /**
- * PAIRS (settings.pairs, today.txt `PAIRS: PLANETS, STARS, ...`; the user, 2026-11-05: smallest star next to biggest star,
- * then the next pair): every two lines AS TYPED are one short ordinary tour, smallest then biggest, on its own scale, with a
- * CUT to the next pair. Each part is planned like any video, so slides, captions and pull-backs are the ordinary ones. The
- * first part wears the banner + hook, every later one its own title as the white bar. null = off, or an odd list.
+ * PAIRS (settings.pairs, today.txt `PAIRS: ASTEROID, MOON, ...`), measured frame by frame off An-Ki Scale's "UNIVERSE SIZE
+ * COMPARISON: Smallest Vs Largest!" (V4DmNPQT2yE): every two lines AS TYPED are one ordinary short tour on its own scale, with
+ * a CUT to the next pair. The small one is there at once and pops up (PairParts), holds 1 s, then each of the two follows its
+ * own measured camera (layout.ts pairCameras) while the legs stay an ordinary hold + travel + hold - so the two are seen together. `times` = when each pair
+ * starts + the end (theirs start on the song's strong hits); left out, every pair is `seconds` long.
  */
-export const PAIR_MOVES = { slideSeconds: 2.4, slideHold: 1.5, lastHold: 1, finalMoveSeconds: 1.5 }
-export function pairsOf<T extends { order: number; metres: number }>(s: Settings, hook: Hook, things: T[]): { seconds: number; parts: { at: number; things: T[]; tour: TourOptions; hook: Hook }[] } | null {
+export const PAIR = { hold: 1, fill: 0.41, centre: 0.5, swapShare: 0.42 }
+export function pairsOf<T extends { order: number; metres: number }>(s: Settings, hook: Hook, things: T[]): { total: number; parts: { at: number; end: number; swapAt: number; title: string; things: T[]; tour: TourOptions; hook: Hook }[] } | null {
   const p = s.pairs
   if (!p?.on || things.length < 4 || things.length % 2) return null
   const typed = [...things].sort((a, b) => a.order - b.order)
-  const settings: Settings = { ...s, ...PAIR_MOVES, firstHoldExtra: 0, finalShot: true, direction: 'ascending', keepInView: 0, layout: 'centred', beatSync: { ...s.beatSync, on: false } }
+  const n = typed.length / 2
+  const times = p.times?.length === n + 1 ? p.times : Array.from({ length: n + 1 }, (_, i) => i * p.seconds)
+  const settings: Settings = { ...s, moveStyle: 'travel', firstHoldExtra: 0, lastHold: null, finalShot: false, direction: 'ascending', keepInView: 0, layout: 'centred', centreLine: PAIR.centre, arriveFill: PAIR.fill, drift: 0, beatSync: { ...s.beatSync, on: false } }
+  const h: Hook = { ...hook, opening: 'static', instantStart: true, titleBox: false, hookText: false, counter: false, peek: false, punch: false, tease: false, sizeNumber: true, instantCaption: true, followCaption: true, captionPlace: 'under' }
   const parts = []
-  for (let i = 0; i < typed.length; i += 2) {
-    const k = i / 2
-    const h: Hook = k === 0 ? hook : { ...hook, titleBox: !!p.titles[k], titleText: p.titles[k] ?? '', hookText: false, counter: false, peek: false, tease: false }
-    // The looks handed out in turn follow the video's banner, not each part's bar.
-    const tour: TourOptions = { ...tourOf(settings, h), ...(hook.titleText.trim() ? { variety: varietyOf(hook.titleText) + k } : {}) }
-    parts.push({ at: k * p.seconds, things: typed.slice(i, i + 2).sort((a, b) => a.metres - b.metres || a.order - b.order), tour, hook: h })
+  for (let k = 0; k < n; k++) {
+    const length = times[k + 1] - times[k]
+    const arrive = Math.min(length, PAIR_LANDS)
+    const tour: TourOptions = { ...tourOf(settings, h), firstSame: true, firstHold: PAIR.hold, arriveAt: [0, arrive], endAt: length, pairMove: true, ...(hook.titleText.trim() ? { variety: varietyOf(hook.titleText) + k } : {}) }
+    parts.push({ at: times[k], end: times[k + 1], swapAt: PAIR.hold + (arrive - PAIR.hold) * PAIR.swapShare, title: p.titles[k] ?? '', things: typed.slice(k * 2, k * 2 + 2).sort((a, b) => a.metres - b.metres || a.order - b.order), tour, hook: h })
   }
-  return { seconds: p.seconds, parts }
+  return { total: times[n], parts }
 }
 
 /** The look: colours, text size, sky, glow, style. */

@@ -109,7 +109,9 @@ export type SceneProps = {
    */
   part2?: { at: number; things: Thing[]; tour: TourOptions; hook: Partial<Hook>; look: Look }
   /** PAIRS (settings.pairs, scene.ts pairsOf): short tours one after the other, a cut between them. */
-  parts?: { at: number; things: Thing[]; tour: TourOptions; hook: Partial<Hook> }[]
+  parts?: { at: number; end: number; swapAt: number; title: string; things: Thing[]; tour: TourOptions; hook: Partial<Hook> }[]
+  /** One pair's scene: only the small one's caption is glued under it, as name + "(Diameter)"; the big one's is at the top (PairTitle). */
+  pairCaption?: boolean
   /** Frames this part is drawn over, when it is one of two (the composition is longer). Left out: the whole video. */
   frames?: number
   /**
@@ -778,21 +780,49 @@ function TwoParts(scene: SceneProps & { part2: NonNullable<SceneProps['part2']> 
 
 /** Pairs back to back (SceneProps.parts): each an ordinary scene with its own frames, a CUT between them, one soundtrack. */
 function PairParts(scene: SceneProps & { parts: NonNullable<SceneProps['parts']> }) {
-  const { durationInFrames } = useVideoConfig()
   const { parts, audio, ...rest } = scene
-  const starts = parts.map((p) => Math.round(p.at * FPS))
   return (
     <AbsoluteFill style={{ background: scene.look.background }}>
       {parts.map((p, i) => {
-        const frames = (starts[i + 1] ?? durationInFrames) - starts[i]
+        const from = Math.round(p.at * FPS)
+        const frames = Math.round(p.end * FPS) - from
         return (
-          <Sequence key={i} from={starts[i]} durationInFrames={frames}>
-            <SizeScene {...rest} things={p.things} tour={p.tour} hook={p.hook} zoomFrom={null} frames={frames} planSeconds={frames / FPS} />
+          <Sequence key={i} from={from} durationInFrames={frames}>
+            <PairPart scene={rest as SceneProps} part={p} frames={frames} />
           </Sequence>
         )
       })}
       {audio?.voice && <Audio src={audio.voice} />}
       {audio?.music && <Audio src={audio.music} loop volume={audio.musicVolume} />}
+    </AbsoluteFill>
+  )
+}
+
+/** Measured off An-Ki: the small one starts at 73% of its held size, ease-out, full by 1 s (object + its caption together). */
+const PAIR_POP = { from: 0.73, seconds: 1 }
+/** The writing: title and the big one's name + size at the top, each block popping from small when it appears. */
+const PAIR_TEXT = { top: 170, title: 54, name: 42, size: 40, popSeconds: 0.5, popFrom: 0.3, font: '"Arial Rounded MT Bold", "Segoe UI Black", "Arial Black", sans-serif', yellow: '#ffe600' }
+
+function PairPart({ scene, part, frames }: { scene: SceneProps; part: NonNullable<SceneProps['parts']>[number]; frames: number }) {
+  const t = useCurrentFrame() / FPS
+  const u = Math.min(1, t / PAIR_POP.seconds)
+  const pop = PAIR_POP.from + (1 - PAIR_POP.from) * (1 - Math.pow(1 - u, 3))
+  const big = t >= part.swapAt
+  const v = Math.min(1, (big ? t - part.swapAt : t) / PAIR_TEXT.popSeconds)
+  const textScale = PAIR_TEXT.popFrom + (1 - PAIR_TEXT.popFrom) * (1 - Math.pow(1 - v, 3))
+  const giant = part.things[1]
+  const shadow = '0 2px 8px rgba(0,0,0,0.95), 0 0 3px rgba(0,0,0,0.95)'
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ transform: `scale(${pop.toFixed(4)})`, transformOrigin: '50% 50%' }}>
+        <SizeScene {...scene} things={part.things} tour={part.tour} hook={part.hook} zoomFrom={null} frames={frames} planSeconds={frames / FPS}
+          fx={{ ...scene.fx, master: 0 } as SceneProps['fx']} pairCaption />
+      </AbsoluteFill>
+      <div style={{ position: 'absolute', left: 20, right: 20, top: PAIR_TEXT.top, textAlign: 'center', fontFamily: PAIR_TEXT.font, lineHeight: 1.18, transform: `scale(${textScale.toFixed(4)})`, transformOrigin: '50% 0', textShadow: shadow }}>
+        <div style={{ color: PAIR_TEXT.yellow, fontSize: PAIR_TEXT.title }}>{big ? 'LARGEST' : 'SMALLEST'} {part.title}:</div>
+        {big && <div style={{ color: '#fff', fontSize: PAIR_TEXT.name, marginTop: 14 }}>{giant.name}</div>}
+        {big && <div style={{ color: '#fff', fontSize: PAIR_TEXT.size }}>{formatLike(giant.metres, giant.metres, giant.unit)} (Diameter)</div>}
+      </div>
     </AbsoluteFill>
   )
 }
@@ -1367,6 +1397,7 @@ function SizeScene(scene: SceneProps) {
         // The first object's label comes in WITH it, glued under it like every other one (2026-10-17,
         // the user: it "just pops up" when it appeared once the slide-in was over). Only the zoom-in
         // opening still holds it back until its hold, and keeps it put through that hold.
+        if (scene.pairCaption && ci > 0) return null
         const first = ci === 0 && !!tour.zoom
         if (first ? t < (firstHold?.start ?? 0) : seen[ci] > frame) return null
         const now = onScreen(item, cams[ci], drawStage)
@@ -1392,7 +1423,12 @@ function SizeScene(scene: SceneProps) {
               transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${fs.toFixed(4)})`,
             }}
           >
-            {captionLines(ci, f, 1, true)}
+            {scene.pairCaption ? (
+              <div style={{ fontFamily: PAIR_TEXT.font, fontSize: 42, lineHeight: 1.18, textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}>
+                <div>{item.thing.name}</div>
+                <div>{formatLike(item.thing.metres, item.thing.metres, item.thing.unit)} (Diameter)</div>
+              </div>
+            ) : captionLines(ci, f, 1, true)}
           </div>
         )
       })}

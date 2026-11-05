@@ -1,0 +1,24 @@
+{
+  "_about": "Copy of An-Ki Scale's 'UNIVERSE SIZE COMPARISON: Smallest Vs Largest!' (V4DmNPQT2yE, made 2026-11-05): plain black, evenly lit objects, no bars. The pair timing and the writing come from PAIRS: + PAIRTIMES: in today.txt (scene.ts pairsOf).",
+  "direction": "ascending",
+  "hold": 1,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "plain",
+  "backgroundColour": "#000000",
+  "opening": "static",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "travel",
+    "finalShot": false,
+    "layout": "centred",
+    "centreLine": 0.5,
+    "arriveFill": 0.41,
+    "evenLight": true
+  }
+}

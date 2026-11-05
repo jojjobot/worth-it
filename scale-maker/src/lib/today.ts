@@ -22,7 +22,7 @@ export const TEXT_MAX = { banner: 60, hook: 120 }
 
 const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
 /** Only for distance videos (a @from line): the small print at the bottom, seconds per object - or the second each line connects, and the length. */
-const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS'] as const
+const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS', 'PAIRTIMES'] as const
 type Key = (typeof KEYS)[number] | (typeof OPTIONAL)[number]
 
 /** A problem, pointing at a line of today.txt (0 = the file as a whole). */
@@ -46,8 +46,10 @@ export type Today = {
   split?: number
   /** ORBIT: yes - a distance video's things go round the hub, each with its orbit drawn. Left out = no. */
   orbit?: boolean
-  /** PAIRS: PLANETS, STARS, ... - every two lines one short video, a cut between (settings.pairs); the names are each pair's white bar. */
+  /** PAIRS: ASTEROID, MOON, ... - every two lines one short video, a cut between (settings.pairs); each word makes SMALLEST x: / LARGEST x:. */
   pairs?: string[]
+  /** PAIRTIMES: each pair's start + the end, in seconds - to land the cuts on a song's hits. */
+  pairTimes?: number[]
 }
 
 /** Splits today.txt into its header and its object lines. Every problem names its line. */
@@ -104,7 +106,10 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
 
   const pa = found.PAIRS
   const pairs = pa ? pa.value.split(',').map((x) => x.trim()).filter(Boolean) : undefined
-  if (pa && !pairs!.length) problems.push({ line: pa.line, text: pa.value, message: 'PAIRS names each pair, like PAIRS: PLANETS, STARS, BLACK HOLES' })
+  if (pa && !pairs!.length) problems.push({ line: pa.line, text: pa.value, message: 'PAIRS names each pair, like PAIRS: PLANET, STAR, BLACK HOLE' })
+  const pt = found.PAIRTIMES
+  const pairTimes = pt ? pt.value.split(/[\s,;]+/).filter(Boolean).map(Number) : undefined
+  if (pt && (!pairs || pairTimes!.length !== pairs.length + 1 || pairTimes!.some((x, i) => !Number.isFinite(x) || (i > 0 && x <= pairTimes![i - 1])))) problems.push({ line: pt.line, text: pt.value, message: 'PAIRTIMES is when each pair starts plus the end, rising, one more number than PAIRS has words, like PAIRTIMES: 0 6.04 11.56' })
 
   const ob = found.ORBIT
   const orbit = !ob ? undefined : /^(yes|on|true)$/i.test(ob.value) ? true : /^(no|off|false)$/i.test(ob.value) ? false : null
@@ -114,7 +119,7 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}),
     },
     problems,
   }

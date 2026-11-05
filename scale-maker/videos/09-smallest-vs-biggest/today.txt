@@ -1,14 +1,19 @@
-BANNER: SMALLEST VS BIGGEST
-HOOK: FIRST, THE PLANETS
-PRESET: anki-rings-copy-stars
-PAIRS: PLANETS, STARS, BLACK HOLES, GALAXIES
+BANNER: SMALLEST VS LARGEST
+HOOK: UNIVERSE SIZE COMPARISON
+PRESET: anki-smallest-largest
+PAIRS: ASTEROID, MOON, PLANET, STAR, BLACK HOLE, GALAXY
+PAIRTIMES: 0 6.04 11.56 17.10 22.53 27.98 35.50
 
 OBJECTS:
-Mercury | 4879 km | sphere3d | mercury.jpg | note:The smallest planet in our solar system
-Jupiter | 139822 km | sphere3d | jupiter.jpg | note:The biggest planet in our solar system
-EBLM J0555-57Ab | 117434 km | star3d | 2700K | note:The smallest star known - smaller than Jupiter
-WOH G64 | 2142756000 km | star3d | 3400K | note:The biggest star on most lists
-2MASS J0521+4359 | 19.5 km | blackhole | jets | note:Smallest candidate, 3.3 Suns - some dispute it
-TON 618 | 240374200000 km | blackhole | jets | note:The biggest on most lists
-Segue 2 | 220 ly | galaxy | irregular | note:The lightest galaxy known
-Alcyoneus | 16300000 ly | galaxy | elliptical | note:The biggest known, counting its radio lobes
+2015 TC25 | 2 m | icy | #8a8478 | rubble | axes:2.5x2x1.6 m
+1 Ceres | 939.4 km | sphere3d | ceres.jpg | #f0cfa0
+S/2009 S 1 | 300 m | icy | #e8e8e8 | rubble | axes:370x300x243 m
+Ganymede | 5268 km | sphere3d | ganymede.jpg
+Mercury | 4879 km | sphere3d | mercury.jpg
+HAT-P-67b | 305986 km | sphere3d | jupiter.jpg | #ff8a50
+EBLM J0555-57Ab | 117434 km | star3d | 2700K
+WOH G64 | 2142756000 km | star3d | 3400K
+2MASS J0521+4359 | 19.5 km | blackhole | nojets
+TON 618 | 240374200000 km | blackhole | nojets
+Segue 2 | 220 ly | galaxy | irregular | #e8d8b8
+Alcyoneus | 16300000 ly | galaxy | elliptical | #ffb020 | note:Counting its radio lobes

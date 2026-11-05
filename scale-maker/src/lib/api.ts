@@ -131,9 +131,9 @@ export type SecondPart = { on: boolean; first: number; arrivals: number[]; hold:
  */
 export type Split = { on: boolean; first: number }
 export const DEFAULT_SPLIT: Split = { on: false, first: 0 }
-/** seconds = one pair (16 beats of CUTE DEPRESSED: the 4th pair starts on its drop); titles = the white bar of each pair after the first. */
-export type Pairs = { on: boolean; seconds: number; titles: string[] }
-export const DEFAULT_PAIRS: Pairs = { on: false, seconds: 9.566, titles: [] }
+/** titles = each pair's word ("STAR" -> SMALLEST STAR: / LARGEST STAR:); times = each pair's start + the end (seconds), or [] = every pair `seconds` long. */
+export type Pairs = { on: boolean; seconds: number; titles: string[]; times: number[] }
+export const DEFAULT_PAIRS: Pairs = { on: false, seconds: 5.5, titles: [], times: [] }
 export const DEFAULT_SECOND_PART: SecondPart = { on: false, first: 3, arrivals: [], hold: 2, end: null, centreLine: 0.5, fill: 0.6, snap: true }
 
 export const DEFAULT_SETTINGS: Settings = {

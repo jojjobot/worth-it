@@ -172,7 +172,7 @@ export default function App() {
       : scene && second ? { ...scene, part2: { at: second.at, things: second.things, tour: second.tour, hook: second.hook, look: second.look } } : scene),
     [scene, second, halves, pairs, hook.titleText, hook.question],
   )
-  const videoSeconds = tourPlan ? Math.max(pairs ? pairs.seconds * pairs.parts.length : second ? second.at + second.total : Math.max(tourPlan.total, bottomTotal), settings.voice?.seconds ?? 0) : null
+  const videoSeconds = tourPlan ? Math.max(pairs ? pairs.total : second ? second.at + second.total : Math.max(tourPlan.total, bottomTotal), settings.voice?.seconds ?? 0) : null
   const sizeFrames = framesFor(videoSeconds ?? 10)
 
   // A DISTANCE video (a @from line in the paste, src/lib/distance.ts): its own reading, scene and length.
