@@ -1,0 +1,13 @@
+BANNER: WHERE DOES THE SOLAR SYSTEM END?
+HOOK: NEPTUNE IS NOT EVEN CLOSE TO THE EDGE
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Earth's orbit | 299000000 km | ring | 0.95 | #8fa8d0 | tilt:80 | body:sun.jpg small | note:Orbit width - 2 AU
+Jupiter's orbit | 1557000000 km | ring | 0.95 | #ff9d5c | tilt:80 | body:sun.jpg small | note:Orbit width - 10.4 AU
+Neptune's orbit | 8997000000 km | ring | 0.95 | #6a8fc0 | tilt:80 | body:sun.jpg small | note:Orbit width - 60 AU
+The Kuiper belt | 14960000000 km | ring | 0.60 | #9aa8b4 | busy | tilt:80 | body:sun.jpg small | note:Pluto lives in here
+The heliopause | 35903000000 km | structure | sphere | note:Voyager 1 crossed this in 2012
+Sedna's orbit | 151393000000 km | ring | 0.90 | #b48a9a | tilt:25 | body:sun.jpg small | note:Its farthest point is 937 AU
+The Oort cloud | 3.163 ly | structure | sphere | note:826 times further out than Voyager
+The Sun's gravity ends | 6.404 ly | structure | sphere | note:2.8 to 3.6 light years out

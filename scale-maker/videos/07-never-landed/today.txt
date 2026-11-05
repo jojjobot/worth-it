@@ -1,0 +1,13 @@
+BANNER: SEEN UP CLOSE, NEVER LANDED ON
+HOOK: WE VISITED ALL EIGHT AND LANDED ON NONE
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Arrokoth | 18.3 km | circle | #b4705a | surface:spotted | note:Flown past on New Year's Day, 2019
+253 Mathilde | 52.8 km | icy | #706c68 | rubble | axes:66x48x46 km | note:NEAR flew past it in June 1997
+21 Lutetia | 98 km | icy | #9a948a | rubble | axes:121x101x75 km | note:Rosetta flew past in July 2010
+4 Vesta | 525.4 km | sphere3d | vesta.jpg | note:Dawn orbited it for 14 months
+1 Ceres | 939.4 km | sphere3d | ceres.jpg | note:Dawn is still in orbit, out of fuel
+Pluto | 2376 km | sphere3d | pluto.jpg | note:One flyby, July 2015
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Visited once, for one day, in 1989
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:Mean width - equatorial is 142,984 km

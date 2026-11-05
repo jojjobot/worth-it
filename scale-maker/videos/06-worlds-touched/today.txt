@@ -1,0 +1,13 @@
+BANNER: EVERY WORLD WE HAVE TOUCHED
+HOOK: A SPACECRAFT HAS REACHED ALL EIGHT
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Dimorphos | 0.151 km | icy | #9a9288 | rubble | axes:177x174x116 m | note:We hit it on purpose in 2022
+Itokawa | 0.33 km | icy | #a89a86 | rubble | axes:535x294x209 m | note:Hayabusa touched down here in 2005
+Bennu | 0.49 km | sphere3d | bennu.jpg | note:Touched for seconds in October 2020
+Ryugu | 0.896 km | sphere3d | ryugu.jpg | note:Two touchdowns in 2019
+67P/C-G | 3.29 km | comet | #8a8278 | note:Philae landed 12 November 2014
+433 Eros | 16.84 km | sphere3d | eros.jpg | note:NEAR landed on it in February 2001
+The Moon | 3475 km | sphere3d | moon.jpg | note:206 times wider than Eros
+Mars | 6779 km | sphere3d | mars.jpg | note:Mean width - equatorial is 6,792 km
