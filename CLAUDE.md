@@ -864,6 +864,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   ~2.2 screens wide (faded in by 64%) and brakes into place, with `snapBlur` (up to 26 px, only on the arriving one) clearing as
   it settles; the caption leaves within 0.07 s of the move starting. Measured: gone T+0.57, black to T+1.13, settled T+1.95
   (An-Ki ~0.6 / ~1.1 / 1.9). The music has NO hit at the jumps (strongest onset scattered -0.1..+2 s) - the tie is the steady 4 s.
+- **Pairs** (`settings.pairs` {on, seconds, titles}, 2026-11-05, today.txt `PAIRS: PLANETS, STARS, ...`; the user: smallest star next to biggest star, then the next category): every two lines AS TYPED = one ordinary short tour on its own scale, a CUT to the next (`pairsOf` in scene.ts, `PairParts` in ScaleScene.tsx, like Two parts). First pair wears BANNER + HOOK, later ones their PAIRS name as the white bar. seconds 9.566 = 16 beats of CUTE DEPRESSED, so the 4th pair starts on the drop. Known limit: over ~1,000x the small one is under a pixel, so it is never seen beside the big one; ~1 s of bare stars at each cut's fly-in and before a giant arrives. Off = unchanged.
 - **Split screen** (`settings.split` {on, first}, 2026-10-30, copied from An-Ki's "Evolution of Life vs Cosmic History vs End
   of Time"; today.txt `SPLIT: same` or `SPLIT: 6`, no SPLIT line switches a leftover one OFF): two ordinary videos on ONE
   screen and clock, cut by a 4 px WHITE LINE (`SPLIT` / `splitPanes` / `paneShift` in layout.ts, panes 958 px). The user's call

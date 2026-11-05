@@ -14,7 +14,7 @@ import { ensureBrowser, renderStill, selectComposition } from '@remotion/rendere
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const job = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 const p = job.inputProps ?? {}
-const threeD = [...(p.things ?? []), ...(p.part2?.things ?? []), ...(p.split?.things ?? [])].some((t) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'storm' || t.shape === 'ring' || t.shape === 'cosmic' || t.shape === 'micro')
+const threeD = [...(p.things ?? []), ...(p.part2?.things ?? []), ...(p.split?.things ?? []), ...(p.parts ?? []).flatMap((q) => q.things)].some((t) => t.shape === 'sphere3d' || t.shape === 'star3d' || t.shape === 'blackhole' || t.shape === 'storm' || t.shape === 'ring' || t.shape === 'cosmic' || t.shape === 'micro')
   || p.zoomFrom?.shape === 'sphere3d'
 const chromiumOptions = threeD ? { gl: 'angle' } : {}
 

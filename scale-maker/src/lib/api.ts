@@ -99,6 +99,8 @@ export type Settings = {
   secondPart: SecondPart
   /** Two scenes at once, one above the other (see Split). */
   split: Split
+  /** Every two lines a short tour of its own, smallest then biggest, with a cut to the next (scene.ts pairsOf). */
+  pairs: Pairs
   /** The movement effects on the travels, each on/off with a strength, plus a master. */
   effects: Effects
   /** The user's own saved camera styles. */
@@ -129,6 +131,9 @@ export type SecondPart = { on: boolean; first: number; arrivals: number[]; hold:
  */
 export type Split = { on: boolean; first: number }
 export const DEFAULT_SPLIT: Split = { on: false, first: 0 }
+/** seconds = one pair (16 beats of CUTE DEPRESSED: the 4th pair starts on its drop); titles = the white bar of each pair after the first. */
+export type Pairs = { on: boolean; seconds: number; titles: string[] }
+export const DEFAULT_PAIRS: Pairs = { on: false, seconds: 9.566, titles: [] }
 export const DEFAULT_SECOND_PART: SecondPart = { on: false, first: 3, arrivals: [], hold: 2, end: null, centreLine: 0.5, fill: 0.6, snap: true }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -183,6 +188,7 @@ export const DEFAULT_SETTINGS: Settings = {
   layout: 'centred',
   centreLine: 0.42,
   secondPart: DEFAULT_SECOND_PART,
+  pairs: DEFAULT_PAIRS,
   split: DEFAULT_SPLIT,
   evenLight: false,
   effects: DEFAULT_FX,

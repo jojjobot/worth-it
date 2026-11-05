@@ -93,6 +93,29 @@ export function splitOf<T extends { order: number; metres: number }>(s: Settings
   }
 }
 
+/**
+ * PAIRS (settings.pairs, today.txt `PAIRS: PLANETS, STARS, ...`; the user, 2026-11-05: smallest star next to biggest star,
+ * then the next pair): every two lines AS TYPED are one short ordinary tour, smallest then biggest, on its own scale, with a
+ * CUT to the next pair. Each part is planned like any video, so slides, captions and pull-backs are the ordinary ones. The
+ * first part wears the banner + hook, every later one its own title as the white bar. null = off, or an odd list.
+ */
+export const PAIR_MOVES = { slideSeconds: 2.4, slideHold: 1.5, lastHold: 1, finalMoveSeconds: 1.5 }
+export function pairsOf<T extends { order: number; metres: number }>(s: Settings, hook: Hook, things: T[]): { seconds: number; parts: { at: number; things: T[]; tour: TourOptions; hook: Hook }[] } | null {
+  const p = s.pairs
+  if (!p?.on || things.length < 4 || things.length % 2) return null
+  const typed = [...things].sort((a, b) => a.order - b.order)
+  const settings: Settings = { ...s, ...PAIR_MOVES, firstHoldExtra: 0, finalShot: true, direction: 'ascending', keepInView: 0, layout: 'centred', beatSync: { ...s.beatSync, on: false } }
+  const parts = []
+  for (let i = 0; i < typed.length; i += 2) {
+    const k = i / 2
+    const h: Hook = k === 0 ? hook : { ...hook, titleBox: !!p.titles[k], titleText: p.titles[k] ?? '', hookText: false, counter: false, peek: false, tease: false }
+    // The looks handed out in turn follow the video's banner, not each part's bar.
+    const tour: TourOptions = { ...tourOf(settings, h), ...(hook.titleText.trim() ? { variety: varietyOf(hook.titleText) + k } : {}) }
+    parts.push({ at: k * p.seconds, things: typed.slice(i, i + 2).sort((a, b) => a.metres - b.metres || a.order - b.order), tour, hook: h })
+  }
+  return { seconds: p.seconds, parts }
+}
+
 /** The look: colours, text size, sky, glow, style. */
 export function lookOf(s: Settings) {
   return { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, snowWind: s.snowWind, glow: s.glow, mirror: s.layout === 'mirror', starspots: s.starspots, turn: s.turn, evenLight: s.evenLight, beat: s.beatSync?.on ? { period: 60 / s.beatSync.bpm, offset: s.beatSync.offset } : null, planetLabels: s.planetLabels, microGrid: s.microGrid, style: s.style, punch: s.punch }

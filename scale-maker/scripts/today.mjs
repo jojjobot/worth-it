@@ -18,7 +18,7 @@ import { barTopOf, boxHeight, hookBoxTop, hookOf, hookTextAt, HOOK_TEXT, questio
 import { camerasAt, captionAt, captionTop, framesFor, FPS, HEIGHT, openingStage, onScreen, placeRow, planTour, punchAt, stageOf, WIDTH } from '../src/lib/layout.ts'
 import { craterLookIn, craterQuery } from '../src/lib/crater.ts'
 import { icyLook, icyQuery } from '../src/lib/icy.ts'
-import { lookOf, splitOf, tourOf } from '../src/lib/scene.ts'
+import { lookOf, pairsOf, splitOf, tourOf } from '../src/lib/scene.ts'
 import { findFfmpeg } from '../server/ffmpeg.js'
 import { isDistancePaste } from '../src/lib/distance.ts'
 
@@ -99,7 +99,8 @@ say(`All ${result.things.length} object lines read, every shape known, every tex
 heading(`3. Size steps (each at least ${STEP_MIN}x the one before)`)
 // SPLIT: N - two separate lists (the first N lines on top, the rest below): each half's steps are its own.
 const typedOrder = [...result.things].sort((a, b) => a.order - b.order)
-const stepLists = today.split ? [typedOrder.slice(0, today.split), typedOrder.slice(today.split)] : [result.things]
+const chunks = today.pairs ? typedOrder.flatMap((_, i) => (i % 2 ? [] : [typedOrder.slice(i, i + 2)])) : null
+const stepLists = chunks ?? (today.split ? [typedOrder.slice(0, today.split), typedOrder.slice(today.split)] : [result.things])
 const small = stepLists.flatMap((l) => smallSteps(l))
 for (const [n, list] of stepLists.entries()) {
   if (stepLists.length > 1) say(n === 0 ? '  TOP half:' : '  BOTTOM half:')
@@ -167,10 +168,10 @@ if (preset.loaded.untouched.length) say(`  Left as they were (the preset does no
 // ---------- 5. banner + hook ----------
 heading('5. Hook panel')
 const hookIn = { ...(preset.loaded.patch.hook ?? current.hook), titleBox: true, titleText: today.banner, hookText: true, question: today.hook }
-const wanted = { ...current, ...preset.loaded.patch, hook: hookIn, paste: today.objects, split: today.split != null ? { on: true, first: today.split } : { on: false, first: current.split?.first ?? 0 } }
+const wanted = { ...current, ...preset.loaded.patch, hook: hookIn, paste: today.objects, split: today.split != null ? { on: true, first: today.split } : { on: false, first: current.split?.first ?? 0 }, pairs: today.pairs ? { ...(current.pairs ?? { seconds: 9.566 }), on: true, titles: today.pairs } : { ...(current.pairs ?? { seconds: 9.566, titles: [] }), on: false } }
 const saved = await engine(settingsRoute, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
 // The engine keeps only values it accepts: check every one came back as sent.
-const refused = Object.keys(preset.loaded.patch).concat(['hook', 'paste', 'split']).filter((k) => JSON.stringify(saved[k]) !== JSON.stringify(wanted[k]))
+const refused = Object.keys(preset.loaded.patch).concat(['hook', 'paste', 'split', 'pairs']).filter((k) => JSON.stringify(saved[k]) !== JSON.stringify(wanted[k]))
 if (refused.length) stop(`The engine did not keep: ${refused.join(', ')}. Stopped before rendering.`)
 say(`  Title banner: ${saved.hook.titleText}`)
 say(`  Hook line:    ${saved.hook.question}`)
@@ -191,25 +192,28 @@ const { things, zoomFrom } = result
 // Planned exactly as the page plans it (App.tsx), so the length is the page's length.
 // Split screen: the top half takes the one scene's place, the bottom half is planned beside it.
 const halves = splitOf(saved, hook, things)
-const topThings = halves ? halves.top : things
-const topOpts = halves ? halves.topTour : tourOpts
+const pairs = halves ? null : pairsOf(saved, hook, things)
+const topThings = pairs ? pairs.parts[0].things : halves ? halves.top : things
+const topOpts = pairs ? pairs.parts[0].tour : halves ? halves.topTour : tourOpts
 const row = placeRow(topThings, shapes, photos, textures, { opts: topOpts, fontSize }, zoomFrom)
 const firstPlan = planTour(row, topOpts, fontSize)
 const bottomRow = halves ? placeRow(halves.bottom, shapes, photos, textures, { opts: halves.bottomTour, fontSize }, null) : null
 const bottomPlan = bottomRow ? planTour(bottomRow, halves.bottomTour, fontSize) : null
-const durationInFrames = framesFor(Math.max(firstPlan.total, bottomPlan?.total ?? 0, saved.voice?.seconds ?? 0))
+const durationInFrames = framesFor(pairs ? pairs.seconds * pairs.parts.length : Math.max(firstPlan.total, bottomPlan?.total ?? 0, saved.voice?.seconds ?? 0))
+const pairsPart = pairs ? { parts: pairs.parts } : {}
 if (setupOnly) {
   say(`  Not rendering (--setup): open the page, preview it there and export it yourself.`)
   say(`  Planned length ${(durationInFrames / FPS).toFixed(2)} s. Each object arrives (its hold starts) at:`)
   if (halves) say(`  SPLIT SCREEN - top half's hook line (BANNER) "${hook.titleText}", bottom half's (HOOK) "${hook.question}". TOP half:`)
-  for (const h of firstPlan.legs.filter((l) => l.kind === 'hold')) say(`    ${h.index + 1}. ${row.items[h.index].thing.name} - ${h.start.toFixed(2)} s`)
+  if (pairs) for (const q of pairs.parts) say(`    from ${q.at.toFixed(2)} s: ${q.things.map((t) => t.name).join(' + ')}`)
+  else for (const h of firstPlan.legs.filter((l) => l.kind === 'hold')) say(`    ${h.index + 1}. ${row.items[h.index].thing.name} - ${h.start.toFixed(2)} s`)
   if (halves) {
     say('  BOTTOM half:')
     for (const h of bottomPlan.legs.filter((l) => l.kind === 'hold')) say(`    ${h.index + 1}. ${bottomRow.items[h.index].thing.name} - ${h.start.toFixed(2)} s`)
   }
   if (stillFrames) {
     say(`  Drawing frames ${stillFrames.join(', ')} as pictures (no video)...`)
-    const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false,
+    const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false, ...pairsPart,
       ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } } : {}) }
     const got = await engine('/api/stills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene, durationInFrames, frames: stillFrames }) })
     for (const f of got.files) say(`    ${f}`)
@@ -225,7 +229,7 @@ if (made.length) {
   say(`Making ${made.length} crater/icy picture(s) first...`)
   await Promise.all(made.map((u) => fetch(ENGINE + u).then((r) => r.arrayBuffer())))
 }
-const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false,
+const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false, ...pairsPart,
   ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } } : {}) }
 const started = Date.now()
 const body = firstOnly

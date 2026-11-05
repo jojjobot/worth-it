@@ -4,7 +4,7 @@ import { icyLook, icyQuery } from './lib/icy'
 import { is3D, MAX_THINGS, MIN_THINGS, parseThings, SPLIT_MAX_THINGS } from './lib/parse'
 import { framesFor, FPS, missingPhotos, missingPictures, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import { hookOf } from './lib/hook'
-import { firstPartLength, lookOf, secondPartOf, splitOf, tourOf } from './lib/scene'
+import { firstPartLength, lookOf, pairsOf, secondPartOf, splitOf, tourOf } from './lib/scene'
 import { isDistancePaste, parseDistance, totalSeconds, timingOf } from './lib/distance'
 import HookPanel from './ui/HookPanel'
 import TourControls from './ui/TourControls'
@@ -114,9 +114,11 @@ export default function App() {
   // as usual; the second opens on the last of them and zooms out (scene.ts secondPartOf).
   // Split screen (settings.split): two halves on one clock - the top half takes the place of the one scene below.
   const halves = useMemo(() => splitOf(settings, hook, result.things), [settings, hook, result.things])
-  const split = useMemo(() => (halves ? null : firstPartLength(settings, result.things.length)), [halves, settings.secondPart, result.things.length]) // eslint-disable-line react-hooks/exhaustive-deps
-  const firstThings = useMemo(() => (halves ? halves.top : split ? result.things.slice(0, split) : result.things), [halves, split, result.things])
-  const tourShown = halves ? halves.topTour : tour
+  // Pairs (settings.pairs): short tours one after the other; the first takes the one scene's place.
+  const pairs = useMemo(() => (halves ? null : pairsOf(settings, hook, result.things)), [halves, settings, hook, result.things])
+  const split = useMemo(() => (halves || pairs ? null : firstPartLength(settings, result.things.length)), [halves, pairs, settings.secondPart, result.things.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  const firstThings = useMemo(() => (pairs ? pairs.parts[0].things : halves ? halves.top : split ? result.things.slice(0, split) : result.things), [pairs, halves, split, result.things])
+  const tourShown = pairs ? pairs.parts[0].tour : halves ? halves.topTour : tour
 
   const scene = useMemo<SceneProps | null>(
     () =>
@@ -166,11 +168,11 @@ export default function App() {
     return { at, things, ...part, total: planTour(row, part.tour, settings.fontSize).total }
   }, [ready, split, tourPlan, settings, hook, result.things, shapes, photos, textures])
   const sceneShown = useMemo<SceneProps | null>(
-    () => (scene && halves ? { ...scene, split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } }
+    () => (scene && pairs ? { ...scene, parts: pairs.parts } : scene && halves ? { ...scene, split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } }
       : scene && second ? { ...scene, part2: { at: second.at, things: second.things, tour: second.tour, hook: second.hook, look: second.look } } : scene),
-    [scene, second, halves, hook.titleText, hook.question],
+    [scene, second, halves, pairs, hook.titleText, hook.question],
   )
-  const videoSeconds = tourPlan ? Math.max(second ? second.at + second.total : Math.max(tourPlan.total, bottomTotal), settings.voice?.seconds ?? 0) : null
+  const videoSeconds = tourPlan ? Math.max(pairs ? pairs.seconds * pairs.parts.length : second ? second.at + second.total : Math.max(tourPlan.total, bottomTotal), settings.voice?.seconds ?? 0) : null
   const sizeFrames = framesFor(videoSeconds ?? 10)
 
   // A DISTANCE video (a @from line in the paste, src/lib/distance.ts): its own reading, scene and length.

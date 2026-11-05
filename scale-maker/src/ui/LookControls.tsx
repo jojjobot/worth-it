@@ -100,6 +100,14 @@ export default function LookControls({ settings, onChange, found }: Props) {
           {settings.split.on && settings.secondPart.on && <span className="muted small"> Two parts is ignored while this is on.</span>}
         </span>
       </label>
+      <label className="check wide">
+        <input type="checkbox" checked={settings.pairs.on}
+          onChange={(e) => onChange({ pairs: { ...settings.pairs, on: e.target.checked } })} />
+        <span>
+          <b>Pairs</b> - every two lines as typed are one short video, smallest then biggest, with a cut to the next pair.
+          {settings.pairs.on && settings.split.on && <span className="muted small"> Pairs is ignored while Split screen is on.</span>}
+        </span>
+      </label>
       {settings.split.on && (
         <label className="field wide">
           <span>

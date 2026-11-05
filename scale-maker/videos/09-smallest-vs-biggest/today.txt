@@ -1,0 +1,14 @@
+BANNER: SMALLEST VS BIGGEST
+HOOK: FIRST, THE PLANETS
+PRESET: anki-rings-copy-stars
+PAIRS: PLANETS, STARS, BLACK HOLES, GALAXIES
+
+OBJECTS:
+Mercury | 4879 km | sphere3d | mercury.jpg | note:The smallest planet in our solar system
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:The biggest planet in our solar system
+EBLM J0555-57Ab | 117434 km | star3d | 2700K | note:The smallest star known - smaller than Jupiter
+WOH G64 | 2142756000 km | star3d | 3400K | note:The biggest star on most lists
+2MASS J0521+4359 | 19.5 km | blackhole | jets | note:Smallest candidate, 3.3 Suns - some dispute it
+TON 618 | 240374200000 km | blackhole | jets | note:The biggest on most lists
+Segue 2 | 220 ly | galaxy | irregular | note:The lightest galaxy known
+Alcyoneus | 16300000 ly | galaxy | elliptical | note:The biggest known, counting its radio lobes

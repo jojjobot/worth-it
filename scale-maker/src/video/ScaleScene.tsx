@@ -108,6 +108,8 @@ export type SceneProps = {
    * look, everything else shared. Left out: one part, as before.
    */
   part2?: { at: number; things: Thing[]; tour: TourOptions; hook: Partial<Hook>; look: Look }
+  /** PAIRS (settings.pairs, scene.ts pairsOf): short tours one after the other, a cut between them. */
+  parts?: { at: number; things: Thing[]; tour: TourOptions; hook: Partial<Hook> }[]
   /** Frames this part is drawn over, when it is one of two (the composition is longer). Left out: the whole video. */
   frames?: number
   /**
@@ -744,6 +746,7 @@ export function ScaleScene(scene: SceneProps) {
     return <DistanceView distance={scene.distance} textures={scene.textures ?? {}} title={h.titleBox ? h.titleText : ''} question={h.hookText ? h.question : ''} audio={scene.audio} />
   }
   if (scene.split) return <SplitPanes {...scene} split={scene.split} />
+  if (scene.parts?.length && !scene.still) return <PairParts {...scene} parts={scene.parts} />
   if (scene.part2 && !scene.still) return <TwoParts {...scene} part2={scene.part2} />
   return <SizeScene {...scene} />
 }
@@ -767,6 +770,27 @@ function TwoParts(scene: SceneProps & { part2: NonNullable<SceneProps['part2']> 
         <SizeScene {...rest} things={part2.things} tour={part2.tour} hook={part2.hook} look={part2.look} zoomFrom={null}
           frames={durationInFrames - cut} planSeconds={Math.max(1 / FPS, whole - part2.at)} />
       </Sequence>
+      {audio?.voice && <Audio src={audio.voice} />}
+      {audio?.music && <Audio src={audio.music} loop volume={audio.musicVolume} />}
+    </AbsoluteFill>
+  )
+}
+
+/** Pairs back to back (SceneProps.parts): each an ordinary scene with its own frames, a CUT between them, one soundtrack. */
+function PairParts(scene: SceneProps & { parts: NonNullable<SceneProps['parts']> }) {
+  const { durationInFrames } = useVideoConfig()
+  const { parts, audio, ...rest } = scene
+  const starts = parts.map((p) => Math.round(p.at * FPS))
+  return (
+    <AbsoluteFill style={{ background: scene.look.background }}>
+      {parts.map((p, i) => {
+        const frames = (starts[i + 1] ?? durationInFrames) - starts[i]
+        return (
+          <Sequence key={i} from={starts[i]} durationInFrames={frames}>
+            <SizeScene {...rest} things={p.things} tour={p.tour} hook={p.hook} zoomFrom={null} frames={frames} planSeconds={frames / FPS} />
+          </Sequence>
+        )
+      })}
       {audio?.voice && <Audio src={audio.voice} />}
       {audio?.music && <Audio src={audio.music} loop volume={audio.musicVolume} />}
     </AbsoluteFill>
