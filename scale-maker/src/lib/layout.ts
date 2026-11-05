@@ -1444,6 +1444,7 @@ const PAIR_SMALL = [[1, 0], [1.2, -0.15], [1.4, -0.54], [1.6, -0.87], [1.8, -1.1
 const PAIR_EDGE = [[1, 1.6], [1.4, 1.1], [1.6, 0.97], [1.8, 0.85], [2, 0.76], [2.4, 0.62], [2.8, 0.5], [3.4, 0.38], [3.8, 0.31], [4.2, 0.295], [5, 0.295]]
 const PAIR_WIDE = [[1, 4.6], [1.6, 3.9], [2, 3.2], [2.8, 2.1], [3.4, 1.1], [3.6, 0.64], [4.2, 0.22], [4.4, -0.1], [4.6, -0.42], [4.8, -0.67], [5, -0.89]]
 const PAIR_POINT = 0.295
+const PAIR_POP = { from: 0.73, seconds: 1 }
 export const PAIR_LANDS = 5
 function pairCurve(table: number[][], t: number): number {
   const at = (x: number) => {
@@ -1466,6 +1467,13 @@ function pairCameras(row: Row, tour: Tour, t: number): Camera[] {
   const late = Math.min(1, Math.max(0, (t - 4.4) / (PAIR_LANDS - 4.4)))
   const r = Math.exp(-truth > 6 ? table + (truth + 6) * late : t >= PAIR_LANDS ? truth : table)
   const smallCam = { s: from.s * r, left: point + (from.left - point) * r }
+  // The pop: 73% of its held size to all of it in the first second, ease-out. In the camera, not a CSS scale on the layer:
+  // scaling the layer showed its edges as straight cuts through a black hole's disc.
+  if (t < PAIR_POP.seconds) {
+    const pop = PAIR_POP.from + (1 - PAIR_POP.from) * (1 - Math.pow(1 - Math.max(0, t) / PAIR_POP.seconds, 3))
+    smallCam.s = from.s * pop
+    smallCam.left = WIDTH / 2 + (from.left - WIDTH / 2) * pop
+  }
   // The giant: its own width and edge, landing exactly on its arrival shot.
   const landed = pairCurve(PAIR_WIDE, PAIR_LANDS + 1)
   const grow = Math.exp(pairCurve(PAIR_WIDE, t) - landed)

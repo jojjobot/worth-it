@@ -798,15 +798,11 @@ function PairParts(scene: SceneProps & { parts: NonNullable<SceneProps['parts']>
   )
 }
 
-/** Measured off An-Ki: the small one starts at 73% of its held size, ease-out, full by 1 s (object + its caption together). */
-const PAIR_POP = { from: 0.73, seconds: 1 }
 /** The writing: title and the big one's name + size at the top, each block popping from small when it appears. */
 const PAIR_TEXT = { top: 170, title: 54, name: 42, size: 40, popSeconds: 0.5, popFrom: 0.3, font: '"Arial Rounded MT Bold", "Segoe UI Black", "Arial Black", sans-serif', yellow: '#ffe600' }
 
 function PairPart({ scene, part, frames }: { scene: SceneProps; part: NonNullable<SceneProps['parts']>[number]; frames: number }) {
   const t = useCurrentFrame() / FPS
-  const u = Math.min(1, t / PAIR_POP.seconds)
-  const pop = PAIR_POP.from + (1 - PAIR_POP.from) * (1 - Math.pow(1 - u, 3))
   const big = t >= part.swapAt
   const v = Math.min(1, (big ? t - part.swapAt : t) / PAIR_TEXT.popSeconds)
   const textScale = PAIR_TEXT.popFrom + (1 - PAIR_TEXT.popFrom) * (1 - Math.pow(1 - v, 3))
@@ -814,10 +810,8 @@ function PairPart({ scene, part, frames }: { scene: SceneProps; part: NonNullabl
   const shadow = '0 2px 8px rgba(0,0,0,0.95), 0 0 3px rgba(0,0,0,0.95)'
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{ transform: `scale(${pop.toFixed(4)})`, transformOrigin: '50% 50%' }}>
-        <SizeScene {...scene} things={part.things} tour={part.tour} hook={part.hook} zoomFrom={null} frames={frames} planSeconds={frames / FPS}
-          fx={{ ...scene.fx, master: 0 } as SceneProps['fx']} pairCaption />
-      </AbsoluteFill>
+      <SizeScene {...scene} things={part.things} tour={part.tour} hook={part.hook} zoomFrom={null} frames={frames} planSeconds={frames / FPS}
+        fx={{ ...scene.fx, master: 0 } as SceneProps['fx']} pairCaption />
       <div style={{ position: 'absolute', left: 20, right: 20, top: PAIR_TEXT.top, textAlign: 'center', fontFamily: PAIR_TEXT.font, lineHeight: 1.18, transform: `scale(${textScale.toFixed(4)})`, transformOrigin: '50% 0', textShadow: shadow }}>
         <div style={{ color: PAIR_TEXT.yellow, fontSize: PAIR_TEXT.title }}>{big ? 'LARGEST' : 'SMALLEST'} {part.title}:</div>
         {big && <div style={{ color: '#fff', fontSize: PAIR_TEXT.name, marginTop: 14 }}>{giant.name}</div>}
