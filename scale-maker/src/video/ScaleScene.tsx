@@ -9,7 +9,7 @@ import { MonsterFace } from './MonsterFace'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
-import { formatLike, formatMetres } from '../lib/parse'
+import { formatLike, formatMetres, isMass } from '../lib/parse'
 import { COSMIC_REACH, cosmicReach } from '../lib/cosmic'
 import {
   camerasAt, splitPanes, paneShift, SPLIT, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
@@ -815,9 +815,9 @@ function PairPart({ scene, part, frames }: { scene: SceneProps; part: NonNullabl
       <SizeScene {...scene} things={part.things} tour={part.tour} hook={part.hook} zoomFrom={null} frames={frames} planSeconds={frames / FPS}
         fx={{ ...scene.fx, master: 0 } as SceneProps['fx']} pairCaption />
       <div style={{ position: 'absolute', left: 20, right: 20, top: PAIR_TEXT.top, textAlign: 'center', fontFamily: PAIR_TEXT.font, lineHeight: 1.18, transform: `scale(${textScale.toFixed(4)})`, transformOrigin: '50% 0', textShadow: shadow }}>
-        <div style={{ color: PAIR_TEXT.yellow, fontSize: PAIR_TEXT.title }}>{big ? 'LARGEST' : 'SMALLEST'} {part.title}:</div>
+        <div style={{ color: PAIR_TEXT.yellow, fontSize: PAIR_TEXT.title }}>{isMass(giant.unit) ? (big ? 'HEAVIEST' : 'LIGHTEST') : big ? 'LARGEST' : 'SMALLEST'} {part.title}:</div>
         {big && <div style={{ color: '#fff', fontSize: PAIR_TEXT.name, marginTop: 14 }}>{giant.name}</div>}
-        {big && <div style={{ color: '#fff', fontSize: PAIR_TEXT.size }}>{formatLike(giant.metres, giant.metres, giant.unit)} (Diameter)</div>}
+        {big && <div style={{ color: '#fff', fontSize: PAIR_TEXT.size }}>{formatLike(giant.metres, giant.metres, giant.unit)}{isMass(giant.unit) ? '' : ' (Diameter)'}</div>}
       </div>
     </AbsoluteFill>
   )
@@ -1424,7 +1424,7 @@ function SizeScene(scene: SceneProps) {
             {scene.pairCaption ? (
               <div style={{ fontFamily: PAIR_TEXT.font, fontSize: 42, lineHeight: 1.18, textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}>
                 <div>{item.thing.name}</div>
-                <div>{formatLike(item.thing.metres, item.thing.metres, item.thing.unit)} (Diameter)</div>
+                <div>{formatLike(item.thing.metres, item.thing.metres, item.thing.unit)}{isMass(item.thing.unit) ? '' : ' (Diameter)'}</div>
               </div>
             ) : captionLines(ci, f, 1, true)}
           </div>

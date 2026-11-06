@@ -160,6 +160,19 @@ unit(0.0254, 'in', 'in', 'inch', 'inches', '"')
 unit(1609.344, 'mi', 'mi', 'mile', 'miles')
 // Light-years (Julian year x c, exact): for galaxies (2026-10-24). Shown as typed: "18,900 ly".
 unit(9460730472580800, 'ly', 'ly', 'light-year', 'light-years', 'lightyear', 'lightyears')
+// Weights (2026-11-06, lightest vs heaviest): the number drives the drawing exactly as a length does, so the heavier
+// thing is drawn bigger in proportion. Only compare like with like: a kg and a solar mass are NOT converted to each other.
+unit(1, 'kg', 'kg', 'kilogram', 'kilograms')
+unit(1, 'solar masses', 'solar masses', 'solar mass')
+
+export const isMass = (typed: string | null | undefined) => typed === 'kg' || typed === 'solar masses'
+const MASS_WORDS: [number, string][] = [[1e27, 'octillion'], [1e24, 'septillion'], [1e21, 'sextillion'], [1e18, 'quintillion'], [1e15, 'quadrillion'], [1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million']]
+/** 1.4819e23 kg -> "148.19 sextillion kg", 550000 -> "550,000 solar masses", 0.081 -> "0.081 solar masses". */
+function formatMass(v: number, typed: string): string {
+  const word = MASS_WORDS.find(([s]) => v >= s)
+  const n = Number((word ? v / word[0] : v).toPrecision(6))
+  return `${n.toLocaleString('en-US', { maximumFractionDigits: 5 })} ${word ? word[1] + ' ' : ''}${typed}`
+}
 
 /** Every short unit a label can be written in, and how many metres one of it is. */
 const FACTOR: Record<string, number> = Object.fromEntries(Object.values(UNITS).map((u) => [u.short, u.factor]))
@@ -751,6 +764,7 @@ const digitsFor = (v: number) => (v >= 100 ? 0 : v >= 10 ? 1 : v >= 1 ? 2 : 4)
  * a count to "12,742 km" never starts out in metres and jumps unit halfway.
  */
 export function formatLike(value: number, final: number, typed: string | null = null): string {
+  if (isMass(typed)) return formatMass(value, typed!)
   const u = unitFor(final, typed)
   const f = FACTOR[u]
   if (u === 'km' && !typed) {
@@ -763,6 +777,7 @@ export function formatLike(value: number, final: number, typed: string | null = 
 
 /** 1.8 -> "1.8 m", 8849 -> "8,849 m", 0.004 -> "4 mm", 12742000 -> "12,742 km"; 1e-7 typed in nm -> "100 nm". */
 export function formatMetres(m: number, typed: string | null = null): string {
+  if (isMass(typed)) return formatMass(m, typed!)
   const u = unitFor(m, typed)
   const v = m / FACTOR[u]
   // A planet in metres is a wall of digits; from 10 km up it is said in km.

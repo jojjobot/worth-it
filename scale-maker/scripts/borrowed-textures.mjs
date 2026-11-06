@@ -45,6 +45,8 @@ const BORROWED = [
   //  - ariel.jpg from rhea.jpg: Ariel is the brightest Uranian moon - pale, cool grey (Tethys and Haumea use rhea too, other videos).
   { save: 'miranda.jpg', from: 'triton.jpg', ramp: [[58, 60, 64], [136, 138, 142], [214, 214, 216]], contrast: 1.35 },
   { save: 'ariel.jpg', from: 'rhea.jpg', ramp: [[96, 104, 114], [176, 184, 192], [240, 244, 248]], contrast: 1.25 },
+  // 2026-11-06 (lightest vs heaviest): Eris has never been seen up close. From titania.jpg (Voyager 2), very pale: one of the brightest bodies known.
+  { save: 'eris.jpg', from: 'titania.jpg', ramp: [[120, 118, 116], [205, 203, 198], [252, 251, 248]], contrast: 1.2 },
 ]
 
 function make(b) {

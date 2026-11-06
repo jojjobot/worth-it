@@ -1,0 +1,19 @@
+BANNER: LIGHTEST VS HEAVIEST
+HOOK: UNIVERSE MASS COMPARISON
+PRESET: anki-smallest-largest
+PAIRS: KNOWN BLACK HOLE, SOLAR SYSTEM PLANET, KNOWN DWARF PLANET, KNOWN STAR, MEASURED MOON, KNOWN GALAXY
+PAIRTIMES: 0 6.04 11.56 17.10 22.53 27.98 35.50
+
+OBJECTS:
+2MASS J05215658+4359220 | 3.3 solar masses | blackhole | nojets
+Phoenix A | 100000000000 solar masses | blackhole | nojets
+Mercury | 330000000000000000000000 kg | sphere3d | mercury.jpg
+Jupiter | 1898000000000000000000000000 kg | sphere3d | jupiter.jpg
+Ceres | 939000000000000000000 kg | sphere3d | ceres.jpg | #f0cfa0
+Eris | 16600000000000000000000 kg | sphere3d | eris.jpg
+EBLM J0555-57Ab | 0.081 solar masses | star3d | 2700K
+R136a1 | 291 solar masses | star3d | 46000K
+Aegaeon | 78200000000 kg | icy | #e8e8e8 | rubble | axes:167400000000x59800000000x47800000000 kg
+Ganymede | 148190000000000000000000 kg | sphere3d | ganymede.jpg
+Segue 2 | 550000 solar masses | galaxy | irregular | #e8d8b8
+IC 1101 | 4200000000000 solar masses | galaxy | elliptical | #ffb020
