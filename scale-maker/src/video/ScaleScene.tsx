@@ -642,6 +642,8 @@ function glowColour(item: Placed, fallback: string): string {
  * often handed only part of the row (the opening, a sorted copy), which must not renumber them.
  */
 const STAR_NO = new WeakMap<Placed, number>()
+/** A multiple of the 5 tints (tint 0, plain) that is 1 more than a multiple of the 6 characters (granules). */
+const SUN_LOOK = 25
 
 /** The textured spheres on screen at this frame, in pixels. */
 function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage, alphaOf?: (item: Placed) => number): Ball3D[] {
@@ -976,7 +978,9 @@ function SizeScene(scene: SceneProps) {
   const nested = isNested(opts)
   // Stars and plain spheres start `variety` along their lists too (TourOptions.variety), so each video looks new.
   const variety = opts.variety ?? 0
-  row.items.filter((it) => it.draw.kind === 'star').forEach((it, k) => STAR_NO.set(it, k + variety))
+  // The Sun is never handed a look: viewers know its colour (2026-11-06, the shuffle drew it redder than Betelgeuse).
+  // SUN_LOOK = the plain tint + granules. The other stars keep their places in the turn.
+  row.items.filter((it) => it.draw.kind === 'star').forEach((it, k) => STAR_NO.set(it, /^(the\s+)?sun$/i.test(it.thing.name.trim()) ? SUN_LOOK : k + variety))
   const drawnItems = open ? [row.items[open.index]] : nested ? [...row.items].sort((a, b) => b.w - a.w) : row.items
   const nestA = nested && !still ? nestedAlpha(row, tour, frame / FPS, cams) : null
   const alphaOf = (item: Placed) => (nestA ? nestA[row.items.indexOf(item)] : 1)
