@@ -46,6 +46,8 @@ const BORROWED = [
   { save: 'miranda.jpg', from: 'triton.jpg', ramp: [[58, 60, 64], [136, 138, 142], [214, 214, 216]], contrast: 1.35 },
   { save: 'ariel.jpg', from: 'rhea.jpg', ramp: [[96, 104, 114], [176, 184, 192], [240, 244, 248]], contrast: 1.25 },
   // 2026-11-06 (lightest vs heaviest): Eris has never been seen up close. From titania.jpg (Voyager 2), very pale: one of the brightest bodies known.
+  // 2026-11-06 (the user: "give Uranus a texture"): the real map is a nearly blank cyan. Illustrative: Saturn's bands in Uranus's colours.
+  { save: 'uranus-bands.jpg', from: 'saturn.jpg', ramp: [[52, 128, 150], [120, 205, 218], [222, 250, 248]], contrast: 1.7 },
   { save: 'eris.jpg', from: 'titania.jpg', ramp: [[120, 118, 116], [205, 203, 198], [252, 251, 248]], contrast: 1.2 },
 ]
 

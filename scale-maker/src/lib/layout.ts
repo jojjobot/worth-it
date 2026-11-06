@@ -721,6 +721,8 @@ export type TourOptions = {
   snap?: boolean
   /** A pair's move (scene.ts pairsOf): each of the two objects on its own measured camera (pairCameras). */
   pairMove?: boolean
+  /** Seconds the pair's move starts later than measured (settings.pairs.hold). */
+  pairDelay?: number
 } & Stage
 export type MoveStyle = 'travel' | 'slide'
 export type Opening = 'static' | 'flyin' | 'flyleft'
@@ -785,6 +787,8 @@ export type Tour = {
   snap?: boolean
   /** See TourOptions.pairMove. */
   pairMove?: boolean
+  /** Seconds the pair's move starts later than measured (settings.pairs.hold). */
+  pairDelay?: number
 }
 
 /**
@@ -1135,7 +1139,7 @@ export function planTour(row: Row, opts: TourOptions, fontSize: number, stretchT
   const drift = Math.max(0, opts.drift ?? DEFAULT_TOUR.drift)
   const punch = !!opts.punch && !still
   const leaving = cams.map((_, i) => held({ cams, drift, punch, still }, row, i, holds[i]))
-  return { legs, finalMove, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still, fromLeft: opts.opening === 'flyleft', ...(opts.snap ? { snap: true } : {}), ...(opts.pairMove ? { pairMove: true } : {}) }
+  return { legs, finalMove, cams, peek, punch, leaving, drift, wide, total: t, finalTiny: withFinal && !finalFits(row, wide), style: 'travel', slide: null, down: isDescending(opts), zoom, still, fromLeft: opts.opening === 'flyleft', ...(opts.snap ? { snap: true } : {}), ...(opts.pairMove ? { pairMove: true, pairDelay: opts.pairDelay ?? 0 } : {}) }
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
@@ -1457,7 +1461,9 @@ function pairCurve(table: number[][], t: number): number {
   // Averaged over a moment, or the corners of the table would show as jolts in the speed.
   return (at(t - 0.1) + at(t - 0.05) + at(t) + at(t + 0.05) + at(t + 0.1)) / 5
 }
-function pairCameras(row: Row, tour: Tour, t: number): Camera[] {
+function pairCameras(row: Row, tour: Tour, time: number): Camera[] {
+  // PAIRHOLD: the measured move simply starts later, so the small one's number can be read.
+  const t = time - (tour.pairDelay ?? 0)
   const [small, giant] = row.items
   const [from, to] = tour.cams
   const point = PAIR_POINT * WIDTH
@@ -1469,8 +1475,8 @@ function pairCameras(row: Row, tour: Tour, t: number): Camera[] {
   const smallCam = { s: from.s * r, left: point + (from.left - point) * r }
   // The pop: 73% of its held size to all of it in the first second, ease-out. In the camera, not a CSS scale on the layer:
   // scaling the layer showed its edges as straight cuts through a black hole's disc.
-  if (t < PAIR_POP.seconds) {
-    const pop = PAIR_POP.from + (1 - PAIR_POP.from) * (1 - Math.pow(1 - Math.max(0, t) / PAIR_POP.seconds, 3))
+  if (time < PAIR_POP.seconds) {
+    const pop = PAIR_POP.from + (1 - PAIR_POP.from) * (1 - Math.pow(1 - Math.max(0, time) / PAIR_POP.seconds, 3))
     smallCam.s = from.s * pop
     smallCam.left = WIDTH / 2 + (from.left - WIDTH / 2) * pop
   }

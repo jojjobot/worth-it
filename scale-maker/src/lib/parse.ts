@@ -164,8 +164,9 @@ unit(9460730472580800, 'ly', 'ly', 'light-year', 'light-years', 'lightyear', 'li
 // thing is drawn bigger in proportion. Only compare like with like: a kg and a solar mass are NOT converted to each other.
 unit(1, 'kg', 'kg', 'kilogram', 'kilograms')
 unit(1, 'solar masses', 'solar masses', 'solar mass')
+unit(1, 'tons', 'tons', 'ton', 'tonne', 'tonnes') // metric: 1,000 kg
 
-export const isMass = (typed: string | null | undefined) => typed === 'kg' || typed === 'solar masses'
+export const isMass = (typed: string | null | undefined) => typed === 'kg' || typed === 'tons' || typed === 'solar masses'
 const MASS_WORDS: [number, string][] = [[1e27, 'octillion'], [1e24, 'septillion'], [1e21, 'sextillion'], [1e18, 'quintillion'], [1e15, 'quadrillion'], [1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million']]
 /** 1.4819e23 kg -> "148.19 sextillion kg", 550000 -> "550,000 solar masses", 0.081 -> "0.081 solar masses". */
 function formatMass(v: number, typed: string): string {
@@ -692,9 +693,6 @@ function readExtras(parts: string[]): Extras {
   }
   if (kelvin !== null && shape !== 'star3d') {
     return { ok: false, message: `A temperature only goes with star3d. Write it like: Betelgeuse | 1063030000 km | star3d | ${kelvin}K` }
-  }
-  if (shape === 'star3d' && colour) {
-    return { ok: false, message: `A star's colour comes from its temperature, so leave the colour off (like: star3d | 3500K). For a colour of your own, use circle.` }
   }
   if (jetsOn && noJets) {
     return { ok: false, message: `jets and nojets cannot both be on one line - keep the one you want.` }

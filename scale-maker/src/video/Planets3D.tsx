@@ -58,6 +58,8 @@ export type Ball3D = {
    * number, two stars with a planet or hole between them could wear the same one (2026-10-21: Sun and Antares).
    */
   star?: number
+  /** star3d: a colour typed on the line, instead of the temperature's. */
+  starColour?: string | null
   /**
    * A colour typed on a sphere3d line, 0-1 with its brightest channel at 1: it MULTIPLIES the texture, so
    * the bands stay and take its colour (2026-10-18: three exoplanets all wore jupiter.jpg). None = as is.
@@ -172,8 +174,8 @@ function StarMesh({ ball, surface, seconds, spots }: { ball: Ball3D; surface: TH
   const character = useMemo(() => starCharacter(k, seed), [k, seed])
   const { material, glow } = useMemo(() => {
     if (surface) { surface.wrapS = THREE.RepeatWrapping; surface.needsUpdate = true } // its own longitude wraps round
-    return { material: makeStarMaterial(starLook(kelvin, k), variety, character, seed, surface), glow: makeGlowMaterial(starColour(kelvin, k)) }
-  }, [kelvin, k, seed, variety, character, surface])
+    return { material: makeStarMaterial(starLook(kelvin, k, ball.starColour), variety, character, seed, surface), glow: makeGlowMaterial(starColour(kelvin, k, ball.starColour)) }
+  }, [kelvin, k, ball.starColour, seed, variety, character, surface])
   useEffect(() => () => { material.dispose(); glow.dispose() }, [material, glow])
   setStarFrame(material, seconds, hasSpots(kelvin, spots))
   const shape = haloShape(kelvin, ball.r)

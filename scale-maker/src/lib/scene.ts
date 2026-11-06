@@ -112,9 +112,11 @@ export function pairsOf<T extends { order: number; metres: number }>(s: Settings
   const parts = []
   for (let k = 0; k < n; k++) {
     const length = times[k + 1] - times[k]
-    const arrive = Math.min(length, PAIR_LANDS)
-    const tour: TourOptions = { ...tourOf(settings, h), firstSame: true, firstHold: PAIR.hold, arriveAt: [0, arrive], endAt: length, pairMove: true, ...(hook.titleText.trim() ? { variety: varietyOf(hook.titleText) + k } : {}) }
-    parts.push({ at: times[k], end: times[k + 1], swapAt: PAIR.hold + (arrive - PAIR.hold) * PAIR.swapShare, title: p.titles[k] ?? '', things: typed.slice(k * 2, k * 2 + 2).sort((a, b) => a.metres - b.metres || a.order - b.order), tour, hook: h })
+    const heldFor = p.hold ?? PAIR.hold
+    const delay = heldFor - PAIR.hold
+    const arrive = Math.min(length, PAIR_LANDS + delay)
+    const tour: TourOptions = { ...tourOf(settings, h), firstSame: true, firstHold: heldFor, arriveAt: [0, arrive], endAt: length, pairMove: true, pairDelay: delay, ...(hook.titleText.trim() ? { variety: varietyOf(hook.titleText) + k } : {}) }
+    parts.push({ at: times[k], end: times[k + 1], swapAt: heldFor + (arrive - heldFor) * PAIR.swapShare, title: p.titles[k] ?? '', things: typed.slice(k * 2, k * 2 + 2).sort((a, b) => a.metres - b.metres || a.order - b.order), tour, hook: h })
   }
   return { total: times[n], parts }
 }

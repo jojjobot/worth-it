@@ -132,7 +132,7 @@ export type SecondPart = { on: boolean; first: number; arrivals: number[]; hold:
 export type Split = { on: boolean; first: number }
 export const DEFAULT_SPLIT: Split = { on: false, first: 0 }
 /** titles = each pair's word ("STAR" -> SMALLEST STAR: / LARGEST STAR:); times = each pair's start + the end (seconds), or [] = every pair `seconds` long. */
-export type Pairs = { on: boolean; seconds: number; titles: string[]; times: number[] }
+export type Pairs = { on: boolean; seconds: number; titles: string[]; times: number[]; hold?: number }
 export const DEFAULT_PAIRS: Pairs = { on: false, seconds: 5.5, titles: [], times: [] }
 export const DEFAULT_SECOND_PART: SecondPart = { on: false, first: 3, arrivals: [], hold: 2, end: null, centreLine: 0.5, fill: 0.6, snap: true }
 

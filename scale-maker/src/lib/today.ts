@@ -22,7 +22,7 @@ export const TEXT_MAX = { banner: 60, hook: 120 }
 
 const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
 /** Only for distance videos (a @from line): the small print at the bottom, seconds per object - or the second each line connects, and the length. */
-const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS', 'PAIRTIMES'] as const
+const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS', 'PAIRTIMES', 'PAIRHOLD'] as const
 type Key = (typeof KEYS)[number] | (typeof OPTIONAL)[number]
 
 /** A problem, pointing at a line of today.txt (0 = the file as a whole). */
@@ -50,6 +50,8 @@ export type Today = {
   pairs?: string[]
   /** PAIRTIMES: each pair's start + the end, in seconds - to land the cuts on a song's hits. */
   pairTimes?: number[]
+  /** PAIRHOLD: seconds the small one is held before the move (default 1). */
+  pairHold?: number
 }
 
 /** Splits today.txt into its header and its object lines. Every problem names its line. */
@@ -111,6 +113,10 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   const pairTimes = pt ? pt.value.split(/[\s,;]+/).filter(Boolean).map(Number) : undefined
   if (pt && (!pairs || pairTimes!.length !== pairs.length + 1 || pairTimes!.some((x, i) => !Number.isFinite(x) || (i > 0 && x <= pairTimes![i - 1])))) problems.push({ line: pt.line, text: pt.value, message: 'PAIRTIMES is when each pair starts plus the end, rising, one more number than PAIRS has words, like PAIRTIMES: 0 6.04 11.56' })
 
+  const ph = found.PAIRHOLD
+  const pairHold = ph ? Number(ph.value) : undefined
+  if (ph && (!pairs || !(pairHold! >= 0.5 && pairHold! <= 3))) problems.push({ line: ph.line, text: ph.value, message: 'PAIRHOLD is how many seconds the small one is held, 0.5 to 3, and needs PAIRS, like PAIRHOLD: 1.4' })
+
   const ob = found.ORBIT
   const orbit = !ob ? undefined : /^(yes|on|true)$/i.test(ob.value) ? true : /^(no|off|false)$/i.test(ob.value) ? false : null
   if (ob && orbit === null) problems.push({ line: ob.line, text: ob.value, message: 'ORBIT is yes or no - like ORBIT: yes (a distance video: everything goes round the @from thing, with its orbit drawn)' })
@@ -119,7 +125,7 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}),
     },
     problems,
   }

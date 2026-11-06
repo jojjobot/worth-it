@@ -116,7 +116,13 @@ function tinted(look: StarLook, k: number): StarLook {
 }
 
 /** The ramp for this temperature (colours 0-1 on screen); with `k`, the k-th tint over it. */
-export function starLook(kelvin: number, k?: number): StarLook {
+export function starLook(kelvin: number, k?: number, colour?: string | null): StarLook {
+  // A colour typed on the line (2026-11-06, the user: not so many blue ones in a row): the whole ramp comes from it. Illustrative.
+  const own = colour && /^#[0-9a-f]{6}$/i.test(colour) ? ([1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16) / 255) as Rgb) : null
+  if (own) {
+    const [h, s, l] = rgbToHsl(own)
+    return { dark: hslToRgb([h, s, l * 0.45]), mid: own, light: own.map((c) => c + (1 - c) * 0.7) as Rgb, contrast: 0.7 }
+  }
   const p = STAR_PALETTE
   const kv = Math.min(p[p.length - 1].kelvin, Math.max(p[0].kelvin, kelvin))
   let i = 0
@@ -141,11 +147,11 @@ export function rampColour(look: StarLook, t: number): Rgb {
 }
 
 /** The star's own colour on screen (the ramp's middle): for the glow, the list and the flat disc. */
-export const starColour = (kelvin: number, k?: number): Rgb => starLook(kelvin, k).mid
+export const starColour = (kelvin: number, k?: number, colour?: string | null): Rgb => starLook(kelvin, k, colour).mid
 
 const hex2 = (c: number) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, '0')
 export const rgbToHex = (rgb: Rgb) => '#' + rgb.map(hex2).join('')
-export const starHex = (kelvin: number, k?: number) => rgbToHex(starColour(kelvin, k))
+export const starHex = (kelvin: number, k?: number, colour?: string | null) => rgbToHex(starColour(kelvin, k, colour))
 
 /** Screen value (0-1) <-> linear light, for doing limb darkening in light rather than on screen. */
 export const toSrgb = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)
@@ -260,10 +266,10 @@ export function glowAt(x: number, shape: HaloShape): number {
  * The flat stand-in's glow: a radial gradient for a box `1 + reach` radii across each way, with
  * the star's disc in its middle. Sampled from glowAt(), so it is the same shape as the 3D one.
  */
-export function starGlowBackground(kelvin: number, radiusPx: number, k?: number): { background: string; reach: number } {
+export function starGlowBackground(kelvin: number, radiusPx: number, k?: number, colour?: string | null): { background: string; reach: number } {
   const shape = haloShape(kelvin, radiusPx)
   const reach = glowReach(shape)
-  const [r, g, b] = starColour(kelvin, k).map((c) => Math.round(c * 255))
+  const [r, g, b] = starColour(kelvin, k, colour).map((c) => Math.round(c * 255))
   const edge = 1 / (1 + reach) // where the disc's edge falls, as a share of the box's half-width
   const xs = [0, 0.01, 0.02, 0.04, 0.07, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1].map((f) => f * reach)
   // The glow starts a little INSIDE the disc: begun exactly at its edge, the disc's own
@@ -278,8 +284,8 @@ export function starGlowBackground(kelvin: number, radiusPx: number, k?: number)
  * The flat stand-in (preview without 3D, and the list icon): the star's middle colour with the
  * limb darkening sampled from the same formula. No light direction: a star is its own light.
  */
-export function starBackground(kelvin: number, k?: number): string {
-  const mid = starColour(kelvin, k)
+export function starBackground(kelvin: number, k?: number, colour?: string | null): string {
+  const mid = starColour(kelvin, k, colour)
   const stops = [0, 0.3, 0.5, 0.65, 0.75, 0.83, 0.89, 0.93, 0.96, 0.98, 0.995].map((r) => {
     const mu = Math.sqrt(1 - r * r)
     return `${rgbToHex(darken(mid, limb(mu)))} ${(r * 70.71).toFixed(2)}%`

@@ -130,14 +130,14 @@ Warm | 10 km | circle | 3500K
 Painted | 10 km | star3d | red
 Hot | 10 km | star3d | 90000K`)
 const st = Object.fromEntries(r.things.map((t) => [t.name, t]))
-check('star3d: four read, three refused', r.things.length === 4 && r.problems.length === 3, r)
+check('star3d: five read, two refused', r.things.length === 5 && r.problems.length === 2, r)
 check('star3d: temperature from the pipe form', st.Sun.shape === 'star3d' && st.Sun.kelvin === 5778, st.Sun)
 check('star3d: "3500 K" with a space', st.Betelgeuse.kelvin === 3500, st.Betelgeuse)
 check('star3d: "12,100K" in the comma form keeps its thousands', st.Rigel?.kelvin === 12100 && st.Rigel?.metres === 109781000000, st.Rigel)
 check('star3d: none given = the Sun, with a note on that line', st.Nameless.kelvin === 5778 && r.notes.some((n) => n.line === 4 && n.message.includes('5778K')), r.notes)
 check('star3d: a temperature on a circle is refused', r.problems[0].line === 5 && r.problems[0].message.includes('only goes with star3d'), r.problems[0])
-check('star3d: a colour on a star is refused and says why', r.problems[1].line === 6 && r.problems[1].message.includes('comes from its temperature'), r.problems[1])
-check('star3d: out of range is refused', r.problems[2].line === 7 && r.problems[2].message.includes('1,000K to 50,000K'), r.problems[2])
+check('star3d: a colour on a star is kept', st.Painted?.colour === '#ff0000' && st.Painted?.shape === 'star3d', st.Painted)
+check('star3d: out of range is refused', r.problems[1].line === 7 && r.problems[1].message.includes('1,000K to 50,000K'), r.problems[1])
 check('star3d: other shapes carry no temperature', parseThings('A | 1 | circle' + String.fromCharCode(10) + 'B | 2').things.every((t) => t.kelvin === null))
 r = parseThings([
   'Saturn | 116460 km | sphere3d | saturn.jpg | rings:saturn-ring.png',

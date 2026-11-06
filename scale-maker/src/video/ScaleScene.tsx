@@ -407,7 +407,7 @@ function drawn(item: Placed, fallback: string, width: number, height: number): R
     case 'sphere':
       return { borderRadius: '50%', background: sphereBackground(colour) }
     case 'star': // the flat stand-in: limb-darkened, no light direction - it is its own light
-      return { borderRadius: '50%', background: starBackground(item.draw.kelvin, STAR_NO.get(item)) }
+      return { borderRadius: '50%', background: starBackground(item.draw.kelvin, STAR_NO.get(item), item.thing.colour) }
     case 'globe': // the flat stand-in: shaded in the texture's own average colour
       return { borderRadius: '50%', background: sphereBackground(item.thing.colour ?? item.draw.average ?? fallback) }
     case 'photo':
@@ -632,7 +632,7 @@ function textGlow(core: string, outer: string, fontSize: number, g: number): str
  * lifted towards white - Earth's average is a dark navy that would barely glow at all.
  */
 function glowColour(item: Placed, fallback: string): string {
-  const own = item.draw.kind === 'star' ? starHex(item.draw.kelvin, STAR_NO.get(item))
+  const own = item.draw.kind === 'star' ? starHex(item.draw.kelvin, STAR_NO.get(item), item.thing.colour)
     : item.draw.kind === 'globe' ? item.thing.colour ?? item.draw.average ?? fallback : item.thing.colour ?? fallback
   return `color-mix(in srgb, ${own} 65%, white)`
 }
@@ -711,7 +711,7 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
     const r = Math.max(box.width / 2, 0.75)
     const at = { key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: topFor(2 * r, stage) + r, r }
     out.push(item.draw.kind === 'star'
-      ? { ...at, texture: item.draw.surface, ring: null, kelvin: item.draw.kelvin, star: STAR_NO.get(item) }
+      ? { ...at, texture: item.draw.surface, ring: null, kelvin: item.draw.kelvin, star: STAR_NO.get(item), starColour: item.thing.colour }
       : { ...at, texture: item.draw.url, ring: item.draw.ring, kelvin: null, colour: item.thing.colour ? tintOf(item.thing.colour) ?? undefined : undefined })
   }
   return out
@@ -1263,7 +1263,7 @@ function SizeScene(scene: SceneProps) {
           )
         }
         // The flat stand-in for a star: its own glow, the same shape as the 3D one, behind the disc.
-        const starGlow = item.draw.kind === 'star' && size < 3 * HEIGHT ? starGlowBackground(item.draw.kelvin, width / 2, STAR_NO.get(item)) : null
+        const starGlow = item.draw.kind === 'star' && size < 3 * HEIGHT ? starGlowBackground(item.draw.kelvin, width / 2, STAR_NO.get(item), item.thing.colour) : null
         // The glow goes on a WRAPPER: on the object itself a silhouette's mask would cut it away.
         return (
           <Fragment key={key}>

@@ -6,7 +6,7 @@ OBJECTS:
 Chariklo's rings | 810 km | ring | 0.95 | #c8b89a | body:chariklo.jpg 248 km | tilt:35 | note:The body inside is 248 km across
 Haumea's ring | 4574 km | ring | 0.95 | #d8d4cc | body:haumea.jpg 1595 km | tilt:55 | note:First ring found on a dwarf planet
 Quaoar's rings | 8114 km | ring | 0.62 | #b4a08c | body:quaoar.jpg 1070 km | busy | tilt:20 | note:Far outside its Roche limit
-Uranus's epsilon ring | 102298 km | ring | 0.95 | #7fb6c4 | body:uranus.jpg 51118 km | tilt:75 | note:51,149 km from the centre
+Uranus's epsilon ring | 102298 km | ring | 0.95 | #7fb6c4 | body:uranus-bands.jpg 51118 km | tilt:75 | note:51,149 km from the centre
 Saturn's main rings | 273540 km | ring | 0.54 | #e8dcc0 | body:saturn.jpg 120536 km | busy | tilt:25 | note:The ones everybody pictures
 Jupiter's gossamer ring | 452000 km | ring | 0.57 | #b8a890 | body:jupiter.jpg 142984 km | faint | tilt:15 | note:Reaches out to the moon Thebe
 Saturn's E ring | 960000 km | ring | 0.38 | #9ec4d8 | body:saturn.jpg 120536 km | faint | tilt:30 | note:180,000 to 480,000 km out

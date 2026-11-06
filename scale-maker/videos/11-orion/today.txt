@@ -6,8 +6,8 @@ OBJECTS:
 Jupiter | 139822 km | sphere3d | jupiter.jpg | note:Here for scale - not part of Orion
 The Sun | 1391400 km | star3d | 5777K | note:Also here for scale
 Bellatrix | 8000550 km | star3d | 21800K | note:5.75 Suns wide, smallest star here
-Mintaka | 18227340 km | star3d | 31400K | note:Belt star, 13.1 Suns wide
-Alnitak | 27828000 km | star3d | 29500K | note:Belt star, 20 Suns wide
-Alnilam | 46751040 km | star3d | 25000K | note:Belt star, and it spins into an oval
+Mintaka | 18227340 km | star3d | 31400K | #ff5fa8 | note:Belt star, 13.1 Suns wide
+Alnitak | 27828000 km | star3d | 29500K | #ffc23a | note:Belt star, 20 Suns wide
+Alnilam | 46751040 km | star3d | 25000K | #b45cff | note:Belt star, and it spins into an oval
 Rigel | 103102740 km | star3d | 12100K | note:74 Suns wide, give or take 7
 Betelgeuse | 1063029600 km | star3d | 3779K | note:Published radii run 640 to 1,200 Suns

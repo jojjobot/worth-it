@@ -168,7 +168,7 @@ if (preset.loaded.untouched.length) say(`  Left as they were (the preset does no
 // ---------- 5. banner + hook ----------
 heading('5. Hook panel')
 const hookIn = { ...(preset.loaded.patch.hook ?? current.hook), titleBox: true, titleText: today.banner, hookText: true, question: today.hook }
-const wanted = { ...current, ...preset.loaded.patch, hook: hookIn, paste: today.objects, split: today.split != null ? { on: true, first: today.split } : { on: false, first: current.split?.first ?? 0 }, pairs: today.pairs ? { seconds: current.pairs?.seconds ?? 5.5, on: true, titles: today.pairs, times: today.pairTimes ?? [] } : { seconds: 5.5, titles: [], times: [], ...(current.pairs ?? {}), on: false } }
+const wanted = { ...current, ...preset.loaded.patch, hook: hookIn, paste: today.objects, split: today.split != null ? { on: true, first: today.split } : { on: false, first: current.split?.first ?? 0 }, pairs: today.pairs ? { seconds: current.pairs?.seconds ?? 5.5, on: true, titles: today.pairs, times: today.pairTimes ?? [], ...(today.pairHold ? { hold: today.pairHold } : {}) } : { seconds: 5.5, titles: [], times: [], ...(current.pairs ?? {}), on: false } }
 const saved = await engine(settingsRoute, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
 // The engine keeps only values it accepts: check every one came back as sent.
 const refused = Object.keys(preset.loaded.patch).concat(['hook', 'paste', 'split', 'pairs']).filter((k) => JSON.stringify(saved[k]) !== JSON.stringify(wanted[k]))
