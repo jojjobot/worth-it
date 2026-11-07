@@ -1,0 +1,13 @@
+BANNER: EVERYTHING ON THE MOON, TO SCALE
+HOOK: YOU HAVE LOOKED AT ALL OF THESE
+PRESET: anki-rings-copy
+
+OBJECTS:
+Linne | 2.4 km | crater | #e8e4dc | fresh | note:A few tens of millions of years old
+Shackleton | 21 km | crater | #b8b4ae | fresh | note:4.2 km deep, at the south pole
+Aristarchus | 40 km | crater | #f0ece4 | fresh | note:40 km across and 3.7 km deep
+Tycho | 86 km | crater | #e8e4dc | fresh | note:108 million years old. The youngest here
+Clavius | 231 km | crater | #9a948c | eroded | note:Nectarian - one of the oldest
+Mare Crisium | 556 km | crater | #6e6a70 | flooded | note:556 km of frozen lava
+Mare Imbrium | 1146 km | crater | #6e6e74 | multiring | note:Second biggest sea on the Moon
+The Moon | 3475 km | sphere3d | moon.jpg | note:Imbrium is a third as wide as this

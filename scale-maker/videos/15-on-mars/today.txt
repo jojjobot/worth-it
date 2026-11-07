@@ -1,0 +1,13 @@
+BANNER: EVERYTHING ON MARS, TO SCALE
+HOOK: WE HAVE DRIVEN AROUND INSIDE THREE OF THESE
+PRESET: anki-rings-copy
+
+OBJECTS:
+Endeavour | 22 km | crater | #b47050 | eroded | note:Opportunity spent years on this rim
+Jezero | 45 km | crater | #c07a56 | eroded | note:Perseverance is in here now
+Korolev | 81.4 km | crater | #d8d4d0 | flooded | note:Filled with water ice 1.8 km deep
+Gale | 154 km | crater | #b06a4a | eroded | note:Curiosity is in here
+Olympus Mons | 600 km | circle | #c88052 | note:27 km tall, over 600 km at the base
+Hellas | 2300 km | crater | #a06448 | multiring | note:2,300 km wide and 9 km deep
+Valles Marineris | 4000 km | circle | #8a5a3e | note:4,000 km long, 600 wide, 7 deep
+Mars | 6779 km | sphere3d | mars.jpg | note:Mean width - equatorial is 6,792 km

@@ -1,0 +1,13 @@
+BANNER: THE SMALLEST MOON AND THE BIGGEST
+HOOK: BOTH OF THESE ARE MOONS
+PRESET: anki-rings-copy
+
+OBJECTS:
+Aegaeon | 0.66 km | circle | #9a9490 | note:660 metres across
+Daphnis | 7.8 km | circle | #a8a29a | note:Mean width 7.8 km, give or take 1
+Pan | 27.4 km | circle | #b4aea4 | note:34.6 km long but only 21 thick
+Amalthea | 167 km | circle | #b4705a | note:252 km long, 126 km thick
+Mimas | 396 km | sphere3d | mimas.jpg | note:Its biggest crater is a third as wide
+Titania | 1576.8 km | sphere3d | titania.jpg | note:Uranus's largest moon
+Our Moon | 3475 km | sphere3d | moon.jpg | note:3,475 km across
+Ganymede | 5268 km | sphere3d | ganymede.jpg | note:Wider than the planet Mercury
