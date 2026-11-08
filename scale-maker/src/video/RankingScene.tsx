@@ -1,10 +1,10 @@
 /**
  * RANKING video (src/lib/ranking.ts decides everything; this only draws it): one black hole per shot, traced by the
- * same shader as the size videos, seen from the shot's angle over a star sky that turns and shifts with the camera;
+ * same shader as the size videos (with its lensed sky + fine filaments switched on), seen from the shot's angle;
  * the title / entry writing in Impact with a black edge, as in the copied Short; a white flash on the block starts.
  */
 import { useEffect, useMemo } from 'react'
-import { AbsoluteFill, Img, useCurrentFrame } from 'remotion'
+import { AbsoluteFill, useCurrentFrame } from 'remotion'
 import { ThreeCanvas } from '@remotion/three'
 import { ENTRIES, RANK_FPS, RANK_SIZE, TEXT, flashAt, viewAt, type Word } from '../lib/ranking'
 import { HOLE, hexRgb, type HoleLook } from '../lib/blackholes'
@@ -31,7 +31,12 @@ const lookOf = (i: number): HoleLook => {
 
 function Hole({ frame }: { frame: number }) {
   const v = viewAt(frame)
-  const materials = useMemo(() => ENTRIES.map((_, i) => makeHoleMaterial(lookOf(i))), [])
+  const materials = useMemo(() => ENTRIES.map((_, i) => {
+    const m = makeHoleMaterial(lookOf(i))
+    m.uniforms.uSky.value = 1 // the shader draws the sky itself, lensed round the hole
+    m.uniforms.uDetail.value = 1
+    return m
+  }), [])
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
   const m = materials[v.shot.hole]
   const half = 2600
@@ -59,17 +64,13 @@ function Lines({ words, size, top, pitch }: { words: Word[][]; size: number; top
   )
 }
 
-export function RankingScene({ engine }: RankingProps) {
+export function RankingScene(_: RankingProps) {
   const frame = useCurrentFrame()
   const v = viewAt(frame)
   const s = v.shot
   const flash = flashAt(frame)
-  // The sky moves with the camera: turned by the roll, shifted by the framing, a touch bigger when close.
-  const sky = `translate(${(v.cx - RANK_SIZE / 2) * 0.15}px, ${(v.cy - RANK_SIZE / 2) * 0.15}px) rotate(${v.roll * 0.5 + s.from * 0.37}deg) scale(${1.6 + 0.15 * v.zoom})`
   return (
     <AbsoluteFill style={{ background: '#000', overflow: 'hidden' }}>
-      <Img src={`${engine}/api/textures/file/${encodeURIComponent('stars.jpg')}`}
-        style={{ position: 'absolute', left: 0, top: 0, width: RANK_SIZE, height: RANK_SIZE, objectFit: 'cover', transform: sky, opacity: 0.55 }} />
       <ThreeCanvas width={RANK_SIZE} height={RANK_SIZE} orthographic flat
         camera={{ position: [0, 0, 1000], near: 0.1, far: 3000, zoom: 1 }}
         style={{ position: 'absolute', left: 0, top: 0 }}>

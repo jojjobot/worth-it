@@ -54,6 +54,11 @@ uniform float uSeed;
 uniform vec3 uInner;
 uniform vec3 uMid;
 uniform vec3 uOuter;
+// RANKING video only (2026-11-08, "more detailed ... interesting to look at"): 1 = the shader draws the whole sky itself,
+// stars and a nebula LENSED by the hole (an Einstein ring forms round it); uDetail adds fine filaments to the disc.
+// Both 0 in the size videos, which draw exactly as before.
+uniform float uSky;
+uniform float uDetail;
 varying vec2 vXY;
 ${simplex4}
 
@@ -81,7 +86,8 @@ void main() {
   q = vec2(cr * q.x - sr * q.y, sr * q.x + cr * q.y);
   float b = length(q);
   // Too far out to touch the disc (bending only pulls light IN) or the jets: nothing here.
-  if (b > (uJets > 0.0 ? JET_REACH * uDisc : uDisc * 1.15 + 2.0)) discard;
+  if (uSky < 0.5 && b > (uJets > 0.0 ? JET_REACH * uDisc : uDisc * 1.15 + 2.0)) discard;
+  bool escaped = false;
 
   // The disc's plane: tilted uTilt from face-on, seen from -z.
   vec3 N = vec3(0.0, sin(uTilt), -cos(uTilt));
@@ -123,7 +129,7 @@ void main() {
         // seconds, in two copies that take turns, cross-faded so neither restart shows.
         // 2026-10-07: 2.5x the old speed (inner edge ~1.2 rad/s) - before, a 2 s hold barely moved.
         float omega = SPIN * pow(rr, -1.5), omegaMid = SPIN * pow(5.0, -1.5);
-        float nk[2], sk[2];
+        float nk[2], sk[2], fk[2];
         vec2 w;
         for (int k = 0; k < 2; k++) {
           float u = uTime / WINDOW + 0.5 * float(k) + uSeed;
@@ -135,6 +141,7 @@ void main() {
           float boil = uTime * CHURN;
           nk[k] = fbm(vec4(cos(a) * 1.6, sin(a) * 1.6, log(rr) * 5.0, uSeed + cyc + boil));
           sk[k] = fbm(vec4(cos(a) * 0.8, sin(a) * 0.8, log(rr) * 16.0, uSeed + 3.7 + cyc + boil));
+          fk[k] = uDetail > 0.0 ? fbm(vec4(cos(a) * 4.5, sin(a) * 4.5, log(rr) * 55.0, uSeed + 9.1 + cyc + boil * 1.6)) : 0.0;
           if (k == 0) w.x = wk; else w.y = wk;
         }
         // Two copies blended by weight lose contrast mid-fade; dividing by the weights' length gives it back.
@@ -156,6 +163,9 @@ void main() {
         // 2026-11-04 (the inner disc read as grey plastic): only the bright streaks run white - a dark lane keeps the
         // look's own colour, where it used to be the inner white turned down, which is grey.
         float lane = n * streak * streak;
+        // Fine filaments and knots threaded through the streaks (ranking video only).
+        float fine = (fk[0] * w.x + fk[1] * w.y) / max(0.5, length(w)) * 0.5 + 0.5;
+        lane *= mix(1.0, 0.35 + 1.3 * smoothstep(0.35, 0.8, fine), uDetail);
         base = mix(mix(mid, outc, 0.25 + 0.5 * t), base, smoothstep(0.1, 0.42, lane));
         vec3 light = base * profile * beam * redshift * (0.12 + 1.9 * lane) * uBright * 3.2;
         // Towards you the colour runs a little hotter, away from you deeper. (Mixed to plain grey at up to 0.45 it washed the colour out.)
@@ -208,7 +218,7 @@ void main() {
 
     pos = np;
     vel = nv;
-    if (r > D * 1.05 && dot(pos, vel) > 0.0) break; // got away
+    if (r > D * 1.05 && dot(pos, vel) > 0.0) { escaped = true; break; } // got away
     if (alpha > 0.995) break;
   }
   // The jets' light with an alpha of its own: light with no alpha is dropped when the page lays the
@@ -243,6 +253,36 @@ void main() {
   alpha += ringSeen * mix(0.35, 1.0, ringSide);
   // Light too faint to see counts as nothing (sRGB would lift it into a haze), and the square's
   // own edge is feathered so nothing ever ends in a straight line.
+  // The sky behind, seen along the BENT ray: where it lands on a far backdrop plane (orthographic camera - every ray
+  // starts parallel, so only the bending moves it). Stars near the hole are pulled round it into arcs and an Einstein ring.
+  if (uSky > 0.5 && escaped) {
+    float L = 50.0;   // the backdrop's distance: sets the Einstein ring at sqrt(2L) = 10 horizon radii, just round the shadow
+    vec2 sky = pos.xy + vel.xy * (L - pos.z) / max(vel.z, 0.05);
+    vec2 skyPx = sky * (uShadowPx / SHADOW) * 0.35;  // in screen-ish pixels, so the star spacing stays the same at any zoom
+    vec3 skyCol = vec3(0.0);
+    // Nebula: the hole's own colours, faint, two scales of noise.
+    float neb = fbm(vec4(skyPx * 0.0016, uSeed * 0.3, uTime * 0.01));
+    float neb2 = fbm(vec4(skyPx * 0.0045 + 7.0, uSeed * 0.3 + 2.0, uTime * 0.015));
+    skyCol += mix(outc, mid, smoothstep(0.1, 0.7, neb2)) * pow(max(0.0, neb * 0.5 + 0.45), 3.0) * 0.22;
+    // Stars: one chance per cell, three cell sizes (many faint, few bright), twinkling.
+    for (int l = 0; l < 3; l++) {
+      float cell = l == 0 ? 9.0 : (l == 1 ? 23.0 : 61.0);
+      vec2 g = skyPx / cell;
+      vec2 id = floor(g);
+      vec2 fr = fract(g);
+      float hsh = fract(sin(dot(id + float(l) * 17.0 + uSeed, vec2(127.1, 311.7))) * 43758.5453);
+      float hsh2 = fract(sin(dot(id + float(l) * 31.0 + uSeed, vec2(269.5, 183.3))) * 43758.5453);
+      vec2 at = vec2(hsh, hsh2) * 0.7 + 0.15;
+      float d = length((fr - at) * cell);
+      float keep = step(l == 0 ? 0.72 : (l == 1 ? 0.6 : 0.5), hsh * 0.6 + hsh2 * 0.4);
+      float size = l == 0 ? 0.7 : (l == 1 ? 1.1 : 1.8);
+      float tw = 0.65 + 0.35 * sin(uTime * (2.0 + 5.0 * hsh) + hsh2 * 40.0);
+      vec3 tint = mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), hsh2);
+      skyCol += tint * keep * exp(-d * d / (size * size)) * tw * (l == 0 ? 0.55 : (l == 1 ? 1.0 : 2.2));
+    }
+    col += (1.0 - alpha) * skyCol;
+  }
+  if (uSky > 0.5) alpha = 1.0;
   col = max(col - 0.002, vec3(0.0));
   float edge = 1.0 - smoothstep(0.88, 1.0, max(abs(vXY.x), abs(vXY.y)) / uHalfPx);
   col *= edge;
@@ -272,6 +312,8 @@ export function makeHoleMaterial(look: HoleLook): THREE.ShaderMaterial {
       uInner: { value: new THREE.Vector3(...look.inner) },
       uMid: { value: new THREE.Vector3(...look.mid) },
       uOuter: { value: new THREE.Vector3(...look.outer) },
+      uSky: { value: 0 },
+      uDetail: { value: 0 },
     },
     transparent: true,
     premultipliedAlpha: true,
