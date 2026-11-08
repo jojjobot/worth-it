@@ -82,7 +82,7 @@ export function RankingScene(_: RankingProps) {
         <>
           <Lines words={[[{ text: `${ENTRIES[s.text.entry].rank}. ${ENTRIES[s.text.entry].name}` }]]} size={TEXT.nameSize} top={TEXT.nameY} pitch={0} />
           {frame >= s.text.lineFrom && (
-            <Lines words={[[{ text: ENTRIES[s.text.entry].line, colour: ENTRIES[s.text.entry].text }]]} size={TEXT.lineSize} top={TEXT.lineY} pitch={0} />
+            <Lines words={[[{ text: ENTRIES[s.text.entry].line, colour: ENTRIES[s.text.entry].text }, { text: '•' }, { text: ENTRIES[s.text.entry].size }]]} size={TEXT.lineSize} top={TEXT.lineY} pitch={0} />
           )}
         </>
       )}

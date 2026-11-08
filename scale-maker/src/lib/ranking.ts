@@ -34,6 +34,8 @@ export type Entry = {
   name: string
   /** The second line (theirs: the domain's name). Ours: the mass - FROM MEMORY, unverified, see the report. */
   line: string
+  /** The event horizon's width, 2 x 2GM/c^2 = 5.9067 km per Sun (a non-spinning hole), worked out from the mass - shown after the mass. */
+  size: string
   /** The hole's colours, inner -> outer, and the second line's colour. */
   inner: string; mid: string; outer: string; text: string
   jets: number
@@ -44,17 +46,17 @@ export type Entry = {
  * Was wrong from memory: Holmberg 15A (40 -> 21.6, stellar orbits) and APM 08279+5255 (23 OR 10 - disputed, swapped for NGC 6166, 28.4).
  * Shaky and said so in the description: Phoenix A's 100 is a calorimetric estimate (a newer one says ~12.6); NGC 4889 is 21 +- 16; IC 1101 9.77 +17/-6. */
 export const ENTRIES: Entry[] = [
-  { rank: 11, name: 'M87*', line: '6.5 Billion Suns', inner: '#fff1c8', mid: '#ff9a2e', outer: '#7a2406', text: '#ff9a2e', jets: 1, spin: 1 },
-  { rank: 10, name: 'NGC 1600', line: '17 Billion Suns', inner: '#f2ffff', mid: '#35dcff', outer: '#06407c', text: '#22b8ff', jets: 0.8, spin: -1 },
-  { rank: 9, name: 'OJ 287', line: '18.35 Billion Suns', inner: '#fffaf0', mid: '#ff8ea0', outer: '#7c1c58', text: '#ff5fa8', jets: 1, spin: 1 },
-  { rank: 8, name: 'NGC 4889', line: '21 Billion Suns', inner: '#f0fff0', mid: '#3dffa8', outer: '#04604e', text: '#2dff9a', jets: 0.7, spin: -1 },
-  { rank: 7, name: 'Holmberg 15A', line: '21.6 Billion Suns', inner: '#fff6dc', mid: '#ffd23a', outer: '#9c5a0a', text: '#ffe81a', jets: 0.7, spin: 1 },
-  { rank: 6, name: 'NGC 6166', line: '28.4 Billion Suns', inner: '#fff0ff', mid: '#d08cff', outer: '#45168c', text: '#c77dff', jets: 1, spin: -1 },
-  { rank: 5, name: 'H1821+643', line: '30 Billion Suns', inner: '#fbffe0', mid: '#c6ff3a', outer: '#3c6008', text: '#c6ff3a', jets: 0.8, spin: 1 },
-  { rank: 4, name: 'Abell 1201', line: '32.7 Billion Suns', inner: '#eafffd', mid: '#2ef0e0', outer: '#05505a', text: '#22e6ff', jets: 1, spin: -1 },
-  { rank: 3, name: 'TON 618', line: '40.7 Billion Suns', inner: '#ffffff', mid: '#9fd0ff', outer: '#2a4cb4', text: '#3fa9ff', jets: 1, spin: 1 },
-  { rank: 2, name: 'IC 1101', line: '97.7 Billion Suns', inner: '#fff4d0', mid: '#ff3fc0', outer: '#3c0a78', text: '#ff3fd0', jets: 1, spin: -1 },
-  { rank: 1, name: 'Phoenix A', line: '100 Billion Suns', inner: '#fff3d6', mid: '#ff4a1a', outer: '#5c0604', text: '#ff3b2f', jets: 1, spin: 1 },
+  { rank: 11, name: 'M87*', line: '6.5 Billion Suns', size: '38.4 Billion km Wide', inner: '#fff1c8', mid: '#ff9a2e', outer: '#7a2406', text: '#ff9a2e', jets: 1, spin: 1 },
+  { rank: 10, name: 'NGC 1600', line: '17 Billion Suns', size: '100 Billion km Wide', inner: '#f2ffff', mid: '#35dcff', outer: '#06407c', text: '#22b8ff', jets: 0.8, spin: -1 },
+  { rank: 9, name: 'OJ 287', line: '18.35 Billion Suns', size: '108 Billion km Wide', inner: '#fffaf0', mid: '#ff8ea0', outer: '#7c1c58', text: '#ff5fa8', jets: 1, spin: 1 },
+  { rank: 8, name: 'NGC 4889', line: '21 Billion Suns', size: '124 Billion km Wide', inner: '#f0fff0', mid: '#3dffa8', outer: '#04604e', text: '#2dff9a', jets: 0.7, spin: -1 },
+  { rank: 7, name: 'Holmberg 15A', line: '21.6 Billion Suns', size: '128 Billion km Wide', inner: '#fff6dc', mid: '#ffd23a', outer: '#9c5a0a', text: '#ffe81a', jets: 0.7, spin: 1 },
+  { rank: 6, name: 'NGC 6166', line: '28.4 Billion Suns', size: '168 Billion km Wide', inner: '#fff0ff', mid: '#d08cff', outer: '#45168c', text: '#c77dff', jets: 1, spin: -1 },
+  { rank: 5, name: 'H1821+643', line: '30 Billion Suns', size: '177 Billion km Wide', inner: '#fbffe0', mid: '#c6ff3a', outer: '#3c6008', text: '#c6ff3a', jets: 0.8, spin: 1 },
+  { rank: 4, name: 'Abell 1201', line: '32.7 Billion Suns', size: '193 Billion km Wide', inner: '#eafffd', mid: '#2ef0e0', outer: '#05505a', text: '#22e6ff', jets: 1, spin: -1 },
+  { rank: 3, name: 'TON 618', line: '40.7 Billion Suns', size: '240 Billion km Wide', inner: '#ffffff', mid: '#9fd0ff', outer: '#2a4cb4', text: '#3fa9ff', jets: 1, spin: 1 },
+  { rank: 2, name: 'IC 1101', line: '97.7 Billion Suns', size: '577 Billion km Wide', inner: '#fff4d0', mid: '#ff3fc0', outer: '#3c0a78', text: '#ff3fd0', jets: 1, spin: -1 },
+  { rank: 1, name: 'Phoenix A', line: '100 Billion Suns', size: '591 Billion km Wide', inner: '#fff3d6', mid: '#ff4a1a', outer: '#5c0604', text: '#ff3b2f', jets: 1, spin: 1 },
 ]
 
 /** The title blocks: their 3 lines, words coloured like theirs (yellow, red; blue in the TOP 3 one). */
