@@ -3,11 +3,11 @@ HOOK: YOU LIVE ON THE LAST ONE
 PRESET: anki-rings-copy
 
 OBJECTS:
-Meteor Crater | 1.186 km | crater | #c8b49a | fresh | note:50,000 years old and 170 m deep
-Santorini caldera | 12 km | crater | #6e8ea8 | flooded | note:12 by 7 km, and full of sea
-Yellowstone caldera | 72 km | crater | #b49878 | eroded | note:72 by 55 km
-Chicxulub | 180 km | crater | #9aa89a | multiring | note:This is the one that ended the dinosaurs
-Vredefort | 300 km | crater | #a89884 | eroded | note:2 billion years old. Size disputed
-Grand Canyon | 446 km | circle | #c08858 | note:446 km long, 29 wide, 1.86 deep
-Great Barrier Reef | 2300 km | circle | #6ea8a0 | note:2,300 km of coral
+Meteor Crater | 1.186 km | crater | #e0b47a | fresh | note:50,000 years old and 170 m deep
+Santorini caldera | 12 km | crater | #3f8fd8 | flooded | note:12 by 7 km, and full of sea
+Yellowstone caldera | 72 km | crater | #e2c24e | eroded | note:72 by 55 km
+Chicxulub | 180 km | crater | #5cb86a | multiring | note:This is the one that ended the dinosaurs
+Vredefort | 300 km | crater | #c0614a | eroded | note:2 billion years old. Size disputed
+Grand Canyon | 446 km | circle | #d0683a | surface:banded | note:446 km long, 29 wide, 1.86 deep
+Great Barrier Reef | 2300 km | circle | #2cd0c8 | surface:swirl | note:2,300 km of coral
 Earth | 12742 km | sphere3d | earth.jpg | note:Mean width - equatorial is 12,756 km
