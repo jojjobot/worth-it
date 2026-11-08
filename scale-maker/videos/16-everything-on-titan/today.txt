@@ -1,0 +1,13 @@
+BANNER: EVERYTHING ON TITAN, TO SCALE
+HOOK: THE ONLY OTHER WORLD WITH SEAS
+PRESET: anki-rings-copy
+
+OBJECTS:
+Sotra Patera | 40 km | crater | #b4a08c | eroded | note:The best ice volcano candidate
+Selk | 80 km | crater | #c8bca8 | fresh | note:Dragonfly lands here in 2034
+Ontario Lacus | 235 km | crater | #6e8a9a | flooded | note:A methane lake a few metres deep
+Ligeia Mare | 500 km | crater | #6a849a | flooded | note:170 metres deep in places
+Kraken Mare | 1170 km | crater | #64809a | flooded | note:Bigger than the Caspian Sea
+Paititi Terra | 2100 km | circle | #c8b894 | note:A bright highland region
+Xanadu | 3400 km | circle | #d8cba4 | note:Two thirds as wide as Titan itself
+Titan | 5149 km | sphere3d | titan.jpg | note:The only moon with a thick atmosphere
