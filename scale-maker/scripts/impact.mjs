@@ -6,6 +6,7 @@
 //   --impactor moon|mars|ceres|vesta|rock        what hits Earth (default rock = the first version)
 //   --magnitude                                  the MAGNITUDE video instead (meteors on an earthquake-magnitude gauge)
 //   --story stories/<name>.json                  a MAGNITUDE video from a story file (implies --magnitude)
+//   --ranking                                    the TOP 11 BIGGEST BLACK HOLES ranking video instead
 //   --story stories/<name>.json --check          only check the story and print its timeline - draws nothing
 import { spawn } from 'node:child_process'
 import { mkdirSync, realpathSync, rmdirSync, symlinkSync, writeFileSync, rmSync, existsSync } from 'node:fs'
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { IMPACT_SONG, IMPACTORS } from '../src/lib/impact.ts'
 import { MAG_SONG, setStory, storyProblems, STEPS, FACTS, timeOf, INSERTS } from '../src/lib/magnitude.ts'
 import { readFileSync } from 'node:fs'
+import { RANK_SONG } from '../src/lib/ranking.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ENGINE = 'http://localhost:5193'
@@ -74,8 +76,10 @@ if (story) {
   if (process.argv.includes('--check')) process.exit(0)
 }
 const magnitude = !!story || process.argv.includes('--magnitude')
-const id = magnitude ? 'MagnitudeVideo' : 'ImpactVideo'
-const inputProps = magnitude ? { engine: ENGINE, debug: process.env.IMPACT_DEBUG ?? '', story } : { engine: ENGINE, impactor: which }
+// --ranking: the TOP 11 BIGGEST BLACK HOLES ranking video (src/lib/ranking.ts).
+const ranking = process.argv.includes('--ranking')
+const id = ranking ? 'RankingVideo' : magnitude ? 'MagnitudeVideo' : 'ImpactVideo'
+const inputProps = ranking ? { engine: ENGINE } : magnitude ? { engine: ENGINE, debug: process.env.IMPACT_DEBUG ?? '', story } : { engine: ENGINE, impactor: which }
 
 if (frames) {
   const outDir = path.join(ROOT, 'data', 'stills', `impact-${stamp}`)
@@ -88,10 +92,10 @@ if (frames) {
   writeFileSync(job, JSON.stringify({ id, inputProps, output: silent }))
   const t0 = Date.now()
   await run(process.execPath, ['--preserve-symlinks', '--preserve-symlinks-main', path.join(root, 'server', 'impact-worker.mjs'), job], { cwd: root })
-  const song = path.join(ROOT, 'data', 'audio', story ? story.song.file : magnitude ? MAG_SONG.file : IMPACT_SONG.file)
+  const song = path.join(ROOT, 'data', 'audio', ranking ? RANK_SONG.file : story ? story.song.file : magnitude ? MAG_SONG.file : IMPACT_SONG.file)
   if (!existsSync(song)) throw new Error(`The song is missing: ${song}`)
   mkdirSync(path.join(ROOT, 'output'), { recursive: true })
-  const name = story ? story.name.replace(/[<>:"/\|?*]/g, '') : magnitude ? 'METEORS ON THE MAGNITUDE SCALE' : which === 'rock' ? 'WHAT IF GIANT ROCKS RAINED ON EARTH' : `WHAT IF ${IMPACTORS[which].name.toUpperCase()} HIT EARTH`
+  const name = ranking ? 'TOP 11 BIGGEST BLACK HOLES (VAI SENTAR - NEAR DEATH)' : story ? story.name.replace(/[<>:"/\|?*]/g, '') : magnitude ? 'METEORS ON THE MAGNITUDE SCALE' : which === 'rock' ? 'WHAT IF GIANT ROCKS RAINED ON EARTH' : `WHAT IF ${IMPACTORS[which].name.toUpperCase()} HIT EARTH`
   const out = path.join(ROOT, 'output', `${name} ${stamp.slice(0, 16).replace('T', ' ')}.mp4`)
   // The song from 0:00 under the picture, levelled to -14 LUFS (it is a clipping -5 LUFS cut), cut to the picture's length.
   await run('ffmpeg', ['-y', '-v', 'error', '-i', silent, '-i', song, '-filter_complex', '[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]',

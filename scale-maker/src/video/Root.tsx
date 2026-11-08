@@ -5,6 +5,8 @@ import { ImpactScene } from './ImpactScene'
 import { MagnitudeScene } from './MagnitudeScene'
 import { MAG_SONG, type Story } from '../lib/magnitude'
 import { IMPACT_SONG } from '../lib/impact'
+import { RankingScene } from './RankingScene'
+import { RANK_FPS, RANK_FRAMES, RANK_SIZE } from '../lib/ranking'
 
 type RenderProps = SceneProps & { durationInFrames: number }
 
@@ -39,5 +41,8 @@ export const Root = () => (
   <Composition id="MagnitudeVideo" component={MagnitudeScene} width={WIDTH} height={HEIGHT} fps={FPS}
     durationInFrames={Math.round(MAG_SONG.seconds * FPS)} defaultProps={{ engine: 'http://localhost:5193', story: null as Story | null }}
     calculateMetadata={({ props }) => ({ durationInFrames: Math.round((props.story?.song.seconds ?? MAG_SONG.seconds) * FPS) })} />
+  {/* RANKING video (src/lib/ranking.ts, 2026-11-08): TOP 11 BIGGEST BLACK HOLES, a square copy of a JJK ranking Short. */}
+  <Composition id="RankingVideo" component={RankingScene} width={RANK_SIZE} height={RANK_SIZE} fps={RANK_FPS}
+    durationInFrames={RANK_FRAMES} defaultProps={{ engine: 'http://localhost:5193' }} />
   </>
 )
