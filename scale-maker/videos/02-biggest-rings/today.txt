@@ -1,13 +1,13 @@
-BANNER: THE BIGGEST RING SYSTEM EVER FOUND
+﻿BANNER: THE BIGGEST RING SYSTEM EVER FOUND
 HOOK: THE LAST ONE MIGHT NOT EXIST
 PRESET: anki-rings-copy
 
 OBJECTS:
-Chariklo's rings | 810 km | ring | 0.95 | #c8b89a | tilt:35 | note:Around a 248 km lump of ice
-Haumea's ring | 4574 km | ring | 0.95 | #d8d4cc | tilt:55 | note:First ring on a dwarf planet
-Quaoar's rings | 8114 km | ring | 0.62 | #b4a08c | busy | tilt:20 | note:Far outside its Roche limit
-Uranus's epsilon ring | 102298 km | ring | 0.95 | #7fb6c4 | tilt:75 | note:51,149 km from the centre
-Saturn's main rings | 273540 km | ring | 0.54 | #e8dcc0 | busy | tilt:25 | note:The ones everybody pictures
-Saturn's E ring | 960000 km | ring | 0.38 | #9ec4d8 | faint | tilt:30 | note:Fed by ice from Enceladus
-Saturn's Phoebe ring | 32578200 km | ring | 0.30 | #706862 | faint | tilt:40 | note:119x wider than the main rings
-J1407b's disk | 179517445 km | ring | 0.10 | #a08870 | busy | faint | tilt:60 | note:Modelled from one eclipse in 2007
+Chariklo's rings | 810 km | ring | 0.95 | #c8b89a | tilt:35 | body:chariklo.jpg small | note:Around a 248 km lump of ice
+Haumea's ring | 4574 km | ring | 0.95 | #d8d4cc | tilt:55 | body:haumea.jpg small | note:First ring on a dwarf planet
+Quaoar's rings | 8114 km | ring | 0.62 | #b4a08c | busy | tilt:20 | body:quaoar.jpg small | note:Far outside its Roche limit
+Uranus's epsilon ring | 102298 km | ring | 0.95 | #7fb6c4 | tilt:75 | body:uranus.jpg small | note:51,149 km from the centre
+Saturn's main rings | 273540 km | ring | 0.54 | #e8dcc0 | busy | tilt:25 | body:saturn.jpg small | note:The ones everybody pictures
+Saturn's E ring | 960000 km | ring | 0.38 | #9ec4d8 | faint | tilt:30 | body:saturn.jpg small | note:Fed by ice from Enceladus
+Saturn's Phoebe ring | 32578200 km | ring | 0.30 | #706862 | faint | tilt:40 | body:saturn.jpg small | note:119x wider than the main rings
+J1407b's disk | 179517445 km | ring | 0.10 | #e0b080 | busy | faint | tilt:60 | body:j1407b.jpg small | note:Modelled from one eclipse in 2007

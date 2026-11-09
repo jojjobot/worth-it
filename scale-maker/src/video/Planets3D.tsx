@@ -141,11 +141,13 @@ function MicroMesh({ ball, seconds }: { ball: Ball3D; seconds: number }) {
 }
 
 /** A black hole: one camera-facing square, every pixel of it traced by the black hole shader. */
-function HoleMesh({ ball, seconds }: { ball: Ball3D; seconds: number }) {
+function HoleMesh({ ball, seconds, detail = false }: { ball: Ball3D; seconds: number; detail?: boolean }) {
   const look = ball.hole!.look
   const material = useMemo(() => makeHoleMaterial(look), [look])
   useEffect(() => () => material.dispose(), [material])
   setHoleFrame(material, seconds, ball.r, ball.hole!.half)
+  // Look step "Detailed black hole discs" (settings.holeDetail): the ranking video's fine filaments in the disc.
+  material.uniforms.uDetail.value = detail ? 1 : 0
   const side = 2 * ball.hole!.half
   return (
     <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
@@ -543,8 +545,10 @@ export function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => 
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, holeDetail = false }: {
   balls: Ball3D[]; textures: string[]; filter?: string
+  /** Fine filaments in black hole discs (settings.holeDetail). */
+  holeDetail?: boolean
   /** Evenly lit (EVEN_LIGHT): no dark night side. */
   even?: boolean
   /** Beat sync's beat (seconds a beat, first beat), for the cosmic shapes' pulse; null = none. */
@@ -582,7 +586,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
       <ambientLight intensity={light.ambient} />
       <directionalLight position={light.sun} intensity={light.strength} />
       {balls.map((b) => {
-        if (b.hole) return <HoleMesh key={b.key} ball={b} seconds={frame / fps} />
+        if (b.hole) return <HoleMesh key={b.key} ball={b} seconds={frame / fps} detail={holeDetail} />
         if (b.micro) return <MicroMesh key={b.key} ball={b} seconds={frame / fps} />
         if (b.storm) return <StormMesh key={b.key} ball={b} seconds={frame / fps} punch={punch} />
         if (b.cosmic) return <CosmicMesh key={b.key} ball={b} seconds={frame / fps} beat={beat} />

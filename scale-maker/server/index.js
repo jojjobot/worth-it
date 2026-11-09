@@ -128,6 +128,7 @@ const DEFAULTS = {
   centreLine: 0.42,
   /** A video in two parts - mirrors DEFAULT_SECOND_PART in src/lib/api.ts. */
   evenLight: false,
+  holeDetail: false,
   /** Split screen - mirrors DEFAULT_SPLIT in src/lib/api.ts. */
   split: { on: false, first: 0 },
   secondPart: { on: false, first: 3, arrivals: [], hold: 2, end: null, centreLine: 0.5, fill: 0.6, snap: true },
@@ -178,6 +179,7 @@ const RULES = {
   starspots: (v) => typeof v === 'boolean',
   turn: (v) => typeof v === 'boolean',
   evenLight: (v) => typeof v === 'boolean',
+  holeDetail: (v) => typeof v === 'boolean',
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,

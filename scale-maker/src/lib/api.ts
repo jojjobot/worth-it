@@ -93,6 +93,8 @@ export type Settings = {
   /** 'nested' = one inside the next: every object on one centre, a move is a pure zoom (centred otherwise). */
   /** 3D globes evenly lit - glowing all round, no dark night side (the Look step's "Evenly lit"). */
   evenLight: boolean
+  /** Fine filaments in black hole discs. */
+  holeDetail: boolean
   layout: 'centred' | 'grounded' | 'nested' | 'mirror'
   centreLine: number
   /** A video in TWO parts (the first objects as set everywhere else, then a zoom-out - see SecondPart). */
@@ -191,6 +193,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pairs: DEFAULT_PAIRS,
   split: DEFAULT_SPLIT,
   evenLight: false,
+  holeDetail: false,
   effects: DEFAULT_FX,
   cameraLooks: [],
   beats: [],

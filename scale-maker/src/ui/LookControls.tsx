@@ -165,6 +165,13 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.holeDetail} onChange={(e) => onChange({ holeDetail: e.target.checked })} />
+        <span>
+          <b>Detailed black hole discs</b> - fine streaks and filaments in the glowing disc round every black
+          hole (the Top 11 video's look). Only in the 3D preview and the saved video.
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.starspots} onChange={(e) => onChange({ starspots: e.target.checked })} />
         <span>
           <b>Starspots on cool stars</b> - a few big darker patches drifting slowly across stars under
