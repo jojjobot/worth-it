@@ -33,6 +33,18 @@ used on a phone (GitHub Pages + "Add to Home Screen"); not online yet - publishi
     strongest part of the day.
   - Full screen = the ⤢ buttons (`openBig`), the same draw function into `#bigCanvas`. `drawBig` fills the
     words BEFORE drawing: they change the canvas's flex height, and a canvas sized first is stretched (oval dots).
+- **Three pages** (`view`, bottom nav, `go()`): Home (streak + 7-day strip, one-tap workout starts, a card per
+  exercise: today/this week, % vs last week, 14-day mini bars, best day; tap = that exercise), Workouts, and
+  Exercises (the original single-exercise page with both graphs). Canvases are only drawn while their page
+  shows (`clientWidth` 0 = skip).
+- **Workouts** (added 2026-11-09; `fix()` fills these in for older saves): `workouts: [{ id, name, items:
+  [{ ex, sets, n }] }]`, made in the `#editor` sheet (rows, "+ Add" also creates a new exercise, "Fill in
+  from what you did today"). `session` = the workout in progress: a COPY of the plan, `items[].done[j]` =
+  the timestamp of the logged set. Ticking a chip writes a REAL set into `log` at once (`addSet`), unticking
+  removes it (`removeSet`); a set counts as done only while it still exists in the log (`isDone`), so
+  deleting it elsewhere unticks it. `stamp()` keeps every set's time unique (it is the set's identity).
+  Finish appends `{ wid, name, start, end, sets }` to `finished` (shown as "Last: ..."). The ⌄ button
+  minimises the session to a green pill above the nav.
 - Exercises are added from the text box at the top (no prompt dialogs); a name that sounds timed
   (plank, hold, wall sit...) gets `unit: 'sec'`.
 - Colours are CSS variables on `:root` (dark background, cyan accent, gold records).
