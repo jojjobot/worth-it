@@ -45,6 +45,17 @@ used on a phone (GitHub Pages + "Add to Home Screen"); not online yet - publishi
   deleting it elsewhere unticks it. `stamp()` keeps every set's time unique (it is the set's identity).
   Finish appends `{ wid, name, start, end, sets }` to `finished` (shown as "Last: ..."). The ⌄ button
   minimises the session to a green pill above the nav.
+- **Standard program "Home Muscle + Vertical"** (`seedProgram`, 2026-11-09, the user's own plan): seeded ONCE
+  into every save (`d.seeded` holds 'hmv'), reusing exercises by id or name; workouts hmv1/2/3 (Mon/Thu/Sat
+  via `days`, `prog: 'hmv'`), each starting with the warm-up. Items carry `target` (the plan's words, e.g.
+  "8–12 / leg"; `n` is the low end, used for logging), `rest` (s), `note`, `group`, and `circuit` (the session
+  glows round by round - `sessionOrder`). Exercises carry `cat` / `level` / `note`, shown on the Exercises
+  page. Rules/equipment/progress text live in `PROGRAM_INFO`. Home program card: the week's three (✓ when in
+  `finished` this week), today's or the next, a weekly progress nudge until "Got it" (`remindSeen` = that
+  Monday), and the jump test (`testInfo`: due 28 days after the last 'vertical' result, first one at once;
+  `#jump` sheet logs jump mark − standing mark in cm, one per day). The session shows "last time" (the
+  previous day's sets) and a rest countdown that buzzes when the item's rest is over.
+- `data` is loaded at the BOTTOM of the script (the seed needs `today()`, a const defined later).
 - Exercises are added from the text box at the top (no prompt dialogs); a name that sounds timed
   (plank, hold, wall sit...) gets `unit: 'sec'`.
 - Colours are CSS variables on `:root` (dark background, cyan accent, gold records).
