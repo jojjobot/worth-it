@@ -1,0 +1,13 @@
+BANNER: WHAT A BLACK HOLE ACTUALLY LOOKS LIKE
+HOOK: THE DARK CIRCLE IS 2.6x THE BLACK HOLE
+PRESET: anki-rings-copy
+
+OBJECTS:
+2MASS J0521+4359 | 50.6 km | blackhole | nojets | note:Horizon only 19.5 km. Lightest known
+Cygnus X-1 | 325 km | blackhole | note:21.2 Suns. Horizon 125 km
+GW190521 | 2179 km | blackhole | nojets | note:Heard as a gravitational wave in 2019
+Omega Centauri | 125823 km | blackhole | nojets | note:At least 8,200 Suns. Found in 2024
+Sagittarius A* | 65934191 km | blackhole | note:Ours. Horizon 25.4 million km
+M87* | 99737547678 km | blackhole | note:The one in the famous photograph
+TON 618 | 624510491000 km | blackhole | note:40.7 billion Suns
+Phoenix A | 1534423810000 km | blackhole | nojets | note:Mass never measured directly

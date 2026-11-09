@@ -1,0 +1,13 @@
+BANNER: EVERYTHING ON VENUS, TO SCALE
+HOOK: VENUS HAS ALMOST NO SMALL CRATERS
+PRESET: anki-rings-copy
+
+OBJECTS:
+Aurelia | 31.1 km | crater | #d4b478 | fresh | note:Almost nothing here is under 10 km
+Isabella | 175 km | crater | #c8a870 | fresh | note:Second biggest crater on Venus
+Mead | 275 km | crater | #bca068 | multiring | note:The biggest impact crater here
+Sif Mons | 500 km | circle | #d0ac6c | note:500 km wide but only 3 km tall
+Maxwell Montes | 853 km | circle | #e0c088 | note:853 by 700 km, and 11 km tall
+Artemis Corona | 2600 km | crater | #c4a46c | eroded | note:The largest corona on Venus
+Baltis Vallis | 6800 km | circle | #b89860 | note:Over 6,800 km of lava channel
+Venus | 12104 km | sphere3d | venus.jpg | note:12,104 km - almost exactly Earth's size
