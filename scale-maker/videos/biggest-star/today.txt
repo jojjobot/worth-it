@@ -1,0 +1,13 @@
+BANNER: THE BIGGEST STAR IS NOT WHAT YOU THINK
+HOOK: UY SCUTI IS NOT EVEN IN THIS VIDEO
+PRESET: anki-rings-copy
+
+OBJECTS:
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:Here for scale
+The Sun | 1391400 km | star3d | 5777K | note:Also here for scale
+Sirius A | 2383468 km | star3d | 9845K | note:Brightest in our sky, and 1.71 Suns
+Spica A | 10393758 km | star3d | 25300K | note:7.47 Suns, and it will explode one day
+Rigel | 103102740 km | star3d | 12100K | note:74 Suns wide, give or take 7
+Deneb | 282454200 km | star3d | 8525K | note:203 Suns - or 117, depending on distance
+Betelgeuse | 1063029600 km | star3d | 3779K | note:Published radii run 640 to 1,200
+WOH G64 | 2142756000 km | star3d | 3400K | note:1,540 Suns, in another galaxy
