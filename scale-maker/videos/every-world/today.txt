@@ -1,0 +1,13 @@
+BANNER: EVERY WORLD YOU KNOW, TO SCALE
+HOOK: MARS IS ONLY TWICE AS WIDE AS THE MOON
+PRESET: anki-rings-copy
+
+OBJECTS:
+Vesta | 525.4 km | sphere3d | vesta.jpg | note:The second biggest asteroid
+Ceres | 939.4 km | sphere3d | ceres.jpg | note:The biggest asteroid, and a dwarf planet
+Pluto | 2376 km | sphere3d | pluto.jpg | note:Smaller than our own Moon
+The Moon | 3475 km | sphere3d | moon.jpg | note:Bigger than Pluto
+Mercury | 4879 km | sphere3d | mercury.jpg | note:Only 1.4 times the Moon's width
+Mars | 6779 km | sphere3d | mars.jpg | note:Only twice as wide as the Moon
+Earth | 12742 km | sphere3d | earth.jpg | note:1.88 times the width of Mars
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:11 times Earth. 1,300 would fit inside
