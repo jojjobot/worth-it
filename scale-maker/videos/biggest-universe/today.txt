@@ -1,0 +1,13 @@
+BANNER: THE BIGGEST THINGS IN THE UNIVERSE
+HOOK: FIVE OF THESE SHOULD NOT EXIST
+PRESET: anki-rings-copy
+
+OBJECTS:
+The Local Group | 10000000 ly | structure | cluster | note:Our galaxy and about 80 others
+The Virgo Supercluster | 110000000 ly | structure | supercluster | note:33 megaparsecs across
+Laniakea | 520000000 ly | structure | supercluster | note:Already at the limit of smoothness
+The Big Ring | 1300000000 ly | ring | 0.80 | #8a9ab4 | busy | faint | note:Found in 2024
+The Giant Arc | 3300000000 ly | structure | wall | note:Found in 2021, 9.2 billion ly away
+The Giant GRB Ring | 5600000000 ly | ring | 0.80 | #9a8ab4 | busy | faint | note:Found in 2015
+Hercules-Corona Borealis | 10000000000 ly | structure | wall | note:Disputed. May not be one object
+The observable universe | 93000000000 ly | structure | sphere | note:Everything we can ever see
