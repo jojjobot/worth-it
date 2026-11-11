@@ -1,0 +1,13 @@
+BANNER: EVERYTHING AT SATURN, TO SCALE
+HOOK: THE RINGS ARE WIDER THAN THE PLANET
+PRESET: anki-rings-copy
+
+OBJECTS:
+Methone | 2.8 km | sphere3d | bennu.jpg | #c8c0b0 | note:2.8 km. You could run around it
+Atlas | 30.2 km | sphere3d | ryugu.jpg | #c0b8a8 | note:Nearly 11 times Methone's width
+Prometheus | 84.2 km | sphere3d | phobos.jpg | #b4ac9c | note:84 km of ice and rubble
+Janus | 178 km | sphere3d | vesta.jpg | #a8a090 | note:178 km, and still not round
+Tethys | 1066 km | sphere3d | tethys.jpg | note:The first round world here
+Titan | 5151 km | sphere3d | titan.jpg | note:The only moon with thick air
+Saturn | 116464 km | sphere3d | saturn.jpg | norings | note:Mean width - equatorial is 120,536 km
+Saturn's main rings | 273540 km | ring | 0.54 | #e8dcc0 | busy | tilt:25 | body:saturn.jpg 116464 km | note:2.35 times wider than Saturn itself
