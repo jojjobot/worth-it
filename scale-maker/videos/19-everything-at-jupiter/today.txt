@@ -3,11 +3,11 @@ HOOK: THE RED SPOT IS WIDER THAN EARTH
 PRESET: anki-rings-copy
 
 OBJECTS:
-Adrastea | 16.4 km | circle | #a89c90 | note:One of four moons inside Io's orbit
-Metis | 43 km | circle | #b4a89a | note:Orbits Jupiter in under 8 hours
-Thebe | 98.6 km | circle | #c0a890 | note:Its dust makes one of Jupiter's rings
-Amalthea | 167 km | circle | #b4705a | note:252 km long, 126 km thick
+Adrastea | 16.4 km | sphere3d | eros.jpg | #a89c90 | note:One of four moons inside Io's orbit
+Metis | 43 km | sphere3d | phobos.jpg | #b4a89a | note:Orbits Jupiter in under 8 hours
+Thebe | 98.6 km | sphere3d | ryugu.jpg | #c0a890 | note:Its dust makes one of Jupiter's rings
+Amalthea | 167 km | sphere3d | vesta.jpg | #b4705a | note:252 km long, 126 km thick
 Europa | 3121.6 km | sphere3d | europa.jpg | note:An ocean under the ice
 Ganymede | 5268.2 km | sphere3d | ganymede.jpg | note:Wider than the planet Mercury
-Great Red Spot | 16350 km | storm | oval | #c4604a | note:1.28 times the width of Earth
+Great Red Spot | 16350 km | storm | oval | #c4604a | bands | note:1.28 times the width of Earth
 Jupiter | 139822 km | sphere3d | jupiter.jpg | note:Mean width - equatorial is 142,984 km

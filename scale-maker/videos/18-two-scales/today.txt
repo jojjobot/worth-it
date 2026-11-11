@@ -4,17 +4,17 @@ PRESET: anki-rings-copy
 SPLIT: 8
 
 OBJECTS:
-Aegaeon | 0.66 km | circle | #9a9490 | note:660 metres across
-Daphnis | 7.8 km | circle | #a8a29a | note:Lives inside a gap in Saturn's rings
-Pan | 27.4 km | circle | #b4aea4 | note:34.6 km long but only 21 thick
+Aegaeon | 0.66 km | sphere3d | bennu.jpg | #9a9490 | note:660 metres across
+Daphnis | 7.8 km | sphere3d | ryugu.jpg | #a8a29a | note:Lives inside a gap in Saturn's rings
+Pan | 27.4 km | sphere3d | phobos.jpg | #b4aea4 | note:34.6 km long but only 21 thick
 Mimas | 396 km | sphere3d | mimas.jpg | note:Its biggest crater is a third as wide
 Titania | 1576.8 km | sphere3d | titania.jpg | note:Uranus's largest moon
 The Moon | 3475 km | sphere3d | moon.jpg | note:Bigger than Pluto
 Mars | 6779 km | sphere3d | mars.jpg | note:Only twice as wide as the Moon
 Earth | 12742 km | sphere3d | earth.jpg | note:You are here
 The Sun | 1391400 km | star3d | 5777K | note:109 Earths across
-Sirius A | 2383468 km | star3d | 9845K | note:Brightest in our sky, 1.71 Suns
-Rigel | 103102740 km | star3d | 12100K | note:74 Suns wide
+Sirius A | 2383468 km | star3d | 9845K | #9fe0ff | note:Brightest in our sky, 1.71 Suns
+Rigel | 103102740 km | star3d | 12100K | #4f6dff | note:74 Suns wide
 Betelgeuse | 1063029600 km | star3d | 3779K | note:Published radii run 640 to 1,200
 WOH G64 | 2142756000 km | star3d | 3400K | note:1,540 Suns, in another galaxy
 Milky Way | 87400 ly | galaxy | barred | note:Everything above fits in one speck of this
