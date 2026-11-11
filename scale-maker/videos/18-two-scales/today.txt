@@ -1,0 +1,22 @@
+BANNER: TWO SCALES AT ONCE
+HOOK: TOP IS OUR SOLAR SYSTEM. BOTTOM IS EVERYTHING ELSE
+PRESET: anki-rings-copy
+SPLIT: 8
+
+OBJECTS:
+Aegaeon | 0.66 km | circle | #9a9490 | note:660 metres across
+Daphnis | 7.8 km | circle | #a8a29a | note:Lives inside a gap in Saturn's rings
+Pan | 27.4 km | circle | #b4aea4 | note:34.6 km long but only 21 thick
+Mimas | 396 km | sphere3d | mimas.jpg | note:Its biggest crater is a third as wide
+Titania | 1576.8 km | sphere3d | titania.jpg | note:Uranus's largest moon
+The Moon | 3475 km | sphere3d | moon.jpg | note:Bigger than Pluto
+Mars | 6779 km | sphere3d | mars.jpg | note:Only twice as wide as the Moon
+Earth | 12742 km | sphere3d | earth.jpg | note:You are here
+The Sun | 1391400 km | star3d | 5777K | note:109 Earths across
+Sirius A | 2383468 km | star3d | 9845K | note:Brightest in our sky, 1.71 Suns
+Rigel | 103102740 km | star3d | 12100K | note:74 Suns wide
+Betelgeuse | 1063029600 km | star3d | 3779K | note:Published radii run 640 to 1,200
+WOH G64 | 2142756000 km | star3d | 3400K | note:1,540 Suns, in another galaxy
+Milky Way | 87400 ly | galaxy | barred | note:Everything above fits in one speck of this
+Andromeda | 152000 ly | galaxy | spiral | note:1.74 times our galaxy
+IC 1101 | 1700000 ly | galaxy | elliptical | note:1.7 million light-years across
