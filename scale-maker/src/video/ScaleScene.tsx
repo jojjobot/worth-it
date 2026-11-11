@@ -291,6 +291,8 @@ const galaxyPictures = new Map<string, ImageData>()
 const galaxySources = new Map<string, HTMLCanvasElement>()
 /** Wider than this (px), a galaxy is drawn into a frame-sized canvas instead of a CSS box (see FlatGalaxy). */
 const GALAXY_HUGE = 20000
+/** Screen px per picture pixel past which FlatGalaxy's frame canvas shows one flat colour. */
+const GALAXY_TEXEL = 4000
 function FlatGalaxy({ kind, name, colour, palette, form, box, spin, filter }: { kind: GalaxyKind; name: string; colour: string | null; palette: number; form: number; box: { left: number; top: number; width: number; height: number }; spin: number; filter?: string }) {
   const paint = (el: HTMLCanvasElement | null) => {
     if (!el || el.dataset.painted) return
@@ -329,6 +331,23 @@ function FlatGalaxy({ kind, name, colour, palette, form, box, spin, filter }: { 
       const g = el.getContext('2d')!
       g.setTransform(1, 0, 0, 1, 0, 0)
       g.clearRect(0, 0, WIDTH, HEIGHT)
+      // Past GALAXY_TEXEL one picture pixel is wider than the frame, and stretching the picture that far hung
+      // the export browser (30 s timeout, a Milky Way 10^8 x its picture while a star arrived, 2026-11-11).
+      // The frame then shows a single pixel: fill it with the colour under the frame's centre.
+      const s = box.width / GALAXY_PX
+      if (s > GALAXY_TEXEL) {
+        const d = galaxyPictures.get(id)!.data
+        let dx = WIDTH / 2 - (box.left + box.width / 2)
+        let dy = (HEIGHT / 2 - (box.top + box.height / 2)) / (box.height / box.width)
+        const a = (-spin * Math.PI) / 180
+        ;[dx, dy] = [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]
+        const x = Math.floor(dx / s + GALAXY_PX / 2), y = Math.floor(dy / s + GALAXY_PX / 2)
+        if (x < 0 || y < 0 || x >= GALAXY_PX || y >= GALAXY_PX) return
+        const i = (y * GALAXY_PX + x) * 4
+        g.fillStyle = `rgba(${d[i]},${d[i + 1]},${d[i + 2]},${(d[i + 3] / 255).toFixed(4)})`
+        g.fillRect(0, 0, WIDTH, HEIGHT)
+        return
+      }
       g.imageSmoothingEnabled = true
       g.translate(box.left + box.width / 2, box.top + box.height / 2)
       g.scale(1, box.height / box.width)
