@@ -1,0 +1,13 @@
+BANNER: THE SMALLEST BLACK HOLE VS THE BIGGEST
+HOOK: THE SMALLEST IS ONLY 19.5 KM ACROSS
+PRESET: anki-rings-copy
+
+OBJECTS:
+2MASS J0521+4359 | 19.5 km | blackhole | nojets | note:The lightest black hole known
+Cygnus X-1 | 125 km | blackhole | nojets | note:21.2 Suns
+Earth | 12756 km | sphere3d | earth.jpg | note:For scale
+Omega Centauri | 48435 km | blackhole | nojets | note:At least 8,200 Suns. Found in 2024
+Sagittarius A* | 25378082 km | blackhole | nojets | note:Ours. 4.3 million Suns
+M87* | 38393550000 km | blackhole | nojets | note:6.5 billion Suns. The one in the famous photograph
+TON 618 | 240402690000 km | blackhole | nojets | note:40.7 billion Suns
+Phoenix A | 590500000000 km | blackhole | nojets | note:About 100 billion Suns. Never measured directly

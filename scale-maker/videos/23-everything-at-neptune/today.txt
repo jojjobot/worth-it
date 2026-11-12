@@ -3,11 +3,11 @@ HOOK: NEPTUNE HAS RINGS NOBODY CAN SEE
 PRESET: anki-rings-copy
 
 OBJECTS:
-Hippocamp | 34.8 km | circle | #b0a89c | note:Found in 2013. A chip off Proteus
-Naiad | 66 km | circle | #a49c90 | note:Orbits tilted, and nobody knows why
-Despina | 150 km | circle | #988f84 | note:Shepherds the Le Verrier ring
-Proteus | 420 km | circle | #8c8478 | note:As big as a moon gets without going round
+Hippocamp | 34.8 km | sphere3d | bennu.jpg | #b0a89c | note:Found in 2013. A chip off Proteus
+Naiad | 66 km | sphere3d | ryugu.jpg | #a49c90 | note:Orbits tilted, and nobody knows why
+Despina | 150 km | sphere3d | phobos.jpg | #988f84 | note:Shepherds the Le Verrier ring
+Proteus | 420 km | sphere3d | vesta.jpg | #8c8478 | note:As big as a moon gets without going round
 Triton | 2705 km | sphere3d | triton.jpg | note:Orbits backwards. It was captured
 Neptune | 49244 km | sphere3d | neptune.jpg | note:Mean width - equatorial is 49,528 km
-The Galle ring | 84000 km | ring | 0.95 | #6b7f99 | faint | tilt:20 | note:The innermost ring. Almost invisible
-The Adams ring | 125866 km | ring | 0.95 | #7a8ea8 | faint | tilt:20 | body:neptune.jpg 49244 km | note:2.56 times wider than Neptune
+The Galle ring | 84000 km | ring | 0.95 | #6b7f99 | tilt:20 | body:neptune.jpg 49244 km | note:The innermost ring. Almost invisible
+The Adams ring | 125866 km | ring | 0.95 | #7a8ea8 | tilt:20 | body:neptune.jpg 49244 km | note:2.56 times wider than Neptune

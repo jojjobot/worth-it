@@ -9,5 +9,5 @@ A 10,000 Sun black hole | 59060 km | blackhole | nojets | note:What the seed gro
 Jupiter | 142984 km | sphere3d | jupiter.jpg | note:Still bigger than the black hole
 Proxima Centauri | 214554 km | star3d | 3042K | note:The nearest star. Only 1.5 Jupiters
 The Sun | 1391400 km | star3d | 5772K | note:6.5 times Proxima Centauri
-WOH G64 | 2142756000 km | star3d | 3400K | note:1,540 Suns. The biggest real star
-A quasi-star | 10000000000 km | star3d | 10000K | note:7,187 Suns. It has never been seen
+WOH G64 | 2142756000 km | star3d | 3400K | #ff3b5c | note:1,540 Suns. The biggest real star
+A quasi-star | 10000000000 km | star3d | 10000K | #5fa8ff | note:7,187 Suns. It has never been seen
