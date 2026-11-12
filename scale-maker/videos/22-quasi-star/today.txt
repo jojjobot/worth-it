@@ -1,6 +1,6 @@
 BANNER: THE QUASI-STAR
 HOOK: THE BLACK HOLE INSIDE IS SMALLER THAN EARTH
-PRESET: anki-rings-copy
+PRESET: anki-rings-copy-short
 
 OBJECTS:
 A 1,000 Sun black hole | 5906 km | blackhole | nojets | note:The seed at the centre. 5,906 km

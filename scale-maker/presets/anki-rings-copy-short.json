@@ -1,0 +1,29 @@
+{
+  "_about": "anki-rings-copy with a SHORTER ending (2026-11-12, the user: the last ~3 s of the 43.3 s videos had no movement). Same slides and holds; the last pull-back is 2.2 s instead of 4.24 s, so the video is 41.26 s.",
+  "direction": "ascending",
+  "hold": 1.783,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "plain",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 3,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.75,
+    "centreLine": 0.47,
+    "finalShot": true,
+    "layout": "centred",
+    "slideEmpty": 0,
+    "finalMoveSeconds": 2.2
+  },
+  "_ending": "Pull-back starts 38.26 s (song beat 64), 2.2 s + 0.8 s still = 41.26 s."
+}

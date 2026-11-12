@@ -1,0 +1,19 @@
+BANNER: SMALLEST VS LARGEST 2
+HOOK: UNIVERSE SIZE COMPARISON
+PRESET: anki-smallest-largest
+PAIRS: NEUTRON STAR, COMET, EXOPLANET, DWARF PLANET, RING SYSTEM, QUASAR
+PAIRTIMES: 0 6.04 11.56 17.10 22.53 27.98 35.50
+
+OBJECTS:
+HESS J1731-347 | 0.77 solar masses | star3d | 40000K | #8fd4ff
+PSR J0952-0607 | 2.35 solar masses | star3d | 40000K | #b07cff
+P/2023 V6 | 339 m | comet | #7a7268
+C/2014 UN271 | 137 km | comet | #8e8a84
+Kepler-37b | 3952 km | sphere3d | mercury.jpg | #c8b89c
+HAT-P-67 b | 305986 km | sphere3d | saturn.jpg | norings | #ff7a3a
+Ceres | 939.4 km | sphere3d | ceres.jpg
+Pluto | 2376.6 km | sphere3d | pluto.jpg
+Chariklo's rings | 810 km | ring | 0.95 | #c8b89a | tilt:35 | body:chariklo.jpg 248 km
+J1407b's disk | 179517445 km | ring | 0.10 | #e0b080 | busy | tilt:60 | body:j1407b.jpg small
+CFHQS J0216-0455 | 118134000 km | blackhole | jets
+TON 618 | 240402690000 km | blackhole | jets

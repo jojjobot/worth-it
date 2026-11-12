@@ -1,6 +1,6 @@
 BANNER: EVERYTHING AT NEPTUNE, TO SCALE
 HOOK: NEPTUNE HAS RINGS NOBODY CAN SEE
-PRESET: anki-rings-copy
+PRESET: anki-rings-copy-short
 
 OBJECTS:
 Hippocamp | 34.8 km | sphere3d | bennu.jpg | #b0a89c | note:Found in 2013. A chip off Proteus
