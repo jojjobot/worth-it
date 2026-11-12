@@ -1,0 +1,13 @@
+BANNER: THE QUASI-STAR
+HOOK: THE BLACK HOLE INSIDE IS SMALLER THAN EARTH
+PRESET: anki-rings-copy
+
+OBJECTS:
+A 1,000 Sun black hole | 5906 km | blackhole | nojets | note:The seed at the centre. 5,906 km
+Earth | 12756 km | sphere3d | earth.jpg | note:Bigger than that black hole
+A 10,000 Sun black hole | 59060 km | blackhole | nojets | note:What the seed grows into
+Jupiter | 142984 km | sphere3d | jupiter.jpg | note:Still bigger than the black hole
+Proxima Centauri | 214554 km | star3d | 3042K | note:The nearest star. Only 1.5 Jupiters
+The Sun | 1391400 km | star3d | 5772K | note:6.5 times Proxima Centauri
+WOH G64 | 2142756000 km | star3d | 3400K | note:1,540 Suns. The biggest real star
+A quasi-star | 10000000000 km | star3d | 10000K | note:7,187 Suns. It has never been seen
