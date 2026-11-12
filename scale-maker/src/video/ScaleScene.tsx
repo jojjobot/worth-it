@@ -830,6 +830,9 @@ function PairPart({ scene, part, frames }: { scene: SceneProps; part: NonNullabl
   const v = Math.min(1, (big ? t - part.swapAt : t) / PAIR_TEXT.popSeconds)
   const textScale = PAIR_TEXT.popFrom + (1 - PAIR_TEXT.popFrom) * (1 - Math.pow(1 - v, 3))
   const giant = part.things[1]
+  // Both names sit up here under the yellow line (2026-11-12, the user: the small one's label under the object
+  // stayed on while the big one's was at the top): the small one's until the swap, then the big one's replaces it.
+  const shown = big ? giant : part.things[0]
   const shadow = '0 2px 8px rgba(0,0,0,0.95), 0 0 3px rgba(0,0,0,0.95)'
   return (
     <AbsoluteFill>
@@ -837,8 +840,8 @@ function PairPart({ scene, part, frames }: { scene: SceneProps; part: NonNullabl
         fx={{ ...scene.fx, master: 0 } as SceneProps['fx']} pairCaption />
       <div style={{ position: 'absolute', left: 20, right: 20, top: PAIR_TEXT.top, textAlign: 'center', fontFamily: PAIR_TEXT.font, lineHeight: 1.18, transform: `scale(${textScale.toFixed(4)})`, transformOrigin: '50% 0', textShadow: shadow }}>
         <div style={{ color: PAIR_TEXT.yellow, fontSize: PAIR_TEXT.title }}>{isMass(giant.unit) ? (big ? 'HEAVIEST' : 'LIGHTEST') : big ? 'LARGEST' : 'SMALLEST'} {part.title}:</div>
-        {big && <div style={{ color: '#fff', fontSize: PAIR_TEXT.name, marginTop: 14 }}>{giant.name}</div>}
-        {big && <div style={{ color: '#fff', fontSize: PAIR_TEXT.size }}>{formatLike(giant.metres, giant.metres, giant.unit)}{isMass(giant.unit) ? '' : ' (Diameter)'}</div>}
+        <div style={{ color: '#fff', fontSize: PAIR_TEXT.name, marginTop: 14 }}>{shown.name}</div>
+        <div style={{ color: '#fff', fontSize: PAIR_TEXT.size }}>{formatLike(shown.metres, shown.metres, shown.unit)}{isMass(shown.unit) ? '' : ' (Diameter)'}</div>
       </div>
     </AbsoluteFill>
   )
@@ -1416,7 +1419,7 @@ function SizeScene(scene: SceneProps) {
         // The first object's label comes in WITH it, glued under it like every other one (2026-10-17,
         // the user: it "just pops up" when it appeared once the slide-in was over). Only the zoom-in
         // opening still holds it back until its hold, and keeps it put through that hold.
-        if (scene.pairCaption && ci > 0) return null
+        if (scene.pairCaption) return null // pairs write both names at the top (PairPart)
         const first = ci === 0 && !!tour.zoom
         if (first ? t < (firstHold?.start ?? 0) : seen[ci] > frame) return null
         const now = onScreen(item, cams[ci], drawStage)
@@ -1442,12 +1445,7 @@ function SizeScene(scene: SceneProps) {
               transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${fs.toFixed(4)})`,
             }}
           >
-            {scene.pairCaption ? (
-              <div style={{ fontFamily: PAIR_TEXT.font, fontSize: 42, lineHeight: 1.18, textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}>
-                <div>{item.thing.name}</div>
-                <div>{formatLike(item.thing.metres, item.thing.metres, item.thing.unit)}{isMass(item.thing.unit) ? '' : ' (Diameter)'}</div>
-              </div>
-            ) : captionLines(ci, f, 1, true)}
+            {captionLines(ci, f, 1, true)}
           </div>
         )
       })}
