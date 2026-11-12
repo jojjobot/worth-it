@@ -1,0 +1,13 @@
+BANNER: EVERYTHING ON THE SUN, TO SCALE
+HOOK: ONE SUNSPOT WAS 23 EARTHS WIDE
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+A small granule | 150 km | star3d | 5772K | #f0d8a0 | note:The Sun's surface is made of these
+A typical granule | 1000 km | star3d | 5772K | #f8e4b0 | note:They run 150 to 2,500 km across
+Earth | 12756 km | sphere3d | earth.jpg | note:Twelve granules wide
+A supergranule | 30000 km | star3d | 5772K | #f0cc90 | note:Lasts a day. Twice Earth's width
+The 1947 sunspot, north-south | 145000 km | star3d | 5772K | #7a6a5c | note:11 Earths, top to bottom
+The 1947 sunspot, east-west | 300000 km | star3d | 5772K | #6b5c50 | note:23 Earths across
+The Sun's radiative zone | 973980 km | star3d | 5772K | #f0a048 | note:The inner 70% of the Sun
+The Sun | 1391400 km | star3d | 5772K | note:109 Earths wide

@@ -1,0 +1,13 @@
+BANNER: COMETS, TO SCALE
+HOOK: ONE COMET WAS WIDER THAN THE SUN
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Holmes' nucleus | 3.4 km | comet | #8c8884 | note:The solid part. 3.4 km of ice and dust
+Halley's nucleus | 9.9 km | comet | #a09890 | note:Mean width. It is 15 km on its long axis
+Hale-Bopp's nucleus | 60 km | comet | #b4aca0 | note:60 km, give or take 20
+Bernardinelli-Bernstein | 137 km | comet | #c8bcac | note:The largest nucleus ever measured
+Earth | 12756 km | sphere3d | earth.jpg | note:93 times the largest nucleus
+Jupiter | 142984 km | sphere3d | jupiter.jpg | note:Here so the jump makes sense
+The Sun | 1391400 km | star3d | 5772K | note:Ten times Jupiter
+The comet of 1811's head | 2000000 km | star3d | 5772K | #d8e4f0 | note:Its coma was wider than the Sun

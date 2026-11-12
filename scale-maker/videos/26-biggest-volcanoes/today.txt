@@ -1,0 +1,13 @@
+BANNER: THE BIGGEST VOLCANOES, TO SCALE
+HOOK: ONE IS A THIRD AS WIDE AS MARS
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Ahuna Mons | 19.3 km | sphere3d | ceres.jpg | #b08870 | note:On Ceres. It erupted ice, not lava
+Mauna Loa | 103 km | sphere3d | phobos.jpg | #8c7a68 | note:103 km wide and 120 km long
+Loki Patera | 202 km | sphere3d | venus-surface.jpg | #c8a050 | note:A lava lake on Io, 202 km across
+Arsia Mons | 435 km | sphere3d | vesta.jpg | #b07048 | note:435 km wide and 20 km tall
+Olympus Mons | 601 km | sphere3d | mercury.jpg | #c88052 | note:The tallest. 601 km at the base
+Alba Mons | 2000 km | sphere3d | moon.jpg | #d89060 | note:Only 6.8 km tall, and 2,000 km wide
+Mars | 6779 km | sphere3d | mars.jpg | note:Alba Mons covers a third of this width
+Earth | 12742 km | sphere3d | earth.jpg | note:Mauna Loa is 0.8% of this
