@@ -1,0 +1,13 @@
+BANNER: EVERY MOON, SMALLEST TO BIGGEST
+HOOK: THE SMALLEST IS 660 METRES WIDE
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Aegaeon | 0.66 km | icy | #dfe8f2 | cratered | note:660 metres across
+Daphnis | 7.8 km | icy | #e8dcc4 | cracked | note:Mean width 7.8 km, give or take 1
+Pan | 27.4 km | icy | #cfe0f0 | cratered | note:34.6 km long but only 21 thick
+Amalthea | 167 km | circle | #c8482e | surface:cratered | note:252 km long, 126 km thick
+Mimas | 396 km | sphere3d | mimas.jpg | #8ab8ff | note:Its biggest crater is a third as wide
+Titania | 1576.8 km | sphere3d | titania.jpg | #ffa898 | note:Uranus's largest moon
+Our Moon | 3475 km | sphere3d | moon.jpg | #ffd27a | note:3,475 km across
+Ganymede | 5268 km | sphere3d | ganymede.jpg | note:Wider than the planet Mercury

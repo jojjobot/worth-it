@@ -1,0 +1,13 @@
+BANNER: EVERYTHING ON MARS, TO SCALE
+HOOK: ONE CANYON RUNS 4,000 KM
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Endeavour | 22 km | crater | #a8452c | eroded | note:Opportunity spent years on this rim
+Jezero | 45 km | crater | #7f9a8a | eroded | note:Perseverance is in here now
+Korolev | 81.4 km | crater | #d8d4d0 | flooded | note:Filled with water ice 1.8 km deep
+Gale | 154 km | crater | #d8a860 | eroded | note:Curiosity is in here
+Olympus Mons | 600 km | circle | #d0703a | surface:spotted | note:27 km tall, over 600 km at the base
+Hellas | 2300 km | crater | #e8c8a0 | multiring | note:2,300 km wide and 9 km deep
+Valles Marineris | 4000 km | circle | #8a4430 | surface:banded | note:4,000 km long, 600 wide, 7 deep
+Mars | 6779 km | sphere3d | mars.jpg | note:Mean width - equatorial is 6,792 km

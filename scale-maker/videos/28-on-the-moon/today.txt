@@ -1,0 +1,13 @@
+BANNER: EVERYTHING ON THE MOON, TO SCALE
+HOOK: ONE CRATER IS A THIRD OF THE MOON
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Linne | 2.4 km | crater | #f2d9a6 | fresh | note:A few tens of millions of years old
+Shackleton | 21 km | crater | #8fb6e8 | fresh | note:4.2 km deep, at the south pole
+Aristarchus | 40 km | crater | #c9a6f0 | fresh | note:40 km across and 3.7 km deep
+Tycho | 86 km | crater | #f4b48a | fresh | note:108 million years old. The youngest here
+Clavius | 231 km | crater | #d6a070 | eroded | note:Nectarian - one of the oldest
+Mare Crisium | 556 km | crater | #c46e8c | flooded | note:556 km of frozen lava
+Mare Imbrium | 1146 km | crater | #5a7ad0 | multiring | note:Second biggest sea on the Moon
+The Moon | 3475 km | sphere3d | moon.jpg | note:Imbrium is a third as wide as this

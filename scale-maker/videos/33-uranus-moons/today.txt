@@ -1,0 +1,13 @@
+BANNER: THE MOONS OF URANUS, TO SCALE
+HOOK: MORE THAN HALF OF THEM CANNOT FIT HERE
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Cupid | 18 km | sphere3d | bennu.jpg | #6e7682 | note:The smallest moon in the table
+Perdita | 30 km | sphere3d | eros.jpg | #a2aab6
+Cordelia | 43 km | sphere3d | ryugu.jpg | #7e8692
+Desdemona | 72 km | sphere3d | phobos.jpg | #b0b8c4 | note:Rosalind is the same size, to the km
+Belinda | 136 km | sphere3d | vesta.jpg | #88909c
+Miranda | 474 km | sphere3d | miranda.jpg
+Ariel | 1159 km | sphere3d | ariel.jpg | note:Umbriel is 1% wider and cannot fit
+Titania | 1578 km | sphere3d | titania.jpg | note:The largest moon of Uranus
