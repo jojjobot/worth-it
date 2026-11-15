@@ -7,6 +7,8 @@ import { MAG_SONG, type Story } from '../lib/magnitude'
 import { IMPACT_SONG } from '../lib/impact'
 import { RankingScene } from './RankingScene'
 import { RANK_FPS, RANK_FRAMES, RANK_SIZE } from '../lib/ranking'
+import { DefeatScene } from './DefeatScene'
+import { DEFEAT_FPS, DEFEAT_FRAMES, DEFEAT_H, DEFEAT_W } from '../lib/defeat'
 
 type RenderProps = SceneProps & { durationInFrames: number }
 
@@ -44,5 +46,8 @@ export const Root = () => (
   {/* RANKING video (src/lib/ranking.ts, 2026-11-08): TOP 11 BIGGEST BLACK HOLES, a square copy of a JJK ranking Short. */}
   <Composition id="RankingVideo" component={RankingScene} width={RANK_SIZE} height={RANK_SIZE} fps={RANK_FPS}
     durationInFrames={RANK_FRAMES} defaultProps={{ engine: 'http://localhost:5193' }} />
+  {/* DEFEAT video (src/lib/defeat.ts, 2026-11-15): WHAT CAN DEFEAT A BLACK HOLE?, a copy of ANIME_FLOW's Sukuna Short. */}
+  <Composition id="DefeatVideo" component={DefeatScene} width={DEFEAT_W} height={DEFEAT_H} fps={DEFEAT_FPS}
+    durationInFrames={DEFEAT_FRAMES} defaultProps={{ engine: 'http://localhost:5193' }} />
   </>
 )
