@@ -21,7 +21,7 @@ function findBlender() {
   return 'blender'
 }
 
-const work = join(HERE, '.working', 'stage1')
+const work = join(process.env.LOCALAPPDATA ?? HERE, 'SimMaker', 'working', 'stage1') // out of OneDrive
 rmSync(work, { recursive: true, force: true })
 mkdirSync(work, { recursive: true })
 

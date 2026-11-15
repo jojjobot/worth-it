@@ -1,0 +1,22 @@
+{
+  "_UNVERIFIED": "The densities and strengths below are typical textbook values typed FROM MEMORY by Claude, NOT checked against any source. Replace densityKgM3 / strengthMPa with your own sourced figures and name the source on the SOURCE line of today.txt.",
+  "_strengthMPa": "How hard the glue between two pieces holds: strength x the real contact area between them (measured from the fracture) x one physics step x glueScale (settings.json).",
+  "_chunks": "How many pieces the block is cut into before the test (more = finer shards).",
+
+  "glass": {
+    "densityKgM3": 2500, "strengthMPa": 40, "_strength": "tensile strength, annealed glass (UNVERIFIED)",
+    "chunks": 60, "colour": "#9fd8e8", "inner": "#eafcff", "roughness": 0.05, "metallic": 0, "friction": 0.4
+  },
+  "wood": {
+    "densityKgM3": 600, "strengthMPa": 4, "_strength": "tensile strength ACROSS the grain (UNVERIFIED; along the grain is far higher)",
+    "chunks": 30, "colour": "#a8743f", "inner": "#e2b97f", "roughness": 0.6, "metallic": 0, "friction": 0.6
+  },
+  "concrete": {
+    "densityKgM3": 2400, "strengthMPa": 3, "_strength": "tensile strength (UNVERIFIED; compressive is ~10x)",
+    "chunks": 40, "colour": "#9a9a95", "inner": "#cbc5b8", "roughness": 0.9, "metallic": 0, "friction": 0.7
+  },
+  "steel": {
+    "densityKgM3": 7850, "strengthMPa": 250, "_strength": "yield strength, mild steel (UNVERIFIED)",
+    "chunks": 16, "colour": "#8f97a3", "inner": "#d8dde4", "roughness": 0.35, "metallic": 0.55, "friction": 0.5
+  }
+}

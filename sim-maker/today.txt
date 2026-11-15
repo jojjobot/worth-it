@@ -1,0 +1,10 @@
+BANNER: WHAT SURVIVES A 200 KM/H IMPACT?
+HOOK: ONLY ONE MAKES IT
+PRESET: impact-test
+SOURCE: EXAMPLE - material strengths not sourced yet
+
+TESTS:
+Glass Block | glass | 50 | 200 | note:example test line
+Wood Block | wood | 50 | 200 | note:example test line
+Concrete Block | concrete | 200 | 200 | note:example test line
+Steel Block | steel | 400 | 200 | note:example test line

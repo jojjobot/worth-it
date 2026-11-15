@@ -1,0 +1,19 @@
+{
+  "_SURVIVAL_RULE": "THE survival rule, and the only place it lives. At the end of a test, pieces that are still glued (two neighbours that moved apart by less than joinTolerance x the block's edge and turned against each other by less than joinAngleDeg) are grouped. If the biggest group holds at least keepShare of the object's mass, the test SURVIVED, otherwise DESTROYED. keepShare is the one number to tune.",
+  "survival": { "keepShare": 0.8, "joinTolerance": 0.04, "joinAngleDeg": 5 },
+
+  "_glueScale": "ONE calibration number for every test: Blender's glue is not real stress, so strength x area x step is multiplied by this. Never set per test.",
+  "glueScale": 1.0,
+
+  "_physics": "substeps per frame: at 200 km/h a piece moves 3 cm per step at 60.",
+  "substeps": 60,
+  "solverIterations": 30,
+
+  "_timing": "Each test gets videoTarget / tests seconds, kept between min and max. introSeconds = the block waits before it is fired; flightSeconds = how long it flies before it hits the wall.",
+  "testSeconds": { "min": 9, "max": 15, "videoTarget": 75 },
+  "introSeconds": 1.0,
+  "flightSeconds": 0.25,
+
+  "renderSamples": 16,
+  "seed": 7
+}
