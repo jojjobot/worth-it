@@ -1,0 +1,13 @@
+BANNER: EVERYTHING ON MERCURY, TO SCALE
+HOOK: ONE CRATER COVERS A THIRD OF THE PLANET
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Apollodorus | 41 km | crater | #8fb6e8 | fresh | note:Nicknamed the Spider before it was named
+Rachmaninoff | 290 km | crater | #e08a6a | fresh | note:The lowest point on Mercury
+Tolstoj | 400 km | crater | #d8a060 | eroded | note:400 km wide and very old
+Beethoven | 625 km | crater | #7f9a8a | eroded | note:625 km across at the rim
+Caloris Basin | 1550 km | crater | #f2d9a6 | multiring | note:A third as wide as Mercury itself
+The Moon | 3475 km | sphere3d | moon.jpg | note:Bigger than you think, next to Mercury
+Mercury | 4879 km | sphere3d | mercury.jpg | note:Only 1.4 times the Moon's width
+Mars | 6779 km | sphere3d | mars.jpg | note:1.39 times Mercury

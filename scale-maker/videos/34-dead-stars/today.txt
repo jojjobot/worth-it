@@ -1,0 +1,13 @@
+BANNER: DEAD STARS, TO SCALE
+HOOK: ONE OF THESE STARS IS 22 KM WIDE
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+A neutron star | 22 km | star3d | 600000K | note:A whole star, 22 km across
+A 10-Sun black hole | 59 km | blackhole | jets | note:What a bigger star collapses into
+A 100-Sun black hole | 591 km | blackhole | jets | note:Still smaller than most asteroids
+Ceres | 939 km | sphere3d | ceres.jpg | note:A dwarf planet, for scale
+Mars | 6779 km | sphere3d | mars.jpg | note:7 times Ceres
+Sirius B | 11268 km | star3d | 25000K | note:A dead star. Earth is 12,742 km
+A 10,000-Sun black hole | 59060 km | blackhole | jets | note:Four times Earth's width
+The Sun | 1391400 km | star3d | 5772K | note:63,000 times the neutron star

@@ -1,0 +1,13 @@
+BANNER: WHAT'S INSIDE, TO SCALE
+HOOK: MERCURY IS 85 PERCENT CORE
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Earth's inner core | 2440 km | circle | #ffd27a | surface:cells | note:Solid iron, hotter than the Sun's surface
+Mercury's core | 4120 km | circle | #c86840 | surface:spotted | note:Mercury itself is only 4,879 km
+Earth's core | 6966 km | star3d | 4000K | #ff7a30 | note:Bigger than the whole planet Mars
+Earth | 12742 km | sphere3d | earth.jpg | note:The core is 55% of this width
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Mostly ice and rock under the blue
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:Its core may not have an edge at all
+The Sun's core | 350000 km | star3d | 9500K | #fff0c0 | note:Where all the fusion happens
+The Sun | 1391400 km | star3d | 5772K | note:The core is a quarter of the radius
