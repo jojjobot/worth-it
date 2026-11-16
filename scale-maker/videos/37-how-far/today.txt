@@ -1,0 +1,16 @@
+BANNER: HOW FAR WE'VE SENT THINGS
+HOOK: VOYAGER 1 IS 13 MILLION TIMES FURTHER OUT
+PRESET: anki-rings-copy
+CONNECT: 2.91 7.91 12.90 17.89 22.89 27.88 32.87 37.87
+END: 45.35
+
+OBJECTS:
+@from Earth | sphere3d | earth.jpg
+Low Earth orbit's edge | 2,000 km | spacecraft | station | note:Everything below this is low orbit
+GPS satellites | 20,200 km | spacecraft | gps | note:Ten times higher than the space station
+Geostationary orbit | 35,786 km | spacecraft | comsat | note:Where a satellite stays over one spot
+The Moon | 384,400 km | sphere3d | moon.jpg | note:Eleven times further than that
+Mars at its closest | 54,600,000 km | sphere3d | mars.jpg | note:142 times further than the Moon
+The Sun | 149,597,871 km | star3d | 5772K | note:One astronomical unit
+New Horizons | 9,610,000,000 km | spacecraft | newhorizons | note:Launched 2006, still going
+Voyager 1 | 25,841,735,754 km | spacecraft | note:25.8 billion km. Launched 1977

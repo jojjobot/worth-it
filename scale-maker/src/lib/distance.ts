@@ -30,9 +30,15 @@ export type Far = {
   label: string
   galaxy: GalaxyKind | null
   spacecraft: boolean
+  /** spacecraft only: which drawing (`spacecraft | gps`); left out = the Voyager-style probe. */
+  craft?: CraftKind
   /** `| note:...` (always the last field, as typed): small print under the object while it is the newest. */
   note: string | null
 }
+
+/** The spacecraft drawings: station (ISS-like truss), gps (satellite, two blue wings), comsat (big gold box, long wings, dishes), newhorizons (triangle body, dish, RTG), probe (Voyager). */
+export const CRAFT_KINDS = ['probe', 'station', 'gps', 'comsat', 'newhorizons'] as const
+export type CraftKind = (typeof CRAFT_KINDS)[number]
 
 export type DistanceRead = { hub: Far | null; items: Far[]; problems: { line: number; text: string; message: string }[] }
 
@@ -83,8 +89,9 @@ function lookOf(name: string, fields: string[], line: number): { far: Omit<Far, 
     return { far: { thing: { ...base('circle'), colour }, galaxy: kind as GalaxyKind, spacecraft: false } }
   }
   if (first === 'spacecraft') {
-    if (fields.length > 1) return { message: 'A spacecraft line takes nothing after the word spacecraft.' }
-    return { far: { thing: base('rect'), galaxy: null, spacecraft: true } }
+    const kind = (fields[1] ?? '').trim().toLowerCase()
+    if (fields.length > 2 || (kind && !(CRAFT_KINDS as readonly string[]).includes(kind))) return { message: `After spacecraft put nothing, or one of: ${CRAFT_KINDS.join(', ')}. Write it like: GPS satellites | 20200 km | spacecraft | gps` }
+    return { far: { thing: base('rect'), galaxy: null, spacecraft: true, ...(kind ? { craft: kind as CraftKind } : {}) } }
   }
   // parse.ts wants two objects at least: a second, throwaway line, and only line 1's reading is kept.
   const read = parseThings(`${name} | 1 m${fields.length ? ' | ' + fields.join(' | ') : ''}\nfiller | 2 m`)

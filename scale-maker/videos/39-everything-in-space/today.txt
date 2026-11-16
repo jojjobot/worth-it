@@ -1,0 +1,13 @@
+BANNER: EVERYTHING WE'VE PUT IN SPACE
+HOOK: ALL OF IT FITS INSIDE ONE ASTEROID
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Vostok's descent module | 2.3 m | image | note:The ball Gagarin actually rode in
+Vostok | 4.55 m | image | note:The whole spacecraft, 1961
+Apollo CSM | 11 m | image | note:11 m long and 3.9 m wide
+Salyut 1 | 15.8 m | image | note:The first space station, 1971
+Skylab | 25.1 m | image | note:Without the Apollo docked to it
+Tiangong | 55.6 m | image | note:China's station, finished 2022
+The ISS | 109 m | image | note:109 m end to end. 450 tonnes
+Bennu | 490 m | sphere3d | bennu.jpg | note:One asteroid. 4.5 times the station

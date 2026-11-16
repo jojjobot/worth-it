@@ -6,7 +6,7 @@
  */
 import { useMemo } from 'react'
 import { AbsoluteFill, Audio, useCurrentFrame } from 'remotion'
-import { cameraAt, DISTANCE, GALAXY_MIN_PX, ladderLeast, MIN_PX, nameSize, fadeAt, objectAt, spotsAt, spotsOf, startOf, timingOf, toScreen, type DistanceRead, type Far, type Timing } from '../lib/distance'
+import { cameraAt, DISTANCE, GALAXY_MIN_PX, ladderLeast, MIN_PX, nameSize, fadeAt, objectAt, spotsAt, spotsOf, startOf, timingOf, toScreen, type CraftKind, type DistanceRead, type Far, type Timing } from '../lib/distance'
 import { drawGalaxy, drawNebula, tiltOf } from '../lib/galaxy'
 import { BODY_SPIN, facing, FPS, HEIGHT, placeRow, WIDTH, type Placed, type Textures } from '../lib/layout'
 import { starHex } from '../lib/stars'
@@ -87,9 +87,96 @@ function Galaxy({ far, px, t }: { far: Far; px: number; t: number }) {
   )
 }
 
+/** A solar wing: a frame of cells, dark blue with a glint that moves as the craft turns. */
+function Wing({ x, y, w, h, cols, rows, fill, glint }: { x: number; y: number; w: number; h: number; cols: number; rows: number; fill: string; glint: number }) {
+  const cells = []
+  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+    const g = Math.max(0, 1 - Math.abs((c + r * 0.5) / cols - glint) * 4)
+    cells.push(<rect key={`${c}-${r}`} x={x + (c * w) / cols + 0.6} y={y + (r * h) / rows + 0.6} width={w / cols - 1.2} height={h / rows - 1.2} fill={fill} opacity={0.85 + 0.15 * g} />)
+    if (g > 0.05) cells.push(<rect key={`g${c}-${r}`} x={x + (c * w) / cols + 0.6} y={y + (r * h) / rows + 0.6} width={w / cols - 1.2} height={h / rows - 1.2} fill="#cfe6ff" opacity={0.55 * g} />)
+  }
+  return <g><rect x={x} y={y} width={w} height={h} fill="#1c2430" stroke="#c9d2dc" strokeWidth="1" />{cells}</g>
+}
+
+/** The other spacecraft: an ISS-like station, a GPS satellite, a big comsat, New Horizons. Each turns slowly; the solar cells catch the light. */
+function Craft({ px, t, kind }: { px: number; t: number; kind: CraftKind }) {
+  const turn = Math.sin(t * 0.5) * 9
+  const glint = (t * 0.25) % 1.6 - 0.3
+  let body: React.ReactElement
+  if (kind === 'station') {
+    body = (
+      <g>
+        <rect x="-96" y="-4" width="192" height="8" fill="#b8bec6" stroke="#e8ecf0" strokeWidth="0.8" />
+        {[-88, -54, 30, 64].map((x) => <g key={x}><Wing x={x} y={-62} w={26} h={54} cols={3} rows={6} fill="#2a4a8a" glint={glint} /><Wing x={x} y={8} w={26} h={54} cols={3} rows={6} fill="#2a4a8a" glint={glint} /></g>)}
+        <rect x="-10" y="-46" width="20" height="92" rx="9" fill="#e6e9ee" stroke="#9aa2ac" strokeWidth="1" />
+        <rect x="-28" y="-10" width="56" height="20" rx="9" fill="#d8dce2" stroke="#9aa2ac" strokeWidth="1" />
+        {[-16, 16].map((y) => <rect key={y} x="-22" y={y - 3} width="44" height="6" fill="#f2f0e8" opacity="0.9" />)}
+        <rect x="-4" y="-30" width="8" height="60" fill="#c8a25a" opacity="0.6" />
+      </g>
+    )
+  } else if (kind === 'gps') {
+    body = (
+      <g>
+        <rect x="-70" y="-2" width="140" height="4" fill="#aab0b8" />
+        <Wing x={-96} y={-26} w={66} h={52} cols={6} rows={4} fill="#26509e" glint={glint} />
+        <Wing x={30} y={-26} w={66} h={52} cols={6} rows={4} fill="#26509e" glint={glint} />
+        <rect x="-22" y="-24" width="44" height="48" fill="#d8a640" stroke="#f6d88a" strokeWidth="1.2" />
+        <rect x="-22" y="-24" width="44" height="48" fill="url(#foil)" opacity="0.6" />
+        {[-12, -4, 4, 12].map((x) => <rect key={x} x={x - 2} y="24" width="4" height="16" fill="#e8ecf0" />)}
+        <rect x="-16" y="38" width="32" height="5" rx="2" fill="#c9ced6" />
+      </g>
+    )
+  } else if (kind === 'comsat') {
+    body = (
+      <g>
+        <rect x="-60" y="-2" width="120" height="4" fill="#aab0b8" />
+        <Wing x={-100} y={-18} w={56} h={36} cols={5} rows={3} fill="#3a2a7a" glint={glint} />
+        <Wing x={44} y={-18} w={56} h={36} cols={5} rows={3} fill="#3a2a7a" glint={glint} />
+        <rect x="-26" y="-30" width="52" height="60" fill="#e0b04a" stroke="#ffe2a0" strokeWidth="1.2" />
+        <rect x="-26" y="-30" width="52" height="60" fill="url(#foil)" opacity="0.7" />
+        <ellipse cx="-30" cy="-34" rx="20" ry="13" fill="#f2f4f6" stroke="#9aa2ac" strokeWidth="1" transform="rotate(-25 -30 -34)" />
+        <ellipse cx="30" cy="-34" rx="20" ry="13" fill="#f2f4f6" stroke="#9aa2ac" strokeWidth="1" transform="rotate(25 30 -34)" />
+        <ellipse cx="0" cy="38" rx="16" ry="9" fill="#e6e9ee" stroke="#9aa2ac" strokeWidth="1" />
+      </g>
+    )
+  } else {
+    // New Horizons: a gold triangular body, the big dish facing out, the RTG on its arm.
+    body = (
+      <g>
+        <polygon points="-44,30 44,30 0,-30" fill="#d8a640" stroke="#ffe2a0" strokeWidth="1.4" />
+        <polygon points="-44,30 44,30 0,-30" fill="url(#foil)" opacity="0.6" />
+        <ellipse cx="0" cy="-34" rx="42" ry="16" fill="url(#ndish)" stroke="#f4f6f8" strokeWidth="1" />
+        <line x1="0" y1="-34" x2="0" y2="-52" stroke="#8d949e" strokeWidth="2" />
+        <circle cx="0" cy="-52" r="3" fill="#cfd4da" />
+        <line x1="30" y1="18" x2="78" y2="44" stroke="#aab0b8" strokeWidth="3" />
+        <rect x="70" y="36" width="24" height="12" rx="3" fill="#3e444c" stroke="#9aa1aa" strokeWidth="1" transform="rotate(28 82 42)" />
+        {[0, 1, 2, 3].map((k) => <line key={k} x1={74 + k * 5} y1={33 + k * 2.6} x2={70 + k * 5} y2={50 + k * 2.6} stroke="#6a7078" strokeWidth="1" />)}
+        <rect x="-40" y="10" width="12" height="10" fill="#2a2e34" stroke="#888" strokeWidth="0.8" />
+      </g>
+    )
+  }
+  return (
+    <svg viewBox="-100 -100 200 200" width={px} height={px} style={{ position: 'absolute', left: -px / 2, top: -px / 2, overflow: 'visible', transform: `rotate(${(-10 + turn).toFixed(2)}deg)` }}>
+      <defs>
+        <linearGradient id="foil" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fff2c0" />
+          <stop offset="45%" stopColor="#c08a2a" stopOpacity="0.3" />
+          <stop offset="100%" stopColor="#5a3a10" />
+        </linearGradient>
+        <radialGradient id="ndish" cx="45%" cy="40%" r="70%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#8a929e" />
+        </radialGradient>
+      </defs>
+      {body}
+    </svg>
+  )
+}
+
 /** Voyager-style probe: dish, ten-sided bus, the magnetometer boom, the power boom and the science boom. */
-function Spacecraft({ px, t }: { px: number; t: number }) {
+function Spacecraft({ px, t, kind }: { px: number; t: number; kind?: CraftKind }) {
   const sway = Math.sin(t * 0.7) * 7
+  if (kind && kind !== 'probe') return <Craft px={px} t={t} kind={kind} />
   return (
     <svg viewBox="-100 -100 200 200" width={px} height={px} style={{ position: 'absolute', left: -px / 2, top: -px / 2, overflow: 'visible', transform: `rotate(${(-12 + sway).toFixed(2)}deg)` }}>
       <defs>
@@ -229,7 +316,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     if (f.galaxy || f.spacecraft) {
       flat.push(
         <div key={'o' + f.thing.line} style={{ position: 'absolute', left: at.x, top: at.y, mixBlendMode: f.galaxy ? 'screen' : undefined }}>
-          {f.galaxy ? <Galaxy far={f} px={px * 1.3} t={t} /> : <Spacecraft px={px} t={t} />}
+          {f.galaxy ? <Galaxy far={f} px={px * 1.3} t={t} /> : <Spacecraft px={px} t={t} kind={f.craft} />}
         </div>,
       )
     } else {

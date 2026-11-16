@@ -1,0 +1,13 @@
+BANNER: THE BIGGEST CRATERS ON EARTH
+HOOK: THE DINOSAUR CRATER ISN'T THE BIGGEST
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Meteor Crater | 1.2 km | crater | #e0904a | fresh | note:Arizona. 50,000 years old
+Lonar | 1.8 km | crater | #8fc04a | flooded | note:India. A lake sits in it now
+Ries | 24 km | crater | #c8a888 | eroded | note:Germany. There is a town inside it
+Chesapeake Bay | 40 km | crater | #4f8fd8 | flooded | note:Buried under the bay since 35 Mya
+Kara | 65 km | crater | #dfe6f2 | eroded | note:Siberia, and badly eroded
+Acraman | 90 km | crater | #d0583a | eroded | note:Australia. 580 million years old
+Chicxulub | 180 km | crater | #3fb088 | multiring | note:The one that killed the dinosaurs
+Vredefort | 300 km | crater | #f0c040 | multiring | note:South Africa. The biggest confirmed
