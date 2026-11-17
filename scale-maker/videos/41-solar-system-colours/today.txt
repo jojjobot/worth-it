@@ -3,7 +3,7 @@ HOOK: NONE OF THESE WORLDS ARE GREY
 PRESET: anki-rings-copy-short
 
 OBJECTS:
-Enceladus | 504 km | sphere3d | enceladus.jpg | note:The whitest object in the solar system
+Enceladus | 504 km | sphere3d | tethys.jpg | #eaf6ff | note:The whitest object in the solar system
 Charon | 1212 km | sphere3d | charon.jpg | note:It has a red cap, from Pluto's air
 Europa | 3122 km | sphere3d | europa.jpg | note:White ice, cracked with rust-red lines
 Titan | 5151 km | sphere3d | titan.jpg | note:Solid orange haze. You cannot see through it
