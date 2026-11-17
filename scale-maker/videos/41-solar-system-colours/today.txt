@@ -1,0 +1,13 @@
+BANNER: EVERY COLOUR IN THE SOLAR SYSTEM
+HOOK: NONE OF THESE WORLDS ARE GREY
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Enceladus | 504 km | sphere3d | enceladus.jpg | note:The whitest object in the solar system
+Charon | 1212 km | sphere3d | charon.jpg | note:It has a red cap, from Pluto's air
+Europa | 3122 km | sphere3d | europa.jpg | note:White ice, cracked with rust-red lines
+Titan | 5151 km | sphere3d | titan.jpg | note:Solid orange haze. You cannot see through it
+Venus | 12104 km | sphere3d | venus.jpg | note:Pale yellow sulphuric acid cloud
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Deep blue, from methane in the air
+Saturn | 116464 km | sphere3d | saturn.jpg | note:Gold and cream. Mostly hydrogen
+The Sun | 1391400 km | star3d | 5772K | note:White, and only looks yellow from down here

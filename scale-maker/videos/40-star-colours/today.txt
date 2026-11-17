@@ -1,0 +1,13 @@
+BANNER: EVERY COLOUR A STAR CAN BE
+HOOK: THE BIGGEST ONE IS ALSO THE COOLEST
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Proxima Centauri | 214554 km | star3d | 3042K | note:A red dwarf. The closest star to us
+Epsilon Eridani | 1022679 km | star3d | 5084K | note:Orange. Three quarters of our Sun
+The Sun | 1391400 km | star3d | 5772K | note:Yellow, and completely average
+Fomalhaut | 2562959 km | star3d | 8590K | note:White, and twice as wide as the Sun
+Bellatrix | 8626680 km | star3d | 22017K | note:Blue-white. 22,000 degrees
+Alnilam | 46751040 km | star3d | 25000K | note:The middle star of Orion's Belt
+Rigel | 103102740 km | star3d | 12100K | note:74 Suns wide, and still blue
+RW Cephei | 1530540000 km | star3d | 4200K | note:1,100 Suns wide, and cooler than ours

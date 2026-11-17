@@ -1,0 +1,13 @@
+BANNER: WHAT THE SUN WILL BECOME
+HOOK: IT WILL SWALLOW THE EARTH
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Earth | 12742 km | sphere3d | earth.jpg | note:Here now, and not for ever
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:Eleven Earths wide
+The Sun today | 1391400 km | star3d | 5772K | note:Halfway through its life
+Aldebaran | 62752140 km | star3d | 3900K | note:A red giant already. 45 Suns wide
+Mercury's orbit | 115818000 km | circle | #ffb347 | note:The Sun will reach past this
+Venus's orbit | 216420000 km | circle | #ff7bd5 | note:And past this
+The Sun as a red giant | 356198400 km | star3d | 3500K | note:256 Suns. Earth's orbit is 299 million km
+Jupiter's orbit | 1556958000 km | circle | #7be0ff | note:Jupiter survives. Everything inside does not
