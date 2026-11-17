@@ -1,0 +1,13 @@
+BANNER: EVERY GALAXY, TO SCALE
+HOOK: THE BIGGEST IS 2.9 MILLION LIGHT YEARS WIDE
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Messier 32 | 8000 ly | galaxy | elliptical | note:A compact elliptical, 8,000 light years
+The Large Magellanic Cloud | 32200 ly | galaxy | irregular | note:Irregular. No shape at all
+Triangulum | 61120 ly | galaxy | spiral | note:The third galaxy of our Local Group
+The Milky Way | 87400 ly | galaxy | barred | note:Ours. A barred spiral
+Andromeda | 152000 ly | galaxy | spiral | note:Heading towards us at 110 km per second
+NGC 6872 | 716000 ly | galaxy | barred | note:The largest spiral ever measured
+CGCG 020-011 | 1836000 ly | galaxy | spiral | note:21 times the Milky Way's width
+ESO 071-009 | 2867000 ly | galaxy | spiral | note:The widest galaxy on record

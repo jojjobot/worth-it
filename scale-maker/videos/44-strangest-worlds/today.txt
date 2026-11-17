@@ -1,0 +1,13 @@
+BANNER: THE STRANGEST WORLDS WE HAVE FOUND
+HOOK: ONE OF THESE IS BLACKER THAN ASPHALT
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+The Moon | 3476 km | sphere3d | moon.jpg | note:Here so the rest make sense
+Mars | 6792 km | sphere3d | mars.jpg | note:Twice the Moon's width
+Earth | 12756 km | sphere3d | earth.jpg | note:The only normal one in this list
+55 Cancri e | 23918 km | sphere3d | venus-surface.jpg | #ff6a28 | note:A lava ocean. 2,709 K on the day side
+Uranus | 51118 km | sphere3d | uranus.jpg | note:Tipped completely on its side
+HD 189733 b | 162716 km | sphere3d | jupiter.jpg | #2a5cf0 | note:Cobalt blue. It rains glass, sideways
+WASP-12b | 276960 km | sphere3d | saturn.jpg | #d43a18 | norings | note:Black as asphalt, and glowing red hot
+Proplyd 133-353 | 1058082 km | sphere3d | venus.jpg | #ff9a50 | note:7.4 Jupiters - if it is a planet

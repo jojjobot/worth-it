@@ -1,0 +1,13 @@
+BANNER: THE CENTRE OF THE GALAXY
+HOOK: THE BLACK HOLE FITS INSIDE MERCURY'S ORBIT
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Sagittarius A* | 25378000 km | blackhole | jets | note:4.3 million Suns, 25 million km across
+Its shadow | 65932000 km | ring | 0.55 | #ff8a3c | tilt:80 | note:What the telescope actually photographed
+Mercury's orbit | 115818000 km | star3d | 6000K | #ffd24a | note:Wider than the black hole itself
+Earth's orbit | 299195742 km | star3d | 6000K | #4ad6ff | note:Two astronomical units across
+Neptune's orbit | 9029906000 km | star3d | 6000K | #5a7cff | note:The edge of the planets
+S2 at its closest | 17951744000 km | star3d | 6000K | #ff5ad6 | note:A star that skims the black hole
+S2's full orbit | 290219869000 km | star3d | 6000K | #b45aff | note:One lap takes 16 years
+The central parsec | 61714000000000 km | structure | cluster | note:Millions of stars packed in here
