@@ -1,0 +1,13 @@
+BANNER: THE EDGE OF THE MILKY WAY
+HOOK: THE GALAXY IS 22 TIMES BIGGER THAN IT LOOKS
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+The Crab Nebula | 11 ly | structure | sphere | note:What one exploding star left behind
+The Cygnus Loop | 120 ly | structure | sphere | note:An older blast, 11 times wider
+The Local Bubble | 1000 ly | structure | sphere | note:We are inside this one
+The Orion Arm | 3500 ly | structure | wall | note:Our arm, measured across
+The Orion Arm's length | 20000 ly | structure | wall | note:The same arm, end to end
+The Milky Way's disc | 87400 ly | galaxy | barred | note:The part you can actually see
+Andromeda | 152000 ly | galaxy | spiral | note:Our nearest big neighbour
+The Milky Way's true edge | 1900000 ly | structure | sphere | note:Where our gravity finally lets go
