@@ -453,6 +453,12 @@ function RingSystemMesh({ ball, map, seconds, punch }: { ball: Ball3D; map: THRE
     if (!body) return null
     const m = planetMaterial(map ?? plain, uniforms)
     m.color.setRGB(...tint)
+    // A star in the middle (body:star.jpg / sun.jpg, 2026-11-18) shines by itself: no dark night side.
+    if (map && /^(2k_)?(sun|star)/i.test(body.texture ?? '')) {
+      m.emissiveMap = map
+      m.emissive.set('#ffffff')
+      m.emissiveIntensity = 1
+    }
     return m
   }, [!!body, map, plain, uniforms, tint.join()])
   useEffect(() => () => { ring.dispose(); profile.dispose(); plain.dispose(); planet?.dispose() }, [ring, profile, plain, planet])

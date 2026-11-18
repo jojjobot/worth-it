@@ -6,8 +6,8 @@ OBJECTS:
 Earth's orbit | 299195742 km | ring | 0.95 | #4ad6ff | body:earth.jpg small | note:Two astronomical units across
 Jupiter's orbit | 1556958000 km | ring | 0.95 | #ffd24a | body:jupiter.jpg small | note:Five times further out
 Neptune's orbit | 9029906000 km | ring | 0.95 | #5a7cff | body:neptune.jpg small | note:The edge of our planets
-HD 163296's first gap | 20070000000 km | ring | 0.95 | #ff8a3c | note:134 AU. Something is clearing it
-HD 163296's second gap | 30266000000 km | ring | 0.95 | #ff5ad6 | note:202 AU wide
-HD 163296's third gap | 47482000000 km | ring | 0.95 | #b45aff | note:317 AU. A planet is in here
-HD 163296's outer gap | 98735000000 km | ring | 0.95 | #50ffc8 | note:660 AU across
-The whole disk | 134638000000 km | ring | 0.6 | #ffe08a | busy | tilt:30 | note:900 AU. A solar system being born
+HD 163296's first gap | 20070000000 km | ring | 0.95 | #ff8a3c | body:star.jpg small | note:134 AU. Something is clearing it
+HD 163296's second gap | 30266000000 km | ring | 0.95 | #ff5ad6 | body:star.jpg small | note:202 AU wide
+HD 163296's third gap | 47482000000 km | ring | 0.95 | #b45aff | body:star.jpg small | note:317 AU. A planet is in here
+HD 163296's outer gap | 98735000000 km | ring | 0.95 | #50ffc8 | body:star.jpg small | note:660 AU across
+The whole disk | 134638000000 km | ring | 0.6 | #ffe08a | body:star.jpg small | busy | tilt:30 | note:900 AU. A solar system being born
