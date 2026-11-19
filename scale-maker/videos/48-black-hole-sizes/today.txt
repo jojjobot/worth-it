@@ -1,0 +1,13 @@
+BANNER: EVERY SIZE A BLACK HOLE COMES IN
+HOOK: FROM 59 KM TO 390 BILLION KM
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Gaia BH1 | 59 km | blackhole | nojets | note:10 Suns. The nearest one to Earth
+Cygnus X-1 | 124 km | blackhole | nojets | note:21 Suns. The first one ever found
+Gaia BH3 | 195 km | blackhole | nojets | note:33 Suns. The heaviest star-sized one
+GW190521's remnant | 839 km | blackhole | nojets | note:142 Suns. It should not exist
+Omega Centauri's | 48429 km | blackhole | nojets | note:8,200 Suns. The missing link
+Sagittarius A* | 25378000 km | blackhole | nojets | note:4.3 million Suns. Ours
+M87* | 38389000000 km | blackhole | note:6.5 billion Suns. The photographed one
+TON 618 | 389796000000 km | blackhole | note:66 billion Suns. 2,600 AU across

@@ -1,0 +1,14 @@
+BANNER: MOONS vs PLANETS
+HOOK: ONE OF THESE MOONS IS BIGGER THAN MERCURY
+PRESET: anki-rings-copy-short
+SPLIT: 4
+
+OBJECTS:
+Enceladus | 504 km | sphere3d | tethys.jpg | #eaf6ff | note:The whitest thing in the solar system
+Charon | 1212 km | sphere3d | charon.jpg | note:Half the width of Pluto
+Triton | 2705 km | sphere3d | triton.jpg | note:Orbits Neptune backwards
+Ganymede | 5268 km | sphere3d | ganymede.jpg | note:Bigger than the planet Mercury
+Mercury | 4879 km | sphere3d | mercury.jpg | note:The smallest planet. And it loses
+Mars | 6779 km | sphere3d | mars.jpg | note:1.4 times Mercury
+Earth | 12742 km | sphere3d | earth.jpg | note:1.9 times Mars
+Neptune | 49244 km | sphere3d | neptune.jpg | note:The smallest of the giants
