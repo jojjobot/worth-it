@@ -29,7 +29,7 @@ try {
   const files = []
   for (const frame of job.frames) {
     const output = path.join(job.outDir, `frame-${String(frame).padStart(4, '0')}.png`)
-    await renderStill({ composition, serveUrl, inputProps: job.inputProps, chromiumOptions, frame, output, overwrite: true })
+    await renderStill({ composition, serveUrl, inputProps: job.inputProps, chromiumOptions, frame, output, overwrite: true, timeoutInMilliseconds: 120000 })
     files.push(output)
   }
   process.stdout.write(JSON.stringify({ ok: files }) + '\n')

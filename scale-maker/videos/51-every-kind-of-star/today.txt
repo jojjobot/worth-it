@@ -1,0 +1,13 @@
+BANNER: EVERY KIND OF STAR, TO SCALE
+HOOK: ONE OF THESE IS 22 KM ACROSS
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+A neutron star | 22 km | star3d | 40000K | #ff5fa8 | note:A whole star the size of a city
+A 10-Sun black hole | 59 km | blackhole | nojets | note:What a bigger star collapses into
+Sirius B | 11268 km | star3d | 25000K | note:A white dwarf. Smaller than Earth
+Proxima Centauri | 214554 km | star3d | 3042K | note:A red dwarf. The nearest star to us
+The Sun | 1391400 km | star3d | 5772K | note:A yellow dwarf. Completely average
+Bellatrix | 8626680 km | star3d | 22017K | note:A blue giant. 22,000 degrees
+Rigel | 103102740 km | star3d | 12100K | note:A blue supergiant. 74 Suns wide
+RW Cephei | 1530540000 km | star3d | 4200K | note:A red hypergiant. 1,100 Suns

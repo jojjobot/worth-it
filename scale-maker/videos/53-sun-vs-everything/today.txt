@@ -1,0 +1,13 @@
+BANNER: THE SUN vs EVERYTHING
+HOOK: JUPITER IS A TENTH OF THE SUN
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Pluto | 2376 km | sphere3d | pluto.jpg | note:Smaller than our own Moon
+The Moon | 3475 km | sphere3d | moon.jpg | note:1.46 times Pluto
+Mercury | 4879 km | sphere3d | mercury.jpg | #e8c9a0 | note:Only 1.4 times the Moon
+Mars | 6779 km | sphere3d | mars.jpg | note:Only twice the Moon's width
+Earth | 12742 km | sphere3d | earth.jpg | note:1.88 times Mars
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Nearly four Earths
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:11 Earths. And a tenth of the Sun
+The Sun | 1391400 km | star3d | 5772K | note:109 Earths. 1.3 million would fit inside

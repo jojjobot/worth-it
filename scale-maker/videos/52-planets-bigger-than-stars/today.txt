@@ -1,0 +1,13 @@
+BANNER: PLANETS BIGGER THAN STARS
+HOOK: THE SMALLEST STAR IS SMALLER THAN TWO OF THESE PLANETS
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Kepler-37b | 3952 km | sphere3d | mercury.jpg | #ffb347 | note:Smaller than Mercury. The smallest known
+Earth | 12756 km | sphere3d | earth.jpg | note:Here so the rest make sense
+55 Cancri e | 23918 km | sphere3d | venus-surface.jpg | #ff6a28 | note:A lava ocean, 2,709 K on the day side
+Neptune | 49528 km | sphere3d | neptune.jpg | note:The last familiar object
+EBLM J0555-57Ab | 116878 km | star3d | 3000K | note:A REAL STAR. Smaller than Saturn
+HD 189733 b | 162716 km | sphere3d | jupiter.jpg | #2a5cf0 | note:A planet. Bigger than that star
+WASP-12b | 276960 km | sphere3d | saturn.jpg | #b3122e | norings | note:Also a planet. Black as asphalt
+Proplyd 133-353 | 1058082 km | sphere3d | venus.jpg | #ff9a50 | note:Nine times the smallest star

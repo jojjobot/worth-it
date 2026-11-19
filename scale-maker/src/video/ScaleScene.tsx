@@ -729,6 +729,11 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
     // either shows, or it would pop in at the edge of the frame.
     const pad = item.draw.kind === 'star' ? glowReach(haloShape(item.draw.kelvin, box.width / 2)) * box.width / 2 : item.pad * cam.s
     if (box.left - pad > WIDTH || box.left + box.width + pad < 0) continue
+    // A giant waiting just off the edge (2026-11-19: RW Cephei, 70 million times the first object, sat
+    // ~10^10 px wide beside the frame): at that size the GPU's float32 maths falls apart and its glow
+    // drew as a flat translucent slab over half the picture. Its body is off screen and its halo is
+    // capped at a few hundred px, so it is simply left out until it comes nearer.
+    if (box.width > 2e5 && (box.left > WIDTH || box.left + box.width < 0)) continue
     const r = Math.max(box.width / 2, 0.75)
     const at = { key: item.thing.line + ':' + item.thing.name, cx: box.left + box.width / 2, cy: topFor(2 * r, stage) + r, r }
     out.push(item.draw.kind === 'star'

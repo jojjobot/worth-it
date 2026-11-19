@@ -53,6 +53,7 @@ try {
     serveUrl,
     inputProps: job.inputProps,
     chromiumOptions,
+    timeoutInMilliseconds: 120000,
     codec: 'h264',
     pixelFormat: 'yuv420p',
     crf: 18,
