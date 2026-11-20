@@ -1,0 +1,13 @@
+BANNER: EVERYTHING AT JUPITER, TO SCALE
+HOOK: ONE OF THESE RINGS STOPS EXACTLY WHERE A MOON ORBITS
+PRESET: anki-rings-copy
+
+OBJECTS:
+Thebe | 99 km | circle | #c98a4b | note:Its dust makes the ring in object 6
+Amalthea | 167 km | circle | #e0583a | note:Redder than Mars. Feeds that ring too
+Europa | 3122 km | sphere3d | europa.jpg | note:An ocean under 15 km of ice
+Ganymede | 5262 km | sphere3d | ganymede.jpg | note:Bigger than Mercury. Has its own field
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:11 Earths wide. 318 Earths of mass
+Jupiter's gossamer rings | 443800 km | ring | 0.58 | #e0a04a | tilt:14 | body:jupiter.jpg 139822 km | note:Stops dead at Thebe's orbit
+Io's orbit | 844000 km | ring | 0.95 | #ffd84d | tilt:14 | note:Io laps Jupiter every 42 hours
+Callisto's orbit | 3766000 km | ring | 0.95 | #8fb4d0 | tilt:14 | note:16 days a lap. And only moon four
