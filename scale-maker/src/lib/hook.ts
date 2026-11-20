@@ -61,6 +61,11 @@ export type Hook = {
    * lines - like An-Ki's "How Big is the Outerverse" Short (2026-10-25). Left out: 'under'. Glued captions ignore it.
    */
   captionPlace?: 'under' | 'topLeft'
+  /**
+   * The title bar STAYS for the whole video, smaller (TITLE_STAYS), with black above it - An-Ki's "Venus to the Sun"
+   * banner (2026-11-20). Left out = the old drop-in box that leaves after 2 s.
+   */
+  barStays?: boolean
 }
 
 export const DEFAULT_HOOK: Hook = {
@@ -165,7 +170,7 @@ export function boxHeight(text: string, fontSize: number, padX: number, padY: nu
 /** Where the hook question's box hangs from: the top, or just under the title box when that shows. */
 export const hookBoxTop = (hook: Hook) => {
   const title = titleFor(hook)
-  return title ? barTopOf(hook) + titleBoxHeight(title) + TITLE_BOX.gap : barTopOf(hook)
+  return title ? barTopOf(hook) + titleBoxHeight(title, titleLook(hook)) + TITLE_BOX.gap : barTopOf(hook)
 }
 
 /**
@@ -175,7 +180,7 @@ export const hookBoxTop = (hook: Hook) => {
 export function barsBottom(hook: Hook, question: string): number | null {
   const title = titleFor(hook)
   if (hook.hookText && question) return hookBoxTop(hook) + boxHeight(question, HOOK_TEXT.fontSize, HOOK_TEXT.padX, HOOK_TEXT.padY)
-  return title ? barTopOf(hook) + titleBoxHeight(title) : null
+  return title ? barTopOf(hook) + titleBoxHeight(title, titleLook(hook)) : null
 }
 
 /**
@@ -244,12 +249,15 @@ export function teaseAt(hook: Hook, t: number, videoSeconds: number): { opacity:
  * default 190 px = SAFE.top, under YouTube's top bar. The hook question hangs from the same place (or under this box).
  */
 export const TITLE_BOX = { drop: 1.3, stay: 2, rise: 1.1, fontSize: 64, padX: 44, padY: 30, gap: 0, maxWidth: 1080 }
+/** The banner that stays (hook.barStays), measured on An-Ki's at 1080 wide: ~46 px bold capitals in an ~85 px bar. */
+export const TITLE_STAYS = { fontSize: 46, padY: 18 }
+export const titleLook = (hook: Hook) => (hook.barStays ? { fontSize: TITLE_STAYS.fontSize, padY: TITLE_STAYS.padY } : { fontSize: TITLE_BOX.fontSize, padY: TITLE_BOX.padY })
 
 /** The words in the box as they will be shown, or '' when there is no box. */
 export const titleFor = (hook: Hook) => (hook.titleBox ? hook.titleText.trim() : '')
 
 /** Roughly how tall the box is: bold 64 px runs ~0.58 of its size a letter, wrapped to the box's width. */
-export const titleBoxHeight = (text: string) => boxHeight(text, TITLE_BOX.fontSize, TITLE_BOX.padX, TITLE_BOX.padY)
+export const titleBoxHeight = (text: string, look: { fontSize: number; padY: number } = TITLE_BOX) => boxHeight(text, look.fontSize, TITLE_BOX.padX, look.padY)
 
 /**
  * Where the box is at `t` seconds: `y` = how far ABOVE its resting place (px, 0 = resting), or
@@ -262,7 +270,7 @@ export function titleBoxAt(hook: Hook, t: number, still = false): { y: number } 
   const { stay, rise } = TITLE_BOX
   // The Static opening: in place at frame 0 (see hookTextAt), leaving when it always did.
   const drop = still ? 0 : TITLE_BOX.drop
-  const y = droppedAt(t, drop, TITLE_BOX.drop + stay + rise, rise, barTopOf(hook) + titleBoxHeight(text) + 40)
+  const y = droppedAt(t, drop, hook.barStays ? Infinity : TITLE_BOX.drop + stay + rise, rise, barTopOf(hook) + titleBoxHeight(text, titleLook(hook)) + 40)
   return y === null ? null : { y }
 }
 

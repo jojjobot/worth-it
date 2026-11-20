@@ -44,6 +44,8 @@ export type Settings = {
   microGrid: boolean
   /** The measuring grid: a perspective X/Z floor with numbered axes behind every object (MeasureGrid.tsx). Off by default. */
   measureGrid: boolean
+  /** The still ruler on the left on a white ground line + labels standing on the object (MeasureRuler.tsx, An-Ki's Venus-to-Sun look). Off by default. */
+  measureRuler: boolean
   /** The camera: seconds held on each object, travel speed (1 = normal), the last wide shot. */
   holdSeconds: number
   /** Seconds added to the FIRST object's hold; the LAST object's own hold (null = the same as the rest). */
@@ -164,6 +166,7 @@ export const DEFAULT_SETTINGS: Settings = {
   planetLabels: false,
   microGrid: false,
   measureGrid: false,
+  measureRuler: false,
   holdSeconds: 2,
   firstHoldExtra: 0,
   lastHold: null,

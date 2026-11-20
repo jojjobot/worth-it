@@ -25,6 +25,7 @@ import { JET_REACH } from './blackHoleShader'
 import { MICRO_GRID, MICRO_SQUARE, scaleBar, type MicroLook } from '../lib/micro'
 import { stormRect, type StormLook } from '../lib/storm'
 import { MeasureGrid } from './MeasureGrid'
+import { MeasureRuler } from './MeasureRuler'
 import { ORBITER, orbiterAt, ringProfile, type RingLook } from '../lib/ring'
 import { CRATER_REACH, CRATER_TURN, craterQuery, craterShadeAt } from '../lib/crater'
 import { ICY_REACH, icyQuery } from '../lib/icy'
@@ -63,6 +64,8 @@ export type Look = {
   microGrid?: boolean
   /** The measuring grid (MeasureGrid.tsx): an X/Z floor with numbered axes behind every object. */
   measureGrid?: boolean
+  /** The still ruler on the left, a white ground line, and yellow name + size standing on the object (MeasureRuler.tsx). */
+  measureRuler?: boolean
   /** 'punch' (the default) or 'natural', and the four sliders under it (src/lib/punch.ts). */
   style?: Style
   punch?: Partial<PunchLevels>
@@ -1360,6 +1363,8 @@ function SizeScene(scene: SceneProps) {
       {look.mirror && <div style={{ position: 'absolute', left: 0, top: GROUND_Y, width: WIDTH, height: HEIGHT - GROUND_Y, backdropFilter: `blur(${MIRROR.blur}px)`, WebkitBackdropFilter: `blur(${MIRROR.blur}px)` }} />}
       </AbsoluteFill>
 
+      {look.measureRuler && <MeasureRuler ground={GROUND_Y} width={WIDTH} />}
+
       {/* Speed lines along the top and bottom edges, only while the camera moves. */}
       {lines.map((l, n) => (
         <div key={'line' + n} style={{
@@ -1420,7 +1425,21 @@ function SizeScene(scene: SceneProps) {
         </div>
         )
       })()}
-      {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace !== 'topLeft' && (
+      {caption && caption.opacity > 0.01 && !hook.followCaption && look.measureRuler && (() => {
+        // An-Ki's Venus-to-Sun label: the name in yellow standing ON the held object's top edge, the size in
+        // white just inside it, fading in and out with the hold (captionAt). Measured at 1080: name 72 px, size 44 px.
+        const item = row.items[caption.index]
+        const box = onScreen(item, tour.cams[caption.index], stage)
+        const shadow = '0 3px 10px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.9)'
+        return (
+          <div style={{ position: 'absolute', left: 30, right: 30, top: box.top - 72 * k * 1.05, textAlign: 'center', opacity: caption.opacity, lineHeight: 1.05 }}>
+            <div style={{ fontSize: 72 * k, fontWeight: 900, color: '#f2d21b', letterSpacing: '0.01em', textShadow: shadow }}>{item.thing.name.toUpperCase()}</div>
+            {hook.sizeNumber && <div style={{ fontSize: 44 * k, fontWeight: 800, color: '#fff', marginTop: 8 * k, fontVariantNumeric: 'tabular-nums', textShadow: shadow }}>{formatLike(item.thing.metres, item.thing.metres, item.thing.unit)}</div>}
+            {item.thing.caption && <div style={{ fontSize: 30 * k, fontWeight: 700, color: '#fff', opacity: 0.9, marginTop: 6 * k, textShadow: shadow, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.thing.caption}</div>}
+          </div>
+        )
+      })()}
+      {caption && caption.opacity > 0.01 && !hook.followCaption && !look.measureRuler && hook.captionPlace !== 'topLeft' && (
         // Fixed to the SCREEN in the lower part of the frame, whatever the layout and however
         // big the object: the name, its size counting up to the real figure, and how much
         // bigger it is than the one before.

@@ -66,6 +66,8 @@ const DEFAULTS = {
   microGrid: false,
   /** The measuring grid (X/Z floor with numbered axes) behind every object - off unless ticked. */
   measureGrid: false,
+  /** The still ruler on the left + ground line + labels on the object (An-Ki's Venus-to-Sun look). */
+  measureRuler: false,
   /** The camera: seconds on each object, travel speed, and the last wide shot. */
   holdSeconds: 2,
   /** Seconds added to the first object's hold, and the last object's own hold (null = the same as the rest). */
@@ -185,6 +187,7 @@ const RULES = {
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',
   measureGrid: (v) => typeof v === 'boolean',
+  measureRuler: (v) => typeof v === 'boolean',
   holdSeconds: (v) => Number.isFinite(v) && v >= 0.5 && v <= 6,
   travelSpeed: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2,
   firstHoldExtra: (v) => Number.isFinite(v) && v >= 0 && v <= 4,

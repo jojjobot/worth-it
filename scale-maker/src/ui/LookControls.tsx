@@ -195,6 +195,14 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.measureRuler} onChange={(e) => onChange({ measureRuler: e.target.checked })} />
+        <span>
+          <b>Ruler on the left</b> - a still ruler standing on a thin white ground line (best with the Mirror floor),
+          and each object's name in yellow with its size in white standing on its top edge while it is held. Copied
+          from An-Ki Scale's "Venus to the Sun".
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.planetLabels} onChange={(e) => onChange({ planetLabels: e.target.checked })} />
         <span>
           <b>Name tags next to the objects</b> - off: only the big caption at the bottom names an object,

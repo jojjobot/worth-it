@@ -1,6 +1,6 @@
 BANNER: EVERYTHING AT JUPITER, TO SCALE
 HOOK: ONE OF THESE RINGS STOPS EXACTLY WHERE A MOON ORBITS
-PRESET: anki-rings-copy
+PRESET: anki-venus-to-sun
 
 OBJECTS:
 Thebe | 99 km | sphere3d | phobos.jpg | #c98a4b | note:Its dust makes the ring in object 6
