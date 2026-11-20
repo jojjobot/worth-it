@@ -4,7 +4,7 @@ PRESET: anki-venus-to-sun
 
 OBJECTS:
 Thebe | 99 km | sphere3d | phobos.jpg | #c98a4b | note:Its dust makes the ring in object 6
-Amalthea | 167 km | sphere3d | eros.jpg | #e0583a | note:Redder than Mars. Feeds that ring too
+Amalthea | 167 km | sphere3d | mimas.jpg | #e0583a | note:Redder than Mars. Feeds that ring too
 Europa | 3122 km | sphere3d | europa.jpg | note:An ocean under 15 km of ice
 Ganymede | 5262 km | sphere3d | ganymede.jpg | note:Bigger than Mercury. Has its own field
 Jupiter | 139822 km | sphere3d | jupiter.jpg | note:11 Earths wide. 318 Earths of mass

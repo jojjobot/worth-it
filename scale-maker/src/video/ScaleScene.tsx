@@ -53,6 +53,8 @@ export type Look = {
   turn?: boolean
   /** 3D globes evenly lit, no dark night side (Planets3D EVEN_LIGHT). */
   evenLight?: boolean
+  /** Soft light: lit side + dim night side (Planets3D SOFT_LIGHT). */
+  softLight?: boolean
   /** Fine filaments in black hole discs (Planets3D holeDetail). */
   holeDetail?: boolean
   /** Beat sync's beat, for the cosmic shapes' pulse (null = none). */
@@ -1335,12 +1337,12 @@ function SizeScene(scene: SceneProps) {
         )
       })()))}
 
-      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={withEarth(ballsAt(shown3D, camFor, drawStage, nestA ? (it) => alphaOf(it) : undefined).filter((b) => !(holesApart && b.hole)))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} beat={look.beat ?? null} even={!!look.evenLight} holeDetail={!!look.holeDetail} />)}
+      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={withEarth(ballsAt(shown3D, camFor, drawStage, nestA ? (it) => alphaOf(it) : undefined).filter((b) => !(holesApart && b.hole)))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} beat={look.beat ?? null} even={!!look.evenLight} soft={!!look.softLight} holeDetail={!!look.holeDetail} />)}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
       {threeD && any3D && depth && focusLayers(drawnItems, focus, camFor, drawStage, fx).map((layer, n) => (
-        <Planets3D key={'focus' + n} balls={withEarth(layer.balls)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} even={!!look.evenLight} holeDetail={!!look.holeDetail} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
+        <Planets3D key={'focus' + n} balls={withEarth(layer.balls)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} even={!!look.evenLight} soft={!!look.softLight} holeDetail={!!look.holeDetail} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>
       {/* Black holes on a layer of their own, outside Punch's rim (2026-10-09): the rim lights the

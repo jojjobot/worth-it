@@ -158,6 +158,13 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.softLight} onChange={(e) => onChange({ softLight: e.target.checked })} />
+        <span>
+          <b>Soft light</b> - each 3D globe has a clearly lit side and a dim, coloured night side (never black), and
+          its colours stay rich. Wins over "Evenly lit" when both are ticked.
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.evenLight} onChange={(e) => onChange({ evenLight: e.target.checked })} />
         <span>
           <b>Evenly lit</b> - 3D planets glow all round, with no dark night side (like An-Ki's Outerverse).

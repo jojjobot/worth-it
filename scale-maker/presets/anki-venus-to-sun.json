@@ -37,7 +37,8 @@
       ],
       "end": 25.09,
       "pullAt": 22.29,
-      "pullBeats": 2
+      "pullBeats": 2,
+      "holdBeats": 1.1
     },
     "hook": {
       "opening": "static",
@@ -59,7 +60,9 @@
       "captionPlace": "under",
       "barStays": true
     },
-    "evenLight": true
+    "evenLight": false,
+    "softLight": true
   },
-  "_labels": "2026-11-20: labels stand wholly ABOVE the object (the user: text appeared over the planets), so objects arrive at 60% of the width (theirs ~68%) and the banner hangs at 200 px to leave room for name + size + a two-line note."
+  "_labels": "2026-11-20: labels stand wholly ABOVE the object (the user: text appeared over the planets), so objects arrive at 60% of the width (theirs ~68%) and the banner hangs at 200 px to leave room for name + size + a two-line note.",
+  "_smooth": "2026-11-21 (the user: smoother moves): every hold 1.1 s so each move takes 1.9 s of its 3 s (was 1.5), soft light instead of evenly lit (Europa washed out), banner animates in (hook.barStays)."
 }

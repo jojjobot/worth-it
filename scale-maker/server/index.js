@@ -132,6 +132,8 @@ const DEFAULTS = {
   centreLine: 0.42,
   /** A video in two parts - mirrors DEFAULT_SECOND_PART in src/lib/api.ts. */
   evenLight: false,
+  /** Soft light: a lit side and a dim night side (Planets3D SOFT_LIGHT). */
+  softLight: false,
   holeDetail: false,
   /** Split screen - mirrors DEFAULT_SPLIT in src/lib/api.ts. */
   split: { on: false, first: 0 },
@@ -183,6 +185,7 @@ const RULES = {
   starspots: (v) => typeof v === 'boolean',
   turn: (v) => typeof v === 'boolean',
   evenLight: (v) => typeof v === 'boolean',
+  softLight: (v) => typeof v === 'boolean',
   holeDetail: (v) => typeof v === 'boolean',
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',

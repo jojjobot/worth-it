@@ -97,6 +97,8 @@ export type Settings = {
   /** 'nested' = one inside the next: every object on one centre, a move is a pure zoom (centred otherwise). */
   /** 3D globes evenly lit - glowing all round, no dark night side (the Look step's "Evenly lit"). */
   evenLight: boolean
+  /** Soft light (SOFT_LIGHT in Planets3D): a clear lit side and a dim, never-black night side. Beats evenLight. */
+  softLight: boolean
   /** Fine filaments in black hole discs. */
   holeDetail: boolean
   layout: 'centred' | 'grounded' | 'nested' | 'mirror'
@@ -199,6 +201,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pairs: DEFAULT_PAIRS,
   split: DEFAULT_SPLIT,
   evenLight: false,
+  softLight: false,
   holeDetail: false,
   effects: DEFAULT_FX,
   cameraLooks: [],

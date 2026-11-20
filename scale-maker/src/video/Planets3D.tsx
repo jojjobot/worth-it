@@ -38,6 +38,12 @@ const lightFor = (punch: boolean) => (punch ? { ...LIGHT, ...PUNCH_LIGHT } : LIG
  * lamp, so every globe glows all round instead of showing a dark night side. Off: the lamp above.
  */
 const EVEN_LIGHT = { ...LIGHT, strength: 1.6, ambient: 3.5 }
+/**
+ * "Soft light" (settings.softLight, 2026-11-21, the user: "overwork the textures" - evenly lit washed Europa out to white):
+ * the lamp from the upper left at full strength and enough fill that the night side stays a dim, readable colour, never
+ * black - like the planets in An-Ki's "Venus to the Sun". Ring shadows at EVEN_SHADE.
+ */
+const SOFT_LIGHT = { ...LIGHT, strength: 2.3, ambient: 0.75 }
 /** One full turn every this many seconds. 30 s was invisible in a 2-5 s hold (2026-10-17, the user: movement that is obviously noticeable); 10 s = 36 degrees a second. */
 const TURN_SECONDS = 10
 
@@ -574,7 +580,9 @@ export function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => 
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, holeDetail = false }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, soft = false, holeDetail = false }: {
+  /** Soft light (SOFT_LIGHT): lit side + dim night side. Beats `even`. */
+  soft?: boolean
   balls: Ball3D[]; textures: string[]; filter?: string
   /** Fine filaments in black hole discs (settings.holeDetail). */
   holeDetail?: boolean
@@ -598,7 +606,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
   const { maps, version, drawn } = useTextures(textures)
   // Deep enough for the biggest sphere (or ring) on screen, so none is clipped front or back.
   const depth = Math.max(1000, deepest, ...balls.map((b) => b.r * (b.ring?.outer ?? 1))) * 2 + 10
-  const light = even ? EVEN_LIGHT : lightFor(punch)
+  const light = soft ? SOFT_LIGHT : even ? EVEN_LIGHT : lightFor(punch)
 
   return (
     <ThreeCanvas
@@ -633,7 +641,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         if (!map) return null
         if (b.face) return <FaceMesh key={b.key} ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} />
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
-        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even} />
+        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even || soft} />
       })}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>
