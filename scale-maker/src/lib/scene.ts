@@ -123,5 +123,5 @@ export function pairsOf<T extends { order: number; metres: number }>(s: Settings
 
 /** The look: colours, text size, sky, glow, style. */
 export function lookOf(s: Settings) {
-  return { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, snowWind: s.snowWind, glow: s.glow, mirror: s.layout === 'mirror', starspots: s.starspots, turn: s.turn, evenLight: s.evenLight, holeDetail: s.holeDetail, beat: s.beatSync?.on ? { period: 60 / s.beatSync.bpm, offset: s.beatSync.offset } : null, planetLabels: s.planetLabels, microGrid: s.microGrid, style: s.style, punch: s.punch }
+  return { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, snowWind: s.snowWind, glow: s.glow, mirror: s.layout === 'mirror', starspots: s.starspots, turn: s.turn, evenLight: s.evenLight, holeDetail: s.holeDetail, beat: s.beatSync?.on ? { period: 60 / s.beatSync.bpm, offset: s.beatSync.offset } : null, planetLabels: s.planetLabels, microGrid: s.microGrid, measureGrid: s.measureGrid, style: s.style, punch: s.punch }
 }

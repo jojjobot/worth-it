@@ -187,6 +187,14 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.measureGrid} onChange={(e) => onChange({ measureGrid: e.target.checked })} />
+        <span>
+          <b>Measuring grid</b> - a glowing floor grid in 3D behind every object, with an X axis starting at the
+          object's left edge and a Z axis going back into the picture, numbered in real lengths. The lines
+          re-space themselves as the camera zooms, so each object looks measured.
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.planetLabels} onChange={(e) => onChange({ planetLabels: e.target.checked })} />
         <span>
           <b>Name tags next to the objects</b> - off: only the big caption at the bottom names an object,

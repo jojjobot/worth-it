@@ -103,7 +103,7 @@ export type Draw =
    * middle if the line names one (`metres` = its true size, or 90% of the hole; `url` null = its
    * texture is not there, drawn as a plain ball).
    */
-  | { kind: 'ring'; look: RingLook; body: { metres: number; url: string | null; average: string | null } | null }
+  | { kind: 'ring'; look: RingLook; body: { metres: number; url: string | null; average: string | null } | null; orbiter?: { url: string | null; average: string | null } | null }
   /** An impact crater seen from above (crater): a lit height map, made once by the engine as a picture. */
   | { kind: 'crater'; look: CraterLook }
   /** An icy moon (icy): a lit height field made once by the engine as a picture; rubble is lumpy, NOT round. */
@@ -286,7 +286,9 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
     const spec = thing.ringSystem
     const t = spec.body ? bodyTexture(spec.body.file, textures) : null
     const body = spec.body ? { metres: bodyMetres(spec, thing.metres), url: t?.url ?? null, average: t?.average ?? null } : null
-    return { draw: { kind: 'ring', look: ringLook(spec, thing.name, thing.colour), body }, aspect: 1 }
+    const o = spec.orbiter ? bodyTexture(spec.orbiter.file, textures) : null
+    const orbiter = spec.orbiter ? { url: o?.url ?? null, average: o?.average ?? null } : null
+    return { draw: { kind: 'ring', look: ringLook(spec, thing.name, thing.colour), body, orbiter }, aspect: 1 }
   }
   if (thing.shape === 'star3d') {
     const surface = SURFACE_FILES.map((f) => textures[f]).find(Boolean)?.url ?? null

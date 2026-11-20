@@ -28,6 +28,26 @@ export const BODY_FILL = 0.9
  * share of the OUTER width, and the caption says "<planet> not to scale" under the note.
  */
 export const BODY_SMALL = 0.1
+/**
+ * `orbiter:jupiter.jpg` (2026-11-20, the user: "put the planet into the orbit"): a planet riding ON the ring,
+ * at the middle of the band, going round it. Drawn at `share` of the outer width - deliberately NOT to scale
+ * (at true size it is far under a pixel); the caption says so. One lap per `lapSeconds`, starting `start`
+ * degrees round (front, lower right) and moving along the near side first.
+ */
+export const ORBITER = { share: 0.06, lapSeconds: 26, start: -40 }
+/**
+ * Where the orbiter is at `seconds`, in units of the ring's OUTER radius from its centre: x right,
+ * y DOWN the screen, and whether it is on the near half (in front of the body). The ring is the same
+ * tilted plane as the 3D mesh (rotated -90 + tilt degrees about x), so 3D and flat agree.
+ */
+export function orbiterAt(seconds: number, look: Pick<RingLook, 'hole' | 'tilt'>): { x: number; y: number; z: number; front: boolean } {
+  const rho = (1 + look.hole) / 2
+  const a = ((ORBITER.start - (360 * seconds) / ORBITER.lapSeconds) * Math.PI) / 180
+  const tilt = (look.tilt * Math.PI) / 180
+  const y = rho * Math.sin(a)
+  return { x: rho * Math.cos(a), y: -y * Math.sin(tilt), z: -y * Math.cos(tilt), front: y < 0 }
+}
+
 /** One turn in the ring plane every this many seconds. 150 s was barely perceptible; since 2026-10-17 it must be obvious. */
 export const RING_TURN_SECONDS = 30
 /** Samples in the profile, inner edge to outer edge. */
@@ -53,6 +73,8 @@ export type RingSpec = {
   faint: boolean
   /** Dozens of thin, uneven ringlets instead of a few wide bands (J1407b's). */
   busy: boolean
+  /** A planet riding on the ring (ORBITER), not to scale. */
+  orbiter?: { file: string } | null
 }
 
 export type RingLook = {

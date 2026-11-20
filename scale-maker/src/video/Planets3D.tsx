@@ -25,7 +25,7 @@ import { PUNCH_LIGHT, PUNCH_RINGS, tintFor } from '../lib/punch'
 import type { StormLook } from '../lib/storm'
 import type { CosmicLook } from '../lib/cosmic'
 import { makeCosmicMaterial, setCosmicFrame } from './cosmicShader'
-import { RING_TURN_SECONDS, type RingLook } from '../lib/ring'
+import { orbiterAt, RING_TURN_SECONDS, type RingLook } from '../lib/ring'
 import { makeProfileTexture, makeRingMaterial, setRingFrame } from './ringShader'
 import { isSaturn, lifeVertex, planetLifeFragment, ringLifeFragment } from './saturnLife'
 
@@ -77,7 +77,7 @@ export type Ball3D = {
    * A ring system: its look, and the body in the middle (radius px; `texture` null = plain ball,
    * its picture not found). `r` is the ring's OUTER radius on screen.
    */
-  ringSystem?: { look: RingLook; body: { r: number; texture: string | null } | null }
+  ringSystem?: { look: RingLook; body: { r: number; texture: string | null } | null; orbiter?: { r: number; texture: string | null } | null }
   /**
    * The @zoomfrom body, drawn per pixel at any size (faceShader.ts): its turn and tilt, the clouds'
    * drift, and the extra maps it wears (Earth's clouds and city lights) - null where there are none.
@@ -429,8 +429,8 @@ function Globe({ ball, map, ringMap, turn, seconds, punch, even = false }: { bal
  * its middle if the line names one - its equator lined up with the rings, each shading the other.
  * The planet takes the rings' shadow from the same profile strip the rings are drawn from.
  */
-function RingSystemMesh({ ball, map, seconds, punch }: { ball: Ball3D; map: THREE.Texture | null; seconds: number; punch: boolean }) {
-  const { look, body } = ball.ringSystem!
+function RingSystemMesh({ ball, map, orbiterMap, seconds, punch }: { ball: Ball3D; map: THREE.Texture | null; orbiterMap: THREE.Texture | null; seconds: number; punch: boolean }) {
+  const { look, body, orbiter } = ball.ringSystem!
   const tilt = (look.tilt * Math.PI) / 180
   // Lying flat (edge-on) is -90 degrees about x; tipped `tilt` back towards the viewer.
   const rotation = new THREE.Euler(-Math.PI / 2 + tilt, 0, 0)
@@ -454,13 +454,25 @@ function RingSystemMesh({ ball, map, seconds, punch }: { ball: Ball3D; map: THRE
     const m = planetMaterial(map ?? plain, uniforms)
     m.color.setRGB(...tint)
     // A star in the middle (body:star.jpg / sun.jpg, 2026-11-18) shines by itself: no dark night side.
-    if (map && /^(2k_)?(sun|star)/i.test(body.texture ?? '')) {
+    if (map && isStarFile(body.texture)) {
       m.emissiveMap = map
       m.emissive.set('#ffffff')
       m.emissiveIntensity = 1
     }
     return m
   }, [!!body, map, plain, uniforms, tint.join()])
+  // The planet riding on the ring (orbiter:), lit by the same lamp; a star shines by itself.
+  const rider = useMemo(() => {
+    if (!orbiter) return null
+    const m = new THREE.MeshStandardMaterial({ map: orbiterMap ?? plain, roughness: 1, metalness: 0 })
+    m.color.setRGB(...tintFor(orbiter.texture, punch))
+    if (orbiterMap && isStarFile(orbiter.texture)) {
+      m.emissiveMap = orbiterMap
+      m.emissive.set('#ffffff')
+    }
+    return m
+  }, [!!orbiter, orbiterMap, plain, punch, orbiter?.texture])
+  useEffect(() => () => { rider?.dispose() }, [rider])
   useEffect(() => () => { ring.dispose(); profile.dispose(); plain.dispose(); planet?.dispose() }, [ring, profile, plain, planet])
 
   const at = new THREE.Vector3(ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0)
@@ -483,9 +495,20 @@ function RingSystemMesh({ ball, map, seconds, punch }: { ball: Ball3D; map: THRE
         </mesh>
       )}
       <mesh geometry={ringGeometry(look.hole)} scale={[ball.r, ball.r, 1]} rotation={rotation} material={ring} renderOrder={2} />
+      {orbiter && rider && (() => {
+        const o = orbiterAt(seconds, look)
+        return (
+          <mesh position={[o.x * ball.r, -o.y * ball.r, o.z * ball.r]} rotation={new THREE.Euler(tilt, (seconds / TURN_SECONDS) * 2 * Math.PI, 0)} material={rider} renderOrder={3}>
+            <sphereGeometry args={[orbiter.r, 48, 48]} />
+          </mesh>
+        )
+      })()}
     </group>
   )
 }
+
+/** A texture URL whose file is the Sun's or a star's picture (sun.jpg, 2k_sun.jpg, star.jpg). */
+const isStarFile = (url: string | null) => /^(2k_)?(sun|star)/i.test(decodeURIComponent(url ?? '').split('/').pop() ?? '')
 
 /** Loaded textures (null = would not load), kept for the life of the page or render tab. */
 const loaded = new Map<string, THREE.Texture | null>()
@@ -600,7 +623,9 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
           const bodyMap = b.ringSystem.body?.texture ? maps.get(b.ringSystem.body.texture) ?? null : null
           // Its picture still on its way: wait for it rather than draw a plain ball for a frame.
           if (b.ringSystem.body?.texture && !maps.has(b.ringSystem.body.texture)) return null
-          return <RingSystemMesh key={b.key} ball={b} map={bodyMap} seconds={frame / fps} punch={punch} />
+          const riderTex = b.ringSystem.orbiter?.texture ?? null
+          if (riderTex && !maps.has(riderTex)) return null
+          return <RingSystemMesh key={b.key} ball={b} map={bodyMap} orbiterMap={riderTex ? maps.get(riderTex) ?? null : null} seconds={frame / fps} punch={punch} />
         }
         // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
         if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />

@@ -332,13 +332,16 @@ export function readRings(raw: string): { ok: true; rings: RingSpec } | { ok: fa
 
 /** A ring's small body is not to scale: the caption says so after the note (the note itself is kept as typed). */
 function smallBodyCaption(caption: string | null, sys: RingSystemSpec | null): string | null {
-  if (!sys?.body?.small) return caption
-  const line = `${bodyName(sys.body.file)} not to scale`
+  const names = [sys?.body?.small ? bodyName(sys.body.file) : null, sys?.orbiter ? bodyName(sys.orbiter.file) : null].filter(Boolean)
+  if (!names.length) return caption
+  const line = `${names.join(' and ')} not to scale`
   return caption ? `${caption} · ${line}` : line
 }
 
 /** "body:saturn.jpg" or "body:saturn.jpg 116460 km" - the planet in the middle of a ring. */
 export const isBodyField = (raw: string) => /^body\s*:/i.test(raw.trim())
+/** "orbiter:jupiter.jpg" - a planet riding on a ring (ORBITER in ring.ts), drawn small, not to scale. */
+const ORBITER_FIELD = /^orbiter\s*:\s*(\S*)\s*$/i
 /** "tilt:40", "tilt: 40°", "tilt:40deg" */
 export const isTiltField = (raw: string) => /^tilt\s*:/i.test(raw.trim())
 /** The two words a ring can carry. */
@@ -472,6 +475,7 @@ function readExtras(parts: string[]): Extras {
   let hole: number | null = null
   let tilt: number | null = null
   let body: { file: string; metres: number | null } | null = null
+  let orbiter: { file: string } | null = null
   let faint = false
   let busy = false
   let noJets = false
@@ -522,6 +526,13 @@ function readExtras(parts: string[]): Extras {
       const b = readBody(part)
       if (!b.ok) return b
       body = { file: b.file, metres: b.metres, ...(b.small ? { small: true } : {}) }
+      continue
+    }
+    const om = ORBITER_FIELD.exec(part)
+    if (om) {
+      if (orbiter) return { ok: false, message: `This line has orbiter: twice. A ring carries one planet.` }
+      if (!TEXTURE_FILE.test(om[1])) return { ok: false, message: `"${om[1]}" is not a picture file. Write it like: orbiter:jupiter.jpg (the planet riding on the ring, drawn small).` }
+      orbiter = { file: om[1] }
       continue
     }
     if (isTiltField(part)) {
@@ -724,13 +735,13 @@ function readExtras(parts: string[]): Extras {
     if (!(hole >= RING_HOLE.min && hole <= RING_HOLE.max)) {
       return { ok: false, message: `A hole of ${hole} will not work: give ${RING_HOLE.min} to ${RING_HOLE.max} of the outer width (0.43 = 43%). ${ringHow}` }
     }
-    return { ok: true, shape, colour, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: { hole, tilt, body, faint, busy }, crater: null }
+    return { ok: true, shape, colour, texture: null, kelvin: null, rings: null, micro: null, storm: null, bands: false, ringSystem: { hole, tilt, body, faint, busy, ...(orbiter ? { orbiter } : {}) }, crater: null }
   }
   if (hole !== null) {
     return { ok: false, message: `A bare number after the size only goes with ring (it is the ring's hole). For a ring: ${ringHow}` }
   }
-  if (body || tilt !== null || faint || busy) {
-    const what = body ? 'body:' : tilt !== null ? 'tilt:' : faint ? 'faint' : 'busy'
+  if (body || orbiter || tilt !== null || faint || busy) {
+    const what = body ? 'body:' : orbiter ? 'orbiter:' : tilt !== null ? 'tilt:' : faint ? 'faint' : 'busy'
     return { ok: false, message: `${what} only goes with ring. ${ringHow}` }
   }
   if (rings && shape !== 'sphere3d') {
@@ -826,7 +837,7 @@ function readFields(line: string): Read {
     const parts = text.split(sep)
     // name | size | shape | kind | colour | bands - six at most; a ring can carry nine
     // (name | size | ring | hole | colour | body: | tilt: | faint | busy).
-    if (parts.length > 9) {
+    if (parts.length > 10) {
       return { ok: false, message: `This line has too many ${sep === '|' ? '|' : 'tabs'}. Write it like: Earth | 12742 km | circle | blue` }
     }
     const extras = readExtras(parts.slice(2))

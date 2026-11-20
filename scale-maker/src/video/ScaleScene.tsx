@@ -24,7 +24,8 @@ import { SHADOW, type HoleLook } from '../lib/blackholes'
 import { JET_REACH } from './blackHoleShader'
 import { MICRO_GRID, MICRO_SQUARE, scaleBar, type MicroLook } from '../lib/micro'
 import { stormRect, type StormLook } from '../lib/storm'
-import { ringProfile, type RingLook } from '../lib/ring'
+import { MeasureGrid } from './MeasureGrid'
+import { ORBITER, orbiterAt, ringProfile, type RingLook } from '../lib/ring'
 import { CRATER_REACH, CRATER_TURN, craterQuery, craterShadeAt } from '../lib/crater'
 import { ICY_REACH, icyQuery } from '../lib/icy'
 import { drawGalaxy } from '../lib/galaxy'
@@ -60,6 +61,8 @@ export type Look = {
   planetLabels?: boolean
   /** The microscope grid and scale bar behind micro objects. Off unless ticked. */
   microGrid?: boolean
+  /** The measuring grid (MeasureGrid.tsx): an X/Z floor with numbered axes behind every object. */
+  measureGrid?: boolean
   /** 'punch' (the default) or 'natural', and the four sliders under it (src/lib/punch.ts). */
   style?: Style
   punch?: Partial<PunchLevels>
@@ -551,7 +554,7 @@ function FlatStorm({ look, box }: { look: StormLook; box: { left: number; top: n
  * (ring.ts) as a radial gradient on a flattened ellipse, the far half behind the body and the near
  * half in front of it. Still - the 3D preview and the export turn it and light its edges.
  */
-function FlatRing({ look, body, box }: { look: RingLook; body: { size: number; average: string | null } | null; box: { left: number; top: number; width: number; height: number } }) {
+function FlatRing({ look, body, box, orbiter = null, seconds = 0 }: { look: RingLook; body: { size: number; average: string | null } | null; box: { left: number; top: number; width: number; height: number }; orbiter?: { average: string | null } | null; seconds?: number }) {
   const stops = useMemo(() => {
     const p = ringProfile(look)
     const c = look.colour.map((v) => Math.round(v * 255))
@@ -581,6 +584,12 @@ function FlatRing({ look, body, box }: { look: RingLook; body: { size: number; a
       {/* No picture: the ring's own colour lightened, as the 3D layer does. (sphereBackground reads #hex only.) */}
       {body && <div style={{ position: 'absolute', left: cx - body.size / 2, top: cy - body.size / 2, width: body.size, height: body.size, borderRadius: '50%', background: sphereBackground(body.average ?? '#' + look.colour.map((v) => Math.round((0.55 * v + 0.45) * 255).toString(16).padStart(2, '0')).join('')) }} />}
       {band('near')}
+      {orbiter && (() => {
+        // The planet riding on the ring (ORBITER): over the near half, behind nothing - flat has no depth.
+        const o = orbiterAt(seconds, look)
+        const d = ORBITER.share * w
+        return <div style={{ position: 'absolute', left: cx + o.x * (w / 2) - d / 2, top: cy + o.y * (w / 2) - d / 2, width: d, height: d, borderRadius: '50%', background: sphereBackground(orbiter.average ?? '#cccccc') }} />
+      })()}
     </>
   )
 }
@@ -719,7 +728,8 @@ function ballsAt(items: Placed[], camFor: (item: Placed) => Camera, stage: Stage
       const cx = box.left + r
       if (cx - r > WIDTH || cx + r < 0 || r < 0.4) continue
       const body = item.draw.body ? { r: Math.max(0.3, (item.draw.body.metres * cam.s) / 2), texture: item.draw.body.url } : null
-      out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: box.top + box.height / 2, r, texture: null, ring: null, kelvin: null, ringSystem: { look: item.draw.look, body } })
+      const orbiter = item.draw.orbiter ? { r: Math.max(0.3, ORBITER.share * r), texture: item.draw.orbiter.url } : null
+      out.push({ key: item.thing.line + ':' + item.thing.name, cx, cy: box.top + box.height / 2, r, texture: null, ring: null, kelvin: null, ringSystem: { look: item.draw.look, body, orbiter } })
       continue
     }
     if (item.draw.kind !== 'globe' && item.draw.kind !== 'star') continue
@@ -938,7 +948,7 @@ function SizeScene(scene: SceneProps) {
   const textureUrls = useMemo(
     () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : []), ...(!p.draw.ring && isEarth(p.draw.url) ? [earthMaps!.day, earthMaps!.clouds, earthMaps!.night].filter((u): u is string => !!u) : [])]
       : p.draw.kind === 'star' && p.draw.surface ? [p.draw.surface]
-      : p.draw.kind === 'ring' && p.draw.body?.url ? [p.draw.body.url] : [])))],
+      : p.draw.kind === 'ring' ? [p.draw.body?.url, p.draw.orbiter?.url].filter((u): u is string => !!u) : [])))],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [row, earthMaps],
   )
@@ -1161,6 +1171,15 @@ function SizeScene(scene: SceneProps) {
           </div>
         )
       })()}
+      {/* The measuring grid: a floor through the objects' centre line, origin at the measured object's left edge. */}
+      {look.measureGrid && (() => {
+        const li = still ? row.items.length - 1 : leadAt(tour, t)
+        const item = row.items[li]
+        const cam = cams[li]
+        const box = onScreen(item, cam, drawStage)
+        const fade = still ? 1 : Math.min(1, t / 0.6)
+        return <MeasureGrid s={cam.s} ox={box.left} oy={box.top + box.height / 2} width={WIDTH} height={HEIGHT} unit={item.thing.unit} opacity={fade} k={k} font={FONT} />
+      })()}
       <AbsoluteFill style={{ transform: shaken }}>
       {/* The zoom-from body, behind everything of the list's own: first a wash of its colour
           (only once it covers the whole picture), then the globe itself over it. */}
@@ -1246,7 +1265,7 @@ function SizeScene(scene: SceneProps) {
         if (item.draw.kind === 'storm') return threeD ? null : <FlatStorm key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, drawStage) }} />
         // A ring system: the 3D layer draws it, with its own edge glow (a round halo behind a
         // flat band would look wrong); without 3D, a flat sketch.
-        if (item.draw.kind === 'ring') return threeD ? null : <FlatRing key={key} look={item.draw.look} body={item.draw.body ? { size: item.draw.body.metres * camFor(item).s, average: item.draw.body.average } : null} box={{ ...box, top: topFor(box.height, drawStage) }} />
+        if (item.draw.kind === 'ring') return threeD ? null : <FlatRing key={key} look={item.draw.look} body={item.draw.body ? { size: item.draw.body.metres * camFor(item).s, average: item.draw.body.average } : null} box={{ ...box, top: topFor(box.height, drawStage) }} orbiter={item.draw.orbiter ?? null} seconds={frame / FPS} />
         // A crater: the engine's picture of it, the rim exactly the box; its ground and rays reach past it.
         // The same file in the preview and the export, and no halo (round ground in a glow looks wrong).
         if (item.draw.kind === 'crater') {

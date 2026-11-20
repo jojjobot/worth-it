@@ -3,11 +3,11 @@ HOOK: FOUR OF THESE AREN'T AROUND A PLANET
 PRESET: anki-rings-copy
 
 OBJECTS:
-Chariklo's rings | 810 km | ring | 0.95 | #7ec8f0 | note:A 248 km rock with two rings
-Haumea's ring | 4574 km | ring | 0.95 | #f0a0c8 | note:An egg-shaped world, 1,595 km long
-Quaoar's outer ring | 8114 km | ring | 0.95 | #a8f0a0 | note:Too far out to exist. It does anyway
+Chariklo's rings | 810 km | ring | 0.95 | #7ec8f0 | body:chariklo.jpg 248 km | note:A 248 km rock with two rings
+Haumea's ring | 4574 km | ring | 0.95 | #f0a0c8 | body:haumea.jpg 1595 km | note:An egg-shaped world, 1,595 km long
+Quaoar's outer ring | 8114 km | ring | 0.95 | #a8f0a0 | body:quaoar.jpg 1110 km | note:Too far out to exist. It does anyway
 Uranus's epsilon ring | 102298 km | ring | 0.95 | #6bd4e8 | tilt:80 | body:uranus.jpg 51118 km | note:Uranus's rings stand almost upright
-Uranus's mu ring | 195400 km | ring | 0.70 | #4f8cff | tilt:80 | faint | note:Blue. Only one other ring is
+Uranus's mu ring | 195400 km | ring | 0.70 | #4f8cff | tilt:80 | faint | body:uranus.jpg 51118 km | note:Blue. Only one other ring is
 Saturn's visible rings | 273540 km | ring | 0.54 | #e8c88a | tilt:18 | body:saturn.jpg 116464 km | note:The only ones you can see from Earth
-Jupiter's gossamer rings | 443800 km | ring | 0.58 | #e07a3a | tilt:14 | note:Dust off two tiny moons
-Saturn's Phoebe ring | 31339360 km | ring | 0.31 | #c0603a | tilt:27 | faint | note:Invisible, and tilted 27 degrees
+Jupiter's gossamer rings | 443800 km | ring | 0.58 | #e07a3a | tilt:14 | body:jupiter.jpg 139822 km | note:Dust off two tiny moons
+Saturn's Phoebe ring | 31339360 km | ring | 0.31 | #c0603a | tilt:27 | faint | body:saturn.jpg small | note:Invisible, and tilted 27 degrees
