@@ -1,0 +1,13 @@
+BANNER: OURS vs THEIRS
+HOOK: THREE OF THESE EIGHT ARE NOT IN OUR SOLAR SYSTEM
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Pluto | 2376 km | sphere3d | pluto.jpg | note:OURS. Smaller than our own Moon
+Mercury | 4879 km | sphere3d | mercury.jpg | note:OURS. Days hotter than an oven
+Venus | 12104 km | sphere3d | venus.jpg | note:OURS. 464 C, everywhere, always
+55 Cancri e | 23675 km | sphere3d | venus-surface.jpg | #ff6a28 | note:THEIRS. A lava world at 3,771 K
+Uranus | 50724 km | sphere3d | uranus-bands.jpg | note:OURS. Tipped over on its side
+Saturn | 116464 km | sphere3d | saturn.jpg | norings | note:OURS. Less dense than water
+HD 189733 b | 162716 km | sphere3d | jupiter.jpg | #2a5cf0 | note:THEIRS. Deep blue. 7,000 km/h winds
+WASP-12b | 276960 km | sphere3d | saturn.jpg | #d43a18 | norings | note:THEIRS. Black as asphalt, being eaten

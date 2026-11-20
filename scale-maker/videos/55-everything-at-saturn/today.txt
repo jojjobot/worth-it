@@ -1,0 +1,13 @@
+BANNER: EVERYTHING AT SATURN, TO SCALE
+HOOK: THE FIRST OBJECT IN THIS VIDEO MADE THE LAST ONE
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Phoebe | 213 km | sphere3d | phobos.jpg | #b8824a | note:Darker than coal. Orbits backwards
+Mimas | 397 km | sphere3d | mimas.jpg | note:One crater covers a third of it
+Tethys | 1061 km | sphere3d | tethys.jpg | note:Almost pure water ice
+Titan | 5150 km | sphere3d | titan.jpg | note:Thicker air than Earth. Methane lakes
+Saturn | 116464 km | sphere3d | saturn.jpg | norings | note:Nine Earths wide. Less dense than water
+Saturn's visible rings | 273540 km | ring | 0.54 | #e8c88a | tilt:18 | body:saturn.jpg 116464 km | note:The rings you can see in a telescope
+The E ring | 960000 km | ring | 0.375 | #7ec8f0 | tilt:18 | faint | note:Fed by geysers on one small moon
+The Phoebe ring | 31339360 km | ring | 0.31 | #c07a3a | tilt:27 | faint | note:Invisible. Made of dust off Phoebe

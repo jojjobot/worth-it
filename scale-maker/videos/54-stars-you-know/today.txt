@@ -1,0 +1,13 @@
+BANNER: THE STARS YOU KNOW BY NAME
+HOOK: THE BRIGHTEST STAR IN THE SKY IS THE SECOND SMALLEST HERE
+PRESET: anki-rings-copy-short
+
+OBJECTS:
+Rigil Kentaurus | 1694030 km | star3d | 5804K | note:Our nearest neighbour. Sun-sized
+Sirius | 2383468 km | star3d | 9842K | note:The brightest star in the sky
+Spica | 10393758 km | star3d | 25300K | note:25,300 K. The hottest one here
+Capella | 16668972 km | star3d | 4970K | note:Looks like one star. It's four
+Aldebaran | 62752140 km | star3d | 3900K | note:The eye of Taurus the bull
+Rigel | 103102740 km | star3d | 12100K | note:Orion's foot. 74 Suns wide
+Deneb | 192013200 km | star3d | 8900K | note:2,600 light years away. Still 19th
+Betelgeuse | 973980000 km | star3d | 3779K | note:700 Suns. And the coolest here
