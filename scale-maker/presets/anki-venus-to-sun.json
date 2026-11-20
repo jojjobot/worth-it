@@ -15,7 +15,7 @@
   "more": {
     "moveStyle": "travel",
     "layout": "mirror",
-    "arriveFill": 0.68,
+    "arriveFill": 0.6,
     "keepInView": 1,
     "finalShot": true,
     "measureRuler": true,
@@ -55,10 +55,11 @@
       "teaseText": "the last one is insane",
       "titleBox": true,
       "titleText": "",
-      "barTop": 330,
+      "barTop": 200,
       "captionPlace": "under",
       "barStays": true
     },
     "evenLight": true
-  }
+  },
+  "_labels": "2026-11-20: labels stand wholly ABOVE the object (the user: text appeared over the planets), so objects arrive at 60% of the width (theirs ~68%) and the banner hangs at 200 px to leave room for name + size + a two-line note."
 }

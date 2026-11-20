@@ -1431,8 +1431,11 @@ function SizeScene(scene: SceneProps) {
         const item = row.items[caption.index]
         const box = onScreen(item, tour.cams[caption.index], stage)
         const shadow = '0 3px 10px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.9)'
+        const RULER_LABEL_GAP = 16
         return (
-          <div style={{ position: 'absolute', left: 30, right: 30, top: box.top - 72 * k * 1.05, textAlign: 'center', opacity: caption.opacity, lineHeight: 1.05 }}>
+          // Stands wholly ABOVE the object (2026-11-20, the user: the writing "appears over the planets"): its BOTTOM
+          // is RULER_LABEL_GAP px over the object's top edge, so however many lines it has it grows upwards, never onto the object.
+          <div style={{ position: 'absolute', left: 30, right: 30, bottom: HEIGHT - (box.top - RULER_LABEL_GAP), textAlign: 'center', opacity: caption.opacity, lineHeight: 1.05 }}>
             <div style={{ fontSize: 72 * k, fontWeight: 900, color: '#f2d21b', letterSpacing: '0.01em', textShadow: shadow }}>{item.thing.name.toUpperCase()}</div>
             {hook.sizeNumber && <div style={{ fontSize: 44 * k, fontWeight: 800, color: '#fff', marginTop: 8 * k, fontVariantNumeric: 'tabular-nums', textShadow: shadow }}>{formatLike(item.thing.metres, item.thing.metres, item.thing.unit)}</div>}
             {item.thing.caption && <div style={{ fontSize: 30 * k, fontWeight: 700, color: '#fff', opacity: 0.9, marginTop: 6 * k, textShadow: shadow, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.thing.caption}</div>}
