@@ -483,6 +483,14 @@ export const DEFAULT_STAGE: Stage = { layout: 'centred', centre: 0.42 }
  * phone's own top bar), the bottom's a little high (YouTube's writing).
  */
 export const SPLIT = { line: 4, half: 240, centre: 0.5, objectY: [490, 480], captionGap: 20, hookY: 14 }
+/**
+ * The info-box split (settings.split.info; 2026-11-21, measured off An-Ki's "Largest vs Smallest thing in the universe",
+ * BS3yJwKma4g, at 1080 wide): the held object's centre `aim` across (theirs 36%), at most `fill` of the width and
+ * 2 x `half` px tall (theirs ~490 px in a shorter pane - ours has the room, so bigger), and the box of facts from `boxX`
+ * across: a thin white line, then the name, the size, the jump from the one before and the note (theirs: name, Size, Type,
+ * a paragraph), `boxW` px wide, centred on the object's line. No background, like theirs.
+ */
+export const INFO_SPLIT = { aim: 0.37, fill: 0.6, half: 290, boxX: 0.705, boxW: 290 }
 
 export type Pane = { top: number; height: number; objectY: number }
 /** Where the two panes and the line are, px of the 1920 frame. */
@@ -660,6 +668,12 @@ export type TourOptions = {
   keepPrevious?: boolean
   /** Slide: seconds of empty sky before the first slide (left out = SLIDE.empty). */
   slideEmpty?: number
+  /**
+   * Slide: where across the frame (share of the width) the held object's centre stops - 0.5 = dead centre (left out).
+   * The info-box split (2026-11-21, copied from An-Ki's "Largest vs Smallest thing in the universe" BS3yJwKma4g) parks
+   * it left of centre so a box of facts fits on its right. The last wide shot is still centred.
+   */
+  aimX?: number
   /**
    * 'ascending' (smallest first, the camera pulls back - the original) or 'descending' (biggest
    * first, the camera pushes in to ever smaller things). Older settings have none: ascending.
@@ -1653,6 +1667,8 @@ export type SlidePlan = {
   down: boolean
   /** Descending, per slide (by the index arrived at): the rushed stretch while the new one is too small to see, or null. */
   dark: (DarkRush | null)[]
+  /** Where across the frame a held object stops (TourOptions.aimX); 0.5 = dead centre. */
+  aimX?: number
 }
 
 /**
@@ -1723,7 +1739,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   // Every arrival is the object ALONE, dead centre; the first at least FIRST_FILL, as in the tour.
   const cams = row.items.map((item, i) => {
     const s = aloneScale(item, { ...opts, fill: i === 0 ? firstFill(opts) : opts.fill }, fontSize)
-    return { s, left: WIDTH / 2 - centreX(item) * s }
+    return { s, left: WIDTH * (opts.aimX ?? 0.5) - centreX(item) * s }
   })
   const zoom = n ? planZoom(row, opts, fontSize, cams[0]) : null
   const wide = wideCamera(rowForWide(row, zoom), fontSize, stage)
@@ -1772,6 +1788,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     // Parked beside the new one, a bigger one leaving would cover everything left of it.
     keepPrevious: opts.keepPrevious !== false && !isDescending(opts),
     down,
+    ...(opts.aimX != null && opts.aimX !== 0.5 ? { aimX: opts.aimX } : {}),
   }
   return {
     legs, finalMove, cams, peek: null, punch: !!opts.punch && !still, leaving: cams, drift: 0, wide, total: t,
@@ -1894,7 +1911,7 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
   const items = row.items
   const n = items.length
   const s = Math.exp(slideZoom(tour, t))
-  const C = WIDTH / 2
+  const C = WIDTH * (p.aimX ?? 0.5)
   // Half its width, rings included; a star's glow reaches up to 240 px further (stars.ts maxPx).
   // A black hole's disc reaches far past the next one - side by side they would never both
   // show - so beside a neighbour only its framed room counts and the discs pass behind.
@@ -1969,7 +1986,7 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
       const behind = from[j + 1] - half(j + 1) - SLIDE.gap - half(j)
       from[j] = p.keepPrevious && j === last - 1 ? behind : Math.min(left(j), behind)
     }
-    for (let j = 0; j < n; j++) cx[j] = lerp(from[j], C + (centreX(items[j]) - mid) * s, e)
+    for (let j = 0; j < n; j++) cx[j] = lerp(from[j], WIDTH / 2 + (centreX(items[j]) - mid) * s, e)
   }
   // Never on top of each other: anything the next one catches up with is pushed along ahead of
   // it. (Not in the final shot: between two lined-up states nothing overlaps, and the row's own

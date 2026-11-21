@@ -15,6 +15,7 @@ import {
   checkEngine, DEFAULT_SETTINGS, SLOT, loadObjects, loadSettings, loadTextures, textureUrl, loadSilhouettes, objectUrl, saveSettings, silhouetteUrl, soundUrl,
   type EngineState, type Settings, type Silhouettes, type TextureList,
 } from './lib/api'
+import { introSeconds } from './lib/api'
 import type { SceneProps } from './video/ScaleScene'
 import PasteBox from './ui/PasteBox'
 import ThingList from './ui/ThingList'
@@ -167,13 +168,18 @@ export default function App() {
     const row = placeRow(things, shapes, photos, textures, { opts: part.tour, fontSize: settings.fontSize }, null)
     return { at, things, ...part, total: planTour(row, part.tour, settings.fontSize).total }
   }, [ready, split, tourPlan, settings, hook, result.things, shapes, photos, textures])
-  const sceneShown = useMemo<SceneProps | null>(
-    () => (scene && pairs ? { ...scene, parts: pairs.parts } : scene && halves ? { ...scene, split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } }
+  // The title card before the video (settings.intro): its frames go on the front, the video is planned without them.
+  const introFrames = Math.round(introSeconds(settings) * FPS)
+  const introPart = introFrames ? { intro: { text: settings.intro.text, frames: introFrames } } : {}
+  const sceneShownRaw = useMemo<SceneProps | null>(
+    () => (scene && pairs ? { ...scene, parts: pairs.parts } : scene && halves ? { ...scene, split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question, info: !!settings.split?.info } }
       : scene && second ? { ...scene, part2: { at: second.at, things: second.things, tour: second.tour, hook: second.hook, look: second.look } } : scene),
     [scene, second, halves, pairs, hook.titleText, hook.question],
   )
+  const sceneShown = useMemo<SceneProps | null>(() => (sceneShownRaw && introFrames ? { ...sceneShownRaw, ...introPart } : sceneShownRaw),
+    [sceneShownRaw, introFrames, settings.intro?.text]) // eslint-disable-line react-hooks/exhaustive-deps
   const videoSeconds = tourPlan ? Math.max(pairs ? pairs.total : second ? second.at + second.total : Math.max(tourPlan.total, bottomTotal), settings.voice?.seconds ?? 0) : null
-  const sizeFrames = framesFor(videoSeconds ?? 10)
+  const sizeFrames = framesFor(videoSeconds ?? 10) + introFrames
 
   // A DISTANCE video (a @from line in the paste, src/lib/distance.ts): its own reading, scene and length.
   const dist = useMemo(() => (isDistancePaste(settings.paste) ? parseDistance(settings.paste) : null), [settings.paste])
@@ -194,7 +200,8 @@ export default function App() {
   // it - anything typed in the last moment and not yet saved must not be overwritten.
   const takeSounds = useCallback((s: Settings) => change({ voice: s.voice, music: s.music, whoosh: s.whoosh }), [change])
   // When the punch-in lands - the engine lays the whoosh there.
-  const whooshAt = tourPlan ? punchAt(tourPlan) : null
+  const whooshAt = tourPlan ? (punchAt(tourPlan) ?? null) : null
+  const whooshShown = whooshAt != null ? whooshAt + introFrames / FPS : null
 
   const usedPictures = result.things.filter((t) => t.shape !== 'circle' && !(t.shape === 'image' && photos[t.slug]) && shapes[t.slug]).length
   const usedPhotos = result.things.filter((t) => t.shape === 'image' && photos[t.slug]).length
@@ -331,7 +338,7 @@ export default function App() {
 
           <section className="panel">
             <h2>6. Save the video</h2>
-            <SavePanel scene={shownScene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} whooshAt={whooshAt} missing={lostPictures} />
+            <SavePanel scene={shownScene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} whooshAt={whooshShown} missing={lostPictures} />
             {result.things.some((t) => t.shape === 'sphere3d') && (
               <div className="credit">
                 <label className="field">

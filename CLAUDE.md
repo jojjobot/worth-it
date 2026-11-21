@@ -1052,3 +1052,11 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
 
 - Remote: `https://github.com/jojjobot/worth-it` (renamed from `neon-shooter` 2026-05-22; worth-it/ is deployed at https://jojjobot.github.io/worth-it/)
 - Commit and push after every meaningful change.
+- **Title card + info-box split** (2026-11-21, the Jupiter vs Saturn split): today.txt `TITLE: JUPITER vs SATURN` = settings.intro - a
+  card BEFORE the video (`src/video/hook/IntroCard.tsx`: white bar flies in blurred from 12%, overshoots, pushes in, zooms past the
+  camera; " vs " in red), `WithIntro` in ScaleScene.tsx puts the whole video after it in a Sequence planned over its own length;
+  the length grows by `intro.seconds` (1.8) in App.tsx and today.mjs (and the whoosh moves with it). No TITLE line = off.
+  `INFOBOX: yes` (split only, settings.split.info) = An-Ki's "Largest vs Smallest" (BS3yJwKma4g) look: TourOptions `aimX`
+  parks each held object 37% across (slide cameras only; the last wide shot stays centred), bigger (`INFO_SPLIT` in layout.ts),
+  and the caption becomes a side box from 70.5% across: thin white line, name, size (counting up), the jump from the one
+  before, the note. aimX left out = byte-identical.

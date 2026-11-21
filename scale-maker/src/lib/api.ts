@@ -109,6 +109,8 @@ export type Settings = {
   split: Split
   /** Every two lines a short tour of its own, smallest then biggest, with a cut to the next (scene.ts pairsOf). */
   pairs: Pairs
+  /** A title card BEFORE the video (today.txt TITLE:): a big banner zooms in, then the video starts. Off = as before. */
+  intro: Intro
   /** The movement effects on the travels, each on/off with a strength, plus a master. */
   effects: Effects
   /** The user's own saved camera styles. */
@@ -137,11 +139,17 @@ export type SecondPart = { on: boolean; first: number; arrivals: number[]; hold:
  * each half its own scale video on the same clock. `first` 1-11 = the first that many objects play on top and the rest
  * underneath (two topics); 0 = the SAME list in both, the bottom one going the other way.
  */
-export type Split = { on: boolean; first: number }
+/** `info`: the An-Ki info-box look (today.txt INFOBOX: yes) - objects parked left of centre and bigger, a box of facts on their right. */
+export type Split = { on: boolean; first: number; info?: boolean }
 export const DEFAULT_SPLIT: Split = { on: false, first: 0 }
 /** titles = each pair's word ("STAR" -> SMALLEST STAR: / LARGEST STAR:); times = each pair's start + the end (seconds), or [] = every pair `seconds` long. */
 export type Pairs = { on: boolean; seconds: number; titles: string[]; times: number[]; hold?: number }
 export const DEFAULT_PAIRS: Pairs = { on: false, seconds: 5.5, titles: [], times: [] }
+/** The title card that plays before the video (2026-11-21, the user: "a big banner zoom in telling what the title is and then it just starts"). */
+export type Intro = { on: boolean; text: string; seconds: number }
+export const DEFAULT_INTRO: Intro = { on: false, text: '', seconds: 1.8 }
+/** How long the title card adds to the front of the video, in seconds (0 = none). */
+export const introSeconds = (s: Pick<Settings, 'intro'>) => (s.intro?.on && s.intro.text.trim() ? s.intro.seconds : 0)
 export const DEFAULT_SECOND_PART: SecondPart = { on: false, first: 3, arrivals: [], hold: 2, end: null, centreLine: 0.5, fill: 0.6, snap: true }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -199,6 +207,7 @@ export const DEFAULT_SETTINGS: Settings = {
   centreLine: 0.42,
   secondPart: DEFAULT_SECOND_PART,
   pairs: DEFAULT_PAIRS,
+  intro: DEFAULT_INTRO,
   split: DEFAULT_SPLIT,
   evenLight: false,
   softLight: false,

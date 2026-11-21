@@ -22,7 +22,7 @@ export const TEXT_MAX = { banner: 60, hook: 120 }
 
 const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
 /** Only for distance videos (a @from line): the small print at the bottom, seconds per object - or the second each line connects, and the length. */
-const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS', 'PAIRTIMES', 'PAIRHOLD'] as const
+const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS', 'PAIRTIMES', 'PAIRHOLD', 'TITLE', 'INFOBOX'] as const
 type Key = (typeof KEYS)[number] | (typeof OPTIONAL)[number]
 
 /** A problem, pointing at a line of today.txt (0 = the file as a whole). */
@@ -52,6 +52,10 @@ export type Today = {
   pairTimes?: number[]
   /** PAIRHOLD: seconds the small one is held before the move (default 1). */
   pairHold?: number
+  /** TITLE: a title card BEFORE the video - a big banner zooms in with these words, then the video starts (settings.intro). */
+  title?: string
+  /** INFOBOX: yes - a split video in An-Ki's info-box look (settings.split.info): objects left of centre, a box of facts beside them. */
+  infoBox?: boolean
 }
 
 /** Splits today.txt into its header and its object lines. Every problem names its line. */
@@ -72,7 +76,7 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
     const m = /^\s*([A-Za-z]+)\s*:(.*)$/.exec(raw)
     const key = m?.[1].toUpperCase() as Key | undefined
     if (!m || !key || !([...KEYS, ...OPTIONAL] as readonly string[]).includes(key)) {
-      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and SPLIT:, PAIRS:, and for a distance video FOOTER:, STEP:, CONNECT:, END:, ORBIT:). If this is an object, it goes under OBJECTS:.` })
+      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and SPLIT:, PAIRS:, TITLE:, INFOBOX:, and for a distance video FOOTER:, STEP:, CONNECT:, END:, ORBIT:). If this is an object, it goes under OBJECTS:.` })
       continue
     }
     if (found[key]) {
@@ -125,7 +129,7 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}), ...(found.TITLE?.value ? { title: found.TITLE.value } : {}), ...(found.INFOBOX && /^(yes|on|true)$/i.test(found.INFOBOX.value) ? { infoBox: true } : {}),
     },
     problems,
   }

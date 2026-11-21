@@ -2,6 +2,8 @@ BANNER: JUPITER, SMALLEST TO BIGGEST
 HOOK: SATURN, BIGGEST TO SMALLEST
 PRESET: anki-rings-copy-pop
 SPLIT: 8
+TITLE: JUPITER vs SATURN
+INFOBOX: yes
 
 OBJECTS:
 Thebe | 99 km | icy | #c98a4b | rubble | axes:116x98x84 km | note:JUPITER. A 99 km moon

@@ -168,10 +168,10 @@ if (preset.loaded.untouched.length) say(`  Left as they were (the preset does no
 // ---------- 5. banner + hook ----------
 heading('5. Hook panel')
 const hookIn = { ...(preset.loaded.patch.hook ?? current.hook), titleBox: true, titleText: today.banner, hookText: preset.loaded.patch.hook?.hookText !== false, question: today.hook } // a preset with ONE bar (hookText false) keeps it off
-const wanted = { ...current, ...preset.loaded.patch, hook: hookIn, paste: today.objects, split: today.split != null ? { on: true, first: today.split } : { on: false, first: current.split?.first ?? 0 }, pairs: today.pairs ? { seconds: current.pairs?.seconds ?? 5.5, on: true, titles: today.pairs, times: today.pairTimes ?? [], ...(today.pairHold ? { hold: today.pairHold } : {}) } : { seconds: 5.5, titles: [], times: [], ...(current.pairs ?? {}), on: false } }
+const wanted = { ...current, ...preset.loaded.patch, hook: hookIn, paste: today.objects, split: today.split != null ? { on: true, first: today.split, info: !!today.infoBox } : { on: false, first: current.split?.first ?? 0, info: false }, intro: today.title ? { ...(current.intro ?? {}), seconds: current.intro?.seconds ?? 1.8, on: true, text: today.title } : { seconds: 1.8, text: '', ...(current.intro ?? {}), on: false }, pairs: today.pairs ? { seconds: current.pairs?.seconds ?? 5.5, on: true, titles: today.pairs, times: today.pairTimes ?? [], ...(today.pairHold ? { hold: today.pairHold } : {}) } : { seconds: 5.5, titles: [], times: [], ...(current.pairs ?? {}), on: false } }
 const saved = await engine(settingsRoute, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
 // The engine keeps only values it accepts: check every one came back as sent.
-const refused = Object.keys(preset.loaded.patch).concat(['hook', 'paste', 'split', 'pairs']).filter((k) => JSON.stringify(saved[k]) !== JSON.stringify(wanted[k]))
+const refused = Object.keys(preset.loaded.patch).concat(['hook', 'paste', 'split', 'pairs', 'intro']).filter((k) => JSON.stringify(saved[k]) !== JSON.stringify(wanted[k]))
 if (refused.length) stop(`The engine did not keep: ${refused.join(', ')}. Stopped before rendering.`)
 say(`  Title banner: ${saved.hook.titleText}`)
 say(`  Hook line:    ${saved.hook.question}`)
@@ -199,11 +199,15 @@ const row = placeRow(topThings, shapes, photos, textures, { opts: topOpts, fontS
 const firstPlan = planTour(row, topOpts, fontSize)
 const bottomRow = halves ? placeRow(halves.bottom, shapes, photos, textures, { opts: halves.bottomTour, fontSize }, null) : null
 const bottomPlan = bottomRow ? planTour(bottomRow, halves.bottomTour, fontSize) : null
-const durationInFrames = framesFor(pairs ? pairs.total : Math.max(firstPlan.total, bottomPlan?.total ?? 0, saved.voice?.seconds ?? 0))
-const pairsPart = pairs ? { parts: pairs.parts } : {}
+// The title card (TITLE:, settings.intro) goes on the FRONT: its frames are added, the video itself is planned without them.
+const introFrames = saved.intro?.on && saved.intro.text.trim() ? Math.round(saved.intro.seconds * FPS) : 0
+const durationInFrames = framesFor(pairs ? pairs.total : Math.max(firstPlan.total, bottomPlan?.total ?? 0, saved.voice?.seconds ?? 0)) + introFrames
+const pairsPart = { ...(pairs ? { parts: pairs.parts } : {}), ...(introFrames ? { intro: { text: saved.intro.text, frames: introFrames } } : {}) }
+const whooshAtAll = punchAt(firstPlan) != null ? punchAt(firstPlan) + introFrames / FPS : null
 if (setupOnly) {
   say(`  Not rendering (--setup): open the page, preview it there and export it yourself.`)
   say(`  Planned length ${(durationInFrames / FPS).toFixed(2)} s. Each object arrives (its hold starts) at:`)
+  if (introFrames) say(`  TITLE CARD first: "${saved.intro.text}", ${(introFrames / FPS).toFixed(2)} s - every time below is AFTER it (add ${(introFrames / FPS).toFixed(2)} s for the whole video's clock).`)
   if (halves) say(`  SPLIT SCREEN - top half's hook line (BANNER) "${hook.titleText}", bottom half's (HOOK) "${hook.question}". TOP half:`)
   if (pairs) for (const q of pairs.parts) say(`    from ${q.at.toFixed(2)} s: ${q.things.map((t) => t.name).join(' + ')}`)
   else for (const h of firstPlan.legs.filter((l) => l.kind === 'hold')) say(`    ${h.index + 1}. ${row.items[h.index].thing.name} - ${h.start.toFixed(2)} s`)
@@ -214,7 +218,7 @@ if (setupOnly) {
   if (stillFrames) {
     say(`  Drawing frames ${stillFrames.join(', ')} as pictures (no video)...`)
     const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false, ...pairsPart,
-      ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } } : {}) }
+      ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question, info: !!saved.split?.info } } : {}) }
     const got = await engine('/api/stills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene, durationInFrames, frames: stillFrames }) })
     for (const f of got.files) say(`    ${f}`)
   }
@@ -230,11 +234,11 @@ if (made.length) {
   await Promise.all(made.map((u) => fetch(ENGINE + u).then((r) => r.arrayBuffer())))
 }
 const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {}, threeD: true, tour: topOpts, look, fx: saved.effects, hook, still: false, ...pairsPart,
-  ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question } } : {}) }
+  ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question, info: !!saved.split?.info } } : {}) }
 const started = Date.now()
 const body = firstOnly
-  ? { scene: { ...scene, planSeconds: durationInFrames / FPS }, durationInFrames: FPS, firstOnly: true, whooshAt: punchAt(firstPlan) }
-  : { scene, durationInFrames, whooshAt: punchAt(firstPlan) }
+  ? { scene: { ...scene, planSeconds: durationInFrames / FPS }, durationInFrames: FPS, firstOnly: true, whooshAt: whooshAtAll }
+  : { scene, durationInFrames, whooshAt: whooshAtAll }
 const { id } = await engine(SLOT ? `/api/render?slot=${encodeURIComponent(SLOT)}` : '/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 let st
 let lastShown = ''

@@ -12,7 +12,7 @@ import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres, isMass } from '../lib/parse'
 import { COSMIC_REACH, cosmicReach } from '../lib/cosmic'
 import {
-  camerasAt, splitPanes, paneShift, SPLIT, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, splitPanes, paneShift, SPLIT, INFO_SPLIT, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -35,6 +35,8 @@ import type { GalaxyKind } from '../lib/parse'
 import { PASS, punchOf, type PunchLevels, type Style } from '../lib/punch'
 import { barTopOf, boxHeight, HOOK_TEXT, hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
+import { IntroCard } from './hook/IntroCard'
+import { HOOK_FONT } from './hook/safe'
 import { PeekText } from './hook/PeekText'
 import { ProgressCounter } from './hook/ProgressCounter'
 import { TeaseText } from './hook/TeaseText'
@@ -128,9 +130,13 @@ export type SceneProps = {
    * SPLIT SCREEN (settings.split, scene.ts splitOf): `things`/`tour` above are the TOP half; this is the bottom half's
    * list and camera, and each half's own hook line (empty = none). Left out: one scene, as before.
    */
-  split?: { things: Thing[]; tour: TourOptions; topHook: string; bottomHook: string }
+  split?: { things: Thing[]; tour: TourOptions; topHook: string; bottomHook: string; info?: boolean }
   /** Set by SplitPanes only: where this half's caption goes, px of its whole-frame scene (one of the two is given). */
   paneCaption?: { top?: number; bottom?: number }
+  /** Set by SplitPanes in the info-box look (split.info): the caption is a box of facts to the RIGHT of the object (InfoBox). */
+  infoBox?: boolean
+  /** A title card BEFORE the video (settings.intro): `frames` of IntroCard, then the video. The composition is that much longer. */
+  intro?: { text: string; frames: number }
 }
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
@@ -786,6 +792,7 @@ function focusLayers(items: Placed[], focus: number[], camFor: (item: Placed) =>
 
 /** The one scene: a distance video when the scene carries one, else the size video. */
 export function ScaleScene(scene: SceneProps) {
+  if (scene.intro && scene.intro.frames > 0 && !scene.still && !scene.distance) return <WithIntro {...scene} intro={scene.intro} />
   if (scene.distance) {
     const h = hookOf(scene.hook)
     return <DistanceView distance={scene.distance} textures={scene.textures ?? {}} title={h.titleBox ? h.titleText : ''} question={h.hookText ? h.question : ''} audio={scene.audio} />
@@ -797,12 +804,34 @@ export function ScaleScene(scene: SceneProps) {
 }
 
 /**
+ * The title card, then the video (SceneProps.intro): the card on its own frames, the whole video after it in a Sequence with
+ * its own clock - planned over its own length, so nothing in it moves because the card is there.
+ */
+function WithIntro(scene: SceneProps & { intro: NonNullable<SceneProps['intro']> }) {
+  const { durationInFrames } = useVideoConfig()
+  const { intro, ...rest } = scene
+  const n = Math.min(durationInFrames - 1, intro.frames)
+  const whole = scene.planSeconds ?? durationInFrames / FPS
+  return (
+    <AbsoluteFill style={{ background: '#000' }}>
+      <Sequence durationInFrames={n}>
+        <IntroCard text={intro.text} frames={n} />
+      </Sequence>
+      <Sequence from={n}>
+        <ScaleScene {...rest} frames={durationInFrames - n} planSeconds={Math.max(1 / FPS, whole - n / FPS)} />
+      </Sequence>
+    </AbsoluteFill>
+  )
+}
+
+/**
  * Two parts back to back (SceneProps.part2): the first part, then a CUT to the second at `at` seconds - the same
  * cut An-Ki makes in the Outerverse Short. Each part is an ordinary scene with its own clock (a Sequence), so
  * neither knows the other is there. The preview's sound plays once across both.
  */
 function TwoParts(scene: SceneProps & { part2: NonNullable<SceneProps['part2']> }) {
-  const { durationInFrames } = useVideoConfig()
+  const config = useVideoConfig()
+  const durationInFrames = scene.frames ?? config.durationInFrames
   const { part2, audio, ...rest } = scene
   const cut = Math.max(1, Math.min(durationInFrames - 1, Math.round(part2.at * FPS)))
   const whole = scene.planSeconds ?? durationInFrames / FPS
@@ -897,7 +926,7 @@ function SplitPanes(scene: SceneProps & { split: NonNullable<SceneProps['split']
       {halves.map((h, i) => (
         <div key={i} style={{ position: 'absolute', left: 0, top: panes[i].top, width: WIDTH, height: panes[i].height, overflow: 'hidden' }}>
           <div style={{ position: 'absolute', left: 0, top: paneShift(panes[i]), width: WIDTH, height: HEIGHT }}>
-            <SizeScene {...rest} things={h.things} tour={h.tour} zoomFrom={h.zoomFrom} hook={h.hook} paneCaption={h.caption} />
+            <SizeScene {...rest} things={h.things} tour={h.tour} zoomFrom={h.zoomFrom} hook={h.hook} paneCaption={h.caption} infoBox={!!split.info} />
           </div>
         </div>
       ))}
@@ -1394,7 +1423,38 @@ function SizeScene(scene: SceneProps) {
         </div>
       )}
 
-      {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace === 'topLeft' && (() => {
+      {caption && caption.opacity > 0.01 && scene.infoBox && (() => {
+        // The info-box look (An-Ki's "Largest vs Smallest", measured at 1080 wide): no background, a thin white line on the
+        // left, then the name, the size (counting up), the jump from the one before and the note - centred on the object's
+        // line, to the right of where it is parked (INFO_SPLIT). Fades and rises in with the caption, like every caption.
+        const item = row.items[caption.index]
+        const shadow = '0 2px 8px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.9)'
+        return (
+          <div style={{
+            position: 'absolute', left: WIDTH * INFO_SPLIT.boxX, width: INFO_SPLIT.boxW, top: HEIGHT * SPLIT.centre, textAlign: 'left',
+            transform: `translateY(calc(-50% + ${(caption.rise ?? 0).toFixed(1)}px))`, opacity: caption.opacity,
+            borderLeft: '3px solid rgba(255,255,255,0.9)', padding: '26px 0 26px 22px', color: '#fff', textShadow: shadow, fontFamily: HOOK_FONT,
+          }}>
+            <div style={{ fontSize: 40 * k, fontWeight: 800, lineHeight: 1.1 }}>{item.thing.name}</div>
+            {hook.sizeNumber && (
+              <div style={{ fontSize: 27 * k, fontWeight: 700, marginTop: 12 * k, color: '#ffd166', fontVariantNumeric: 'tabular-nums' }}>
+                {formatLike(item.thing.metres * caption.count, item.thing.metres, item.thing.unit)}
+              </div>
+            )}
+            {caption.index > 0 && hook.sizeNumber && (
+              <div style={{ fontSize: 22 * k, fontWeight: 700, marginTop: 8 * k, lineHeight: 1.2 }}>
+                {compareLine(item.thing, row.items[caption.index - 1].thing)}
+              </div>
+            )}
+            {item.thing.caption && (
+              <div style={{ fontSize: 22 * k, fontWeight: 500, marginTop: 16 * k, lineHeight: 1.3, opacity: 0.92, display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                {item.thing.caption}
+              </div>
+            )}
+          </div>
+        )
+      })()}
+      {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace === 'topLeft' && !scene.infoBox && (() => {
         const tl = scene.paneCaption ? { ...TOP_LEFT, ...PANE_CAPTION } : TOP_LEFT
         const at = scene.paneCaption ? (scene.paneCaption.bottom != null ? { bottom: scene.paneCaption.bottom } : { top: scene.paneCaption.top ?? TOP_LEFT.top }) : { top: TOP_LEFT.top }
         return (
