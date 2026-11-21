@@ -1,5 +1,5 @@
 {
-  "_about": "Copy of anki-rings-copy made to POP (2026-11-21, Jupiter vs Saturn split, the user: make it pop like An-Ki): Milky Way sky at 60, glow 35. Copy of An-Ki Scale's 'PLANET and EXOPLANET RINGS, but' Short (made 2026-10-15): smallest first, each object SLIDES in from the right on a 3 s braking slide + 1.783 s hold = one move every 4.783 s (8 beats at 100.35 BPM, measured from theirs), the one before parked at the left edge, objects about 75% of the width, centred 47% down. Since 2026-10-17 there is NO empty sky first (more.slideEmpty 0): the first object is already sliding in at frame 0, so every move starts 0.2 s earlier, on the song's own beats with the song at 0:00; the last hold is 0.2 s longer to keep 43.3 s. 2026-11-21 (the user: clearer moves, faster acceleration and stop): 1.6 s slide on a quartic ease-out + 3.183 s hold - still one move every 4.783 s. Later the same day (the user: no beat timing needed, just move planet to planet): 1.4 s holds, no zoom while holding (info-box split), 2.2 s last pull-back.",
+  "_about": "Copy of anki-rings-copy made to POP (2026-11-21, Jupiter vs Saturn split, the user: make it pop like An-Ki): Milky Way sky at 60, glow 35. Copy of An-Ki Scale's 'PLANET and EXOPLANET RINGS, but' Short (made 2026-10-15): smallest first, each object SLIDES in from the right on a 3 s braking slide + 1.783 s hold = one move every 4.783 s (8 beats at 100.35 BPM, measured from theirs), the one before parked at the left edge, objects about 75% of the width, centred 47% down. Since 2026-10-17 there is NO empty sky first (more.slideEmpty 0): the first object is already sliding in at frame 0, so every move starts 0.2 s earlier, on the song's own beats with the song at 0:00; the last hold is 0.2 s longer to keep 43.3 s. 2026-11-21 (the user: clearer moves, faster acceleration and stop): 1.6 s slide on a quartic ease-out + 3.183 s hold - still one move every 4.783 s. Later the same day (the user: no beat timing needed, just move planet to planet): 1.4 s holds (the camera keeps creeping in while holding - the user did NOT want it frozen), 1.2 s slides, 2.2 s last pull-back.",
   "direction": "ascending",
   "hold": 1.4,
   "firstObjectExtra": 0,
@@ -15,7 +15,7 @@
   "hookLine": "",
   "more": {
     "moveStyle": "slide",
-    "slideSeconds": 1.6,
+    "slideSeconds": 1.2,
     "slideEase": 4,
     "keepPrevious": true,
     "arriveFill": 0.75,
