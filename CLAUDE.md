@@ -1068,4 +1068,7 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   full-screen video (split.info with split.on false -> tourOf adds aimX, centre 0.5, centred layout; slides only).
   ScaleScene shows the box whenever the tour has an aimX; there a black hole is framed by its WHOLE disc (aloneScale).
   Preset universe-down (Space Song slowed, 0.8 s slide + 0.673 s hold = 3 beats per object, 23 objects).
+  2026-11-22 `slideCap` (setting, preset more.slideCap; 0 = off): slides going DOWN are SEEN to zoom at most that many times - the
+  one leaving grows by it on its own camera, the new one comes in that much smaller and grows into place (`capped` in layout.ts);
+  landings and the last pull-back stay true; no darkRush. universe-down uses 6 (the user: not every jump a crazy zoom).
   Same day: MAX_THINGS 12 -> 30 and today.ts TODAY_COUNT.max 12 -> 30 (the user: "add a bunch more objects"); splits stay at 24.

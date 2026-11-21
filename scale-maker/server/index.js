@@ -95,6 +95,7 @@ const DEFAULTS = {
   keepPrevious: true,
   /** Slide: seconds of empty sky before the first slide. */
   slideEmpty: 0.2,
+  slideCap: 0,
   /** The @zoomfrom opening: seconds on the body, the zoom's length x this, the body back at the end. */
   zoomHold: 1.5,
   zoomPace: 1,
@@ -210,6 +211,7 @@ const RULES = {
   slideEase: (v) => Number.isFinite(v) && v >= 2 && v <= 6,
   keepPrevious: (v) => typeof v === 'boolean',
   slideEmpty: (v) => Number.isFinite(v) && v >= 0 && v <= 2,
+  slideCap: (v) => Number.isFinite(v) && (v === 0 || (v >= 1.5 && v <= 1000)),
   zoomHold: (v) => Number.isFinite(v) && v >= 0 && v <= 4,
   zoomPace: (v) => Number.isFinite(v) && v >= 0.5 && v <= 2.5,
   zoomBack: (v) => typeof v === 'boolean',

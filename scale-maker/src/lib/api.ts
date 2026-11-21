@@ -73,6 +73,8 @@ export type Settings = {
   keepPrevious: boolean
   /** Slide: seconds of empty sky before the first object slides in (0 = it is already sliding at frame 0). */
   slideEmpty: number
+  /** Slides going DOWN: the most a jump is SEEN to zoom (times); 0 = the true jump, as always. See TourOptions.slideCap. */
+  slideCap: number
   /**
    * The @zoomfrom opening (only used when the paste has that line): seconds on the body first,
    * the zoom's length x this (1 = worked out from the distance), and the body back in the last shot.
@@ -194,6 +196,7 @@ export const DEFAULT_SETTINGS: Settings = {
   slideEase: 4,
   keepPrevious: true,
   slideEmpty: 0.2,
+  slideCap: 0,
   zoomHold: 1.5,
   zoomPace: 1,
   zoomBack: true,

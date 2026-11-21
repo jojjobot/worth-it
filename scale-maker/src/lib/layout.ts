@@ -680,6 +680,14 @@ export type TourOptions = {
   /** Slide: false = the camera stands still while an object is held (no slow zoom towards the next). Left out = as before. */
   holdZoom?: boolean
   /**
+   * Slides going DOWN only (2026-11-22, the universe-to-atom video, the user: "don't make the movements relative to size ...
+   * not on every jump such a crazy zoom"): a jump is SEEN to zoom at most this many times. The one leaving grows by that
+   * much as it goes, the new one comes in that much smaller than its place and grows into it - each on its OWN camera,
+   * so the two are not at one scale during the move, but every object still lands at its own size and the last pull-back
+   * is true. Left out (or 0) = the true jump, exactly as before.
+   */
+  slideCap?: number
+  /**
    * 'ascending' (smallest first, the camera pulls back - the original) or 'descending' (biggest
    * first, the camera pushes in to ever smaller things). Older settings have none: ascending.
    */
@@ -1674,6 +1682,8 @@ export type SlidePlan = {
   dark: (DarkRush | null)[]
   /** Where across the frame a held object stops (TourOptions.aimX); 0.5 = dead centre. */
   aimX?: number
+  /** TourOptions.slideCap as a log: the most a slide down is seen to zoom. */
+  cap?: number
 }
 
 /**
@@ -1777,18 +1787,20 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
 
   const arrive = cams.map((c) => Math.log(c.s))
   const most = Math.log(SLIDE.holdMost)
+  const down = isDescending(opts)
+  const cap = down && opts.slideCap && opts.slideCap > 1 ? Math.log(opts.slideCap) : null
   const holdBy = arrive.map((a, i) => {
     const next = i < n - 1 ? arrive[i + 1] : withFinal ? Math.log(wide.s) : a
-    const d = next - a
+    // With a cap the hold creeps towards the jump as SEEN, not the true one.
+    const d = cap != null && i < n - 1 ? Math.sign(next - a) * Math.min(Math.abs(next - a), cap) : next - a
     // The static opening: the first hold's zoom stays put; the slide after it does the whole change.
     if (still && i === 0) return 0
     // No creeping zoom during holds (2026-11-21, the user: "we don't need 2 sec of zooming in on every single one"): the slide does it all.
     if (opts.holdZoom === false) return 0
     return Math.sign(d) * Math.min(Math.abs(d) * SLIDE.holdShare, most)
   })
-  const down = isDescending(opts)
   const startPunch = opts.punch && !still ? Math.log(1 + PUNCH.zoom) : 0
-  const dark = row.items.map((item, i) => (down && i > 0 ? darkRush(arrive[i - 1] + holdBy[i - 1] + (i === 1 ? startPunch : 0), arrive[i], row.items[i - 1], item, slide) : null))
+  const dark = row.items.map((item, i) => (down && i > 0 && cap == null ? darkRush(arrive[i - 1] + holdBy[i - 1] + (i === 1 ? startPunch : 0), arrive[i], row.items[i - 1], item, slide) : null))
   const plan: SlidePlan = {
     arrive, holdBy, wide: Math.log(wide.s), dark,
     ease: clampTo(opts.slideEase ?? DEFAULT_TOUR.slideEase!, 1.5, 8),
@@ -1796,6 +1808,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     keepPrevious: opts.keepPrevious !== false && !isDescending(opts),
     down,
     ...(opts.aimX != null && opts.aimX !== 0.5 ? { aimX: opts.aimX } : {}),
+    ...(cap != null ? { cap } : {}),
   }
   return {
     legs, finalMove, cams, peek: null, punch: !!opts.punch && !still, leaving: cams, drift: 0, wide, total: t,
@@ -1881,6 +1894,16 @@ function slideHoldEnd(tour: Tour, i: number): number {
  * hold it starts still and gathers pace (u squared) towards the next size; in a slide it eases
  * out to the next arrival size on the slide's own curve, so the new one lands AT its size.
  */
+/**
+ * A capped slide down (TourOptions.slideCap): the jump as SEEN, D = at most the cap, on the usual push-in curve. The one
+ * leaving goes from where its hold ended to D more; the new one from D under its place to its place.
+ */
+function capped(p: SlidePlan, a: number, b: number, u: number): { leave: number; into: number } {
+  const D = Math.min(Math.abs(b - a), p.cap!) * Math.sign(b - a)
+  const e = smooth01(afterLeaving(u))
+  return { leave: a + D * e, into: b - D + D * e }
+}
+
 export function slideZoom(tour: Tour, t: number): number {
   const p = tour.slide!
   const leg = legAt(tour, t)
@@ -1892,6 +1915,7 @@ export function slideZoom(tour: Tour, t: number): number {
     // squeezed into the rest of the slide on the ease-out it jumped up to 11x in a frame, on
     // the cubic in-out still 1.2x what going up does; this never jumps more (verify:direction).
     const b = p.arrive[leg.to]
+    if (p.cap != null) return capped(p, a, b, u).into
     const r = p.dark[leg.to]
     if (r && u > r.start) {
       if (u <= r.at) { const x = (u - r.start) / (r.at - r.start); return a + (r.z - a) * x * x }
@@ -2000,6 +2024,16 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
   // gaps there can be narrower than SLIDE.gap.)
   if (leg.kind !== 'final') {
     for (let j = Math.min(lead, n - 1) - 1; j >= 0; j--) cx[j] = Math.min(cx[j], cx[j + 1] - half(j + 1) - SLIDE.gap - half(j))
+  }
+  // A capped slide down: the one leaving is on its OWN zoom (the shared one belongs to the new one).
+  if (p.cap != null && leg.kind === 'travel') {
+    const i = leg.from
+    const sl = Math.exp(capped(p, slideHoldEnd(tour, i), p.arrive[i + 1], u).leave)
+    // Its way out measured at its OWN size (at the new one's zoom it was thrown off at once), and still never on the new one.
+    const leaveTo = -(items[i].w / 2 + items[i].pad) * sl - reach(i)
+    const ownHalf = halfAt(i, sl)
+    cx[i] = Math.min(lerp(C, leaveTo, slideIn(leavingFirst(u), 2)), cx[i + 1] - half(i + 1) - SLIDE.gap - ownHalf)
+    return items.map((item, j) => (j === i ? { s: sl, left: cx[j] - centreX(item) * sl } : { s, left: cx[j] - centreX(item) * s }))
   }
   return items.map((item, j) => ({ s, left: cx[j] - centreX(item) * s }))
 }

@@ -61,8 +61,10 @@
       "contrast": 1.25,
       "rim": 70,
       "glow": 55
-    }
+    },
+    "slideCap": 6
   },
   "_song": "2026-11-21: on 'Space Song - Beach House (Slowed + Reverb)', the 36 s cut in Short XMN99fdT1eU (data/audio/space-song-slowed.wav), 122.2 BPM, beat k = 0.124 + k x 0.491 s. Round 3 (the user: shorter jumps, many more objects, faster camera): 23 objects, static opening held 0.124 s longer, then a 0.8 s slide + 0.673 s hold = 3 beats per object, every arrival on beat 3k; 1.2 s last pull-back, ends ~35.2 s.",
-  "_look": "2026-11-21 round 2 (the user: shinier, objects cover more of the screen, text smaller and to the side like Jupiter vs Saturn): SLIDES with the info box (today.txt INFOBOX: yes, no SPLIT) - objects parked 36% across at 64% of the width, facts box on the right; Milky Way at 60, glow 45, Punch 1.6/1.25/rim 70/glow 55. Mirror floor + ruler dropped."
+  "_look": "2026-11-21 round 2 (the user: shinier, objects cover more of the screen, text smaller and to the side like Jupiter vs Saturn): SLIDES with the info box (today.txt INFOBOX: yes, no SPLIT) - objects parked 36% across at 64% of the width, facts box on the right; Milky Way at 60, glow 45, Punch 1.6/1.25/rim 70/glow 55. Mirror floor + ruler dropped.",
+  "_cap": "2026-11-22 (the user: don't make the movements relative to size just for this one, still a big difference but no crazy zoom on every jump): slideCap 6 - each jump is SEEN to zoom at most 6x; landings and the last pull-back stay true."
 }
