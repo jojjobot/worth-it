@@ -1,0 +1,17 @@
+BANNER: FROM THE UNIVERSE TO AN ATOM
+HOOK: HOW SMALL CAN IT GET?
+PRESET: universe-down
+
+OBJECTS:
+The observable universe | 93000000000 ly | structure | sphere | note:Everything we can ever see
+Hercules-Corona Borealis Great Wall | 10000000000 ly | structure | wall | note:Disputed. May not be one object
+Laniakea Supercluster | 520000000 ly | structure | supercluster | note:Our home supercluster
+Andromeda Galaxy | 152000 ly | galaxy | spiral | note:About a trillion stars
+Neptune's orbit | 9000000000 km | ring | 0.95 | #8fb4d0 | tilt:28 | body:sun.jpg small | orbiter:neptune.jpg | note:The edge of the planets
+UY Scuti | 1265000000 km | star3d | 3365K | note:One of the biggest stars known
+The Sun | 1392700 km | star3d | 5778K | note:99.8% of the Solar System's mass
+Earth | 12742 km | sphere3d | earth.jpg | note:You are here
+Bennu | 490 m | sphere3d | bennu.jpg | note:An asteroid we touched in 2020
+Human egg cell | 0.12 mm | micro | cell | #ff9ec4 | note:The biggest cell in your body
+Coronavirus | 100 nm | micro | virus | #ff5a5a | note:Too small for any light microscope
+Hydrogen atom | 0.106 nm | micro | atom | #5fc8ff | note:The smallest atom
