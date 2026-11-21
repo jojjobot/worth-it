@@ -2,7 +2,7 @@
   "_about": "2026-11-21: the idea of the BOTTOM half of An-Ki's 'Largest vs Smallest' (BS3yJwKma4g): start on the biggest thing in the universe and go DOWN to the smallest. Our own moves: the TRAVELLING camera (zooms in and swings right to each smaller one, drift on every hold), mirror floor + still ruler + one staying banner like the Venus-to-Sun look. No beat sync yet - the song comes later.",
   "direction": "descending",
   "hold": 1.4,
-  "firstObjectExtra": 0.4,
+  "firstObjectExtra": 0,
   "lastObjectHold": "same",
   "background": "plain",
   "backgroundColour": "#000000",
@@ -23,7 +23,29 @@
     "measureRuler": true,
     "measureGrid": false,
     "drift": 35,
-    "beatSync": { "on": true, "bpm": 60, "offset": 0, "arrivals": [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44], "end": 48.6, "pullAt": 45.4, "pullBeats": 2.4, "holdBeats": 1.4 },
+    "beatSync": {
+      "on": true,
+      "bpm": 122.2,
+      "offset": 0.615,
+      "arrivals": [
+        0,
+        6,
+        12,
+        18,
+        24,
+        30,
+        36,
+        42,
+        48,
+        54,
+        60,
+        66
+      ],
+      "end": 35.95,
+      "pullAt": 68,
+      "pullBeats": 2,
+      "holdBeats": 2
+    },
     "hook": {
       "opening": "static",
       "instantStart": false,
@@ -44,5 +66,6 @@
     },
     "evenLight": false,
     "softLight": true
-  }
+  },
+  "_song": "2026-11-21: on 'Space Song - Beach House (Slowed + Reverb)', the 36 s cut in Short XMN99fdT1eU (data/audio/space-song-slowed.wav). 122.2 BPM (weak, steady fit), stronger beats from 0.615 s; a new object every 6 beats (2.946 s), hold 2 beats, pull-back on beat 68 for 2 beats, end 35.95 s."
 }
