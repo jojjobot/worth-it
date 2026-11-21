@@ -82,7 +82,7 @@ export function splitOf<T extends { order: number; metres: number }>(s: Settings
   // The info-box look (An-Ki's "Largest vs Smallest", BS3yJwKma4g): every object parked at INFO_SPLIT.aim across the
   // frame, as big as INFO_SPLIT lets it be (the first one too), so the box of facts fits on its right.
   const base: TourOptions = p.info
-    ? { ...tourOf(settings, hook), bottom: HEIGHT * SPLIT.centre + INFO_SPLIT.half, aimX: INFO_SPLIT.aim, fill: INFO_SPLIT.fill, firstSame: true }
+    ? { ...tourOf(settings, hook), bottom: HEIGHT * SPLIT.centre + INFO_SPLIT.half, aimX: INFO_SPLIT.aim, fill: INFO_SPLIT.fill, firstSame: true, holdZoom: false }
     : { ...tourOf(settings, hook), bottom: HEIGHT * SPLIT.centre + SPLIT.half }
   // The same last shot for both, or the two halves would end at different times.
   const finalShot = s.direction === 'descending' ? s.finalShotDown : s.finalShot

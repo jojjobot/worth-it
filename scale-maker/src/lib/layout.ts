@@ -674,6 +674,8 @@ export type TourOptions = {
    * it left of centre so a box of facts fits on its right. The last wide shot is still centred.
    */
   aimX?: number
+  /** Slide: false = the camera stands still while an object is held (no slow zoom towards the next). Left out = as before. */
+  holdZoom?: boolean
   /**
    * 'ascending' (smallest first, the camera pulls back - the original) or 'descending' (biggest
    * first, the camera pushes in to ever smaller things). Older settings have none: ascending.
@@ -1777,6 +1779,8 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     const d = next - a
     // The static opening: the first hold's zoom stays put; the slide after it does the whole change.
     if (still && i === 0) return 0
+    // No creeping zoom during holds (2026-11-21, the user: "we don't need 2 sec of zooming in on every single one"): the slide does it all.
+    if (opts.holdZoom === false) return 0
     return Math.sign(d) * Math.min(Math.abs(d) * SLIDE.holdShare, most)
   })
   const down = isDescending(opts)
