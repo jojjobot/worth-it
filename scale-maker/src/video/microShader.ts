@@ -58,6 +58,7 @@ uniform float uHalfPx;   // half the square, px
 uniform vec3 uColour;    // sRGB 0-1
 uniform float uSeed;
 uniform float uDimple;
+uniform float uEgg;
 uniform vec4 uPlanes[${MINERAL_PLANES}];
 varying vec2 vXY;
 ${simplex4}
@@ -312,6 +313,22 @@ void main() {
     else c = mix(c, mix(c, vec3(1.0), 0.45), 0.3 * middle);      // a lighter middle
     float membrane = smoothstep(0.8, 0.95, r);
     c *= 1.0 - 0.38 * membrane;                                  // the membrane: a darker band at the rim
+    if (uEgg > 0.5) {
+      // A human egg: a clear glassy shell (zona pellucida), a grainy yolk inside it, a nucleus off-centre.
+      float zona = smoothstep(0.74, 0.79, r) * (1.0 - smoothstep(0.96, 1.0, r));
+      float grain = snoise(vec4(q * 14.0, uTime * 0.08, uSeed * 3.0)) * 0.5 + snoise(vec4(q * 31.0, uTime * 0.1, uSeed * 3.0 + 1.0)) * 0.35;
+      vec3 yolk = base * (0.78 + 0.32 * grain) * (1.0 - 0.25 * smoothstep(0.55, 0.76, r));
+      vec2 nq = q - vec2(0.2, -0.16);
+      float nr = length(nq);
+      float nucleus = 1.0 - smoothstep(0.17, 0.19, nr);
+      float nucleolus = 1.0 - smoothstep(0.045, 0.06, length(nq - vec2(0.04, 0.03)));
+      yolk = mix(yolk, mix(base, vec3(1.0), 0.55) * (0.9 + 0.1 * grain), nucleus * 0.85);
+      yolk = mix(yolk, base * 0.45, nucleolus);
+      vec3 shell = mix(base, vec3(1.0), 0.72) * (0.85 + 0.25 * snoise(vec4(q * 6.0, uTime * 0.05, uSeed)));
+      shell *= 0.75 + 0.35 * smoothstep(0.79, 0.88, r) * (1.0 - smoothstep(0.9, 0.97, r));
+      c = mix(yolk, shell, zona);
+      col = lit(c, n, 0.45);
+    } else
     col = lit(c, n, 0.25);
   }
 #endif
@@ -333,7 +350,30 @@ void main() {
   vec3 nucleus = mix(base, vec3(1.0), 0.75) * 1.5;
   // Built premultiplied, then un-premultiplied for the shared ending.
   vec3 cloudPre = cloud * cloudA + nucleus * (core + halo);
-  a = clamp(cloudA + core + halo * 0.8, 0.0, 1.0);
+  // The proton (warm, pulsing) and ONE electron on its orbit - drawn like the textbook picture.
+  float beat = 0.85 + 0.15 * sin(uTime * 4.0);
+  vec3 proton = vec3(1.0, 0.22, 0.16);
+  float pCore = 1.0 - smoothstep(0.09 - px, 0.09 + px, r);
+  float pHalo = exp(-r / 0.06) * 0.55 * beat;
+  float tiltA = 0.5 + uSeed * 1.5;
+  mat2 rot = mat2(cos(tiltA), -sin(tiltA), sin(tiltA), cos(tiltA));
+  vec2 u = rot * q;
+  float orbitR = 0.7, squash = 0.36;
+  float ell = length(vec2(u.x, u.y / squash));
+  float lineW = max(0.006, 1.2 * px);
+  float back = u.y > 0.0 ? 0.45 : 1.0;                     // the far half of the orbit is dimmer
+  float ring = (1.0 - smoothstep(lineW, lineW + 1.5 * px, abs(ell - orbitR) * squash * 1.6)) * 0.75 * back;
+  float ringGlow = exp(-abs(ell - orbitR) * squash * 40.0) * 0.35 * back;
+  float w = uTime * 6.2831853 / 2.4 + uSeed * 6.2831853;
+  vec2 eU = vec2(orbitR * cos(w), orbitR * squash * sin(w));
+  float eBack = sin(w) > 0.0 ? 0.6 : 1.0;
+  float ed = length(u - eU);
+  float eCore = (1.0 - smoothstep(0.05 - px, 0.05 + px, ed)) * eBack;
+  float eHalo = exp(-ed / 0.05) * 0.9 * eBack;
+  vec3 ringCol = mix(base, vec3(1.0), 0.6) * 1.2;
+  vec3 eCol = mix(base, vec3(1.0), 0.35) * 1.8;
+  cloudPre = (cloud * cloudA) * 0.75 + proton * (pCore + pHalo) + ringCol * (ring + ringGlow) + eCol * (eCore + eHalo);
+  a = clamp(cloudA * 0.75 + pCore + pHalo * 0.8 + ring + ringGlow * 0.7 + eCore + eHalo * 0.8, 0.0, 1.0);
   col = a > 1e-4 ? cloudPre / a : vec3(0.0);
   gap = max(0.0, r - 0.9);
   glowAt = 0.5;
@@ -615,6 +655,7 @@ export function makeMicroMaterial(look: MicroLook): THREE.ShaderMaterial {
       uColour: { value: new THREE.Vector3(...look.colour) },
       uSeed: { value: look.seed },
       uDimple: { value: look.dimple ? 1 : 0 },
+      uEgg: { value: look.egg ? 1 : 0 },
       uPlanes: { value: planes },
       ...cometUniforms,
     },

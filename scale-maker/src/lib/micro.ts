@@ -71,6 +71,8 @@ export type MicroLook = {
   seed: number
   /** A red blood cell: biconcave, so a darker dimple in the middle. */
   dimple: boolean
+  /** A human egg cell (egg / ovum / oocyte in the name): a clear shell, grainy inside, a nucleus. */
+  egg?: boolean
   /** A comet only: the nucleus's shape, its vents and its gas colours. */
   comet?: CometLook
 }
@@ -146,6 +148,7 @@ export function microLook(kind: MicroKind, name: string, colour: string | null, 
     colour: hex(colour ?? MICRO_COLOURS[kind]),
     seed,
     dimple: kind === 'cell' && /red blood|erythrocyte|\brbc\b/i.test(name),
+    egg: kind === 'cell' && /egg|ovum|oocyte/i.test(name),
     ...(kind === 'comet' ? { comet: cometLook(k, name, seed) } : {}),
   }
 }
