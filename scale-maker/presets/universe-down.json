@@ -2,7 +2,7 @@
   "_about": "2026-11-21: the idea of the BOTTOM half of An-Ki's 'Largest vs Smallest' (BS3yJwKma4g): start on the biggest thing in the universe and go DOWN to the smallest. Our own moves: the TRAVELLING camera (zooms in and swings right to each smaller one, drift on every hold), mirror floor + still ruler + one staying banner like the Venus-to-Sun look. No beat sync yet - the song comes later.",
   "direction": "descending",
   "hold": 0.673,
-  "firstObjectExtra": 0.124,
+  "firstObjectExtra": 2.088,
   "lastObjectHold": "same",
   "background": "milkyway",
   "backgroundColour": "#000000",
@@ -46,7 +46,8 @@
       "titleText": "",
       "barTop": 200,
       "captionPlace": "topLeft",
-      "barStays": true
+      "barStays": true,
+      "bannerBig": true
     },
     "evenLight": false,
     "softLight": true,
@@ -55,16 +56,17 @@
     "keepPrevious": true,
     "slideEmpty": 0,
     "backdropBrightness": 60,
-    "glow": 45,
+    "glow": 60,
     "punch": {
       "saturation": 1.6,
       "contrast": 1.25,
       "rim": 70,
-      "glow": 55
+      "glow": 70
     },
     "slideCap": 6
   },
   "_song": "2026-11-21: on 'Space Song - Beach House (Slowed + Reverb)', the 36 s cut in Short XMN99fdT1eU (data/audio/space-song-slowed.wav), 122.2 BPM, beat k = 0.124 + k x 0.491 s. Round 3 (the user: shorter jumps, many more objects, faster camera): 23 objects, static opening held 0.124 s longer, then a 0.8 s slide + 0.673 s hold = 3 beats per object, every arrival on beat 3k; 1.2 s last pull-back, ends ~35.2 s.",
   "_look": "2026-11-21 round 2 (the user: shinier, objects cover more of the screen, text smaller and to the side like Jupiter vs Saturn): SLIDES with the info box (today.txt INFOBOX: yes, no SPLIT) - objects parked 36% across at 64% of the width, facts box on the right; Milky Way at 60, glow 45, Punch 1.6/1.25/rim 70/glow 55. Mirror floor + ruler dropped.",
-  "_cap": "2026-11-22 (the user: don't make the movements relative to size just for this one, still a big difference but no crazy zoom on every jump): slideCap 6 - each jump is SEEN to zoom at most 6x; landings and the last pull-back stay true."
+  "_cap": "2026-11-22 (the user: don't make the movements relative to size just for this one, still a big difference but no crazy zoom on every jump): slideCap 6 - each jump is SEEN to zoom at most 6x; landings and the last pull-back stay true.",
+  "_intro": "2026-11-22 (the user: stay a little longer on the first object, make it shine more, a little animation of the title coming in, then start going): first hold +4 beats (firstObjectExtra 0.124 + 1.964 = 2.088 s, 2.76 s in all), hook.bannerBig (title opens big mid-screen, glides up into place by 2.05 s, yellow line by 2.55 s), glow 60 / Punch glow 70. Large Magellanic Cloud dropped to keep the video inside the 36 s song (22 objects, ends ~35.7 s)."
 }

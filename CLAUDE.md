@@ -1071,4 +1071,6 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   2026-11-22 `slideCap` (setting, preset more.slideCap; 0 = off): slides going DOWN are SEEN to zoom at most that many times - the
   one leaving grows by it on its own camera, the new one comes in that much smaller and grows into place (`capped` in layout.ts);
   landings and the last pull-back stay true; no darkRush. universe-down uses 6 (the user: not every jump a crazy zoom).
+  2026-11-22 `hook.bannerBig` (with barStays): the banner opens 1.1x in the MIDDLE (40% down), glides up into place 1.35-2.05 s,
+  yellow line by 2.55 s (BANNER_BIG in TitleBox.tsx) - the first hold must outlast that (universe-down: first hold 2.76 s).
   Same day: MAX_THINGS 12 -> 30 and today.ts TODAY_COUNT.max 12 -> 30 (the user: "add a bunch more objects"); splits stay at 24.

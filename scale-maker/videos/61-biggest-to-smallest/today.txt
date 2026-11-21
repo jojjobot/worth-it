@@ -9,7 +9,6 @@ Hercules-Corona Borealis Great Wall | 10000000000 ly | structure | wall | note:D
 Laniakea Supercluster | 520000000 ly | structure | supercluster | note:Our home supercluster
 Alcyoneus | 16300000 ly | galaxy | elliptical | note:Its radio lobes are the biggest known
 Andromeda Galaxy | 152000 ly | galaxy | spiral | note:About a trillion stars
-Large Magellanic Cloud | 32200 ly | galaxy | irregular | note:A small galaxy orbiting ours
 Omega Centauri | 150 ly | structure | cluster | note:About 10 million stars in one ball
 TON 618 | 240000000000 km | blackhole | jets | note:40.7 billion Suns of mass
 Neptune's orbit | 9000000000 km | ring | 0.95 | #8fb4d0 | tilt:28 | body:sun.jpg small | orbiter:neptune.jpg | note:The edge of the planets

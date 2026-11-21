@@ -66,6 +66,8 @@ export type Hook = {
    * banner (2026-11-20). Left out = the old drop-in box that leaves after 2 s.
    */
   barStays?: boolean
+  /** With barStays: the banner opens big in the middle, then moves up into place (TitleBox.tsx BANNER_BIG). Off = as before. */
+  bannerBig?: boolean
 }
 
 export const DEFAULT_HOOK: Hook = {
