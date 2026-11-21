@@ -447,9 +447,12 @@ const framedPad = (p: { w: number; pad: number }) => Math.min(p.pad, ((RING_FRAM
 
 /** The zoom that shows `item` on its own: `fill` of the width, or all the room there is. */
 export function aloneScale(
-  item: { w: number; h: number; pad: number }, opts: Pick<TourOptions, 'fill'> & Partial<Stage>, fontSize = 46,
+  item: { w: number; h: number; pad: number; draw?: { kind: string } }, opts: Pick<TourOptions, 'fill' | 'aimX'> & Partial<Stage>, fontSize = 46,
 ): number {
-  const outer = item.w + 2 * framedPad(item)
+  // The info-box look (aimX) parks the object beside a box of facts: a black hole is framed by its WHOLE disc there,
+  // or the disc runs under the box (2026-11-21, TON 618). Everywhere else only its framed room, as before.
+  const whole = opts.aimX != null && item.draw?.kind === 'hole'
+  const outer = item.w + 2 * (whole ? item.pad : framedPad(item))
   const fillH = Math.min(MAX_HEIGHT_FILL, opts.fill * HEIGHT_PER_FILL) * HEIGHT
   // Centred, a tall one also has to stay clear of the top of the frame and of the caption.
   const stage = stageOf(opts)

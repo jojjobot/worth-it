@@ -1,7 +1,7 @@
 {
   "_about": "2026-11-21: the idea of the BOTTOM half of An-Ki's 'Largest vs Smallest' (BS3yJwKma4g): start on the biggest thing in the universe and go DOWN to the smallest. Our own moves: the TRAVELLING camera (zooms in and swings right to each smaller one, drift on every hold), mirror floor + still ruler + one staying banner like the Venus-to-Sun look. No beat sync yet - the song comes later.",
   "direction": "descending",
-  "hold": 1.349,
+  "hold": 0.673,
   "firstObjectExtra": 0.124,
   "lastObjectHold": "same",
   "background": "milkyway",
@@ -50,7 +50,7 @@
     },
     "evenLight": false,
     "softLight": true,
-    "slideSeconds": 1.597,
+    "slideSeconds": 0.8,
     "slideEase": 4,
     "keepPrevious": true,
     "slideEmpty": 0,
@@ -63,6 +63,6 @@
       "glow": 55
     }
   },
-  "_song": "2026-11-21: on 'Space Song - Beach House (Slowed + Reverb)', the 36 s cut in Short XMN99fdT1eU (data/audio/space-song-slowed.wav), 122.2 BPM, beat k = 0.124 + k x 0.491 s. Static opening held 0.124 s longer, then a 1.597 s slide + 1.349 s hold = 6 beats per object, so every arrival lands on beat 6k; 1.2 s last pull-back, ends ~35.9 s.",
+  "_song": "2026-11-21: on 'Space Song - Beach House (Slowed + Reverb)', the 36 s cut in Short XMN99fdT1eU (data/audio/space-song-slowed.wav), 122.2 BPM, beat k = 0.124 + k x 0.491 s. Round 3 (the user: shorter jumps, many more objects, faster camera): 23 objects, static opening held 0.124 s longer, then a 0.8 s slide + 0.673 s hold = 3 beats per object, every arrival on beat 3k; 1.2 s last pull-back, ends ~35.2 s.",
   "_look": "2026-11-21 round 2 (the user: shinier, objects cover more of the screen, text smaller and to the side like Jupiter vs Saturn): SLIDES with the info box (today.txt INFOBOX: yes, no SPLIT) - objects parked 36% across at 64% of the width, facts box on the right; Milky Way at 60, glow 45, Punch 1.6/1.25/rim 70/glow 55. Mirror floor + ruler dropped."
 }

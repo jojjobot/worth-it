@@ -24,8 +24,8 @@ import { ICY_STYLES, readIcyStyle, RUBBLE_DEFAULT, type IcyStyle } from './icy.t
 import { BODY_BIG, BODY_FILL, bodyName, RING_HOLE, RING_TILT, type RingSpec as RingSystemSpec } from './ring.ts'
 
 export const MIN_THINGS = 2
-export const MAX_THINGS = 12
-/** A split-screen video is two lists: 12 for each half. */
+export const MAX_THINGS = 30 // 12 until 2026-11-21: the user asked for "a bunch more objects" (An-Ki-style fast ladders)
+/** A split-screen video is two lists: 12 for each half (kept at 24 in all). */
 export const SPLIT_MAX_THINGS = 24
 
 export type Thing = {

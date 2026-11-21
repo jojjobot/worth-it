@@ -66,10 +66,10 @@ check('problems: "Everest" alone is a problem', parseThings('A | 1\nB | 2\nEvere
 
 // --- limits ------------------------------------------------------------------------------
 check('one object is too few', parseThings('Human | 1.8').problems.some((p) => p.line === 0), null)
-const thirteen = Array.from({ length: 13 }, (_, i) => `Thing ${i + 1} | ${i + 1}`).join('\n')
+const thirteen = Array.from({ length: 31 }, (_, i) => `Thing ${i + 1} | ${i + 1}`).join('\n')
 r = parseThings(thirteen)
-check('thirteen objects is too many, and says by how many', r.problems.some((p) => p.line === 0 && p.message.includes('take 1 out')), r.problems)
-check('twelve objects is fine', parseThings(thirteen.split('\n').slice(0, 12).join('\n')).problems.length === 0, null)
+check('31 objects is too many, and says by how many', r.problems.some((p) => p.line === 0 && p.message.includes('take 1 out')), r.problems)
+check('thirty objects is fine', parseThings(thirteen.split('\n').slice(0, 30).join('\n')).problems.length === 0, null)
 check('an empty box is not an error', parseThings('   \n\n').problems.length === 0, null)
 
 // --- notes -------------------------------------------------------------------------------

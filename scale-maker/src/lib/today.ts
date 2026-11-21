@@ -14,7 +14,7 @@ import { formatLike, readSize, type ParseResult, type Thing } from './parse.ts'
 import { missingBodies, missingPhotos, missingRings, missingTextures, starsWithoutSurface, type Shapes, type Textures } from './layout.ts'
 
 /** How many objects a daily video may hold (the user's rule, 2026-10-10: 8 to 12). */
-export const TODAY_COUNT = { min: 8, max: 12 }
+export const TODAY_COUNT = { min: 8, max: 30 } // max 12 until 2026-11-21 (the user then asked for "a bunch more objects")
 /** Each object must be at least this many times the one before it, or the runner asks first. */
 export const STEP_MIN = 1.35
 /** The same limits the preset reader puts on the banner and the hook line. */
@@ -184,7 +184,7 @@ export function checkToday(today: Today, result: ParseResult, textures: Textures
 
   // Counted only when every line read: a broken line already says what is wrong with it.
   const n = result.things.length
-  const most = today.split ? TODAY_COUNT.max * 2 : TODAY_COUNT.max
+  const most = today.split ? 24 : TODAY_COUNT.max
   if (!result.problems.length && (n < TODAY_COUNT.min || n > most)) {
     problems.push({ line: 0, text: '', message: `There are ${n} objects. A daily video has ${TODAY_COUNT.min} to ${most}.` })
   }

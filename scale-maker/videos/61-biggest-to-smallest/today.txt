@@ -7,12 +7,23 @@ OBJECTS:
 The observable universe | 93000000000 ly | sphere3d | cmb.jpg | note:Everything we can ever see
 Hercules-Corona Borealis Great Wall | 10000000000 ly | structure | wall | note:Disputed. May not be one object
 Laniakea Supercluster | 520000000 ly | structure | supercluster | note:Our home supercluster
+Alcyoneus | 16300000 ly | galaxy | elliptical | note:Its radio lobes are the biggest known
 Andromeda Galaxy | 152000 ly | galaxy | spiral | note:About a trillion stars
+Large Magellanic Cloud | 32200 ly | galaxy | irregular | note:A small galaxy orbiting ours
+Omega Centauri | 150 ly | structure | cluster | note:About 10 million stars in one ball
+TON 618 | 240000000000 km | blackhole | jets | note:40.7 billion Suns of mass
 Neptune's orbit | 9000000000 km | ring | 0.95 | #8fb4d0 | tilt:28 | body:sun.jpg small | orbiter:neptune.jpg | note:The edge of the planets
 UY Scuti | 1265000000 km | star3d | 3365K | note:One of the biggest stars known
+Rigel | 109800000 km | star3d | 12100K | note:The bright blue foot of Orion
 The Sun | 1392700 km | star3d | 5778K | note:99.8% of the Solar System's mass
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:1,300 Earths would fit inside
 Earth | 12742 km | sphere3d | earth.jpg | note:You are here
+The Moon | 3475 km | sphere3d | moon.jpg | note:The only other world we walked on
+Ceres | 939 km | sphere3d | ceres.jpg | note:The biggest thing in the asteroid belt
 Bennu | 490 m | icy | #8c8274 | rubble | axes:518x490x465 m | note:An asteroid we touched in 2020
+Basketball | 24 cm | sphere3d | basketball.jpg | note:Something you can hold
 Human egg cell | 0.12 mm | micro | cell | #ff9ec4 | note:The biggest cell in your body
+E. coli | 2 µm | micro | bacterium | #7fd06b | note:A bacterium in your gut
 Coronavirus | 100 nm | micro | virus | #ff5a5a | note:Too small for any light microscope
+DNA | 2 nm | micro | helix | note:The width of the double helix
 Hydrogen atom | 0.106 nm | micro | atom | #5fc8ff | note:The smallest atom

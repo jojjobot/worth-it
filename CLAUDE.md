@@ -1066,4 +1066,6 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   quartic slide + 3.183 s hold (same 4.783 s cadence).
   2026-11-21 (FROM THE UNIVERSE TO AN ATOM): `INFOBOX: yes` WITHOUT a SPLIT line = the same info-box look on a single
   full-screen video (split.info with split.on false -> tourOf adds aimX, centre 0.5, centred layout; slides only).
-  ScaleScene shows the box whenever the tour has an aimX. Preset universe-down (Space Song slowed, 6 beats per object).
+  ScaleScene shows the box whenever the tour has an aimX; there a black hole is framed by its WHOLE disc (aloneScale).
+  Preset universe-down (Space Song slowed, 0.8 s slide + 0.673 s hold = 3 beats per object, 23 objects).
+  Same day: MAX_THINGS 12 -> 30 and today.ts TODAY_COUNT.max 12 -> 30 (the user: "add a bunch more objects"); splits stay at 24.
