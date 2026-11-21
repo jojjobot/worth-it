@@ -192,7 +192,8 @@ export function hookTextAt(hook: Hook, t: number, text = 'x', still = false): { 
   if (!hook.hookText || !text) return null
   const { seconds, rise, fontSize, padX, padY } = HOOK_TEXT
   const drop = still ? 0 : HOOK_TEXT.drop
-  const y = droppedAt(t, drop, seconds, rise, hookBoxTop(hook) + boxHeight(text, fontSize, padX, padY) + 40)
+  // barStays (the info-box split, An-Ki's "LARGEST / SMALLEST THING" bars): it drops in and never leaves.
+  const y = droppedAt(t, drop, hook.barStays ? Infinity : seconds, rise, hookBoxTop(hook) + boxHeight(text, fontSize, padX, padY) + 40)
   return y === null ? null : { y }
 }
 

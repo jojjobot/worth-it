@@ -1060,3 +1060,7 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   parks each held object 37% across (slide cameras only; the last wide shot stays centred), bigger (`INFO_SPLIT` in layout.ts),
   and the caption becomes a side box from 70.5% across: thin white line, name, size (counting up), the jump from the one
   before, the note. aimX left out = byte-identical.
+  Same day, the user: "scratch the banner, keep the small ones up the entire way, faster acceleration and stop, planets inside
+  rings bigger": with split.info both hook bars STAY (hook.barStays now also holds the hook-text bar, hookTextAt); `body:<file> big`
+  = drawn at BODY_BIG 0.3 of the ring's width, not to scale (caption says so, like `small`); preset anki-rings-copy-pop = 1.6 s
+  quartic slide + 3.183 s hold (same 4.783 s cadence).

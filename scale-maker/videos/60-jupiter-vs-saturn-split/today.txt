@@ -2,7 +2,6 @@ BANNER: JUPITER, SMALLEST TO BIGGEST
 HOOK: SATURN, BIGGEST TO SMALLEST
 PRESET: anki-rings-copy-pop
 SPLIT: 8
-TITLE: JUPITER vs SATURN
 INFOBOX: yes
 
 OBJECTS:
@@ -11,14 +10,14 @@ Amalthea | 167 km | icy | #e0583a | rubble | axes:250x146x128 km | note:Redder t
 Europa | 3122 km | sphere3d | europa.jpg | note:An ocean under 15 km of ice
 Jupiter | 139822 km | sphere3d | jupiter.jpg | note:318 Earths of mass
 Jupiter's gossamer rings | 443800 km | ring | 0.58 | #e0a04a | tilt:14 | body:jupiter.jpg 139822 km | note:Dust off objects 1 and 2
-Io's orbit | 844000 km | ring | 0.95 | #ffd84d | tilt:14 | body:jupiter.jpg 139822 km | orbiter:io.jpg | note:42 hours a lap
-Callisto's orbit | 3766000 km | ring | 0.95 | #8fb4d0 | tilt:14 | body:jupiter.jpg 139822 km | orbiter:callisto.jpg | note:16 days a lap
-Himalia's orbit | 22777380 km | ring | 0.95 | #b0c4d8 | tilt:28 | body:jupiter.jpg small | note:22.8 million km. Jupiter's far edge
+Io's orbit | 844000 km | ring | 0.95 | #ffd84d | tilt:14 | body:jupiter.jpg big | orbiter:io.jpg | note:42 hours a lap
+Callisto's orbit | 3766000 km | ring | 0.95 | #8fb4d0 | tilt:14 | body:jupiter.jpg big | orbiter:callisto.jpg | note:16 days a lap
+Himalia's orbit | 22777380 km | ring | 0.95 | #b0c4d8 | tilt:28 | body:jupiter.jpg big | note:22.8 million km. Jupiter's far edge
 Phoebe | 213 km | icy | #b8824a | rubble | axes:218.8x217x203.6 km | note:The moon that made the first ring
 Mimas | 397 km | sphere3d | mimas.jpg | #bcd8ff | note:One crater, a third of the moon
 Tethys | 1061 km | sphere3d | tethys.jpg | #ffe2bc | note:Almost pure water ice
 Titan | 5150 km | sphere3d | titan.jpg | note:Thicker air than Earth
 Saturn | 116464 km | sphere3d | saturn.jpg | note:Less dense than water
 Saturn's visible rings | 273540 km | ring | 0.54 | #e8c88a | tilt:18 | busy | body:saturn.jpg 116464 km | note:The only ones you can see
-Saturn's E ring | 960000 km | ring | 0.375 | #7ec8f0 | tilt:18 | faint | body:saturn.jpg 116464 km | note:Fed by geysers on one small moon
-Phoebe's orbit | 25888000 km | ring | 0.95 | #c07a3a | tilt:27 | body:saturn.jpg small | note:SATURN. 25.9 million km across
+Saturn's E ring | 960000 km | ring | 0.375 | #7ec8f0 | tilt:18 | faint | body:saturn.jpg big | note:Fed by geysers on one small moon
+Phoebe's orbit | 25888000 km | ring | 0.95 | #c07a3a | tilt:27 | body:saturn.jpg big | note:SATURN. 25.9 million km across

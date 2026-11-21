@@ -490,7 +490,7 @@ export const SPLIT = { line: 4, half: 240, centre: 0.5, objectY: [490, 480], cap
  * across: a thin white line, then the name, the size, the jump from the one before and the note (theirs: name, Size, Type,
  * a paragraph), `boxW` px wide, centred on the object's line. No background, like theirs.
  */
-export const INFO_SPLIT = { aim: 0.37, fill: 0.6, half: 290, boxX: 0.705, boxW: 290 }
+export const INFO_SPLIT = { aim: 0.36, fill: 0.66, half: 290, boxX: 0.705, boxW: 290 }
 
 export type Pane = { top: number; height: number; objectY: number }
 /** Where the two panes and the line are, px of the 1920 frame. */

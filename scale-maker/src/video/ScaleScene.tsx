@@ -914,6 +914,8 @@ function SplitPanes(scene: SceneProps & { split: NonNullable<SceneProps['split']
   const hookFor = (text: string, i: 0 | 1, y: number): Partial<Hook> => ({
     ...scene.hook, titleBox: false, hookText: !!text.trim(), question: text, barTop: y - panes[i].top - paneShift(panes[i]),
     counter: false, peek: false, tease: false, captionPlace: 'topLeft', followCaption: false,
+    // The info-box look keeps both bars up the whole video, like An-Ki's "LARGEST / SMALLEST THING IN THE UNIVERSE".
+    ...(split.info ? { barStays: true } : {}),
   })
   // The bottom half's caption goes under its hook bar, which would cover it while it hangs there.
   const bottomCaption = (split.bottomHook.trim() ? SPLIT.hookY + boxHeight(split.bottomHook, HOOK_TEXT.fontSize, HOOK_TEXT.padX, HOOK_TEXT.padY) + SPLIT.captionGap : 0) + SPLIT.captionGap

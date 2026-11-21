@@ -28,6 +28,8 @@ export const BODY_FILL = 0.9
  * share of the OUTER width, and the caption says "<planet> not to scale" under the note.
  */
 export const BODY_SMALL = 0.1
+/** `body:<file> big` (2026-11-21, the user: "make the planets inside rings bigger so more of the screen is filled"): drawn at this share of the ring's width, NOT to scale (the caption says so). */
+export const BODY_BIG = 0.3
 /**
  * `orbiter:jupiter.jpg` (2026-11-20, the user: "put the planet into the orbit"): a planet riding ON the ring,
  * at the middle of the band, going round it. Drawn at `share` of the outer width - deliberately NOT to scale
@@ -60,6 +62,8 @@ export type RingBody = {
   metres: number | null
   /** `small`: drawn at BODY_SMALL of the width, not to scale (the caption says so). */
   small?: boolean
+  /** With `small`: the share of the width it is drawn at instead of BODY_SMALL (`big` = BODY_BIG). Still not to scale. */
+  share?: number
 }
 
 /** What the paste gave for a `ring` line. */
@@ -114,7 +118,7 @@ export function ringLook(spec: RingSpec, name: string, colour: string | null): R
 
 /** The body's true diameter: the one given, or BODY_FILL of the hole. */
 export const bodyMetres = (spec: RingSpec, outer: number): number =>
-  spec.body?.small ? BODY_SMALL * outer : spec.body?.metres ?? BODY_FILL * spec.hole * outer
+  spec.body?.small ? (spec.body.share ?? BODY_SMALL) * outer : spec.body?.metres ?? BODY_FILL * spec.hole * outer
 /** "neptune.jpg" / "2k_neptune.jpg" -> "Neptune": how the caption names a small body. */
 export const bodyName = (file: string): string => {
   const base = file.replace(/\.[a-z]+$/i, '').replace(/^2k_/i, '').split(/[-_]/)[0]

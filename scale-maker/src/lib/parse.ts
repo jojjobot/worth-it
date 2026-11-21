@@ -21,7 +21,7 @@ import { KELVIN_RANGE, SUN_KELVIN } from './stars.ts'
 import { guessStormKind, isBandsFlag, readStormKind, STORM_KINDS, type StormKind } from './storm.ts'
 import { CRATER_STYLES, readCraterStyle, type CraterStyle } from './crater.ts'
 import { ICY_STYLES, readIcyStyle, RUBBLE_DEFAULT, type IcyStyle } from './icy.ts'
-import { BODY_FILL, bodyName, RING_HOLE, RING_TILT, type RingSpec as RingSystemSpec } from './ring.ts'
+import { BODY_BIG, BODY_FILL, bodyName, RING_HOLE, RING_TILT, type RingSpec as RingSystemSpec } from './ring.ts'
 
 export const MIN_THINGS = 2
 export const MAX_THINGS = 12
@@ -358,14 +358,15 @@ export function readHole(raw: string): number | null {
   return m ? Number(m[1].replace(',', '.')) : null
 }
 
-function readBody(raw: string): { ok: true; file: string; metres: number | null; small?: boolean } | { ok: false; message: string } {
-  const how = 'Write it like: body:saturn.jpg 116460 km (true size) or body:saturn.jpg small (drawn small, not to scale)'
+function readBody(raw: string): { ok: true; file: string; metres: number | null; small?: boolean; share?: number } | { ok: false; message: string } {
+  const how = 'Write it like: body:saturn.jpg 116460 km (true size), body:saturn.jpg small or body:saturn.jpg big (not to scale)'
   const m = /^body\s*:\s*(\S+)(.*)$/i.exec(raw.trim())
   if (!m) return { ok: false, message: `There is no picture after body:. ${how}` }
   if (!TEXTURE_FILE.test(m[1])) return { ok: false, message: `"${m[1]}" is not a picture file. The body in the middle wears a texture like saturn.jpg. ${how}` }
   const rest = m[2].trim()
   if (!rest) return { ok: true, file: m[1], metres: null }
   if (/^small$/i.test(rest)) return { ok: true, file: m[1], metres: null, small: true }
+  if (/^big$/i.test(rest)) return { ok: true, file: m[1], metres: null, small: true, share: BODY_BIG }
   const size = readSize(rest)
   if (!size.ok) return { ok: false, message: `The body's size: ${size.message} ${how}` }
   return { ok: true, file: m[1], metres: size.metres }
@@ -525,7 +526,7 @@ function readExtras(parts: string[]): Extras {
       if (body) return { ok: false, message: `This line has body: twice. A ring has one body in the middle.` }
       const b = readBody(part)
       if (!b.ok) return b
-      body = { file: b.file, metres: b.metres, ...(b.small ? { small: true } : {}) }
+      body = { file: b.file, metres: b.metres, ...(b.small ? { small: true } : {}), ...(b.share ? { share: b.share } : {}) }
       continue
     }
     const om = ORBITER_FIELD.exec(part)
