@@ -1416,6 +1416,13 @@ function SizeScene(scene: SceneProps) {
               {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres, row.items[caption.index].thing.unit)}
             </div>
           )}
+          {scene.paneCaption && caption.index > 0 && hook.sizeNumber && (
+            // Split screen only (2026-11-21, the user: "little things that make viewers stay"): "12 times bigger than Europa",
+            // the jump from the one before, under the size - the size difference the halves' own scales hide.
+            <div style={{ fontSize: tl.note * k, fontWeight: 700, marginTop: 6 * k, color: '#fff' }}>
+              {compareLine(row.items[caption.index].thing, row.items[caption.index - 1].thing)}
+            </div>
+          )}
           {row.items[caption.index].thing.caption && (
             <div style={{
               fontSize: tl.note * k, fontWeight: 300, lineHeight: 1.24, marginTop: 14 * k, letterSpacing: '0.01em',
