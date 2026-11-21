@@ -8,6 +8,14 @@ import type { TourOptions } from './layout.ts'
 
 /** The camera: every setting the tour is planned from. */
 export function tourOf(s: Settings, hook: Hook): TourOptions {
+  const tour = tourBase(s, hook)
+  // The info-box look WITHOUT a split (today.txt INFOBOX: yes, no SPLIT; 2026-11-21): slides only, every held object
+  // parked at INFO_SPLIT.aim across, centred half way down, the box of facts on its right (ScaleScene draws it).
+  if (s.split?.info && !s.split.on && s.moveStyle === 'slide') return { ...tour, layout: 'centred', nested: false, centre: 0.5, firstSame: true, aimX: INFO_SPLIT.aim }
+  return tour
+}
+
+function tourBase(s: Settings, hook: Hook): TourOptions {
   return {
     hold: s.holdSeconds, speed: s.travelSpeed, finalShot: s.direction === 'descending' ? s.finalShotDown : s.finalShot, direction: s.direction, fill: s.arriveFill, keep: s.keepInView, layout: s.layout === 'nested' ? 'centred' : s.layout === 'mirror' ? 'grounded' : s.layout, nested: s.layout === 'nested', firstSame: s.layout === 'mirror', centre: s.centreLine,
     opening: hook.opening, instantStart: hook.instantStart, openingHold: s.openingHold, peek: hook.peek, punch: hook.punch, drift: s.drift,

@@ -1,6 +1,7 @@
 BANNER: FROM THE UNIVERSE TO AN ATOM
 HOOK: HOW SMALL CAN IT GET?
 PRESET: universe-down
+INFOBOX: yes
 
 OBJECTS:
 The observable universe | 93000000000 ly | sphere3d | cmb.jpg | note:Everything we can ever see

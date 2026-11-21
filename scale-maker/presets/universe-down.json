@@ -1,10 +1,10 @@
 {
   "_about": "2026-11-21: the idea of the BOTTOM half of An-Ki's 'Largest vs Smallest' (BS3yJwKma4g): start on the biggest thing in the universe and go DOWN to the smallest. Our own moves: the TRAVELLING camera (zooms in and swings right to each smaller one, drift on every hold), mirror floor + still ruler + one staying banner like the Venus-to-Sun look. No beat sync yet - the song comes later.",
   "direction": "descending",
-  "hold": 1.4,
-  "firstObjectExtra": 0,
+  "hold": 1.349,
+  "firstObjectExtra": 0.124,
   "lastObjectHold": "same",
-  "background": "plain",
+  "background": "milkyway",
   "backgroundColour": "#000000",
   "opening": "static",
   "lightDirection": "upper-left",
@@ -13,38 +13,22 @@
   "fps": 30,
   "premiseBanner": "",
   "more": {
-    "moveStyle": "travel",
-    "layout": "mirror",
-    "arriveFill": 0.6,
+    "moveStyle": "slide",
+    "layout": "centred",
+    "arriveFill": 0.64,
     "keepInView": 0,
     "finalShot": true,
     "finalShotDown": true,
-    "finalMoveSeconds": 3,
-    "measureRuler": true,
+    "finalMoveSeconds": 1.2,
+    "measureRuler": false,
     "measureGrid": false,
-    "drift": 35,
+    "drift": 20,
     "beatSync": {
-      "on": true,
+      "on": false,
       "bpm": 122.2,
-      "offset": 0.615,
-      "arrivals": [
-        0,
-        6,
-        12,
-        18,
-        24,
-        30,
-        36,
-        42,
-        48,
-        54,
-        60,
-        66
-      ],
-      "end": 35.95,
-      "pullAt": 68,
-      "pullBeats": 2,
-      "holdBeats": 2
+      "offset": 0.124,
+      "arrivals": [],
+      "end": null
     },
     "hook": {
       "opening": "static",
@@ -61,11 +45,24 @@
       "titleBox": true,
       "titleText": "",
       "barTop": 200,
-      "captionPlace": "under",
+      "captionPlace": "topLeft",
       "barStays": true
     },
     "evenLight": false,
-    "softLight": true
+    "softLight": true,
+    "slideSeconds": 1.597,
+    "slideEase": 4,
+    "keepPrevious": true,
+    "slideEmpty": 0,
+    "backdropBrightness": 60,
+    "glow": 45,
+    "punch": {
+      "saturation": 1.6,
+      "contrast": 1.25,
+      "rim": 70,
+      "glow": 55
+    }
   },
-  "_song": "2026-11-21: on 'Space Song - Beach House (Slowed + Reverb)', the 36 s cut in Short XMN99fdT1eU (data/audio/space-song-slowed.wav). 122.2 BPM (weak, steady fit), stronger beats from 0.615 s; a new object every 6 beats (2.946 s), hold 2 beats, pull-back on beat 68 for 2 beats, end 35.95 s."
+  "_song": "2026-11-21: on 'Space Song - Beach House (Slowed + Reverb)', the 36 s cut in Short XMN99fdT1eU (data/audio/space-song-slowed.wav), 122.2 BPM, beat k = 0.124 + k x 0.491 s. Static opening held 0.124 s longer, then a 1.597 s slide + 1.349 s hold = 6 beats per object, so every arrival lands on beat 6k; 1.2 s last pull-back, ends ~35.9 s.",
+  "_look": "2026-11-21 round 2 (the user: shinier, objects cover more of the screen, text smaller and to the side like Jupiter vs Saturn): SLIDES with the info box (today.txt INFOBOX: yes, no SPLIT) - objects parked 36% across at 64% of the width, facts box on the right; Milky Way at 60, glow 45, Punch 1.6/1.25/rim 70/glow 55. Mirror floor + ruler dropped."
 }

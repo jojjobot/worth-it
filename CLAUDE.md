@@ -1064,3 +1064,6 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   rings bigger": with split.info both hook bars STAY (hook.barStays now also holds the hook-text bar, hookTextAt); `body:<file> big`
   = drawn at BODY_BIG 0.3 of the ring's width, not to scale (caption says so, like `small`); preset anki-rings-copy-pop = 1.6 s
   quartic slide + 3.183 s hold (same 4.783 s cadence).
+  2026-11-21 (FROM THE UNIVERSE TO AN ATOM): `INFOBOX: yes` WITHOUT a SPLIT line = the same info-box look on a single
+  full-screen video (split.info with split.on false -> tourOf adds aimX, centre 0.5, centred layout; slides only).
+  ScaleScene shows the box whenever the tour has an aimX. Preset universe-down (Space Song slowed, 6 beats per object).

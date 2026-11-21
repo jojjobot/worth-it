@@ -941,6 +941,8 @@ function SplitPanes(scene: SceneProps & { split: NonNullable<SceneProps['split']
 
 function SizeScene(scene: SceneProps) {
   const { things, shapes, photos, look, still, audio } = scene
+  // The info box: a split's halves say so; a single video in that look parks its objects off centre (tour.aimX).
+  const infoBox = !!scene.infoBox || scene.tour?.aimX != null
   const textures = scene.textures ?? {}
   const threeD = Boolean(scene.threeD)
   const frame = useCurrentFrame()
@@ -1425,7 +1427,7 @@ function SizeScene(scene: SceneProps) {
         </div>
       )}
 
-      {caption && caption.opacity > 0.01 && scene.infoBox && (() => {
+      {caption && caption.opacity > 0.01 && infoBox && (() => {
         // The info-box look (An-Ki's "Largest vs Smallest", measured at 1080 wide): no background, a thin white line on the
         // left, then the name, the size (counting up), the jump from the one before and the note - centred on the object's
         // line, to the right of where it is parked (INFO_SPLIT). Fades and rises in with the caption, like every caption.
@@ -1456,7 +1458,7 @@ function SizeScene(scene: SceneProps) {
           </div>
         )
       })()}
-      {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace === 'topLeft' && !scene.infoBox && (() => {
+      {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace === 'topLeft' && !infoBox && (() => {
         const tl = scene.paneCaption ? { ...TOP_LEFT, ...PANE_CAPTION } : TOP_LEFT
         const at = scene.paneCaption ? (scene.paneCaption.bottom != null ? { bottom: scene.paneCaption.bottom } : { top: scene.paneCaption.top ?? TOP_LEFT.top }) : { top: TOP_LEFT.top }
         return (
