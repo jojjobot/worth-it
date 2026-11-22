@@ -22,7 +22,7 @@ export const TEXT_MAX = { banner: 60, hook: 120 }
 
 const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
 /** Only for distance videos (a @from line): the small print at the bottom, seconds per object - or the second each line connects, and the length. */
-const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS', 'PAIRTIMES', 'PAIRHOLD', 'TITLE', 'INFOBOX', 'DROP'] as const
+const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS', 'PAIRTIMES', 'PAIRHOLD', 'TITLE', 'INFOBOX', 'DROP', 'SWITCHES'] as const
 type Key = (typeof KEYS)[number] | (typeof OPTIONAL)[number]
 
 /** A problem, pointing at a line of today.txt (0 = the file as a whole). */
@@ -60,6 +60,10 @@ export type Today = {
   drop?: number[]
   /** DROP: 17.0 every - the beam also on every switch (slide) after the drop. */
   dropEvery?: boolean
+  /** DROP: 17.0 every slide:1.4 - slides from the drop on take 1.4 s. */
+  dropSlide?: number
+  /** SWITCHES: 6 11.5 20.68 ... - more seconds a switch (the next slide, or the last pull-back) starts on; needs DROP. */
+  switches?: number[]
 }
 
 /** Splits today.txt into its header and its object lines. Every problem names its line. */
@@ -80,7 +84,7 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
     const m = /^\s*([A-Za-z]+)\s*:(.*)$/.exec(raw)
     const key = m?.[1].toUpperCase() as Key | undefined
     if (!m || !key || !([...KEYS, ...OPTIONAL] as readonly string[]).includes(key)) {
-      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and SPLIT:, PAIRS:, TITLE:, INFOBOX:, DROP:, and for a distance video FOOTER:, STEP:, CONNECT:, END:, ORBIT:). If this is an object, it goes under OBJECTS:.` })
+      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and SPLIT:, PAIRS:, TITLE:, INFOBOX:, DROP:, SWITCHES:, and for a distance video FOOTER:, STEP:, CONNECT:, END:, ORBIT:). If this is an object, it goes under OBJECTS:.` })
       continue
     }
     if (found[key]) {
@@ -131,14 +135,20 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
 
   const dr = found.DROP
   const dropEvery = !!dr && /\bevery\b/i.test(dr.value)
-  const drop = dr ? dr.value.replace(/\bevery\b/i, '').split(/[\s,;]+/).filter(Boolean).map((x) => Number(x.replace(/s$/i, ''))) : undefined
+  const slideM = dr ? /\bslide\s*:\s*(\d+(?:[.,]\d+)?)/i.exec(dr.value) : null
+  const dropSlide = slideM ? Number(slideM[1].replace(',', '.')) : undefined
+  if (dr && dropSlide !== undefined && !(dropSlide >= 0.3 && dropSlide <= 5)) problems.push({ line: dr.line, text: dr.value, message: 'slide: is how many seconds each slide after the drop takes, 0.3 to 5 - like DROP: 17.0 every slide:1.4' })
+  const sw = found.SWITCHES
+  const switches = sw ? sw.value.split(/[\s,;]+/).filter(Boolean).map(Number) : undefined
+  if (sw && (!dr || !switches!.length || switches!.some((x) => !(x >= 0 && x < 600)))) problems.push({ line: sw.line, text: sw.value, message: 'SWITCHES is the seconds a switch starts on, like SWITCHES: 6 11.5 20.68 - and it needs a DROP: line' })
+  const drop = dr ? dr.value.replace(/\bevery\b/i, '').replace(/\bslide\s*:\s*\d+(?:[.,]\d+)?/i, '').split(/[\s,;]+/).filter(Boolean).map((x) => Number(x.replace(/s$/i, ''))) : undefined
   if (dr && (!drop!.length || drop!.some((x) => !(x >= 0 && x < 600)))) problems.push({ line: dr.line, text: dr.value, message: 'DROP is the second (or seconds) the song drops, like DROP: 17.0 - add "every" for the beam on every switch after it: DROP: 17.0 every' })
 
   if (problems.length || !objectsAt) return { today: null, problems }
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}), ...(found.TITLE?.value ? { title: found.TITLE.value } : {}), ...(found.INFOBOX && /^(yes|on|true)$/i.test(found.INFOBOX.value) ? { infoBox: true } : {}), ...(drop ? { drop, ...(dropEvery ? { dropEvery } : {}) } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}), ...(found.TITLE?.value ? { title: found.TITLE.value } : {}), ...(found.INFOBOX && /^(yes|on|true)$/i.test(found.INFOBOX.value) ? { infoBox: true } : {}), ...(drop ? { drop, ...(dropEvery ? { dropEvery } : {}), ...(dropSlide ? { dropSlide } : {}), ...(switches ? { switches } : {}) } : {}),
     },
     problems,
   }

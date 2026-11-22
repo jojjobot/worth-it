@@ -1,7 +1,8 @@
 BANNER: EVERY WORLD GRAVITY MADE ROUND
 HOOK: THE SMALLEST ROUND THING WE KNOW OF IS 397 KM WIDE
 PRESET: anki-rings-copy-hq
-DROP: 17.0 every
+DROP: 17.0 every slide:1.4
+SWITCHES: 6 11.5 20.68 23 27 31.02 35
 
 OBJECTS:
 Mimas | 397 km | sphere3d | mimas.jpg | #8ab8ff | note:The smallest round thing we know of

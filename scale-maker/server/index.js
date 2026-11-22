@@ -194,7 +194,7 @@ const RULES = {
   evenLight: (v) => typeof v === 'boolean',
   softLight: (v) => typeof v === 'boolean',
   showcase: (v) => typeof v === 'boolean',
-  dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && (v.every === undefined || typeof v.every === 'boolean') && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),
+  dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && (v.every === undefined || typeof v.every === 'boolean') && (v.slide === undefined || (typeof v.slide === 'number' && v.slide >= 0.3 && v.slide <= 5)) && (v.switches === undefined || (Array.isArray(v.switches) && v.switches.every((x) => typeof x === 'number' && x >= 0 && x < 600))) && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),
   holeDetail: (v) => typeof v === 'boolean',
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',

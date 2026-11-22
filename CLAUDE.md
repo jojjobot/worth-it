@@ -1116,3 +1116,9 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   every one the same time but the lines consistent"): a DROP now also MOVES a switch onto it - TourOptions `switchAt` (scene.ts sets it
   from dropHit.at), `switchHolds` in planSlide: the last object arrived by then (with at least SWITCH_MIN_HOLD 0.8 s) is held until
   that moment. Slide style only. Gravity video: Pluto held 4.4 s, Titan slides in on 17.0. anki-rings-copy-hq's pull-back now 2.2 s.
+  **5th round** (the user: "use a bit smaller beat drops so it doesn't wait on one planet too long ... after the first big one make the
+  others come faster"): today.txt `SWITCHES: 6 11.5 20.68 ...` (more switch moments, needs DROP; the last can be the pull-back) and
+  `DROP: 17.0 every slide:1.4` (slides from the drop on take 1.4 s) -> dropHit.switches / .slide -> TourOptions switchAt +
+  `slideAfter` {at, seconds}; switchHolds walks per-slide lengths and may set the LAST hold (pull-back) too. Kordhell "Murder In My
+  Mind" = 120 BPM; bass hits after the drop at 17, 19, 20.68, 23, 27, 28.68, 31.02, 33, 35, 36.68, 39 (accents before it: 4.06 8.06
+  13.06). Gravity video: 38.0 s.

@@ -25,7 +25,9 @@ function tourBase(s: Settings, hook: Hook): TourOptions {
     firstExtra: s.firstHoldExtra, lastHold: s.lastHold, finalMove: s.finalMoveSeconds,
     keepBody: s.zoomKeep, ...beatTimes(s.beatSync),
     // The drop's beam (today.txt DROP:): a switch starts on each drop, so the beam always comes with one.
-    ...(s.dropHit?.on && s.dropHit.at.length ? { switchAt: s.dropHit.at } : {}),
+    // SWITCHES: more switch moments; DROP ... slide:1.4 = quicker slides from the first drop on.
+    ...(s.dropHit?.on && s.dropHit.at.length ? { switchAt: [...s.dropHit.at, ...(s.dropHit.switches ?? [])] } : {}),
+    ...(s.dropHit?.on && s.dropHit.at.length && s.dropHit.slide ? { slideAfter: { at: Math.min(...s.dropHit.at), seconds: s.dropHit.slide } } : {}),
     ...(hook.titleText.trim() ? { variety: varietyOf(hook.titleText) } : {}),
     // Caption at the top left: nothing under the objects, so centred ones may grow down to BOTTOM_CLEAR.
     ...(hook.captionPlace === 'topLeft' ? { bottom: BOTTOM_CLEAR } : {}),

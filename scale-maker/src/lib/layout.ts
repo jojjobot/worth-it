@@ -698,6 +698,8 @@ export type TourOptions = {
    * as before.
    */
   switchAt?: number[]
+  /** Slide only: slides STARTING at or after `at` take `seconds` instead of slideSeconds (2026-11-22: faster after the drop). */
+  slideAfter?: { at: number; seconds: number }
   /**
    * Slides going DOWN only (2026-11-22, the universe-to-atom video, the user: "don't make the movements relative to size ...
    * not on every jump such a crazy zoom"): a jump is SEEN to zoom at most this many times. The one leaving grows by that
@@ -1774,13 +1776,15 @@ export const SWITCH_MIN_HOLD = 0.8
  * SWITCH_MIN_HOLD of hold) is held until exactly that moment, so the slide after it starts there. `first` = when the first
  * object arrives; every slide takes `slide` s. Changes `holds` in place.
  */
-function switchHolds(holds: number[], at: number[], first: number, slide: number) {
+function switchHolds(holds: number[], at: number[], first: number, slideFrom: (start: number) => number, withFinal: boolean) {
+  // With a last wide shot, the last hold ends in a switch too (the pull-back).
+  const last = withFinal ? holds.length : holds.length - 1
   for (const s of [...at].sort((a, b) => a - b)) {
     let arrive = first
     let pick = -1, pickAt = 0
-    for (let i = 0; i < holds.length - 1; i++) {
+    for (let i = 0; i < last; i++) {
       if (arrive + SWITCH_MIN_HOLD <= s + 1e-9) { pick = i; pickAt = arrive }
-      arrive += holds[i] + slide
+      arrive += holds[i] + slideFrom(arrive + holds[i])
     }
     if (pick >= 0) holds[pick] = s - pickAt
   }
@@ -1809,7 +1813,10 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   const uneven = n ? Math.max(0, opts.firstExtra ?? 0) + (opts.lastHold != null ? Math.max(0, opts.lastHold) - baseHold : 0) : 0
   const natural = uneven + (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : still ? n * baseHold + (n - 1) * slide : empty + n * (slide + baseHold)) + (withFinal ? finalMove + FINAL.still : 0)
   const holds = holdLengths(n, baseHold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, baseHold)
-  if (opts.switchAt?.length) switchHolds(holds, opts.switchAt, still ? 0 : opening, slide)
+  // Slides from `slideAfter.at` on are quicker (the drop's beam videos).
+  const after = opts.slideAfter
+  const slideFrom = (start: number) => (after && start >= after.at - 1e-6 ? clampTo(after.seconds, 0.3, 5) : slide)
+  if (opts.switchAt?.length) switchHolds(holds, opts.switchAt, still ? 0 : opening, slideFrom, withFinal)
 
   const legs: Leg[] = []
   let t = 0
@@ -1820,7 +1827,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   }
   row.items.forEach((_, i) => {
     legs.push({ kind: 'hold', index: i, start: t, end: (t += holds[i]) })
-    if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += slide) })
+    if (i < n - 1) legs.push({ kind: 'travel', from: i, to: i + 1, start: t, end: (t += slideFrom(t)) })
   })
   if (withFinal) legs.push({ kind: 'final', start: t, end: (t += finalMove + FINAL.still) })
 
