@@ -1108,3 +1108,7 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   `hook.instantCaption` (names the newest object SEEN) - with travel the small ones are dots beside the big one long before they
   arrive, so the bottom half said "Larissa" from 18 s. `hookFor` in SplitPanes now turns it off. Uranus: use `uranus-bands.jpg`
   (uranus.jpg is a featureless cyan ball); Showcase's air matches both.
+  **3rd round** (the user: "the song doesn't need to stop for the switch thing ... cleaner and less laggy"): DropHit now renders the
+  SAME element tree at every frame - the first versions returned the bare picture between hits and a wrapper during them, so React
+  remounted the whole scene (the preview's <Audio> restarted, the WebGL canvas reloaded) at every hit. Never make a wrapper that
+  appears/disappears round the picture over time. Also: no streaks, no mix-blend-mode, flash 0.12, push 1.05.
