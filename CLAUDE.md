@@ -1074,3 +1074,11 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   2026-11-22 `hook.bannerBig` (with barStays): the banner opens 1.1x in the MIDDLE (40% down), glides up into place 1.35-2.05 s,
   yellow line by 2.55 s (BANNER_BIG in TitleBox.tsx) - the first hold must outlast that (universe-down: first hold 2.76 s).
   Same day: MAX_THINGS 12 -> 30 and today.ts TODAY_COUNT.max 12 -> 30 (the user: "add a bunch more objects"); splits stay at 24.
+- **Showcase look** (`settings.showcase`, Look tick, default off; ON in preset `anki-rings-copy-hq` = anki-rings-copy-stars + showcase,
+  stars 60, centreLine 0.42 (objects ~25% bigger), Punch rim 35, glow 25; 2026-11-22, the user: "better looking, higher quality").
+  Planets3D: `SHOWCASE_LIGHT` (Punch lamp, ambient 0.16 - at Punch's 0.035 the night side was black and the rim drew a grey ring
+  round nothing; 0.3 lost the terminator), `SHOWCASE_RELIEF` (bump 0.6 from the map on every rocky/icy texture by name), `SHOWCASE_AIR`
+  (fresnel shell: Venus, Pluto faint, Titan, Uranus, Neptune, Jupiter - NOT Saturn: on a ringed globe the untipped shell drew an
+  outline). Results cached per texture (`SHOWCASE_CACHE`) or Globe rebuilds its material every frame. ScaleScene: glued captions at
+  `SHOWCASE.text` 0.72, note 42 px at 0.95, and the "x% bigger" line dropped when the note already says a ratio (`saysRatio`); in a
+  split (not info) the bottom half's caption rises to the pane top as its hook bar lifts out (it sat over every big planet).

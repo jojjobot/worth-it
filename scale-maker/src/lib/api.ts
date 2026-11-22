@@ -101,6 +101,8 @@ export type Settings = {
   evenLight: boolean
   /** Soft light (SOFT_LIGHT in Planets3D): a clear lit side and a dim, never-black night side. Beats evenLight. */
   softLight: boolean
+  /** Showcase look (2026-11-22, the user: "better looking, higher quality"): crater relief on every rocky/icy globe, thin glowing atmospheres where a world has one, a faint night side, a bigger clearer caption without a repeated ratio. */
+  showcase: boolean
   /** Fine filaments in black hole discs. */
   holeDetail: boolean
   layout: 'centred' | 'grounded' | 'nested' | 'mirror'
@@ -214,6 +216,7 @@ export const DEFAULT_SETTINGS: Settings = {
   split: DEFAULT_SPLIT,
   evenLight: false,
   softLight: false,
+  showcase: false,
   holeDetail: false,
   effects: DEFAULT_FX,
   cameraLooks: [],

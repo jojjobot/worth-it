@@ -44,6 +44,23 @@ const EVEN_LIGHT = { ...LIGHT, strength: 1.6, ambient: 3.5 }
  * black - like the planets in An-Ki's "Venus to the Sun". Ring shadows at EVEN_SHADE.
  */
 const SOFT_LIGHT = { ...LIGHT, strength: 2.3, ambient: 0.75 }
+/**
+ * The Showcase look (settings.showcase, 2026-11-22, the user: "better looking and higher quality"): Punch's hard lamp but
+ * enough fill that the night side shows its surface faintly - with Punch's 0.035 it went pitch black and the rim light drew
+ * a grey ring round nothing.
+ */
+const SHOWCASE_LIGHT = { ...LIGHT, ...PUNCH_LIGHT, ambient: 0.16 }
+/** Showcase: crater relief (bump-lit from the map itself) on every rocky or icy world, not just the Moon, Mars and Mercury. */
+const SHOWCASE_RELIEF = { match: /(^|[^a-z])(2k_)?(vesta|ceres|pluto|charon|mimas|tethys|dione|rhea|iapetus|enceladus|titania|oberon|umbriel|ariel|miranda|triton|callisto|ganymede|europa|io|phobos|deimos|eros|bennu|ryugu)(-surface)?\.jpg/i, bump: 0.6, turnSeconds: 10 }
+/** Showcase: a thin glowing atmosphere (the same fresnel shell as Mars') on the worlds that have one. Colours are a look, not a measurement. */
+const SHOWCASE_AIR: { match: RegExp; air: [number, number, number] }[] = [
+  { match: /(^|[^a-z])(2k_)?venus(_atmosphere)?\.jpg/i, air: [1.0, 0.86, 0.55] },
+  { match: /(^|[^a-z])(2k_)?pluto\.jpg/i, air: [0.3, 0.42, 0.62] },
+  { match: /(^|[^a-z])(2k_)?titan\.jpg/i, air: [1.0, 0.62, 0.25] },
+  { match: /(^|[^a-z])(2k_)?uranus\.jpg/i, air: [0.55, 0.95, 1.0] },
+  { match: /(^|[^a-z])(2k_)?neptune\.jpg/i, air: [0.35, 0.58, 1.0] },
+  { match: /(^|[^a-z])(2k_)?jupiter\.jpg/i, air: [1.0, 0.88, 0.7] },
+]
 /** One full turn every this many seconds. 30 s was invisible in a 2-5 s hold (2026-10-17, the user: movement that is obviously noticeable); 10 s = 36 degrees a second. */
 const TURN_SECONDS = 10
 
@@ -350,7 +367,20 @@ const ROCKY: { match: RegExp; bump: number; turnSeconds: number; air: [number, n
   { match: /(^|[^a-z])(2k_)?mars\.jpg/i, bump: 0.8, turnSeconds: 10, air: [1.0, 0.48, 0.24] },
   { match: /(^|[^a-z])(2k_)?mercury\.jpg/i, bump: 0.7, turnSeconds: 10, air: null },
 ]
-const rockyOf = (texture: string | null) => (texture ? ROCKY.find((r) => r.match.test(texture)) ?? null : null)
+const rockyOf = (texture: string | null, showcase = false) => {
+  if (!texture) return null
+  const own = ROCKY.find((r) => r.match.test(texture))
+  if (own || !showcase) return own ?? null
+  // Cached per texture: Globe keys its material on this object, and a new one every frame would rebuild it every frame.
+  if (!SHOWCASE_CACHE.has(texture)) {
+    const air = SHOWCASE_AIR.find((a) => a.match.test(texture))?.air ?? null
+    const relief = SHOWCASE_RELIEF.match.test(texture)
+    // Air but no relief (the gas giants, Venus's clouds): bump 0 and the ordinary slow turn (turnSeconds 0).
+    SHOWCASE_CACHE.set(texture, relief ? { match: SHOWCASE_RELIEF.match, bump: SHOWCASE_RELIEF.bump, turnSeconds: SHOWCASE_RELIEF.turnSeconds, air } : air ? { match: /$^/, bump: 0, turnSeconds: 0, air } : null)
+  }
+  return SHOWCASE_CACHE.get(texture) ?? null
+}
+const SHOWCASE_CACHE = new Map<string, (typeof ROCKY)[number] | null>()
 /** The atmosphere: a shell AIR.size x the radius, bright at the limb (fresnel), only on the sunlit side. */
 const AIR = { size: 1.045, power: 3.0, strength: 1.4 }
 function airMaterial(colour: [number, number, number]) {
@@ -369,7 +399,7 @@ function airMaterial(colour: [number, number, number]) {
 }
 
 /** A textured planet, and its rings if it has them, each shading the other. */
-function Globe({ ball, map, ringMap, turn, seconds, punch, even = false }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number; seconds: number; punch: boolean; even?: boolean }) {
+function Globe({ ball, map, ringMap, turn, seconds, punch, even = false, showcase = false }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number; seconds: number; punch: boolean; even?: boolean; showcase?: boolean }) {
   const ring = ringMap ? ball.ring : null
   const tilt = ((ring?.tilt ?? 0) * Math.PI) / 180
   // Lying flat (edge-on) is -90 degrees about x; tipped `tilt` back towards the viewer, so the
@@ -387,11 +417,11 @@ function Globe({ ball, map, ringMap, turn, seconds, punch, even = false }: { bal
   // Punch: the planets whose look IS their colour pushed further (Mars redder, ice giants cyan).
   const own = ball.colour ?? [1, 1, 1]
   const tint = tintFor(ball.texture, punch).map((v, i) => v * own[i]) as [number, number, number]
-  const rocky = rockyOf(ball.texture)
-  const spin = rocky ? (seconds / rocky.turnSeconds) * 2 * Math.PI : turn
+  const rocky = rockyOf(ball.texture, showcase)
+  const spin = rocky?.turnSeconds ? (seconds / rocky.turnSeconds) * 2 * Math.PI : turn
   const planet = useMemo(() => {
     const m = ring || life ? planetMaterial(map, uniforms, life) : new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })
-    if (rocky && !ring && !life) { m.bumpMap = map; m.bumpScale = rocky.bump }
+    if (rocky && rocky.bump > 0 && !ring && !life) { m.bumpMap = map; m.bumpScale = rocky.bump }
     m.color.setRGB(...tint)
     return m
   }, [map, !!ring, life, uniforms, tint.join(), rocky])
@@ -580,7 +610,9 @@ export function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => 
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, soft = false, holeDetail = false }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, soft = false, holeDetail = false, showcase = false }: {
+  /** The Showcase look (SHOWCASE_LIGHT, SHOWCASE_RELIEF, SHOWCASE_AIR). Soft and Evenly lit win over its lamp. */
+  showcase?: boolean
   /** Soft light (SOFT_LIGHT): lit side + dim night side. Beats `even`. */
   soft?: boolean
   balls: Ball3D[]; textures: string[]; filter?: string
@@ -606,7 +638,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
   const { maps, version, drawn } = useTextures(textures)
   // Deep enough for the biggest sphere (or ring) on screen, so none is clipped front or back.
   const depth = Math.max(1000, deepest, ...balls.map((b) => b.r * (b.ring?.outer ?? 1))) * 2 + 10
-  const light = soft ? SOFT_LIGHT : even ? EVEN_LIGHT : lightFor(punch)
+  const light = soft ? SOFT_LIGHT : even ? EVEN_LIGHT : showcase ? SHOWCASE_LIGHT : lightFor(punch)
 
   return (
     <ThreeCanvas
@@ -641,7 +673,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         if (!map) return null
         if (b.face) return <FaceMesh key={b.key} ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} />
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
-        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even || soft} />
+        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even || soft} showcase={showcase} />
       })}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>

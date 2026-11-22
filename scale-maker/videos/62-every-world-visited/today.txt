@@ -1,6 +1,6 @@
 BANNER: EIGHT WORLDS WE HAVE VISITED
 HOOK: WE HAVE SEEN THE BIGGEST ONE UP CLOSE EXACTLY ONCE
-PRESET: anki-rings-copy-stars
+PRESET: anki-rings-copy-hq
 
 OBJECTS:
 Vesta | 523 km | sphere3d | vesta.jpg | note:The second biggest asteroid

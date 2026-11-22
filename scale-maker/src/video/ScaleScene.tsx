@@ -57,6 +57,8 @@ export type Look = {
   evenLight?: boolean
   /** Soft light: lit side + dim night side (Planets3D SOFT_LIGHT). */
   softLight?: boolean
+  /** Showcase look (SHOWCASE below, Planets3D showcase). */
+  showcase?: boolean
   /** Fine filaments in black hole discs (Planets3D holeDetail). */
   holeDetail?: boolean
   /** Beat sync's beat, for the cosmic shapes' pulse (null = none). */
@@ -166,6 +168,15 @@ const FOLLOW = {
   /** A soft dark shadow, so white writing still reads over a bright disc - no coloured glow. */
   shadow: '0 2px 8px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.75), 0 1px 1px rgba(0,0,0,0.6)',
 }
+
+/**
+ * The Showcase look's captions (settings.showcase, 2026-11-22): glued labels a little bigger (`text` of the fixed caption's
+ * size, not FOLLOW.text), the note full strength and bigger (`note` px at 1080), and the "x% bigger than ..." line left out when
+ * the note already gives a ratio ("1.46 times Pluto" over "46% bigger than Pluto" said it twice).
+ */
+const SHOWCASE = { text: 0.72, note: 42, noteOpacity: 0.95 }
+/** A note that already compares sizes: "1.46 times Pluto", "Only 1.4 times the Moon", "46% bigger". */
+const saysRatio = (note: string | null | undefined) => !!note && /\d\s*(times|x)\b|\d\s*%|\btwice\b/i.test(note)
 
 /**
  * The Mirror floor (2026-10-18, copied from An-Ki's exoplanet Short): the objects layer is cut at the
@@ -918,7 +929,13 @@ function SplitPanes(scene: SceneProps & { split: NonNullable<SceneProps['split']
     ...(split.info ? { barStays: true } : {}),
   })
   // The bottom half's caption goes under its hook bar, which would cover it while it hangs there.
-  const bottomCaption = (split.bottomHook.trim() ? SPLIT.hookY + boxHeight(split.bottomHook, HOOK_TEXT.fontSize, HOOK_TEXT.padX, HOOK_TEXT.padY) + SPLIT.captionGap : 0) + SPLIT.captionGap
+  const underBar = (split.bottomHook.trim() ? SPLIT.hookY + boxHeight(split.bottomHook, HOOK_TEXT.fontSize, HOOK_TEXT.padX, HOOK_TEXT.padY) + SPLIT.captionGap : 0) + SPLIT.captionGap
+  // Showcase (2026-11-22): once the bar has lifted out, the caption rises after it to the top of the pane - hung under
+  // the bar all video it sat over every big planet's top (Neptune, Triton, Nereid). Eased over the bar's own rise.
+  const t = useCurrentFrame() / FPS
+  const rise = scene.look?.showcase && !split.info ? Math.min(1, Math.max(0, (t - (HOOK_TEXT.seconds - HOOK_TEXT.rise)) / HOOK_TEXT.rise)) : 0
+  const eased = rise * rise * (3 - 2 * rise)
+  const bottomCaption = underBar + (SPLIT.captionGap - underBar) * eased
   const halves = [
     { things: scene.things, tour: scene.tour, zoomFrom: scene.zoomFrom ?? null, hook: hookFor(split.topHook, 0, barTopOf(own)), caption: { bottom: HEIGHT - (panes[0].height - SPLIT.captionGap - paneShift(panes[0])) } },
     { things: split.things, tour: split.tour, zoomFrom: null, hook: hookFor(split.bottomHook, 1, panes[1].top + SPLIT.hookY), caption: { top: bottomCaption - paneShift(panes[1]) } },
@@ -1093,8 +1110,11 @@ function SizeScene(scene: SceneProps) {
    * shadow for legibility instead of the glow.
    */
   const captionLines = (ci: number, f: { namePx: number; sizePx: number }, count: number, quiet = false) => {
-    const m = quiet ? FOLLOW.text : 1
+    const show = !!look.showcase
+    const m = quiet ? (show ? SHOWCASE.text : FOLLOW.text) : 1
     const gold = quiet ? '#fff' : '#ffd166'
+    const note = row.items[ci].thing.caption
+    const notePx = show ? SHOWCASE.note : hook.sizeNumber ? 36 : 54
     const glow = (core: string, outer: string, px: number, strength: number) => (quiet ? FOLLOW.shadow : textGlow(core, outer, px, strength))
     return (
       <>
@@ -1110,14 +1130,14 @@ function SizeScene(scene: SceneProps) {
           // The line's `note:` - small print qualifying the size, as typed, never more than two lines.
           <div style={{
             // With the size line switched off the note is all there is under the name, so it is bigger (the Halloween planets).
-            fontSize: (hook.sizeNumber ? 36 : 54) * k * m, fontWeight: quiet ? 600 : 500, letterSpacing: `${TRACK.small}em`, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: quiet ? 0.75 : 0.62,
+            fontSize: notePx * k * m, fontWeight: quiet ? 600 : 500, letterSpacing: `${TRACK.small}em`, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: show ? SHOWCASE.noteOpacity : quiet ? 0.75 : 0.62,
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             textShadow: glow('#ffd166', '#ffd166', 36 * k, 0.4 * g),
           }}>
             {row.items[ci].thing.caption}
           </div>
         )}
-        {ci > 0 && hook.sizeNumber && (
+        {ci > 0 && hook.sizeNumber && !(show && saysRatio(note)) && (
           // "5% bigger than Venus" is a size too: it goes with the size line (made-up sizes stay hidden).
           <div style={{ fontSize: 42 * k * m, fontWeight: quiet ? 700 : 600, letterSpacing: `${TRACK.small}em`, marginTop: 12 * k * m, opacity: quiet ? 0.8 : 0.85, textShadow: glow('#fff', '#fff', 42 * k, 0.6 * g) }}>
             {compareLine(row.items[ci].thing, row.items[ci - 1].thing)}
@@ -1370,12 +1390,12 @@ function SizeScene(scene: SceneProps) {
         )
       })()))}
 
-      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={withEarth(ballsAt(shown3D, camFor, drawStage, nestA ? (it) => alphaOf(it) : undefined).filter((b) => !(holesApart && b.hole)))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} beat={look.beat ?? null} even={!!look.evenLight} soft={!!look.softLight} holeDetail={!!look.holeDetail} />)}
+      {threeD && any3D && !depth && faded('3d', alpha3D < 1 ? Math.max(alpha3D, 0.011) : 1, <Planets3D balls={withEarth(ballsAt(shown3D, camFor, drawStage, nestA ? (it) => alphaOf(it) : undefined).filter((b) => !(holesApart && b.hole)))} textures={textureUrls} spots={!!look.starspots} punch={pl.on} beat={look.beat ?? null} even={!!look.evenLight} soft={!!look.softLight} showcase={!!look.showcase} holeDetail={!!look.holeDetail} />)}
       {/* With depth blur the globes are split over three 3D layers - the rest, the one being
           left, the one in focus - because one WebGL picture cannot be blurred a planet at a time.
           All three stay mounted so none has to load its textures mid-video. */}
       {threeD && any3D && depth && focusLayers(drawnItems, focus, camFor, drawStage, fx).map((layer, n) => (
-        <Planets3D key={'focus' + n} balls={withEarth(layer.balls)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} even={!!look.evenLight} soft={!!look.softLight} holeDetail={!!look.holeDetail} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
+        <Planets3D key={'focus' + n} balls={withEarth(layer.balls)} textures={textureUrls} spots={!!look.starspots} punch={pl.on} even={!!look.evenLight} soft={!!look.softLight} showcase={!!look.showcase} holeDetail={!!look.holeDetail} filter={layer.blur > 0 ? `blur(${layer.blur.toFixed(2)}px)` : undefined} />
       ))}
       </AbsoluteFill>
       {/* Black holes on a layer of their own, outside Punch's rim (2026-10-09): the rim lights the

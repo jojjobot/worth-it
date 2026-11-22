@@ -165,6 +165,14 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.showcase} onChange={(e) => onChange({ showcase: e.target.checked })} />
+        <span>
+          <b>Showcase look</b> - craters stand out in 3D on every rocky and icy world, worlds with air get a thin
+          glowing atmosphere, the night side shows faintly instead of black, and the caption is bigger and clearer
+          (the "x% bigger" line is left out when the note already gives the ratio).
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.evenLight} onChange={(e) => onChange({ evenLight: e.target.checked })} />
         <span>
           <b>Evenly lit</b> - 3D planets glow all round, with no dark night side (like An-Ki's Outerverse).
