@@ -1101,3 +1101,10 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   SWEEPS left to right across the frame in `sweep` 0.4 s (speeding up), white core + soft glow ~30% wide. The drop keeps the push
   forward (1.08), a 0.3 flash and streaks. `DROP: 17.0 every` = the beam (no push) also at the start of every travel/slide leg after
   the drop - worked out in SizeScene from its own tour (`hits`), so it follows the camera. A split wraps at the top level instead.
+- **Split with the travelling camera** (2026-11-22, the Ice Giants 2-in-1, the user: "the 2 videos dont have to wait for each other",
+  "i dont want it to go right and then zoom ... do that at the same time so it looks cleaner, which would also make the video shorter"):
+  preset `anki-split-travel-hq` = anki-rings-copy-hq with moveStyle travel, travelSpeed 1.6, hold 1.4, pull-back 2.5 s. Each half's
+  moves take as long as its own size jumps, so they move at different moments (43.3 s -> 31.9 s). TRAP fixed: the halves inherited
+  `hook.instantCaption` (names the newest object SEEN) - with travel the small ones are dots beside the big one long before they
+  arrive, so the bottom half said "Larissa" from 18 s. `hookFor` in SplitPanes now turns it off. Uranus: use `uranus-bands.jpg`
+  (uranus.jpg is a featureless cyan ball); Showcase's air matches both.

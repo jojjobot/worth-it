@@ -1,0 +1,35 @@
+{
+  "_about": "Split-screen version of anki-rings-copy-hq (2026-11-22, the user on the Ice Giants 2-in-1: \"the 2 videos dont have to wait for each other\", \"i dont want it to go right and then zoom in or out, i want it to do that at the same time so it looks cleaner, which would also make the video shorter\"): the TRAVELLING camera (pan and zoom together, cubic ease in log space) instead of slides, each move as long as its own size jump (0.8 s + 1.2 s a doubling, / travelSpeed 1.6), so each half moves when it is ready; holds 1.4 s; pull-back 2.5 s. Everything else as anki-rings-copy-hq.",
+  "direction": "ascending",
+  "hold": 1.4,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "stars",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "travel",
+    "arriveFill": 0.75,
+    "centreLine": 0.42,
+    "finalShot": true,
+    "layout": "centred",
+    "finalMoveSeconds": 2.5,
+    "backdropBrightness": 60,
+    "showcase": true,
+    "punch": {
+      "saturation": 1.45,
+      "contrast": 1.2,
+      "rim": 35,
+      "glow": 40
+    },
+    "glow": 25,
+    "travelSpeed": 1.6,
+    "keepInView": 0
+  }
+}

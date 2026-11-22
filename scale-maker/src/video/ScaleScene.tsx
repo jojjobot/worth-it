@@ -942,7 +942,9 @@ function SplitPanes(scene: SceneProps & { split: NonNullable<SceneProps['split']
   // A pane's hook line, hung at `y` px of the FRAME - turned into its own whole-frame scene's px.
   const hookFor = (text: string, i: 0 | 1, y: number): Partial<Hook> => ({
     ...scene.hook, titleBox: false, hookText: !!text.trim(), question: text, barTop: y - panes[i].top - paneShift(panes[i]),
-    counter: false, peek: false, tease: false, captionPlace: 'topLeft', followCaption: false,
+    // instantCaption off too (2026-11-22): it names the newest object SEEN, and with the travelling camera the small ones
+    // are seen as dots beside the big one long before they arrive - the bottom half named Larissa from 18 s on.
+    counter: false, peek: false, tease: false, captionPlace: 'topLeft', followCaption: false, instantCaption: false,
     // The info-box look keeps both bars up the whole video, like An-Ki's "LARGEST / SMALLEST THING IN THE UNIVERSE".
     ...(split.info ? { barStays: true } : {}),
   })

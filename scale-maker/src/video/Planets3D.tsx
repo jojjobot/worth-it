@@ -57,7 +57,7 @@ const SHOWCASE_AIR: { match: RegExp; air: [number, number, number] }[] = [
   { match: /(^|[^a-z])(2k_)?venus(_atmosphere)?\.jpg/i, air: [1.0, 0.86, 0.55] },
   { match: /(^|[^a-z])(2k_)?pluto\.jpg/i, air: [0.3, 0.42, 0.62] },
   { match: /(^|[^a-z])(2k_)?titan\.jpg/i, air: [1.0, 0.62, 0.25] },
-  { match: /(^|[^a-z])(2k_)?uranus\.jpg/i, air: [0.55, 0.95, 1.0] },
+  { match: /(^|[^a-z])(2k_)?uranus(-bands)?\.jpg/i, air: [0.55, 0.95, 1.0] },
   { match: /(^|[^a-z])(2k_)?neptune\.jpg/i, air: [0.35, 0.58, 1.0] },
   { match: /(^|[^a-z])(2k_)?jupiter\.jpg/i, air: [1.0, 0.88, 0.7] },
 ]
