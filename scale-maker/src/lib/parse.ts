@@ -73,6 +73,8 @@ export type Thing = {
   noJets?: boolean
   /** sphere3d only: `| norings` - no rings even where the name would find a ring picture (Saturn "without its rings", 2026-11-03). */
   noRings?: boolean
+  /** sphere3d only: `| orbit` / `| moon:<file>` (2026-11-22) - a thin orbit circle round the planet with a small moon (a glowing dot without a file) riding it. Decoration, NOT to scale: the size is still the planet's. */
+  orbit?: { moon: string | null }
   /** blackhole only: `| jets` - full-strength jets whichever look it gets in turn (2026-10-24, the user: bring back the light out of the black hole). */
   jetsOn?: boolean
   /** galaxy only: which kind (spiral, barred, elliptical, irregular), painted by galaxy.ts. The size is its WIDTH. */
@@ -449,7 +451,7 @@ function readAxes(raw: string): { ok: true; axes: AxesSpec } | { ok: false; mess
   return { ok: true, axes: { values, unit } }
 }
 
-type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null; icy?: IcyStyle | null; axes?: AxesSpec | null; noJets?: boolean; jetsOn?: boolean; noRings?: boolean; galaxy?: GalaxyKind | null; structure?: StructureKind | null; face?: FaceKind; surface?: Surface } | { ok: false; message: string }
+type Extras = { ok: true; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null; icy?: IcyStyle | null; axes?: AxesSpec | null; noJets?: boolean; jetsOn?: boolean; noRings?: boolean; orbit?: { moon: string | null }; galaxy?: GalaxyKind | null; structure?: StructureKind | null; face?: FaceKind; surface?: Surface } | { ok: false; message: string }
 
 /** `| nojets` on a blackhole line: no jets, whichever look it gets in turn (a jet reads as size). */
 const NO_JETS = /^no[\s-]?jets$/i
@@ -457,6 +459,11 @@ const NO_JETS = /^no[\s-]?jets$/i
 const JETS_ON = /^jets$/i
 /** `| norings` on a sphere3d line: the planet alone, no rings drawn (2026-11-03). */
 const NO_RINGS = /^no[\s-]?rings$/i
+/** A decorative orbit is not to scale: the caption says so after the typed note. */
+const orbitCaption = (caption: string | null, orbit: { moon: string | null } | undefined) => (orbit ? (caption ? `${caption} · Orbit not to scale` : 'Orbit not to scale') : caption)
+/** `| orbit` and `| moon:charon.jpg` on a sphere3d line: an orbit drawn round it, a moon (or a dot) riding it (2026-11-22). */
+const ORBIT_WORD = /^orbit$/i
+const MOON_FIELD = /^moon\s*:\s*(.+)$/i
 
 /** The fields after the size. Each one is a shape or a colour, in either order, at most one of each. */
 function readExtras(parts: string[]): Extras {
@@ -482,6 +489,7 @@ function readExtras(parts: string[]): Extras {
   let noJets = false
   let jetsOn = false
   let noRings = false
+  let orbit: { moon: string | null } | null = null
   let face: FaceKind | null = null
   let surface: Surface | null = null
   for (const raw of parts) {
@@ -520,6 +528,18 @@ function readExtras(parts: string[]): Extras {
     }
     if (NO_RINGS.test(part)) {
       noRings = true
+      continue
+    }
+    if (ORBIT_WORD.test(part)) {
+      if (orbit) return { ok: false, message: `This line has its orbit twice. Give it one: orbit, or moon:charon.jpg.` }
+      orbit = { moon: null }
+      continue
+    }
+    const mm = MOON_FIELD.exec(part)
+    if (mm) {
+      if (orbit) return { ok: false, message: `This line has its orbit twice. Give it one: orbit, or moon:charon.jpg.` }
+      if (!TEXTURE_FILE.test(mm[1].trim())) return { ok: false, message: `"${mm[1].trim()}" is not a picture file. Write it like: moon:charon.jpg (a small moon riding an orbit round the planet).` }
+      orbit = { moon: mm[1].trim() }
       continue
     }
     if (isBodyField(part)) {
@@ -745,10 +765,16 @@ function readExtras(parts: string[]): Extras {
     const what = body ? 'body:' : orbiter ? 'orbiter:' : tilt !== null ? 'tilt:' : faint ? 'faint' : 'busy'
     return { ok: false, message: `${what} only goes with ring. ${ringHow}` }
   }
+  if (orbit && shape !== 'sphere3d') {
+    return { ok: false, message: `orbit / moon: only go with sphere3d (the orbit passes BEHIND the planet). Write it like: Pluto | 2376 km | sphere3d | pluto.jpg | moon:charon.jpg` }
+  }
+  if (orbit && rings) {
+    return { ok: false, message: `A planet gets rings: or an orbit, not both. Leave one off.` }
+  }
   if (rings && shape !== 'sphere3d') {
     return { ok: false, message: `Rings only go with sphere3d: they pass BEHIND the planet, which a flat shape cannot do. Write it like: Saturn | 116460 km | sphere3d | saturn.jpg | rings:${rings.file}` }
   }
-  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro, storm, bands, ringSystem: null, crater: null, ...(noJets ? { noJets } : {}), ...(jetsOn ? { jetsOn } : {}), ...(noRings ? { noRings } : {}), ...(face ? { face } : {}), ...(surface ? { surface } : {}) }
+  return { ok: true, shape: shape ?? 'rect', colour, texture, kelvin, rings, micro, storm, bands, ringSystem: null, crater: null, ...(noJets ? { noJets } : {}), ...(jetsOn ? { jetsOn } : {}), ...(noRings ? { noRings } : {}), ...(orbit ? { orbit } : {}), ...(face ? { face } : {}), ...(surface ? { surface } : {}) }
 }
 
 /**
@@ -805,7 +831,7 @@ function readName(raw: string): { ok: true; name: string } | { ok: false; messag
 }
 
 type Read =
-  | { ok: true; name: string; metres: number; unit: string | null; note?: string; caption?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null; icy?: IcyStyle | null; axes?: AxesSpec | null; noJets?: boolean; jetsOn?: boolean; noRings?: boolean; galaxy?: GalaxyKind | null; structure?: StructureKind | null; face?: FaceKind; surface?: Surface }
+  | { ok: true; name: string; metres: number; unit: string | null; note?: string; caption?: string; shape: ShapeKind; colour: string | null; texture: string | null; kelvin: number | null; rings: RingSpec | null; micro: MicroKind | null; storm: StormKind | null; bands: boolean; ringSystem: RingSystemSpec | null; crater: CraterStyle | null; icy?: IcyStyle | null; axes?: AxesSpec | null; noJets?: boolean; jetsOn?: boolean; noRings?: boolean; orbit?: { moon: string | null }; galaxy?: GalaxyKind | null; structure?: StructureKind | null; face?: FaceKind; surface?: Surface }
   | { ok: false; message: string }
 
 /**
@@ -844,7 +870,7 @@ function readFields(line: string): Read {
     const extras = readExtras(parts.slice(2))
     if (!extras.ok) return extras
     const r = readNameAndSize(parts[0], parts[1])
-    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro, storm: extras.storm, bands: extras.bands, ringSystem: extras.ringSystem, crater: extras.crater, icy: extras.icy ?? null, axes: extras.axes ?? null, ...(extras.noJets ? { noJets: true } : {}), ...(extras.jetsOn ? { jetsOn: true } : {}), ...(extras.noRings ? { noRings: true } : {}), ...(extras.galaxy ? { galaxy: extras.galaxy } : {}), ...(extras.structure ? { structure: extras.structure } : {}), ...(extras.face ? { face: extras.face } : {}), ...(extras.surface ? { surface: extras.surface } : {}) } : r
+    return r.ok ? { ...r, shape: extras.shape, colour: extras.colour, texture: extras.texture, kelvin: extras.kelvin, rings: extras.rings, micro: extras.micro, storm: extras.storm, bands: extras.bands, ringSystem: extras.ringSystem, crater: extras.crater, icy: extras.icy ?? null, axes: extras.axes ?? null, ...(extras.noJets ? { noJets: true } : {}), ...(extras.jetsOn ? { jetsOn: true } : {}), ...(extras.noRings ? { noRings: true } : {}), ...(extras.orbit ? { orbit: extras.orbit } : {}), ...(extras.galaxy ? { galaxy: extras.galaxy } : {}), ...(extras.structure ? { structure: extras.structure } : {}), ...(extras.face ? { face: extras.face } : {}), ...(extras.surface ? { surface: extras.surface } : {}) } : r
   }
 
   if (text.includes(',')) return commaLine(text)
@@ -1020,7 +1046,7 @@ export function parseThings(paste: string, max: number = MAX_THINGS): ParseResul
         notes.push({ line, text: text.trim(), message: `${b.file} at ${formatMetres(b.metres)} is wider than the hole (${formatMetres(sys.hole * r.metres, r.unit)}), so it reaches into the rings. Drawn at its true size anyway.` })
       }
     }
-    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys, crater: r.shape === 'crater' ? r.crater ?? 'fresh' : null, caption: smallBodyCaption(r.caption ?? null, sys), icy: r.shape === 'icy' ? r.icy ?? 'cratered' : null, axes, ...(r.noJets ? { noJets: true } : {}), ...(r.jetsOn ? { jetsOn: true } : {}), ...(r.noRings ? { noRings: true } : {}), ...(r.galaxy ? { galaxy: r.galaxy } : {}), ...(r.structure ? { structure: r.structure } : {}), ...(r.face ? { face: r.face } : {}), ...(r.surface ? { surface: r.surface } : {}) })
+    read.push({ name: r.name, metres: r.metres, unit: r.unit, line, order: read.length, slug: slugOf(r.name), shape: r.shape, colour, texture: r.texture, kelvin: r.shape === 'star3d' ? r.kelvin ?? SUN_KELVIN : null, rings: r.rings, micro, storm, bands: r.bands && storm === 'oval', ringSystem: sys, crater: r.shape === 'crater' ? r.crater ?? 'fresh' : null, caption: orbitCaption(smallBodyCaption(r.caption ?? null, sys), r.orbit), icy: r.shape === 'icy' ? r.icy ?? 'cratered' : null, axes, ...(r.noJets ? { noJets: true } : {}), ...(r.jetsOn ? { jetsOn: true } : {}), ...(r.noRings ? { noRings: true } : {}), ...(r.orbit ? { orbit: r.orbit } : {}), ...(r.galaxy ? { galaxy: r.galaxy } : {}), ...(r.structure ? { structure: r.structure } : {}), ...(r.face ? { face: r.face } : {}), ...(r.surface ? { surface: r.surface } : {}) })
   })
 
   // The same name twice is allowed (two sizes of one thing), but worth pointing out.

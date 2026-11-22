@@ -144,7 +144,13 @@ export const RING = { inner: 1.24, outer: 2.27, tiltDegrees: 27 }
 export const RING_DEFAULTS = { inner: 1.2, outer: 2.3, tiltDegrees: 27 }
 
 /** Rings as drawn: the picture, and inner/outer edge in planet radii, tipped `tilt` degrees. */
-export type RingDraw = { url: string; inner: number; outer: number; tilt: number }
+export type RingDraw = { url: string; inner: number; outer: number; tilt: number; moon?: { url: string | null } }
+/**
+ * `| orbit` / `| moon:<file>` (2026-11-22): drawn as a RING of orbit-line.png (a thin bright line), so it is laid out,
+ * framed and passes behind the planet exactly like rings. NOT to scale - a real moon's orbit is tens of planet radii out.
+ * The moon is `moon` x the planet's radius and goes round in `lap` s.
+ */
+export const ORBIT_DECO = { file: 'orbit-line.png', inner: 1.4, outer: 1.8, tilt: 16, moon: 0.17, lap: 9 }
 
 /**
  * The ring pictures a planet looks for: the one its line names (and that picture's other
@@ -171,6 +177,12 @@ export function ringFor(thing: Thing, textures: Textures): Texture | null {
 /** The rings to draw round this planet, or null: none asked for, or the picture is not there. */
 export function ringOf(thing: Thing, textures: Textures): RingDraw | null {
   if (thing.noRings) return null // `| norings` (2026-11-03): Saturn "without its rings"
+  if (thing.orbit) {
+    const line = textures[ORBIT_DECO.file]
+    if (!line) return null
+    const moon = thing.orbit.moon ? textures[thing.orbit.moon.toLowerCase()]?.url ?? null : null
+    return { url: line.url, inner: ORBIT_DECO.inner, outer: ORBIT_DECO.outer, tilt: ORBIT_DECO.tilt, moon: { url: moon } }
+  }
   const t = ringFor(thing, textures)
   if (!t) return null
   const spec = thing.rings

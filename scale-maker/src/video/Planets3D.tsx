@@ -12,7 +12,7 @@ import { ThreeCanvas } from '@remotion/three'
 import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion'
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
-import { HEIGHT, WIDTH, type RingDraw } from '../lib/layout'
+import { HEIGHT, ORBIT_DECO, WIDTH, type RingDraw } from '../lib/layout'
 import { glowReach, haloShape, hasSpots, starCharacter, starColour, starLook, starVariety } from '../lib/stars'
 import { makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
 import { makeHoleMaterial, setHoleFrame } from './blackHoleShader'
@@ -399,8 +399,11 @@ function airMaterial(colour: [number, number, number]) {
 }
 
 /** A textured planet, and its rings if it has them, each shading the other. */
-function Globe({ ball, map, ringMap, turn, seconds, punch, even = false, showcase = false }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; turn: number; seconds: number; punch: boolean; even?: boolean; showcase?: boolean }) {
+function Globe({ ball, map, ringMap, moonMap = null, turn, seconds, punch, even = false, showcase = false }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; moonMap?: THREE.Texture | null; turn: number; seconds: number; punch: boolean; even?: boolean; showcase?: boolean }) {
   const ring = ringMap ? ball.ring : null
+  // `| orbit` / `| moon:` (layout ORBIT_DECO): a ring of orbit-line.png with a moon riding it. The planet is NOT tipped
+  // with it (tipped 72 degrees it would show its pole), only real rings tip their planet.
+  const orbitDeco = !!ring?.moon
   const tilt = ((ring?.tilt ?? 0) * Math.PI) / 180
   // Lying flat (edge-on) is -90 degrees about x; tipped `tilt` back towards the viewer, so the
   // rings show as an open ellipse, the far half behind the planet.
@@ -443,11 +446,12 @@ function Globe({ ball, map, ringMap, turn, seconds, punch, even = false, showcas
     <group position={at}>
       {/* A ringed planet is tipped with its rings, so its bands run parallel to them (and the
           flowing bands and the spin can be SEEN curving round it). */}
-      <group rotation={[tilt, 0, 0]}>
+      <group rotation={[orbitDeco ? 0 : tilt, 0, 0]}>
         <mesh rotation={[0, spin, 0]} material={planet}>
           <sphereGeometry args={[ball.r, 64, 64]} />
         </mesh>
       </group>
+      {orbitDeco && ring && <OrbitMoon r={ball.r} ring={ring} rotation={rotation} map={moonMap} seconds={seconds} />}
       {air && (
         <mesh material={air} renderOrder={1}>
           <sphereGeometry args={[ball.r * AIR.size, 64, 64]} />
@@ -457,6 +461,25 @@ function Globe({ ball, map, ringMap, turn, seconds, punch, even = false, showcas
         <mesh geometry={ringGeometry(ring.inner / ring.outer)} scale={[ball.r * ring.outer, ball.r * ring.outer, 1]} rotation={rotation} material={rings} />
       )}
     </group>
+  )
+}
+
+/**
+ * The moon riding a planet's decorative orbit (ORBIT_DECO): in the ring's own plane, mid-way across the line, one lap
+ * in `lap` s from the front lower right, anticlockwise seen from above. Its own picture, lit by the same lamp; without one
+ * a small glowing dot. Depth-tested like everything else, so it passes behind the planet.
+ */
+function OrbitMoon({ r, ring, rotation, map, seconds }: { r: number; ring: RingDraw; rotation: THREE.Euler; map: THREE.Texture | null; seconds: number }) {
+  const material = useMemo(() => (map ? new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 }) : new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.95, 1) })), [map])
+  useEffect(() => () => material.dispose(), [material])
+  const R = r * (ring.inner + ring.outer) / 2
+  const a = (seconds / ORBIT_DECO.lap) * 2 * Math.PI - Math.PI / 2
+  const at = new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, 0).applyEuler(rotation)
+  const size = r * ORBIT_DECO.moon * (map ? 1 : 0.6)
+  return (
+    <mesh position={at} rotation={[0, (seconds / 10) * 2 * Math.PI, 0]} material={material}>
+      <sphereGeometry args={[size, 32, 32]} />
+    </mesh>
   )
 }
 
@@ -673,7 +696,11 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         if (!map) return null
         if (b.face) return <FaceMesh key={b.key} ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} />
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
-        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even || soft} showcase={showcase} />
+        const moonUrl = b.ring?.moon?.url ?? null
+        // Its moon's picture still on its way: wait rather than draw a dot for a frame.
+        if (moonUrl && !maps.has(moonUrl)) return null
+        const moonMap = moonUrl ? maps.get(moonUrl) ?? null : null
+        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} moonMap={moonMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even || soft} showcase={showcase} />
       })}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>

@@ -178,6 +178,12 @@ const FOLLOW = {
  * the note already gives a ratio ("1.46 times Pluto" over "46% bigger than Pluto" said it twice).
  */
 const SHOWCASE = { text: 0.72, note: 42, noteOpacity: 0.95 }
+/**
+ * Showcase text, 2nd round (2026-11-22, the user: "make it all white, a bigger font for the name and a smaller one for the
+ * fun fact"): every line white; the glued label's name at `name` of the fixed caption's size, the size line at `size`, the
+ * note and the comparison at `small` px (at 1080). The split's top-left block: `paneName` / `paneSmall` px.
+ */
+const SHOWCASE_TEXT = { name: 0.95, size: 0.6, small: 30, paneName: 62, paneSize: 30, paneSmall: 25 }
 /** A note that already compares sizes: "1.46 times Pluto", "Only 1.4 times the Moon", "46% bigger" (not "99.8% of the mass"). */
 const saysRatio = (note: string | null | undefined) => !!note && /\d\s*(times|x)\b|\d\s*%\s*(bigger|smaller|wider|larger|narrower)\b|\btwice\b/i.test(note)
 
@@ -1011,7 +1017,7 @@ function SizeScene(scene: SceneProps) {
   const isEarth = (url: string) => !!earthMaps && EARTH_MAP.test(decodeURIComponent(url))
   // Every texture in the row, loaded up front so no later frame has to wait for one.
   const textureUrls = useMemo(
-    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : []), ...(!p.draw.ring && isEarth(p.draw.url) ? [earthMaps!.day, earthMaps!.clouds, earthMaps!.night].filter((u): u is string => !!u) : [])]
+    () => [...new Set(row.items.flatMap((p) => (p.draw.kind === 'globe' ? [p.draw.url, ...(p.draw.ring ? [p.draw.ring.url] : []), ...(p.draw.ring?.moon?.url ? [p.draw.ring.moon.url] : []), ...(!p.draw.ring && isEarth(p.draw.url) ? [earthMaps!.day, earthMaps!.clouds, earthMaps!.night].filter((u): u is string => !!u) : [])]
       : p.draw.kind === 'star' && p.draw.surface ? [p.draw.surface]
       : p.draw.kind === 'ring' ? [p.draw.body?.url, p.draw.orbiter?.url].filter((u): u is string => !!u) : [])))],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1122,17 +1128,19 @@ function SizeScene(scene: SceneProps) {
   const captionLines = (ci: number, f: { namePx: number; sizePx: number }, count: number, quiet = false) => {
     const show = !!look.showcase
     const m = quiet ? (show ? SHOWCASE.text : FOLLOW.text) : 1
+    // Showcase: the name big, the rest small (SHOWCASE_TEXT) - overrides m line by line.
+    const big = quiet && show
     const gold = quiet ? '#fff' : '#ffd166'
     const note = row.items[ci].thing.caption
     const notePx = show ? SHOWCASE.note : hook.sizeNumber ? 36 : 54
     const glow = (core: string, outer: string, px: number, strength: number) => (quiet ? FOLLOW.shadow : textGlow(core, outer, px, strength))
     return (
       <>
-        <div style={{ fontSize: f.namePx * m, fontWeight: 900, letterSpacing: `${TRACK.name}em`, textShadow: glow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
+        <div style={{ fontSize: f.namePx * (big ? SHOWCASE_TEXT.name : m), fontWeight: 900, letterSpacing: `${TRACK.name}em`, textShadow: glow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
           {row.items[ci].thing.name}
         </div>
         {hook.sizeNumber && (
-          <div style={{ fontSize: f.sizePx * m, whiteSpace: 'nowrap', fontWeight: quiet ? 800 : 700, letterSpacing: `${TRACK.size}em`, marginTop: 10 * k * m, fontVariantNumeric: 'tabular-nums', color: gold, textShadow: glow('#ffd166', '#ffd166', f.sizePx, g) }}>
+          <div style={{ fontSize: f.sizePx * (big ? SHOWCASE_TEXT.size : m), whiteSpace: 'nowrap', fontWeight: quiet ? 800 : 700, letterSpacing: `${TRACK.size}em`, marginTop: 10 * k * m, fontVariantNumeric: 'tabular-nums', color: gold, textShadow: glow('#ffd166', '#ffd166', f.sizePx, g) }}>
             {formatLike(row.items[ci].thing.metres * count, row.items[ci].thing.metres, row.items[ci].thing.unit)}
           </div>
         )}
@@ -1140,7 +1148,7 @@ function SizeScene(scene: SceneProps) {
           // The line's `note:` - small print qualifying the size, as typed, never more than two lines.
           <div style={{
             // With the size line switched off the note is all there is under the name, so it is bigger (the Halloween planets).
-            fontSize: notePx * k * m, fontWeight: quiet ? 600 : 500, letterSpacing: `${TRACK.small}em`, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: show ? SHOWCASE.noteOpacity : quiet ? 0.75 : 0.62,
+            fontSize: big ? SHOWCASE_TEXT.small * k : notePx * k * m, fontWeight: quiet ? 600 : 500, letterSpacing: `${TRACK.small}em`, marginTop: 8 * k * m, lineHeight: 1.2, color: gold, opacity: show ? SHOWCASE.noteOpacity : quiet ? 0.75 : 0.62,
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             textShadow: glow('#ffd166', '#ffd166', 36 * k, 0.4 * g),
           }}>
@@ -1149,7 +1157,7 @@ function SizeScene(scene: SceneProps) {
         )}
         {ci > 0 && hook.sizeNumber && !(show && saysRatio(note)) && (
           // "5% bigger than Venus" is a size too: it goes with the size line (made-up sizes stay hidden).
-          <div style={{ fontSize: 42 * k * m, fontWeight: quiet ? 700 : 600, letterSpacing: `${TRACK.small}em`, marginTop: 12 * k * m, opacity: quiet ? 0.8 : 0.85, textShadow: glow('#fff', '#fff', 42 * k, 0.6 * g) }}>
+          <div style={{ fontSize: big ? SHOWCASE_TEXT.small * k : 42 * k * m, fontWeight: quiet ? 700 : 600, letterSpacing: `${TRACK.small}em`, marginTop: 12 * k * m, opacity: quiet ? 0.8 : 0.85, textShadow: glow('#fff', '#fff', 42 * k, 0.6 * g) }}>
             {compareLine(row.items[ci].thing, row.items[ci - 1].thing)}
           </div>
         )}
@@ -1489,7 +1497,9 @@ function SizeScene(scene: SceneProps) {
         )
       })()}
       {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace === 'topLeft' && !infoBox && (() => {
-        const tl = scene.paneCaption ? { ...TOP_LEFT, ...PANE_CAPTION } : TOP_LEFT
+        // Showcase: a bigger name, everything white, the rest small (SHOWCASE_TEXT).
+        const sc = !!look.showcase && !!scene.paneCaption
+        const tl = scene.paneCaption ? { ...TOP_LEFT, ...PANE_CAPTION, ...(sc ? { name: SHOWCASE_TEXT.paneName, note: SHOWCASE_TEXT.paneSmall } : {}) } : TOP_LEFT
         const at = scene.paneCaption ? (scene.paneCaption.bottom != null ? { bottom: scene.paneCaption.bottom } : { top: scene.paneCaption.top ?? TOP_LEFT.top }) : { top: TOP_LEFT.top }
         return (
         // An-Ki's Outerverse captions (measured on their 1080x1920 frames): a left-aligned block in the upper part,
@@ -1506,7 +1516,7 @@ function SizeScene(scene: SceneProps) {
             {row.items[caption.index].thing.name}
           </div>
           {hook.sizeNumber && (
-            <div style={{ fontSize: tl.note * k * 1.15, fontWeight: 600, marginTop: 6 * k, color: '#ffd166', fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ fontSize: sc ? SHOWCASE_TEXT.paneSize * k : tl.note * k * 1.15, fontWeight: 600, marginTop: 6 * k, color: sc ? '#fff' : '#ffd166', fontVariantNumeric: 'tabular-nums' }}>
               {formatLike(row.items[caption.index].thing.metres * caption.count, row.items[caption.index].thing.metres, row.items[caption.index].thing.unit)}
             </div>
           )}
@@ -1519,7 +1529,7 @@ function SizeScene(scene: SceneProps) {
           )}
           {row.items[caption.index].thing.caption && (
             <div style={{
-              fontSize: tl.note * k, fontWeight: 300, lineHeight: 1.24, marginTop: 14 * k, letterSpacing: '0.01em',
+              fontSize: tl.note * k, fontWeight: sc ? 400 : 300, lineHeight: 1.24, marginTop: (sc ? 8 : 14) * k, letterSpacing: '0.01em',
               display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             }}>
               {row.items[caption.index].thing.caption}

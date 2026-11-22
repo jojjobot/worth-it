@@ -1088,3 +1088,11 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   each time: a white-hot line with a cyan glow flies DOWN the screen (`lead` 0.12 s before the hit, crossing the middle on it,
   `sweep` 0.24 s), the picture is pushed to 1.09x in 0.07 s and settles over 0.6 s, a 0.38 flash, 34 zoom streaks rushing out.
   Times are VIDEO seconds (the song starts at 0). That song's drop measured at 17.00 s (bass -48 -> -10 dB after a short silence).
+- **`| orbit` / `| moon:<file>` on a sphere3d** (2026-11-22, the user: "put the planets into orbits"): a thin glowing orbit round the
+  planet with a moon riding it (its picture, or a small glowing dot for `orbit`). Drawn as a RING of `orbit-line.png`
+  (`scripts/orbit-line.mjs`, made by fetch-textures too) via `ORBIT_DECO` in layout.ts (1.4-1.8 radii, tilt 16 - at 72 it read as a
+  white frame and its bottom ran through the name), so it is laid out, framed and passes behind the planet like rings; the planet is
+  NOT tipped with it (`orbitDeco` in Globe). `OrbitMoon` in Planets3D: one lap in 9 s. NOT to scale - the caption appends "Orbit not to
+  scale" (`orbitCaption` in parse.ts). Refused with rings: or on other shapes.
+- **Showcase text, 2nd round** (same day, "all white, bigger name, smaller fun fact"): `SHOWCASE_TEXT` in ScaleScene.tsx - glued labels
+  name 0.95 / size 0.6 of the fixed caption, note + comparison 30 px; the split's block name 62 px, size 30 white (was gold), note 25.

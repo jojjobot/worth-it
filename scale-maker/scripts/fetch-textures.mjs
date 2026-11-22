@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:f
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GENERIC_RING, makeGenericRing } from './generic-ring.mjs'
+import { ORBIT_LINE, makeOrbitLine } from './orbit-line.mjs'
 import { MOONS, makeMoon, widthFor } from './moon-textures.mjs'
 import { BALLS, makeBall } from './ball-textures.mjs'
 import { findFfmpeg } from '../server/ffmpeg.js'
@@ -156,6 +157,13 @@ async function main() {
     writeFileSync(path.join(OUT, GENERIC_RING.file + '.part'), png)
     renameSync(path.join(OUT, GENERIC_RING.file + '.part'), path.join(OUT, GENERIC_RING.file))
     made.push(`${GENERIC_RING.file} (${mb(png.length)})`)
+  }
+
+  if (!force && existsSync(path.join(OUT, ORBIT_LINE.file))) skipped.push(ORBIT_LINE.file)
+  else {
+    const png = makeOrbitLine()
+    writeFileSync(path.join(OUT, ORBIT_LINE.file), png)
+    made.push(`${ORBIT_LINE.file} (${mb(png.length)})`)
   }
 
   const todo = WANTED.filter(([name]) => {
