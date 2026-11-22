@@ -42,6 +42,7 @@ import { ProgressCounter } from './hook/ProgressCounter'
 import { TeaseText } from './hook/TeaseText'
 import { TitleBox } from './hook/TitleBox'
 import { DistanceView, type DistanceScene } from './DistanceScene'
+import { DropHit } from './DropHit'
 
 export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number; snowWind?: number
@@ -59,6 +60,8 @@ export type Look = {
   softLight?: boolean
   /** Showcase look (SHOWCASE below, Planets3D showcase). */
   showcase?: boolean
+  /** The drop hit's times (video seconds), or null (DropHit.tsx). */
+  drop?: number[] | null
   /** Fine filaments in black hole discs (Planets3D holeDetail). */
   holeDetail?: boolean
   /** Beat sync's beat, for the cosmic shapes' pulse (null = none). */
@@ -175,8 +178,8 @@ const FOLLOW = {
  * the note already gives a ratio ("1.46 times Pluto" over "46% bigger than Pluto" said it twice).
  */
 const SHOWCASE = { text: 0.72, note: 42, noteOpacity: 0.95 }
-/** A note that already compares sizes: "1.46 times Pluto", "Only 1.4 times the Moon", "46% bigger". */
-const saysRatio = (note: string | null | undefined) => !!note && /\d\s*(times|x)\b|\d\s*%|\btwice\b/i.test(note)
+/** A note that already compares sizes: "1.46 times Pluto", "Only 1.4 times the Moon", "46% bigger" (not "99.8% of the mass"). */
+const saysRatio = (note: string | null | undefined) => !!note && /\d\s*(times|x)\b|\d\s*%\s*(bigger|smaller|wider|larger|narrower)\b|\btwice\b/i.test(note)
 
 /**
  * The Mirror floor (2026-10-18, copied from An-Ki's exoplanet Short): the objects layer is cut at the
@@ -803,6 +806,13 @@ function focusLayers(items: Placed[], focus: number[], camFor: (item: Placed) =>
 
 /** The one scene: a distance video when the scene carries one, else the size video. */
 export function ScaleScene(scene: SceneProps) {
+  // The drop hit goes over the WHOLE picture (both halves of a split too), on the video's own clock.
+  const drop = scene.look?.drop
+  if (drop?.length && !scene.still) return <DropHit at={drop}><SceneBody {...scene} /></DropHit>
+  return <SceneBody {...scene} />
+}
+
+function SceneBody(scene: SceneProps) {
   if (scene.intro && scene.intro.frames > 0 && !scene.still && !scene.distance) return <WithIntro {...scene} intro={scene.intro} />
   if (scene.distance) {
     const h = hookOf(scene.hook)

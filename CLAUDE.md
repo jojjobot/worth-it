@@ -1082,3 +1082,9 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   outline). Results cached per texture (`SHOWCASE_CACHE`) or Globe rebuilds its material every frame. ScaleScene: glued captions at
   `SHOWCASE.text` 0.72, note 42 px at 0.95, and the "x% bigger" line dropped when the note already says a ratio (`saysRatio`); in a
   split (not info) the bottom half's caption rises to the pane top as its hook bar lifts out (it sat over every big planet).
+- **Drop hit** (`DROP: 17.0` in today.txt, several allowed; `settings.dropHit` {on, at}; no DROP line switches a leftover off;
+  `src/video/DropHit.tsx`, 2026-11-22, the user on Kordhell's "Murder In My Mind": "some kind of line flying vertically over the
+  screen which shoots it forward, to highlight the big drop"): over the WHOLE picture (wraps ScaleScene, so split halves too), at
+  each time: a white-hot line with a cyan glow flies DOWN the screen (`lead` 0.12 s before the hit, crossing the middle on it,
+  `sweep` 0.24 s), the picture is pushed to 1.09x in 0.07 s and settles over 0.6 s, a 0.38 flash, 34 zoom streaks rushing out.
+  Times are VIDEO seconds (the song starts at 0). That song's drop measured at 17.00 s (bass -48 -> -10 dB after a short silence).

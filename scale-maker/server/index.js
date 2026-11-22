@@ -137,6 +137,8 @@ const DEFAULTS = {
   softLight: false,
   /** Showcase look (ScaleScene SHOWCASE, Planets3D SHOWCASE_AIR). */
   showcase: false,
+  /** The drop hit (src/video/DropHit.tsx). */
+  dropHit: { on: false, at: [] },
   holeDetail: false,
   /** Split screen - mirrors DEFAULT_SPLIT in src/lib/api.ts. */
   split: { on: false, first: 0 },
@@ -192,6 +194,7 @@ const RULES = {
   evenLight: (v) => typeof v === 'boolean',
   softLight: (v) => typeof v === 'boolean',
   showcase: (v) => typeof v === 'boolean',
+  dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),
   holeDetail: (v) => typeof v === 'boolean',
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',

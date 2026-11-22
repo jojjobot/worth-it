@@ -1,13 +1,14 @@
 BANNER: EVERY WORLD GRAVITY MADE ROUND
 HOOK: THE SMALLEST ROUND THING WE KNOW OF IS 397 KM WIDE
 PRESET: anki-rings-copy-hq
+DROP: 17.0
 
 OBJECTS:
-Mimas | 397 km | sphere3d | mimas.jpg | note:The smallest round thing we know of
-Tethys | 1061 km | sphere3d | tethys.jpg | note:Almost pure water ice
-Titania | 1578 km | sphere3d | titania.jpg | note:Uranus's biggest moon
-Triton | 2707 km | sphere3d | triton.jpg | note:Captured. Orbits Neptune backwards
-Callisto | 4821 km | sphere3d | callisto.jpg | note:Jupiter's outermost big moon
-Mars | 6779 km | sphere3d | mars.jpg | note:The first one here with weather
-Earth | 12742 km | sphere3d | earth.jpg | note:1.88 times Mars
+Mimas | 397 km | sphere3d | mimas.jpg | #8ab8ff | note:The smallest round thing we know of
+Tethys | 1061 km | sphere3d | tethys.jpg | #ffe2bc | note:Almost pure water ice
+Pluto | 2376 km | sphere3d | pluto.jpg | note:Smaller than our own Moon
+Titan | 5150 km | sphere3d | titan.jpg | note:Thicker air than Earth. Methane lakes
+Earth | 12742 km | sphere3d | earth.jpg | note:You are here
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Smaller than Uranus. And denser
 Saturn | 116464 km | sphere3d | saturn.jpg | note:Nine Earths wide. Floats in water
+The Sun | 1392700 km | star3d | 5778K | note:99.8% of the Solar System's mass

@@ -103,6 +103,8 @@ export type Settings = {
   softLight: boolean
   /** Showcase look (2026-11-22, the user: "better looking, higher quality"): crater relief on every rocky/icy globe, thin glowing atmospheres where a world has one, a faint night side, a bigger clearer caption without a repeated ratio. */
   showcase: boolean
+  /** The drop hit (DropHit.tsx, today.txt DROP:): at each time in `at` (video seconds) a line flies down the screen and the picture is shot forward. */
+  dropHit: { on: boolean; at: number[] }
   /** Fine filaments in black hole discs. */
   holeDetail: boolean
   layout: 'centred' | 'grounded' | 'nested' | 'mirror'
@@ -217,6 +219,7 @@ export const DEFAULT_SETTINGS: Settings = {
   evenLight: false,
   softLight: false,
   showcase: false,
+  dropHit: { on: false, at: [] },
   holeDetail: false,
   effects: DEFAULT_FX,
   cameraLooks: [],
