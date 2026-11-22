@@ -14,6 +14,8 @@
 /** The Sun's surface temperature: what a star3d line with no temperature is drawn as. */
 export const SUN_KELVIN = 5778
 export const KELVIN_RANGE = { min: 1000, max: 50000 }
+/** What a star3d line may SAY (2026-11-22: a neutron star at 600000K). Above KELVIN_RANGE.max it is drawn in the hottest colour. */
+export const KELVIN_TYPED = { min: 1000, max: 1000000 }
 
 /** The star surface picture, from assets/textures: fetch-textures' name, then the set's own. */
 export const SURFACE_FILES = ['sun.jpg', '2k_sun.jpg']
