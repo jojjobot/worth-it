@@ -24,6 +24,8 @@ function tourBase(s: Settings, hook: Hook): TourOptions {
     zoomHold: s.zoomHold, zoomPace: s.zoomPace, zoomBack: s.zoomBack, zoomCaption: s.zoomCaption,
     firstExtra: s.firstHoldExtra, lastHold: s.lastHold, finalMove: s.finalMoveSeconds,
     keepBody: s.zoomKeep, ...beatTimes(s.beatSync),
+    // The drop's beam (today.txt DROP:): a switch starts on each drop, so the beam always comes with one.
+    ...(s.dropHit?.on && s.dropHit.at.length ? { switchAt: s.dropHit.at } : {}),
     ...(hook.titleText.trim() ? { variety: varietyOf(hook.titleText) } : {}),
     // Caption at the top left: nothing under the objects, so centred ones may grow down to BOTTOM_CLEAR.
     ...(hook.captionPlace === 'topLeft' ? { bottom: BOTTOM_CLEAR } : {}),

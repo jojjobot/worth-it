@@ -1112,3 +1112,7 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   SAME element tree at every frame - the first versions returned the bare picture between hits and a wrapper during them, so React
   remounted the whole scene (the preview's <Audio> restarted, the WebGL canvas reloaded) at every hit. Never make a wrapper that
   appears/disappears round the picture over time. Also: no streaks, no mix-blend-mode, flash 0.12, push 1.05.
+  **4th round** (the user: "you don't need to force a line at 17 sec - make it so there is a switch every time you want a line ... not
+  every one the same time but the lines consistent"): a DROP now also MOVES a switch onto it - TourOptions `switchAt` (scene.ts sets it
+  from dropHit.at), `switchHolds` in planSlide: the last object arrived by then (with at least SWITCH_MIN_HOLD 0.8 s) is held until
+  that moment. Slide style only. Gravity video: Pluto held 4.4 s, Titan slides in on 17.0. anki-rings-copy-hq's pull-back now 2.2 s.

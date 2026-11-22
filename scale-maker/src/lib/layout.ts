@@ -692,6 +692,13 @@ export type TourOptions = {
   /** Slide: false = the camera stands still while an object is held (no slow zoom towards the next). Left out = as before. */
   holdZoom?: boolean
   /**
+   * Slide only: a SWITCH (the next slide) starts exactly at each of these seconds (2026-11-22, the drop's beam - the user:
+   * "make it so there is a switch every time you want to make a line"). The last object to have arrived by then is held until
+   * that moment (longer or shorter than the others, never under SWITCH_MIN_HOLD), and everything after moves with it. Left out =
+   * as before.
+   */
+  switchAt?: number[]
+  /**
    * Slides going DOWN only (2026-11-22, the universe-to-atom video, the user: "don't make the movements relative to size ...
    * not on every jump such a crazy zoom"): a jump is SEEN to zoom at most this many times. The one leaving grows by that
    * much as it goes, the new one comes in that much smaller than its place and grows into it - each on its OWN camera,
@@ -1760,6 +1767,25 @@ function darkRush(from: number, to: number, leaving: Placed, item: Placed, slide
   return { start, at, z, p }
 }
 
+/** The shortest a hold may be squeezed to so a switch lands on a TourOptions.switchAt moment. */
+export const SWITCH_MIN_HOLD = 0.8
+/**
+ * Moves switches onto `at` (seconds): for each moment, the last object that has arrived by then (with at least
+ * SWITCH_MIN_HOLD of hold) is held until exactly that moment, so the slide after it starts there. `first` = when the first
+ * object arrives; every slide takes `slide` s. Changes `holds` in place.
+ */
+function switchHolds(holds: number[], at: number[], first: number, slide: number) {
+  for (const s of [...at].sort((a, b) => a - b)) {
+    let arrive = first
+    let pick = -1, pickAt = 0
+    for (let i = 0; i < holds.length - 1; i++) {
+      if (arrive + SWITCH_MIN_HOLD <= s + 1e-9) { pick = i; pickAt = arrive }
+      arrive += holds[i] + slide
+    }
+    if (pick >= 0) holds[pick] = s - pickAt
+  }
+}
+
 function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: number): Tour {
   const n = row.items.length
   const stage = stageOf(opts)
@@ -1783,6 +1809,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
   const uneven = n ? Math.max(0, opts.firstExtra ?? 0) + (opts.lastHold != null ? Math.max(0, opts.lastHold) - baseHold : 0) : 0
   const natural = uneven + (zoom ? opening + baseHold + (n - 1) * (slide + baseHold) : still ? n * baseHold + (n - 1) * slide : empty + n * (slide + baseHold)) + (withFinal ? finalMove + FINAL.still : 0)
   const holds = holdLengths(n, baseHold + Math.max(0, stretchTo - natural) / Math.max(1, n), opts, baseHold)
+  if (opts.switchAt?.length) switchHolds(holds, opts.switchAt, still ? 0 : opening, slide)
 
   const legs: Leg[] = []
   let t = 0
