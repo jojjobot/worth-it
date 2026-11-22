@@ -42,7 +42,7 @@ import { ProgressCounter } from './hook/ProgressCounter'
 import { TeaseText } from './hook/TeaseText'
 import { TitleBox } from './hook/TitleBox'
 import { DistanceView, type DistanceScene } from './DistanceScene'
-import { DropHit } from './DropHit'
+import { DropHit, type Hit } from './DropHit'
 
 export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number; snowWind?: number
@@ -62,6 +62,8 @@ export type Look = {
   showcase?: boolean
   /** The drop hit's times (video seconds), or null (DropHit.tsx). */
   drop?: number[] | null
+  /** The beam also on every switch after the first drop (DropHit.tsx). */
+  dropEvery?: boolean
   /** Fine filaments in black hole discs (Planets3D holeDetail). */
   holeDetail?: boolean
   /** Beat sync's beat, for the cosmic shapes' pulse (null = none). */
@@ -814,7 +816,7 @@ function focusLayers(items: Placed[], focus: number[], camFor: (item: Placed) =>
 export function ScaleScene(scene: SceneProps) {
   // The drop hit goes over the WHOLE picture (both halves of a split too), on the video's own clock.
   const drop = scene.look?.drop
-  if (drop?.length && !scene.still) return <DropHit at={drop}><SceneBody {...scene} /></DropHit>
+  if (drop?.length && !scene.still && scene.split) return <DropHit hits={drop.map((t) => ({ t, big: true }))}><SceneBody {...scene} /></DropHit>
   return <SceneBody {...scene} />
 }
 
@@ -1195,7 +1197,19 @@ function SizeScene(scene: SceneProps) {
   // Lined up with drawnItems, which in the opening is one object, not the row.
   const focus = drawnItems.map((it) => focusAll[row.items.indexOf(it)])
 
-  return (
+  // The drop's beam (DropHit.tsx): on each drop (with the push forward), and with `dropEvery` at the start of every
+  // switch (a travel or slide leg) after the first drop - from this tour, so it follows the camera.
+  const hits: Hit[] = useMemo(() => {
+    const drops = look.drop ?? []
+    if (!drops.length || scene.paneCaption || still) return []
+    const own = drops.map((t) => ({ t, big: true }))
+    if (!look.dropEvery) return own
+    const after = Math.min(...drops) + 0.5
+    const switches = tour.legs.filter((l) => l.kind === 'travel' && l.start > after && !drops.some((d) => Math.abs(d - l.start) < 0.5)).map((l) => ({ t: l.start, big: false }))
+    return [...own, ...switches]
+  }, [look.drop, look.dropEvery, tour, scene.paneCaption, still])
+
+  const picture = (
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
       {audio?.voice && !still && <Audio src={audio.voice} />}
       {audio?.music && !still && <Audio src={audio.music} loop volume={audio.musicVolume} />}
@@ -1647,4 +1661,5 @@ function SizeScene(scene: SceneProps) {
       )}
     </AbsoluteFill>
   )
+  return hits.length ? <DropHit hits={hits}>{picture}</DropHit> : picture
 }

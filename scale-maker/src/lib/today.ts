@@ -56,6 +56,10 @@ export type Today = {
   title?: string
   /** INFOBOX: yes - a split video in An-Ki's info-box look (settings.split.info): objects left of centre, a box of facts beside them. */
   infoBox?: boolean
+  /** DROP: 17.0 (or several: 17.0 49.0) - the song's drop(s), in video seconds: a light beam sweeps the screen and the picture is shot forward (settings.dropHit, DropHit.tsx). Left out = off. */
+  drop?: number[]
+  /** DROP: 17.0 every - the beam also on every switch (slide) after the drop. */
+  dropEvery?: boolean
 }
 
 /** Splits today.txt into its header and its object lines. Every problem names its line. */
@@ -126,14 +130,15 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   if (ob && orbit === null) problems.push({ line: ob.line, text: ob.value, message: 'ORBIT is yes or no - like ORBIT: yes (a distance video: everything goes round the @from thing, with its orbit drawn)' })
 
   const dr = found.DROP
-  const drop = dr ? dr.value.split(/[\s,;]+/).filter(Boolean).map((x) => Number(x.replace(/s$/i, ''))) : undefined
-  if (dr && (!drop!.length || drop!.some((x) => !(x >= 0 && x < 600)))) problems.push({ line: dr.line, text: dr.value, message: 'DROP is the second (or seconds) the song drops, like DROP: 17.0' })
+  const dropEvery = !!dr && /\bevery\b/i.test(dr.value)
+  const drop = dr ? dr.value.replace(/\bevery\b/i, '').split(/[\s,;]+/).filter(Boolean).map((x) => Number(x.replace(/s$/i, ''))) : undefined
+  if (dr && (!drop!.length || drop!.some((x) => !(x >= 0 && x < 600)))) problems.push({ line: dr.line, text: dr.value, message: 'DROP is the second (or seconds) the song drops, like DROP: 17.0 - add "every" for the beam on every switch after it: DROP: 17.0 every' })
 
   if (problems.length || !objectsAt) return { today: null, problems }
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}), ...(found.TITLE?.value ? { title: found.TITLE.value } : {}), ...(found.INFOBOX && /^(yes|on|true)$/i.test(found.INFOBOX.value) ? { infoBox: true } : {}), ...(drop ? { drop } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}), ...(found.TITLE?.value ? { title: found.TITLE.value } : {}), ...(found.INFOBOX && /^(yes|on|true)$/i.test(found.INFOBOX.value) ? { infoBox: true } : {}), ...(drop ? { drop, ...(dropEvery ? { dropEvery } : {}) } : {}),
     },
     problems,
   }

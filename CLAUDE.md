@@ -1096,3 +1096,8 @@ Enemy types unlock by score: grunts only (<30), grunts+flyers (<80), all three (
   scale" (`orbitCaption` in parse.ts). Refused with rings: or on other shapes.
 - **Showcase text, 2nd round** (same day, "all white, bigger name, smaller fun fact"): `SHOWCASE_TEXT` in ScaleScene.tsx - glued labels
   name 0.95 / size 0.6 of the fixed caption, note + comparison 30 px; the split's block name 62 px, size 30 white (was gold), note 25.
+  **2nd version, same day** (the user sent YouTube Short 9cgjm24xoZ4 - "kinda like in this one", measured frame by frame at its Europa ->
+  Moon switch, 4.6-5.4 s): the line is a VERTICAL beam that appears at the LEFT edge `lead` 0.45 s before the switch, swells, then
+  SWEEPS left to right across the frame in `sweep` 0.4 s (speeding up), white core + soft glow ~30% wide. The drop keeps the push
+  forward (1.08), a 0.3 flash and streaks. `DROP: 17.0 every` = the beam (no push) also at the start of every travel/slide leg after
+  the drop - worked out in SizeScene from its own tour (`hits`), so it follows the camera. A split wraps at the top level instead.
