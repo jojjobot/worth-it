@@ -1,0 +1,13 @@
+BANNER: FROM A ROCK TO A HYPERGIANT
+HOOK: EIGHT OBJECTS, EACH THE BIGGEST OF ITS KIND
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Vesta | 523 km | sphere3d | vesta.jpg | note:The second biggest asteroid
+Ceres | 938 km | sphere3d | ceres.jpg | note:The biggest asteroid. And a dwarf planet
+Ganymede | 5262 km | sphere3d | ganymede.jpg | note:The biggest moon. Bigger than Mercury
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:The biggest planet. 318 Earths
+The Sun | 1391400 km | star3d | 5772K | note:109 Earths across
+Bellatrix | 8626680 km | star3d | 22017K | note:A blue giant. 22,000 degrees
+Rigel | 103102740 km | star3d | 12100K | note:A blue supergiant. 74 Suns wide
+RW Cephei | 1530540000 km | star3d | 4200K | note:1,100 Suns. And cooler than ours

@@ -1,0 +1,13 @@
+BANNER: THE SMALLEST THINGS THAT SHINE
+HOOK: ONE OF THESE IS 22 KM ACROSS AND WEIGHS MORE THAN THE SUN
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+A neutron star | 22 km | star3d | 600000K | note:A whole star the size of a city
+A 10-Sun black hole | 59 km | blackhole | nojets | note:What a bigger star collapses into
+Sirius B | 11268 km | star3d | 25000K | note:A dead star smaller than Earth
+EBLM J0555-57Ab | 116878 km | star3d | 3000K | note:A real star. Smaller than Saturn
+Proxima Centauri | 214594 km | star3d | 3042K | note:The nearest star to us
+The Sun | 1391400 km | star3d | 5772K | note:Completely average
+Sirius A | 2383468 km | star3d | 9842K | note:The brightest star in our sky
+Spica | 10393758 km | star3d | 25300K | note:25,300 K. The hottest one here

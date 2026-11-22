@@ -1,0 +1,13 @@
+BANNER: EVERYTHING AT NEPTUNE, TO SCALE
+HOOK: ITS BIGGEST MOON CAME FROM SOMEWHERE ELSE
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Larissa | 195 km | circle | #b0a090 | note:A lumpy 195 km moon
+Nereid | 340 km | circle | #9ab8d0 | note:A small outer moon
+Triton | 2707 km | sphere3d | triton.jpg | note:Captured. It orbits the wrong way
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Smaller than Uranus. And denser
+Neptune's Adams ring | 125866 km | ring | 0.95 | #7ec8f0 | tilt:12 | body:neptune.jpg 49244 km | note:A ring with clumps in it
+Proteus's orbit | 235294 km | ring | 0.95 | #8fb4d0 | tilt:12 | faint | body:neptune.jpg 49244 km | note:Proteus is a lumpy 420 km moon
+Triton's orbit | 709520 km | ring | 0.95 | #5a9ad8 | tilt:12 | faint | body:neptune.jpg 49244 km | note:Triton laps Neptune backwards
+Nereid's orbit | 11026800 km | ring | 0.95 | #2a5cf0 | tilt:27 | faint | body:neptune.jpg 49244 km | note:11 million km across
