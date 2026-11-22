@@ -1,0 +1,13 @@
+BANNER: EIGHT WORLDS WE HAVE VISITED
+HOOK: WE HAVE SEEN THE BIGGEST ONE UP CLOSE EXACTLY ONCE
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Vesta | 523 km | sphere3d | vesta.jpg | note:The second biggest asteroid
+Ceres | 938 km | sphere3d | ceres.jpg | note:The biggest. And a dwarf planet
+Pluto | 2376 km | sphere3d | pluto.jpg | note:Smaller than our own Moon
+The Moon | 3475 km | sphere3d | moon.jpg | note:1.46 times Pluto
+Mercury | 4879 km | sphere3d | mercury.jpg | note:Only 1.4 times the Moon
+Mars | 6779 km | sphere3d | mars.jpg | note:Only 1.39 times Mercury
+Venus | 12104 km | sphere3d | venus.jpg | note:Almost exactly Earth's size
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Seen up close once. In 1989

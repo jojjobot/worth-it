@@ -1,0 +1,13 @@
+BANNER: EVERY WORLD GRAVITY MADE ROUND
+HOOK: THE SMALLEST ROUND THING WE KNOW OF IS 397 KM WIDE
+PRESET: anki-rings-copy-stars
+
+OBJECTS:
+Mimas | 397 km | sphere3d | mimas.jpg | note:The smallest round thing we know of
+Tethys | 1061 km | sphere3d | tethys.jpg | note:Almost pure water ice
+Titania | 1578 km | sphere3d | titania.jpg | note:Uranus's biggest moon
+Triton | 2707 km | sphere3d | triton.jpg | note:Captured. Orbits Neptune backwards
+Callisto | 4821 km | sphere3d | callisto.jpg | note:Jupiter's outermost big moon
+Mars | 6779 km | sphere3d | mars.jpg | note:The first one here with weather
+Earth | 12742 km | sphere3d | earth.jpg | note:1.88 times Mars
+Saturn | 116464 km | sphere3d | saturn.jpg | note:Nine Earths wide. Floats in water

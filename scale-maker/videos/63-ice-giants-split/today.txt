@@ -1,0 +1,22 @@
+BANNER: URANUS, SMALLEST TO BIGGEST
+HOOK: NEPTUNE, BIGGEST TO SMALLEST
+PRESET: anki-rings-copy-stars
+SPLIT: 8
+
+OBJECTS:
+Puck | 162 km | circle | #c8b89a | note:URANUS. A 162 km inner moon
+Miranda | 471 km | sphere3d | miranda.jpg | note:Only 471 km across
+Ariel | 1158 km | sphere3d | ariel.jpg | note:1,158 km of ice
+Titania | 1578 km | sphere3d | titania.jpg | note:The biggest moon of Uranus
+Uranus | 50724 km | sphere3d | uranus.jpg | note:Tipped over on its side
+Uranus's epsilon ring | 102298 km | ring | 0.95 | #6bd4e8 | tilt:80 | body:uranus.jpg 50724 km | note:Uranus is inside it, at true size
+Uranus's mu ring | 195400 km | ring | 0.70 | #4f8cff | tilt:80 | faint | body:uranus.jpg 50724 km | note:Blue. Like Saturn's E ring
+Oberon's orbit | 1167000 km | ring | 0.95 | #a8c8e0 | tilt:80 | faint | body:uranus.jpg 50724 km | note:Oberon, the outermost big moon
+Larissa | 195 km | circle | #b0a090 | note:The smallest thing in this video
+Nereid | 340 km | circle | #9ab8d0 | note:A small outer moon, 340 km
+Triton | 2707 km | sphere3d | triton.jpg | note:Captured. It orbits the wrong way
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Smaller than Uranus. And denser
+Neptune's Adams ring | 125866 km | ring | 0.95 | #7ec8f0 | tilt:12 | body:neptune.jpg 49244 km | note:A ring with clumps in it
+Proteus's orbit | 235294 km | ring | 0.95 | #8fb4d0 | tilt:12 | faint | body:neptune.jpg 49244 km | note:Proteus is a lumpy 420 km moon
+Triton's orbit | 709520 km | ring | 0.95 | #5a9ad8 | tilt:12 | faint | body:neptune.jpg 49244 km | note:Triton laps Neptune backwards
+Nereid's orbit | 11026800 km | ring | 0.95 | #2a5cf0 | tilt:27 | faint | body:neptune.jpg 49244 km | note:NEPTUNE. 11 million km across
