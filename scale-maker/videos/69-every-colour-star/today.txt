@@ -1,7 +1,8 @@
 BANNER: EVERY COLOUR A STAR CAN BE
 HOOK: THE BIGGEST ONE HERE IS THE SECOND COOLEST
 PRESET: anki-rings-copy-hq
-DROP: 28.69
+DROP: 28.69 every slide:1.4
+SWITCHES: 32.28 35.87
 
 OBJECTS:
 Proxima Centauri | 214594 km | star3d | 3042K | note:3,042 K. Deep red. Our nearest star

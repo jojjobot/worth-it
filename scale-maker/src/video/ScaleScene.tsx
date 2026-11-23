@@ -1585,7 +1585,11 @@ function SizeScene(scene: SceneProps) {
           {captionLines(caption.index, fit!, caption.count)}
         </div>
       )}
-      {hook.followCaption && !still && row.items.map((item, ci) => {
+      {hook.followCaption && !still && (() => {
+        // Each label's box is worked out first, so a PARKED object's label can give way to a newer one it runs
+        // into (2026-11-23, black holes: "GW231123 black hole one" parked at the left ran over "...two"). The older
+        // label fades as the overlap grows - gone once it covers a fifth of its width - so nothing pops.
+        const boxes = row.items.map((item, ci) => {
         // Glued to its object like An-Ki's labels: always JUST UNDER the object's bottom edge, centred
         // on it, growing and shrinking with it - so a huge object sliding in has its label down in the
         // bottom-right corner, cut off by the frame, and never on top of it. At the object's arrival it
@@ -1611,6 +1615,23 @@ function SizeScene(scene: SceneProps) {
         const cx = WIDTH / 2 + dx
         if (cx - (WIDTH / 2) * fs > WIDTH || cx + (WIDTH / 2) * fs < 0 || (above ? top + dy < 0 : top + dy > HEIGHT)) return null
         const f = fitCaption(k, item.thing.name, hook.sizeNumber ? formatLike(item.thing.metres, item.thing.metres, item.thing.unit) : null, item.thing.caption ?? undefined, ci > 0 && hook.sizeNumber)
+        const namePx = f.namePx * (look.showcase ? SHOWCASE_TEXT.name : FOLLOW.text)
+        const w = Math.min(WIDTH - 80, textWidth(item.thing.name, namePx, 900, TRACK.name)) * fs
+        const h = (linesOf(item.thing.name, namePx, 900, TRACK.name) * namePx * 1.1 + 100 * k) * fs
+        const y0 = above ? top + dy - h : top + dy
+        return { item, ci, f, top, dx, dy, fs, above, x0: cx - w / 2, x1: cx + w / 2, y0, y1: y0 + h, w }
+        })
+        return boxes.map((b, i) => {
+          if (!b) return null
+          const { item, ci, f, top, dx, dy, fs, above } = b
+          let hide = 0
+          for (const n of boxes.slice(i + 1)) {
+            if (!n) continue
+            const ox = Math.min(b.x1, n.x1) - Math.max(b.x0, n.x0)
+            const oy = Math.min(b.y1, n.y1) - Math.max(b.y0, n.y0)
+            if (ox > 0 && oy > 0) hide = Math.max(hide, ox / Math.max(1, 0.2 * b.w))
+          }
+          if (hide >= 1) return null
         return (
           <div
             key={'follow:' + item.thing.line}
@@ -1618,12 +1639,14 @@ function SizeScene(scene: SceneProps) {
               position: 'absolute', left: 40, right: 40, ...(above ? { bottom: HEIGHT - top } : { top }), textAlign: 'center', color: '#fff', lineHeight: 1.1,
               transformOrigin: `${WIDTH / 2 - 40}px ${above ? '100%' : '0px'}`,
               transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${fs.toFixed(4)})`,
+              opacity: hide > 0 ? 1 - hide : undefined,
             }}
           >
             {captionLines(ci, f, 1, true)}
           </div>
         )
-      })}
+        })
+      })()}
 
       {!opening && look.planetLabels && labelsAt(row, cams, still ? durationInFrames : frame, seen, look.fontSize, (i) => (caption?.index === i ? caption.opacity : 0), stage).map((label) =>
         label.opacity <= 0.01 ? null : (

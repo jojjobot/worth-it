@@ -1,7 +1,8 @@
 BANNER: EVERY GALAXY, TO SCALE
 HOOK: TWO OF THESE EIGHT ARE THE SAME GALAXY
 PRESET: anki-rings-copy-hq
-DROP: 28.69
+DROP: 28.69 every slide:1.4
+SWITCHES: 32.28 35.87
 
 OBJECTS:
 Large Magellanic Cloud | 32500 ly | galaxy | irregular | note:Our biggest satellite galaxy

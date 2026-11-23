@@ -1,14 +1,15 @@
 BANNER: EVERY BLACK HOLE, TO SCALE
 HOOK: TWO OF THESE MERGED AND THE RESULT CAME OUT SMALLER
 PRESET: anki-rings-copy-hq
-DROP: 28.69
+DROP: 28.69 every slide:1.4
+SWITCHES: 32.28 35.87
 
 OBJECTS:
 A neutron star | 22 km | star3d | 600000K | note:The thing that just failed to collapse
-Cygnus X-1 | 125 km | blackhole | nojets | note:The first one ever found. 21 Suns
-GW231123 black hole one | 591 km | blackhole | nojets | note:100 Suns, falling toward object 4
-GW231123 black hole two | 827 km | blackhole | nojets | note:140 Suns. These two collided
-What they became | 1329 km | blackhole | nojets | note:225 Suns. Not 240. Fifteen went missing
-Sagittarius A* | 23624000 km | blackhole | nojets | note:Four million Suns. Our own
-M87* | 38389000000 km | blackhole | note:The first one ever photographed
-TON 618 | 240374200000 km | blackhole | note:40.7 billion Suns. The biggest here
+Cygnus X-1 | 125 km | blackhole | jets | note:The first one ever found. 21 Suns
+GW231123 black hole one | 591 km | blackhole | jets | note:100 Suns, falling toward object 4
+GW231123 black hole two | 827 km | blackhole | jets | note:140 Suns. These two collided
+What they became | 1329 km | blackhole | jets | note:225 Suns. Not 240. Fifteen went missing
+Sagittarius A* | 23624000 km | blackhole | jets | note:Four million Suns. Our own
+M87* | 38389000000 km | blackhole | jets | note:The first one ever photographed
+TON 618 | 240374200000 km | blackhole | jets | note:40.7 billion Suns. The biggest here
