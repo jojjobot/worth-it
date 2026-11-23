@@ -1,0 +1,14 @@
+BANNER: EVERY COLOUR A STAR CAN BE
+HOOK: THE BIGGEST ONE HERE IS THE SECOND COOLEST
+PRESET: anki-rings-copy-hq
+DROP: 28.69
+
+OBJECTS:
+Proxima Centauri | 214594 km | star3d | 3042K | note:3,042 K. Deep red. Our nearest star
+The Sun | 1391400 km | star3d | 5772K | note:5,772 K. Yellow. Completely average
+Sirius A | 2383468 km | star3d | 9842K | note:9,842 K. The brightest in our sky
+Bellatrix | 8626680 km | star3d | 22017K | note:22,017 K. Orion's shoulder
+Arcturus | 35341560 km | star3d | 4286K | note:4,286 K. Orange again, and far bigger
+Canopus | 101989620 km | star3d | 7400K | note:7,400 K. Invisible from Europe
+Deneb | 192013200 km | star3d | 8900K | note:2,600 light years away. Still bright
+RW Cephei | 1530540000 km | star3d | 4200K | note:1,100 Suns. And cooler than ours

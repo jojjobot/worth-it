@@ -270,7 +270,8 @@ function drawFor(thing: Thing, silhouettes: Shapes, photos: Shapes, textures: Te
     const nth = all.filter((t) => t.shape === 'galaxy' && t.galaxy === thing.galaxy && t.order < thing.order).length + variety
     // An elliptical wears radio lobes ONLY when its note says the size is the lobes (Alcyoneus) - on any other galaxy
     // they would read as part of its size. The rest take turns between shells (0) and a jet (2).
-    const form = thing.galaxy !== 'elliptical' ? nth : /lobe/i.test(thing.caption ?? '') ? 1 : nth % 2 ? 2 : 0
+    // The NAME counts too (2026-11-23: "Alcyoneus's radio lobes" with a note that never says lobes).
+    const form = thing.galaxy !== 'elliptical' ? nth : /lobe/i.test(`${thing.caption ?? ''} ${thing.name}`) ? 1 : nth % 2 ? 2 : 0
     return { draw: { kind: 'galaxy', galaxy: thing.galaxy, incl, turn, palette: holeIndex, form }, aspect: 1 / Math.cos((incl * Math.PI) / 180) }
   }
   if (thing.shape === 'icy') {

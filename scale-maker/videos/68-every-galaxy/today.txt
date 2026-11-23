@@ -1,0 +1,14 @@
+BANNER: EVERY GALAXY, TO SCALE
+HOOK: TWO OF THESE EIGHT ARE THE SAME GALAXY
+PRESET: anki-rings-copy-hq
+DROP: 28.69
+
+OBJECTS:
+Large Magellanic Cloud | 32500 ly | galaxy | irregular | note:Our biggest satellite galaxy
+Messier 82 | 47300 ly | galaxy | irregular | note:Making stars ten times faster than us
+The Milky Way | 87400 ly | galaxy | barred | note:Us. Smaller than people assume
+Andromeda | 152300 ly | galaxy | spiral | note:Heading straight at us
+Alcyoneus | 242900 ly | galaxy | elliptical | note:Watch for this one again at the end
+UGC 2885 | 438100 ly | galaxy | spiral | note:The biggest spiral ever found
+IC 1101 | 1696000 ly | galaxy | elliptical | note:Nineteen Milky Ways across
+Alcyoneus's radio lobes | 15000000 ly | galaxy | elliptical | note:What object 5 has blown into space
