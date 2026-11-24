@@ -1,8 +1,6 @@
 BANNER: THE BIGGEST STAR WE KNOW OF
 HOOK: WE MIGHT BE WRONG ABOUT THE LAST ONE
 PRESET: anki-rings-copy-hq
-DROP: 28.69 every slide:1.4
-SWITCHES: 32.28 35.87
 
 OBJECTS:
 Capella | 16668972 km | star3d | 4970K | note:Twelve Suns wide. Looks like one star

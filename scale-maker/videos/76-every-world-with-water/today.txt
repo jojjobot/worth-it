@@ -1,8 +1,6 @@
 BANNER: EVERY WORLD WITH WATER
 HOOK: EARTH IS NOT THE WETTEST THING IN THIS VIDEO
 PRESET: anki-rings-copy-card
-DROP: 28.69 every slide:1.4
-SWITCHES: 32.28 35.87
 
 OBJECTS:
 Enceladus | 504 km | sphere3d | enceladus.jpg | note:Geysers shoot its ocean into space

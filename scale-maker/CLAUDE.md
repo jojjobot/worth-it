@@ -9,20 +9,33 @@ Space size-comparison Shorts, 42-44 seconds, rendered from today.txt.
 
 ## Render rules
 
-- PRESET: anki-rings-copy-stars. Never edit anki-rings-copy - older videos use it.
-- Exactly 8 objects. Arrival times 3.00, 7.78, 12.57, 17.35, 22.13, 26.91, 31.70,
-  36.48. Object 7 is the drop.
-- Every step between objects at least 1.35x. First step under about 15x.
+- PRESET: anki-rings-copy-short. Never edit anki-rings-copy - older videos use it.
+  anki-rings-copy-stars has a 4.24 s final pull-back that reads as frozen for about
+  3 s, and lacks the showcase look and fact-card captions. Do not use it.
+- Normal video: exactly 8 objects. SPLIT: a split takes 2-10 on top and up to 24
+  lines in total - the number after SPLIT: is how many go on top, the rest go
+  underneath.
+- Arrival times are 3.00, 7.78, 12.57, 17.35, 22.13, 26.91, 31.70, 36.48 ONLY
+  when there are no DROP or SWITCHES lines. Those lines move the arrivals. Silent
+  renders have no drop to hit, so DROP and SWITCHES lines should be removed.
+- Every step between objects at least 1.35x. First step under about 15x - this is
+  my rule and is not enforced anywhere (the loader only asks about steps under 1.35x).
 - Ring syntax gives every parameter its own pipe:
     ring | 0.95 | #6bd4e8 | tilt:80 | faint | body:uranus.jpg 50724 km
   tilt must be 5 to 80. 85 is rejected.
-- sphere3d takes a texture filename, never a hex. circle takes a bare hex.
-- Notes are the last field, max about 44 characters.
+- sphere3d takes a texture filename, and may also take a hex which tints the
+  texture - mars.jpg | #ff4422. Use the tint when two neighbouring objects would
+  otherwise look alike. circle takes a bare hex.
+- Notes are the last field, max about 44 characters. That is a STYLE rule, not a
+  parser limit: the parser accepts up to 120 and will not warn at 44.
 - SPLIT: 8 puts the first 8 objects on top, the rest underneath. The bottom half
   plays BIGGEST FIRST. There is no shared scale between the halves.
 - Audio: render silent, always. Music goes on at upload through the YouTube sound
   picker. A track baked into the MP4 is an unlicensed copy and Content ID will
   claim it.
+- Before any render, confirm the window's music is empty. A render uses the
+  window's music. Eight videos were rendered with a track baked in before this rule
+  existed.
 - Do not render. Load into a Scale Maker window and open it.
 
 ## Hard rules, every time
@@ -80,7 +93,13 @@ Worked conversions:
 
 **The title check** (`src/lib/titleCheck.ts`) prints a WEAK / STRONG / NEUTRAL verdict on the BANNER (and TITLE, and
 `--title "..."`) every time `scripts/today.mjs` loads a today.txt, and two stronger lines when WEAK. It only warns -
-it never blocks and never edits anything. On its own: `npm run title-check -- --last 5` or
+it never blocks and never edits anything. STRONG = " vs ", a "Top N" listicle, or a claim word (isn't, aren't,
+doesn't, don't, shouldn't, is not, only, actually, smaller/bigger/wider than, came from, fits inside, smallest here,
+biggest here). A plain range is WEAK only when both endpoints are familiar objects - Earth, Mars, Haumea, Jupiter.
+When one endpoint is an exotic or unfamiliar object - magnetar, void, quasar, hypergiant, proplyd - treat it as
+STRONG. Evidence: 'Space Size Comparison: A Magnetar to a Void' did 160,976 views, while 'Planet Size Comparison:
+Haumea to J1407b' did 29,019. (The check knows exotic KINDS from the list `EXOTIC` in titleCheck.ts; it cannot tell
+whether a catalogue name like J1407b is familiar.) On its own: `npm run title-check -- --last 5` or
 `npm run title-check -- videos/x/today.txt --title "My Title"`.
 
 ## HOW TO WRITE THE DESCRIPTION

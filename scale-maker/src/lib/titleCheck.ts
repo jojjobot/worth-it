@@ -10,8 +10,18 @@ export type TitleCheck = { text: string; verdict: Verdict; why: string }
 
 export const WEAK_MESSAGE = 'Weak shape. Measured median 33,921 views against 89,722 for a versus framing. Suggest a versus or a claim.'
 
-/** Words that make a title a claim (it could be wrong, so viewers argue). */
-const CLAIM = ["isn't", "aren't", "doesn't", "don't", 'only', 'actually', 'smaller than', 'bigger than', 'wider than', 'came from']
+/** Words that make a title a claim (it could be wrong, so viewers argue). The second row added 2026-11-24 (FIX 6). */
+const CLAIM = ["isn't", "aren't", "doesn't", "don't", 'only', 'actually', 'smaller than', 'bigger than', 'wider than', 'came from',
+  "shouldn't", 'is not', 'fits inside', 'smallest here', 'biggest here']
+/** "Top 5 Biggest ..." - the listicle shape (median 49,389, best for subscribers). */
+const TOP_N = /(^|\s)top \d+(\s|$)/
+/**
+ * Exotic or unfamiliar KINDS of object (the user's rule, 2026-11-24): a range with one of these at either end is STRONG -
+ * "A Magnetar to a Void" did 160,976 while "Haumea to J1407b" did 29,019. The user's five first; the rest are the same
+ * sort of word (a list can only spot kinds of thing, not whether a name like J1407b is familiar - catalogue names do NOT count).
+ */
+export const EXOTIC = ['magnetar', 'void', 'quasar', 'hypergiant', 'proplyd',
+  'pulsar', 'blazar', 'neutron star', 'white dwarf', 'brown dwarf', 'wolf-rayet', 'nebula', 'supercluster', 'quasi-star', 'wormhole', 'kilonova', 'hypernova']
 const WEAK_PHRASES = ['to scale', 'everything at', 'everything on']
 
 const tidy = (s: string) => s.replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim()
@@ -24,9 +34,16 @@ export function checkTitle(raw: string): TitleCheck {
   if (/\svs\.?\s/.test(low)) return { text, verdict: 'STRONG', why: 'a versus framing' }
   const claim = CLAIM.find((w) => new RegExp(`(^|[^a-z'])${w.replace(/'/g, "'")}($|[^a-z'])`).test(low))
   if (claim) return { text, verdict: 'STRONG', why: `reads as a claim ("${claim}")` }
+  if (TOP_N.test(low)) return { text, verdict: 'STRONG', why: 'a "Top N" listicle' }
   // A plain range: "Earth to KELT-9", "From the Universe to an Atom", "Planet Size Comparison: Haumea to J1407b".
   const tail = text.includes(':') ? text.slice(text.lastIndexOf(':') + 1).trim() : text
-  if (/^(?:from\s+)?\S.*?\s+to\s+\S.*$/i.test(tail)) return { text, verdict: 'WEAK', why: 'only a range ("<Something> to <Something>") with no claim' }
+  const range = /^(?:from\s+)?(\S.*?)\s+to\s+(\S.*)$/i.exec(tail)
+  if (range) {
+    const ends = [range[1], range[2]].map((e) => ` ${e.toLowerCase()} `)
+    const odd = EXOTIC.find((w) => ends.some((e) => new RegExp(`[^a-z]${w}s?[^a-z]`).test(e)))
+    if (odd) return { text, verdict: 'STRONG', why: `a range with an exotic end ("${odd}")` }
+    return { text, verdict: 'WEAK', why: 'only a range ("<Something> to <Something>") between familiar objects' }
+  }
   return { text, verdict: 'NEUTRAL', why: 'neither a versus nor a claim' }
 }
 

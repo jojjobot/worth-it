@@ -1,8 +1,6 @@
 BANNER: PLANET SIZE COMPARISON
 HOOK: THREE PAIRS OF PLANETS ARE TOO CLOSE TO TELL APART
 PRESET: anki-rings-copy-hq
-DROP: 28.69 every slide:1.4
-SWITCHES: 32.28 35.87
 
 OBJECTS:
 Pluto | 2376 km | sphere3d | pluto.jpg | moon:charon.jpg | note:Smaller than our own Moon

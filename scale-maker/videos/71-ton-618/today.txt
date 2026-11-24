@@ -1,8 +1,6 @@
 BANNER: HOW BIG IS TON 618
 HOOK: ONE OF THESE BLACK HOLES IS SMALLER THAN A STAR
 PRESET: anki-rings-copy-hq
-DROP: 28.69 every slide:1.4
-SWITCHES: 32.28 35.87
 
 OBJECTS:
 Sirius A | 2383468 km | star3d | 9842K | note:The brightest star in our sky

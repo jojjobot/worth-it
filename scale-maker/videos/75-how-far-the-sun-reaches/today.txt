@@ -1,8 +1,6 @@
 BANNER: HOW FAR THE SUN REACHES
 HOOK: ONE HUMAN OBJECT HAS MADE IT OUT. IT TOOK 35 YEARS
 PRESET: anki-rings-copy-card
-DROP: 28.69 every slide:1.4
-SWITCHES: 32.28 35.87
 
 OBJECTS:
 Jupiter | 139822 km | sphere3d | jupiter.jpg | moon:europa.jpg | note:Over 1,300 Earths would fit inside

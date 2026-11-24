@@ -1,8 +1,6 @@
 BANNER: EARTH vs EVERYTHING
 HOOK: THE SMALLEST THING HERE IS THE ONLY ONE THAT MATTERS TO YOU
 PRESET: anki-rings-copy-card
-DROP: 28.69 every slide:1.4
-SWITCHES: 32.28 35.87
 
 OBJECTS:
 Earth | 12742 km | sphere3d | earth.jpg | note:Everyone who has ever lived is here
