@@ -12,7 +12,8 @@ export const WEAK_MESSAGE = 'Weak shape. Measured median 33,921 views against 89
 
 /** Words that make a title a claim (it could be wrong, so viewers argue). The second row added 2026-11-24 (FIX 6). */
 const CLAIM = ["isn't", "aren't", "doesn't", "don't", 'only', 'actually', 'smaller than', 'bigger than', 'wider than', 'came from',
-  "shouldn't", 'is not', 'fits inside', 'smallest here', 'biggest here']
+  "shouldn't", 'is not', 'fits inside', 'smallest here', 'biggest here',
+  'invisible', 'hidden', "can't see", 'nobody has seen']
 /** "Top 5 Biggest ..." - the listicle shape (median 49,389, best for subscribers). */
 const TOP_N = /(^|\s)top \d+(\s|$)/
 /**
@@ -21,7 +22,8 @@ const TOP_N = /(^|\s)top \d+(\s|$)/
  * sort of word (a list can only spot kinds of thing, not whether a name like J1407b is familiar - catalogue names do NOT count).
  */
 export const EXOTIC = ['magnetar', 'void', 'quasar', 'hypergiant', 'proplyd',
-  'pulsar', 'blazar', 'neutron star', 'white dwarf', 'brown dwarf', 'wolf-rayet', 'nebula', 'supercluster', 'quasi-star', 'wormhole', 'kilonova', 'hypernova']
+  'pulsar', 'blazar', 'neutron star', 'white dwarf', 'brown dwarf', 'wolf-rayet', 'nebula', 'supercluster', 'quasi-star', 'wormhole', 'kilonova', 'hypernova',
+  'universe', 'observable universe', 'atom', 'quark', 'planck length']
 const WEAK_PHRASES = ['to scale', 'everything at', 'everything on']
 
 const tidy = (s: string) => s.replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim()

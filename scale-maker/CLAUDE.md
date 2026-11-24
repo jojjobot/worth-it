@@ -4,14 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # Scalecraft
 
-Space size-comparison Shorts, 42-44 seconds, rendered from today.txt.
+Space size-comparison Shorts, 41.27 seconds (anki-rings-copy-card, 8 objects, no DROP/SWITCHES), rendered from today.txt.
 6,630 subscribers, 4.58M lifetime views, 153 videos as of 24 Nov 2026.
 
 ## Render rules
 
-- PRESET: anki-rings-copy-short. Never edit anki-rings-copy - older videos use it.
+- PRESET: anki-rings-copy-card (star sky at 60, showcase look, fact-card captions,
+  2.2 s final pull-back = 41.27 s). Never edit anki-rings-copy - older videos use it.
   anki-rings-copy-stars has a 4.24 s final pull-back that reads as frozen for about
   3 s, and lacks the showcase look and fact-card captions. Do not use it.
+  anki-rings-copy-short has the 2.2 s pull-back but a PLAIN black sky and no showcase
+  or fact cards.
 - Normal video: exactly 8 objects. SPLIT: a split takes 2-10 on top and up to 24
   lines in total - the number after SPLIT: is how many go on top, the rest go
   underneath.
@@ -110,8 +113,14 @@ whether a catalogue name like J1407b is familiar.) On its own: `npm run title-ch
   others. Say so plainly. Wrong data in a published video has drawn comment
   corrections before, and naming the uncertainty is better than being caught.
 - End with one question to the viewer.
-- Credit lines: the music by whatever was actually attached at upload, and
-  "Planet textures by Solar System Scope, CC BY 4.0" whenever a texture is used.
+- Credit lines: the music by whatever was actually attached at upload, and the
+  texture credit printed by `npm run credit -- videos/x/today.txt`.
+- Never write a blanket texture credit. Build the credit line from the textures the
+  video actually uses. A wrong CC BY attribution is a licence problem, not a typo.
+  `npm run credit` lists every picture the video uses (sky, every star's sun.jpg, the
+  detailed Earth's three maps, rings, moons, ring bodies, crater ground) with its
+  source from `src/lib/textureSources.ts`, and STOPS with no credit line if any
+  source is unknown. A new texture goes into textureSources.ts the day it is made.
 - Never credit an artist or track that was not actually attached.
 - About 15-20 hashtags, specific object names first, generic terms last.
 
@@ -140,6 +149,7 @@ is plain TS with no enums - the verify scripts import the real code under plain 
 | `npm run check` | `tsc --noEmit` - the only type check / lint |
 | `npm run verify:<area>` | one test file, e.g. `npm run verify:parse`. Areas: parse camera slide holes beats effects textures stars hook direction micro storm zoom punch ring opening mottle presets |
 | `node scripts/snapshot-tour.mjs > a.txt` | hash of every camera/caption/label per frame for fixed lists - diff before/after a change that must not alter existing videos |
+| `npm run credit -- videos/x/today.txt` | the texture credit line for that video, from the pictures it really uses (`src/lib/textureSources.ts`); stops if a source is unknown |
 | `npm run title-check -- --last 5` | the title check on its own: WEAK / STRONG / NEUTRAL for each BANNER (+ `--title "..."`), two stronger lines when WEAK. Warns only |
 | `npm run today -- --setup` | read `today.txt`, check it, load preset + banner + hook + objects into the running app, print arrival times. **No render.** |
 | `npm run today -- --setup --stills 0,100,515` | the same, then draws just those FRAMES as PNGs into `data/stills/` - the way to look at a change. **No video.** |
