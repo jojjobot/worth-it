@@ -69,7 +69,7 @@ say(`  PRESET: ${today.preset}`)
 // A distance video (a @from line) has its own checks, scene and report.
 if (isDistancePaste(today.objects)) {
   const { runDistance } = await import('./today-distance.mjs')
-  await runDistance(today, { firstOnly, setupOnly, stillFrames, say, stop, heading, showProblems })
+  await runDistance(today, { firstOnly, setupOnly, stillFrames, say, stop, heading, showProblems, slot: SLOT })
   process.exit(0)
 }
 

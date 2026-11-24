@@ -16,7 +16,9 @@ import { findFfmpeg } from '../server/ffmpeg.js'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ENGINE = 'http://127.0.0.1:5193'
 
-export async function runDistance(today, { firstOnly, setupOnly, stillFrames, say, stop, heading, showProblems }) {
+export async function runDistance(today, { firstOnly, setupOnly, stillFrames, say, stop, heading, showProblems, slot = null }) {
+  // --slot x: that window's own settings (?slot=x), like the size runner - it used to write the MAIN window's (2026-11-24).
+  const q = slot ? `?slot=${encodeURIComponent(slot)}` : ''
   heading('2. Checks (a distance video: there is a @from line)')
   const read = parseDistance(today.objects)
   const fileLine = (n) => (n > 0 ? today.objectsAt + n - 1 : 0)
@@ -53,9 +55,9 @@ export async function runDistance(today, { firstOnly, setupOnly, stillFrames, sa
   }
 
   heading('3. Title, footer, timing')
-  const current = await engine('/api/settings')
+  const current = await engine('/api/settings' + q)
   const wanted = { ...current, hook: { ...current.hook, titleBox: true, titleText: today.banner, hookText: true, question: today.hook }, paste: today.objects, distanceFooter: today.footer ?? '', distanceStep: today.step ?? DISTANCE.step, distanceAt: today.connect ?? [], distanceEnd: today.end ?? null, distanceOrbit: !!today.orbit, distanceScale: !!today.scale, distanceIntro: !!today.intro }
-  const saved = await engine('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
+  const saved = await engine('/api/settings' + q, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
   if (saved.distanceFooter !== wanted.distanceFooter || saved.distanceStep !== wanted.distanceStep || JSON.stringify(saved.distanceAt) !== JSON.stringify(wanted.distanceAt) || saved.distanceEnd !== wanted.distanceEnd || saved.distanceOrbit !== wanted.distanceOrbit || saved.distanceScale !== wanted.distanceScale || saved.distanceIntro !== wanted.distanceIntro) stop('The engine did not keep the footer / step - restart Scale Maker (it needs the newest engine) and run this again.')
   const timing = timingOf({ step: saved.distanceStep, at: saved.distanceAt, end: saved.distanceEnd, orbit: saved.distanceOrbit, scale: saved.distanceScale, intro: saved.distanceIntro ? INTRO_SECONDS : 0 })
   const seconds = totalSeconds(n, timing)
@@ -90,7 +92,7 @@ export async function runDistance(today, { firstOnly, setupOnly, stillFrames, sa
   const durationInFrames = framesFor(seconds)
   const body = firstOnly ? { scene, durationInFrames: FPS, firstOnly: true } : { scene, durationInFrames }
   const started = Date.now()
-  const { id } = await engine('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const { id } = await engine('/api/render' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   let st, lastShown = ''
   do {
     await new Promise((ok) => setTimeout(ok, 1500))
