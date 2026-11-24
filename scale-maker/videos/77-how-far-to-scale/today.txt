@@ -5,7 +5,7 @@ FOOTER: Distances to scale = craft and planets drawn bigger to see them
 INTRO: milkyway
 SCALE: yes
 CONNECT: 9.57 12.90 16.23 19.56 22.88 26.21 29.54 32.87
-END: 39.53
+END: 37.53
 
 OBJECTS:
 @from Earth | sphere3d | earth.jpg
