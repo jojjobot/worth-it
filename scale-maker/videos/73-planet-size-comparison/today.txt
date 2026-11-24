@@ -1,0 +1,15 @@
+BANNER: PLANET SIZE COMPARISON
+HOOK: THREE PAIRS OF PLANETS ARE TOO CLOSE TO TELL APART
+PRESET: anki-rings-copy-hq
+DROP: 28.69 every slide:1.4
+SWITCHES: 32.28 35.87
+
+OBJECTS:
+Pluto | 2376 km | sphere3d | pluto.jpg | moon:charon.jpg | note:Smaller than our own Moon
+The Moon | 3475 km | sphere3d | moon.jpg | note:Only 1.46 times Pluto
+Mercury | 4879 km | sphere3d | mercury.jpg | note:Only 1.4 times the Moon
+Mars | 6779 km | sphere3d | mars.jpg | moon:phobos.jpg | note:Only 1.39 times Mercury
+Venus | 12104 km | sphere3d | venus.jpg | note:Earth is 1.05 times this. That is all
+Neptune | 49244 km | sphere3d | neptune.jpg | moon:triton.jpg | note:Uranus is 1.03 times this
+Saturn | 116464 km | sphere3d | saturn.jpg | note:Jupiter is only 1.2 times this
+The Sun | 1391400 km | star3d | 5772K | note:109 Earths. 1.3 million would fit inside

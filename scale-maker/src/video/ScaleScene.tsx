@@ -230,6 +230,12 @@ function tintOf(colour: string): [number, number, number] | null {
 }
 
 /** Lines a centred block of this text wraps to at this size (greedy, by words). */
+/** A name wraps only at its spaces, never at a hyphen ("Stephenson 2-18" broke as "Stephenson 2-" / "18"): linesOf counts spaces only. */
+function Unbroken({ name }: { name: string }) {
+  if (!name.includes('-')) return <>{name}</>
+  return <>{name.split(' ').map((w, i) => <span key={i}>{i ? ' ' : ''}{w.includes('-') ? <span style={{ whiteSpace: 'nowrap' }}>{w}</span> : w}</span>)}</>
+}
+
 function linesOf(text: string, px: number, weight: number, track = 0): number {
   let lines = 1
   let line = ''
@@ -1141,7 +1147,7 @@ function SizeScene(scene: SceneProps) {
     return (
       <>
         <div style={{ fontSize: f.namePx * (big ? SHOWCASE_TEXT.name : m), fontWeight: 900, letterSpacing: `${TRACK.name}em`, textShadow: glow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
-          {row.items[ci].thing.name}
+          <Unbroken name={row.items[ci].thing.name} />
         </div>
         {hook.sizeNumber && (
           <div style={{ fontSize: f.sizePx * (big ? SHOWCASE_TEXT.size : m), whiteSpace: 'nowrap', fontWeight: quiet ? 800 : 700, letterSpacing: `${TRACK.size}em`, marginTop: 10 * k * m, fontVariantNumeric: 'tabular-nums', color: gold, textShadow: glow('#ffd166', '#ffd166', f.sizePx, g) }}>
@@ -1471,7 +1477,7 @@ function SizeScene(scene: SceneProps) {
           }}
         >
           <div style={{ fontSize: 104 * k, fontWeight: 900, letterSpacing: -1, textShadow: textGlow('#fff', glowColour(body, look.objectColor), 104 * k, g) }}>
-            {body.thing.name}
+            <Unbroken name={body.thing.name} />
           </div>
           {hook.sizeNumber && (
             <div style={{ fontSize: 64 * k, fontWeight: 700, marginTop: 10 * k, fontVariantNumeric: 'tabular-nums', color: '#ffd166', textShadow: textGlow('#ffd166', '#ffd166', 64 * k, g) }}>
@@ -1493,7 +1499,7 @@ function SizeScene(scene: SceneProps) {
             transform: `translateY(calc(-50% + ${(caption.rise ?? 0).toFixed(1)}px))`, opacity: caption.opacity,
             borderLeft: '3px solid rgba(255,255,255,0.9)', padding: '26px 0 26px 22px', color: '#fff', textShadow: shadow, fontFamily: HOOK_FONT,
           }}>
-            <div style={{ fontSize: 40 * k, fontWeight: 800, lineHeight: 1.1 }}>{item.thing.name}</div>
+            <div style={{ fontSize: 40 * k, fontWeight: 800, lineHeight: 1.1 }}><Unbroken name={item.thing.name} /></div>
             {hook.sizeNumber && (
               <div style={{ fontSize: 27 * k, fontWeight: 700, marginTop: 12 * k, color: '#ffd166', fontVariantNumeric: 'tabular-nums' }}>
                 {formatLike(item.thing.metres * caption.count, item.thing.metres, item.thing.unit)}
@@ -1529,7 +1535,7 @@ function SizeScene(scene: SceneProps) {
           }}
         >
           <div style={{ fontSize: tl.name * k, fontWeight: 700, lineHeight: 1.15, letterSpacing: '0.01em' }}>
-            {row.items[caption.index].thing.name}
+            <Unbroken name={row.items[caption.index].thing.name} />
           </div>
           {hook.sizeNumber && (
             <div style={{ fontSize: sc ? SHOWCASE_TEXT.paneSize * k : tl.note * k * 1.15, fontWeight: 600, marginTop: 6 * k, color: sc ? '#fff' : '#ffd166', fontVariantNumeric: 'tabular-nums' }}>
@@ -1668,7 +1674,7 @@ function SizeScene(scene: SceneProps) {
               background: 'rgba(0,0,0,0.38)',
             }}
           >
-            <div style={{ fontSize: look.fontSize * label.scale, fontWeight: 800, textShadow: textGlow('#fff', glowColour(label.item, look.objectColor), look.fontSize * label.scale, g) }}>{label.item.thing.name}</div>
+            <div style={{ fontSize: look.fontSize * label.scale, fontWeight: 800, textShadow: textGlow('#fff', glowColour(label.item, look.objectColor), look.fontSize * label.scale, g) }}><Unbroken name={label.item.thing.name} /></div>
             <div style={{ fontSize: look.fontSize * label.scale * 0.72, fontWeight: 600, opacity: 0.8 }}>{formatMetres(label.item.thing.metres, label.item.thing.unit)}</div>
           </div>
         ),

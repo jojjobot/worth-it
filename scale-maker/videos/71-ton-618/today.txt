@@ -1,0 +1,15 @@
+BANNER: HOW BIG IS TON 618
+HOOK: ONE OF THESE BLACK HOLES IS SMALLER THAN A STAR
+PRESET: anki-rings-copy-hq
+DROP: 28.69 every slide:1.4
+SWITCHES: 32.28 35.87
+
+OBJECTS:
+Sirius A | 2383468 km | star3d | 9842K | note:The brightest star in our sky
+Spica | 10393758 km | star3d | 25300K | note:25,300 K. Four Suns wide
+Sagittarius A* | 23624000 km | blackhole | nojets | note:Our own black hole. Four million Suns
+Rigel | 103102740 km | star3d | 12100K | note:A star. Bigger than that black hole
+Betelgeuse | 973980000 km | star3d | 3779K | note:700 Suns. Orion's shoulder
+RW Cephei | 1530540000 km | star3d | 4200K | note:1,100 Suns. Cooler than ours
+M87* | 38389000000 km | blackhole | jets | note:The first one ever photographed
+TON 618 | 240374200000 km | blackhole | jets | note:40.7 billion Suns

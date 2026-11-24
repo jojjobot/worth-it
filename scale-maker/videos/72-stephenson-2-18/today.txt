@@ -1,0 +1,15 @@
+BANNER: THE BIGGEST STAR WE KNOW OF
+HOOK: WE MIGHT BE WRONG ABOUT THE LAST ONE
+PRESET: anki-rings-copy-hq
+DROP: 28.69 every slide:1.4
+SWITCHES: 32.28 35.87
+
+OBJECTS:
+Capella | 16668972 km | star3d | 4970K | note:Twelve Suns wide. Looks like one star
+Arcturus | 35341560 km | star3d | 4286K | note:25 Suns. Fourth brightest in our sky
+Aldebaran | 62752140 km | star3d | 3900K | note:45 Suns. The eye of the bull
+Rigel | 103102740 km | star3d | 12100K | note:74 Suns. And far hotter
+Deneb | 192013200 km | star3d | 8900K | note:138 Suns, 2,600 light years away
+Betelgeuse | 973980000 km | star3d | 3779K | note:700 Suns. It shrank in 2020
+RW Cephei | 1530540000 km | star3d | 4200K | note:1,100 Suns
+Stephenson 2-18 | 2991510000 km | star3d | 3200K | note:2,150 Suns. If the distance is right
