@@ -24,7 +24,7 @@ const EARTH_TURN = 24
 
 import { Planets3D, type Ball3D } from './Planets3D'
 import type { CraftBall } from './Craft3D'
-import { introAt, IntroLayer } from './DistanceIntro'
+import { introAt, IntroLayer, IntroSky } from './DistanceIntro'
 
 export type DistanceScene = {
   read: DistanceRead
@@ -517,11 +517,11 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   const fade = fadeAt(t, items.length, timing)
   return (
     <AbsoluteFill style={{ background: '#000', overflow: 'hidden' }}>
-      <Sky t={t} />
+      {introLen > 0 ? <IntroSky t={t} len={introLen} sky={textures['milkyway.jpg']?.url ?? null} /> : <Sky t={t} />}
       {orbits.length > 0 && <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, filter: 'drop-shadow(0 0 3px rgba(190,210,255,0.5))' }}>{orbits}</svg>}
       {halos}
       {flat}
-      {intro ? <IntroLayer t={t} len={introLen} state={intro} /> : null}
+      {intro ? <IntroLayer t={t} len={introLen} state={intro} picture={textures['milkyway-faceon.jpg']?.url ?? null} /> : null}
       <Planets3D balls={balls} textures={urls} crafts={crafts} />
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, filter: 'drop-shadow(0 0 4px rgba(246,232,92,0.55))' }}>{lines}</svg>
       {words}
