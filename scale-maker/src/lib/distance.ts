@@ -37,7 +37,7 @@ export type Far = {
 }
 
 /** The spacecraft drawings: station (ISS-like truss), gps (satellite, two blue wings), comsat (big gold box, long wings, dishes), newhorizons (triangle body, dish, RTG), probe (Voyager). */
-export const CRAFT_KINDS = ['probe', 'station', 'gps', 'comsat', 'newhorizons'] as const
+export const CRAFT_KINDS = ['probe', 'station', 'gps', 'comsat', 'newhorizons', 'jwst'] as const
 export type CraftKind = (typeof CRAFT_KINDS)[number]
 
 export type DistanceRead = { hub: Far | null; items: Far[]; problems: { line: number; text: string; message: string }[] }
@@ -188,8 +188,22 @@ export const DISTANCE = {
  * sounds (2026-10-19: ZENITH's track has a sweep at every connection; their 8 = our 8). `end` = the video's length then.
  * Without them: firstHold, then one object every `step`.
  */
-export type Timing = { firstHold: number; step: number; lastHold: number; fadeOut: number; at?: number[] | null; end?: number | null; orbit?: boolean }
-export const timingOf = (t?: Partial<Timing>): Timing => ({ firstHold: t?.firstHold ?? DISTANCE.firstHold, step: t?.step ?? DISTANCE.step, lastHold: t?.lastHold ?? DISTANCE.lastHold, fadeOut: t?.fadeOut ?? DISTANCE.fadeOut, at: t?.at?.length ? t.at : null, end: t?.end ?? null, orbit: !!t?.orbit })
+export type Timing = { firstHold: number; step: number; lastHold: number; fadeOut: number; at?: number[] | null; end?: number | null; orbit?: boolean
+  /** SCALE: yes - every line at its true length (see TRUE_SCALE). */
+  scale?: boolean
+  /** Seconds of the Milky Way opening before anything else (0 = none); CONNECT: / END: stay whole-video seconds. */
+  intro?: number }
+export const timingOf = (t?: Partial<Timing>): Timing => ({ firstHold: t?.firstHold ?? DISTANCE.firstHold, step: t?.step ?? DISTANCE.step, lastHold: t?.lastHold ?? DISTANCE.lastHold, fadeOut: t?.fadeOut ?? DISTANCE.fadeOut, at: t?.at?.length ? t.at : null, end: t?.end ?? null, orbit: !!t?.orbit, scale: !!t?.scale, intro: t?.intro ?? 0 })
+
+/** The Milky Way opening's length (s): INTRO: milkyway (DistanceScene IntroLayer). */
+export const INTRO_SECONDS = 7
+/**
+ * SCALE: yes (2026-11-24, the user: "the differences actually around to scale"): every line is as long as the true distance,
+ * from the hub's SURFACE (hub radius + distance), with the hub drawn at its true size (`hubKm`, Earth's 12,742 km) on the same
+ * scale - so the space station hangs just over Earth's limb, and by Voyager every earlier line has shrunk into Earth. The
+ * objects are drawn big enough to see (`newest` px for the one just arrived, MIN_PX for the rest) - NOT to scale.
+ */
+export const TRUE_SCALE = { hubKm: 12742, newest: 250, craft: 300 }
 
 /** The drawn diameter (world px) of a thing. */
 export function sizeOf(f: Far): number {
@@ -218,10 +232,16 @@ export function fanAngles(n: number): number[] {
 
 export type Spot = { x: number; y: number; size: number; angle: number; length: number; name: string; min: number }
 /** Where each object sits (world px), in distance order. */
-export function spotsOf(items: Far[]): Spot[] {
+export function spotsOf(items: Far[], scale = false): Spot[] {
   const angles = fanAngles(items.length)
+  const perKm = DISTANCE.hubSize / TRUE_SCALE.hubKm
   return items.map((f, i) => {
     const angle = angles[i]
+    if (scale) {
+      const length = (TRUE_SCALE.hubKm / 2 + f.metres / 1000) * perKm
+      const a = (angle * Math.PI) / 180
+      return { x: Math.cos(a) * length, y: Math.sin(a) * length, size: 0, angle, length, name: f.thing.name, min: f.spacecraft ? TRUE_SCALE.craft : TRUE_SCALE.newest }
+    }
     const length = DISTANCE.firstLine * DISTANCE.grow ** i
     const a = (angle * Math.PI) / 180
     return { x: Math.cos(a) * length, y: Math.sin(a) * length, size: sizeOf(f), angle, length, name: f.thing.name, min: f.galaxy ? GALAXY_MIN_PX : MIN_PX * 1.3 }
@@ -243,14 +263,14 @@ export function spotsAt(spots: Spot[], t: number, timing: Timing): Spot[] {
   })
 }
 
-export const totalSeconds =(n: number, t: Timing) => (t.at && t.end ? t.end : t.firstHold + n * t.step + t.lastHold + t.fadeOut)
+export const totalSeconds =(n: number, t: Timing) => (t.at && t.end ? t.end : (t.intro ?? 0) + t.firstHold + n * t.step + t.lastHold + t.fadeOut)
 /** When object i starts to come in. */
-export const startOf = (i: number, t: Timing) => (t.at && t.at[i] != null ? t.at[i] - DISTANCE.lineTo : t.firstHold + i * t.step)
+export const startOf = (i: number, t: Timing) => (t.at && t.at[i] != null ? t.at[i] - DISTANCE.lineTo : (t.intro ?? 0) + t.firstHold + i * t.step)
 
 /** CONNECT: times that cannot work: one per object, rising, each line able to finish drawing before the next starts. Empty = fine. */
-export function connectProblem(at: number[], n: number, end: number | null): string | null {
+export function connectProblem(at: number[], n: number, end: number | null, intro = 0): string | null {
   if (at.length !== n) return `CONNECT has ${at.length} times but there are ${n} objects - give one per object.`
-  if (at[0] < DISTANCE.lineTo) return `The first line cannot connect before ${DISTANCE.lineTo} s (it takes that long to fly in and draw).`
+  if (at[0] < intro + DISTANCE.lineTo) return `The first line cannot connect before ${intro + DISTANCE.lineTo} s (it takes that long to fly in and draw${intro ? ', after the intro' : ''}).`
   for (let i = 1; i < n; i++) if (at[i] - at[i - 1] < DISTANCE.labelTo) return `Lines ${i} and ${i + 1} connect only ${(at[i] - at[i - 1]).toFixed(2)} s apart; they need ${DISTANCE.labelTo} s at least.`
   if (end === null) return "With CONNECT, give END: too - the video's length in seconds."
   if (end < at[n - 1] + 2) return `END (${end} s) is too soon after the last line connects (${at[n - 1]} s).`
@@ -278,7 +298,7 @@ export const nameSize = (px: number, hub: boolean) => Math.max(27, Math.min(54, 
  * The shot that fits the hub and objects from..n-1 into DISTANCE.box AS DRAWN: at their minimum size, pushed out by the
  * ladder, names above (or, below the hub, under) them. The biggest scale that fits, found by halving.
  */
-function fit(spots: Spot[], n: number, from = 0): Cam {
+function fit(spots: Spot[], n: number, from = 0, scale = false): Cam {
   const b = DISTANCE.box, m = DISTANCE.fitMargin
   const room = { w: b.right - b.left - 2 * m.x, h: b.bottom - b.top - 2 * m.y }
   const extent = (s: number) => {
@@ -287,7 +307,7 @@ function fit(spots: Spot[], n: number, from = 0): Cam {
     let x0 = -hubPx / 2, x1 = hubPx / 2, y0 = -hubPx * 0.6 - hubName * 1.3, y1 = hubPx / 2
     for (let i = from; i < n; i++) {
       const p = spots[i]
-      const d = Math.max(p.length * s, ladderLeast(DISTANCE.hubSize * s, Math.max(p.size * s, p.min), i))
+      const d = scale ? p.length * s : Math.max(p.length * s, ladderLeast(DISTANCE.hubSize * s, Math.max(p.size * s, p.min), i))
       const a = (p.angle * Math.PI) / 180
       const cx = Math.cos(a) * d, cy = Math.sin(a) * d
       const px = Math.max(p.size * s, p.min), r = px * 0.65
@@ -300,7 +320,7 @@ function fit(spots: Spot[], n: number, from = 0): Cam {
     return { x0, x1, y0, y1 }
   }
   const fits = (s: number) => { const e = extent(s); return e.x1 - e.x0 <= room.w && e.y1 - e.y0 <= room.h }
-  let lo = 0.001, hi = DISTANCE.hubMaxPx / DISTANCE.hubSize
+  let lo = scale ? 1e-13 : 0.001, hi = DISTANCE.hubMaxPx / DISTANCE.hubSize
   if (fits(hi)) lo = hi
   // Nothing fits even with every object on the ladder: take the closest-in scale at which the farthest one is just on it.
   // NOT the 0.001 the search bottoms out at - the centre is divided by the scale, and gliding from a real shot to a centre
@@ -328,7 +348,8 @@ export function cameraAt(still: Spot[], t: number, timing: Timing): Cam {
   const n = spots.length
   // With orbits there is no last pull-back: eight whole orbits never fit a phone screen, and pulling back to everything
   // pushed Neptune half off the edge (2026-10-30) - the shot stays on the hub and the last one while they go round.
-  const shot = (k: number) => (k > n ? (timing.orbit ? fit(spots, n, Math.max(0, n - DISTANCE.keep)) : fit(spots, n)) : fit(spots, k, Math.max(0, k - DISTANCE.keep)))
+  const sc = !!timing.scale
+  const shot = (k: number) => (k > n ? (timing.orbit ? fit(spots, n, Math.max(0, n - DISTANCE.keep), sc) : fit(spots, n, sc ? n - 1 : 0, sc)) : fit(spots, k, Math.max(0, k - DISTANCE.keep), sc))
   // Shot k (1..n) starts as object k-1 starts to come in; shot n+1 is the last pull-back.
   const startAt = (k: number) => (k > n ? startOf(n - 1, timing) + DISTANCE.finalAt : startOf(k - 1, timing))
   let k = 0
@@ -338,7 +359,13 @@ export function cameraAt(still: Spot[], t: number, timing: Timing): Cam {
     const u = ease((t - startAt(k)) / (k > n ? DISTANCE.finalMove : DISTANCE.camera))
     if (u < 1) {
       const from = shot(k - 1)
-      cam = { s: Math.exp(Math.log(from.s) + (Math.log(cam.s) - Math.log(from.s)) * u), x: from.x + (cam.x - from.x) * u, y: from.y + (cam.y - from.y) * u }
+      const s = Math.exp(Math.log(from.s) + (Math.log(cam.s) - Math.log(from.s)) * u)
+      if (sc) {
+        // True scale: shots differ up to 1000x in zoom, so the HUB's place on screen glides (not the world centre, which
+        // swept everything off the screen when the zoom changed that much).
+        const hx = -from.x * from.s + (-cam.x * cam.s + from.x * from.s) * u, hy = -from.y * from.s + (-cam.y * cam.s + from.y * from.s) * u
+        cam = { s, x: -hx / s, y: -hy / s }
+      } else cam = { s, x: from.x + (cam.x - from.x) * u, y: from.y + (cam.y - from.y) * u }
     }
   }
   return { ...cam, s: cam.s * Math.exp(-DISTANCE.drift * t) }

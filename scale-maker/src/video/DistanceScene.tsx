@@ -23,6 +23,8 @@ const EARTH_TURN = 24
 
 
 import { Planets3D, type Ball3D } from './Planets3D'
+import type { CraftBall } from './Craft3D'
+import { introAt, IntroLayer } from './DistanceIntro'
 
 export type DistanceScene = {
   read: DistanceRead
@@ -228,8 +230,13 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   const t = frame / FPS
   const { hub, items } = distance.read
   const timing = timingOf(distance.timing)
-  const spots = useMemo(() => spotsOf(items), [items])
+  const spots = useMemo(() => spotsOf(items, timing.scale), [items, timing.scale])
   const cam = cameraAt(spots, t, timing)
+  // INTRO: milkyway - the first seconds zoom from the galaxy into the hub, ending exactly on the first shot's Earth.
+  const introLen = timing.intro ?? 0
+  const camEnd = introLen > 0 ? cameraAt(spots, introLen, timing) : null
+  const intro = camEnd && t < introLen ? introAt(t, introLen, toScreen(camEnd, 0, 0), DISTANCE.hubSize * camEnd.s) : null
+  const hubNameIn = introLen > 0 ? Math.min(1, Math.max(0, (t - introLen) / 0.6)) : 1
   // Orbit mode: where each one is round the hub right now (the same as `spots` without it).
   const now = spotsAt(spots, t, timing)
 
@@ -294,9 +301,10 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     return null
   }
 
-  const hubAt = toScreen(cam, 0, 0)
-  const hubPx = DISTANCE.hubSize * cam.s
+  const hubAt = intro ? intro.earth : toScreen(cam, 0, 0)
+  const hubPx = intro ? intro.earthPx : DISTANCE.hubSize * cam.s
   const balls: Ball3D[] = []
+  const crafts: CraftBall[] = []
   const flat: JSX.Element[] = []
   const halos: JSX.Element[] = []
   const lines: JSX.Element[] = []
@@ -305,15 +313,19 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   /** Draws f and its name; gives back the size it was drawn at and where the name's top is. */
   // Writing that drifts up under the title fades out (the camera follows the newest one, so older ones can end up there).
   const clearOfTitle = (y: number) => Math.min(1, Math.max(0, (y - (DISTANCE.box.top - 70)) / 50))
-  const place = (f: Far, at: { x: number; y: number }, drawnPx: number, nameBelow = false, nameAt: { x0: number; x1: number; y0: number } | null = null) => {
+  const place = (f: Far, at: { x: number; y: number }, drawnPx: number, nameBelow = false, nameAt: { x0: number; x1: number; y0: number } | null = null, exact = false, alpha = 1) => {
     // Pushed far apart for drama, the near ones would shrink to specks: never under MIN_PX.
     // Planets, stars and the hub a little bigger even when far back (the user, 2026-10-19: "make the planets and earth a little bit bigger").
     const round = !f.galaxy && !f.spacecraft && drawn.get(f)?.draw.kind !== 'hole'
-    const px = Math.max(f.galaxy && f !== hub ? GALAXY_MIN_PX : round ? (f === hub ? MIN_PX * 1.6 : MIN_PX * 1.3) : MIN_PX, drawnPx)
+    const px = exact ? drawnPx : Math.max(f.galaxy && f !== hub ? GALAXY_MIN_PX : round ? (f === hub ? MIN_PX * 1.6 : MIN_PX * 1.3) : MIN_PX, drawnPx)
+    if (px < 0.6 || alpha <= 0.01) return { px, nameFs: nameSize(Math.max(px, 1), f === hub), nameTop: at.y, below: false }
     // A soft halo in its own colour, like the glow round everything in theirs.
     const glow = glowOf(f)
-    halos.push(<div key={'h' + f.thing.line} style={{ position: 'absolute', left: at.x - px * 1.1, top: at.y - px * 1.1, width: px * 2.2, height: px * 2.2, borderRadius: '50%', background: `radial-gradient(circle, ${glow}55 0%, ${glow}22 32%, ${glow}00 68%)` }} />)
-    if (f.galaxy || f.spacecraft) {
+    halos.push(<div key={'h' + f.thing.line} style={{ position: 'absolute', left: at.x - px * 1.1, top: at.y - px * 1.1, width: px * 2.2, height: px * 2.2, borderRadius: '50%', opacity: alpha, background: `radial-gradient(circle, ${glow}55 0%, ${glow}22 32%, ${glow}00 68%)` }} />)
+    if (f.spacecraft) {
+      // A real 3D model in the 3D canvas (Craft3D.tsx), lit by the same lamp as the planets.
+      crafts.push({ key: 'c' + f.thing.line, cx: at.x, cy: at.y, r: px / 2, kind: f.craft ?? 'probe', opacity: alpha })
+    } else if (f.galaxy) {
       flat.push(
         <div key={'o' + f.thing.line} style={{ position: 'absolute', left: at.x, top: at.y, mixBlendMode: f.galaxy ? 'screen' : undefined }}>
           {f.galaxy ? <Galaxy far={f} px={px * 1.3} t={t} /> : <Spacecraft px={px} t={t} kind={f.craft} />}
@@ -330,7 +342,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     const nameTop = nameAt ? nameAt.y0 : below ? at.y + px * (f.galaxy ? 0.7 : 0.55) + 4 : at.y - px * 0.6 - fs * 1.15
     const nameX = nameAt ? (nameAt.x0 + nameAt.x1) / 2 : at.x
     words.push(
-      <div key={'n' + f.thing.line} style={{ position: 'absolute', left: nameX - 400, width: 800, top: nameTop, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', opacity: clearOfTitle(nameTop), textShadow: SHADOW_TEXT, whiteSpace: 'nowrap', letterSpacing: '0.01em' }}>
+      <div key={'n' + f.thing.line} style={{ position: 'absolute', left: nameX - 400, width: 800, top: nameTop, textAlign: 'center', fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', opacity: clearOfTitle(nameTop) * alpha * (f === hub ? hubNameIn : 1), textShadow: SHADOW_TEXT, whiteSpace: 'nowrap', letterSpacing: '0.01em' }}>
         {f.thing.name}
       </div>,
     )
@@ -352,7 +364,18 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     const at = dist >= least ? natural : { x: hubAt.x + (dx / dist) * least, y: hubAt.y + (dy / dist) * least }
     // Its orbit's radius on screen: where it sits once arrived, at any angle.
     const ring = Math.max(spots[i].length * cam.s, least)
-    return { o, px, at, ring }
+    if (timing.scale) {
+      // True scale: exactly where it is (no ladder). The one just arrived is drawn big; when the next one comes in it
+      // shrinks to MIN_PX over the camera move, and once the zoom has put it inside the hub's disc it shrinks into it.
+      const nextStart = i + 1 < items.length ? startOf(i + 1, timing) : Infinity
+      const featured = 1 - Math.min(1, Math.max(0, (t - nextStart) / DISTANCE.camera))
+      const small = items[i].spacecraft ? MIN_PX * 1.2 : MIN_PX * 1.3
+      const size = small + (spots[i].min - small) * featured
+      const hubR = Math.max(hubPx, MIN_PX * 1.6) / 2
+      const out = featured > 0.99 ? 1 : Math.min(1, Math.max(0, (dist - hubR) / (size * 0.9)))
+      return { o, px: size * (0.25 + 0.75 * out), at: natural, ring: spots[i].length * cam.s, alpha: out }
+    }
+    return { o, px, at, ring, alpha: 1 }
   })
   // Names: under an object below the hub (its line comes from above), over one above it - unless that side hits another
   // object or a name already placed, then the other side (the end shot put Proxima's and Betelgeuse's names side by side).
@@ -409,7 +432,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     const tries = [box(hubAt.x, hubAt.y - px * 0.6 - fs * 1.15), box(hubAt.x, hubAt.y + px * 0.55 + 4), box(hubAt.x - px * 0.55 - 10 - half, hubAt.y - h / 2), box(hubAt.x + px * 0.55 + 10 + half, hubAt.y - h / 2)]
     const clear = tries.find((b) => !onLine(b) && !bodies.some((x, k) => x && k > 0 && hits(b, x))) ?? tries[0]
     names.push(clear)
-    place(hub, hubAt, hubPx, false, clear)
+    place(hub, hubAt, hubPx, false, clear, !!intro)
   }
   const nameAt: (Box | null)[] = []
   const below = where.map((w, i) => {
@@ -437,13 +460,16 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   items.forEach((f, i) => {
     const w = where[i]
     if (!w) return
-    const { o, px, at } = w
+    const { o, px, at, alpha } = w
     // Orbit mode: the orbit, a thin ring round the hub, fading in as the line draws (under the objects).
     if (timing.orbit && o.line > 0) orbits.push(<circle key={'r' + i} cx={hubAt.x} cy={hubAt.y} r={w.ring} fill="none" stroke="#dfe8ff" strokeWidth={2.2} opacity={0.42 * o.line} />)
     if (o.line > 0) {
       // From the hub's centre into the object's centre, OVER both, like theirs.
-      const end = { x: hubAt.x + (at.x - hubAt.x) * o.line, y: hubAt.y + (at.y - hubAt.y) * o.line }
-      lines.push(<line key={'l' + i} x1={hubAt.x} y1={hubAt.y} x2={end.x} y2={end.y} stroke={YELLOW} strokeWidth={3.4} strokeLinecap="round" />)
+      // True scale: the line stops at a spacecraft's edge, so it does not run across the model.
+      const len0 = Math.hypot(at.x - hubAt.x, at.y - hubAt.y) || 1
+      const stop = timing.scale && f.spacecraft ? Math.max(0, 1 - (px * 0.42) / len0) : 1
+      const end = { x: hubAt.x + (at.x - hubAt.x) * o.line * stop, y: hubAt.y + (at.y - hubAt.y) * o.line * stop }
+      lines.push(<line key={'l' + i} x1={hubAt.x} y1={hubAt.y} x2={end.x} y2={end.y} stroke={YELLOW} strokeWidth={3.4} strokeLinecap="round" opacity={alpha} />)
     }
     if (o.label > 0) {
       // Along the line, a little past halfway, standing on it; bigger for longer lines on screen.
@@ -461,13 +487,13 @@ export function DistanceView({ distance, textures, title, question, audio }: {
         <div key={'d' + i} style={{
           position: 'absolute', left: mid.x - 600, top: mid.y - fs * 1.25, width: 1200, textAlign: 'center',
           transform: `rotate(${((turn * 180) / Math.PI).toFixed(3)}deg)`, transformOrigin: `600px ${(fs * 1.25).toFixed(2)}px`,
-          fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', opacity: o.label * room * clearOfTitle(mid.y - fs), textShadow: SHADOW_TEXT, whiteSpace: 'nowrap',
+          fontFamily: FONT, fontSize: fs, fontWeight: 500, color: '#fff', opacity: o.label * room * alpha * clearOfTitle(mid.y - fs), textShadow: SHADOW_TEXT, whiteSpace: 'nowrap',
         }}>
           {f.label}
         </div>,
       )
     }
-    const shown = place(f, at, px, below[i], nameAt[i] ?? null)
+    const shown = place(f, at, px, below[i], nameAt[i] ?? null, !!timing.scale, alpha)
     if (f.note && o.label > 0) {
       // Small print under the object while it is the newest: in with its distance, out as the next one flies in.
       const next = i + 1 < items.length ? t - startOf(i + 1, timing) : -1
@@ -495,14 +521,15 @@ export function DistanceView({ distance, textures, title, question, audio }: {
       {orbits.length > 0 && <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, filter: 'drop-shadow(0 0 3px rgba(190,210,255,0.5))' }}>{orbits}</svg>}
       {halos}
       {flat}
-      <Planets3D balls={balls} textures={urls} />
+      {intro ? <IntroLayer t={t} len={introLen} state={intro} /> : null}
+      <Planets3D balls={balls} textures={urls} crafts={crafts} />
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, filter: 'drop-shadow(0 0 4px rgba(246,232,92,0.55))' }}>{lines}</svg>
       {words}
       <div style={{ position: 'absolute', left: 48, top: 200, fontFamily: FONT, fontSize: 40, fontWeight: 500, lineHeight: 1.25, textShadow: SHADOW_TEXT }}>
         <div style={{ color: '#fff' }}>{title}</div>
         <div style={{ color: YELLOW }}>{question}</div>
       </div>
-      {distance.footer ? <Footer text={distance.footer} /> : null}
+      {distance.footer ? <div style={{ opacity: hubNameIn }}><Footer text={distance.footer} /></div> : null}
       {fade > 0 && <AbsoluteFill style={{ background: '#000', opacity: fade }} />}
       {audio?.music && <Audio src={audio.music} volume={audio.musicVolume} />}
       {audio?.voice && <Audio src={audio.voice} />}

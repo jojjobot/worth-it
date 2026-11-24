@@ -5,7 +5,7 @@ import { is3D, MAX_THINGS, MIN_THINGS, parseThings, SPLIT_MAX_THINGS } from './l
 import { framesFor, FPS, missingPhotos, missingPictures, missingTextures, placeRow, planTour, punchAt, backdropIn, type Shapes, type Textures, type TourOptions } from './lib/layout'
 import { hookOf } from './lib/hook'
 import { firstPartLength, lookOf, pairsOf, secondPartOf, splitOf, tourOf } from './lib/scene'
-import { isDistancePaste, parseDistance, totalSeconds, timingOf } from './lib/distance'
+import { INTRO_SECONDS, isDistancePaste, parseDistance, totalSeconds, timingOf } from './lib/distance'
 import HookPanel from './ui/HookPanel'
 import TourControls from './ui/TourControls'
 import EffectsPanel from './ui/EffectsPanel'
@@ -183,7 +183,7 @@ export default function App() {
 
   // A DISTANCE video (a @from line in the paste, src/lib/distance.ts): its own reading, scene and length.
   const dist = useMemo(() => (isDistancePaste(settings.paste) ? parseDistance(settings.paste) : null), [settings.paste])
-  const distTiming = useMemo(() => timingOf({ step: settings.distanceStep, at: settings.distanceAt, end: settings.distanceEnd, orbit: settings.distanceOrbit }), [settings.distanceStep, settings.distanceAt, settings.distanceEnd, settings.distanceOrbit])
+  const distTiming = useMemo(() => timingOf({ step: settings.distanceStep, at: settings.distanceAt, end: settings.distanceEnd, orbit: settings.distanceOrbit, scale: settings.distanceScale, intro: settings.distanceIntro ? INTRO_SECONDS : 0 }), [settings.distanceStep, settings.distanceAt, settings.distanceEnd, settings.distanceOrbit, settings.distanceScale, settings.distanceIntro])
   const distScene = useMemo<SceneProps | null>(() => {
     if (!dist || dist.problems.length || !dist.hub || dist.items.length < 1) return null
     return {

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { connectProblem, DISTANCE, parseDistance, startOf, timingOf, totalSeconds } from '../src/lib/distance.ts'
+import { connectProblem, DISTANCE, INTRO_SECONDS, parseDistance, startOf, timingOf, totalSeconds } from '../src/lib/distance.ts'
 import { framesFor, FPS, missingTextures, starsWithoutSurface } from '../src/lib/layout.ts'
 import { TODAY_COUNT } from '../src/lib/today.ts'
 import { lookOf } from '../src/lib/scene.ts'
@@ -31,7 +31,7 @@ export async function runDistance(today, { firstOnly, setupOnly, stillFrames, sa
   const n = read.items.length
   if (!read.problems.length && (n < TODAY_COUNT.min || n > TODAY_COUNT.max)) problems.push({ line: 0, text: '', message: `There are ${n} objects (not counting the @from one). A daily video has ${TODAY_COUNT.min} to ${TODAY_COUNT.max}.` })
   if (today.connect && !read.problems.length) {
-    const bad = connectProblem(today.connect, n, today.end ?? null)
+    const bad = connectProblem(today.connect, n, today.end ?? null, today.intro ? INTRO_SECONDS : 0)
     if (bad) problems.push({ line: 0, text: 'CONNECT: ' + today.connect.join(' '), message: bad })
   }
   if (problems.length) {
@@ -41,7 +41,8 @@ export async function runDistance(today, { firstOnly, setupOnly, stillFrames, sa
   }
   say(`From ${read.hub.thing.name}, ${n} objects, nearest first:`)
   for (const f of read.items) say(`  ${f.thing.name}: ${f.label}  (drawn as ${f.galaxy ? `galaxy, ${f.galaxy}` : f.spacecraft ? 'spacecraft' : f.thing.shape})`)
-  say('The lines are NOT to scale (each a little longer than the one before) - only the numbers are.')
+  say(today.scale ? 'SCALE: yes - every line at its TRUE length from the surface of ' + read.hub.thing.name + '; the objects themselves are drawn big enough to see (not to scale).' : 'The lines are NOT to scale (each a little longer than the one before) - only the numbers are.')
+  if (today.intro) say(`INTRO: milkyway - ${INTRO_SECONDS} s from the whole Milky Way down into ${read.hub.thing.name} before the first object.`)
 
   const engine = async (route, init) => {
     let res
@@ -53,10 +54,10 @@ export async function runDistance(today, { firstOnly, setupOnly, stillFrames, sa
 
   heading('3. Title, footer, timing')
   const current = await engine('/api/settings')
-  const wanted = { ...current, hook: { ...current.hook, titleBox: true, titleText: today.banner, hookText: true, question: today.hook }, paste: today.objects, distanceFooter: today.footer ?? '', distanceStep: today.step ?? DISTANCE.step, distanceAt: today.connect ?? [], distanceEnd: today.end ?? null, distanceOrbit: !!today.orbit }
+  const wanted = { ...current, hook: { ...current.hook, titleBox: true, titleText: today.banner, hookText: true, question: today.hook }, paste: today.objects, distanceFooter: today.footer ?? '', distanceStep: today.step ?? DISTANCE.step, distanceAt: today.connect ?? [], distanceEnd: today.end ?? null, distanceOrbit: !!today.orbit, distanceScale: !!today.scale, distanceIntro: !!today.intro }
   const saved = await engine('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wanted) })
-  if (saved.distanceFooter !== wanted.distanceFooter || saved.distanceStep !== wanted.distanceStep || JSON.stringify(saved.distanceAt) !== JSON.stringify(wanted.distanceAt) || saved.distanceEnd !== wanted.distanceEnd || saved.distanceOrbit !== wanted.distanceOrbit) stop('The engine did not keep the footer / step - restart Scale Maker (it needs the newest engine) and run this again.')
-  const timing = timingOf({ step: saved.distanceStep, at: saved.distanceAt, end: saved.distanceEnd, orbit: saved.distanceOrbit })
+  if (saved.distanceFooter !== wanted.distanceFooter || saved.distanceStep !== wanted.distanceStep || JSON.stringify(saved.distanceAt) !== JSON.stringify(wanted.distanceAt) || saved.distanceEnd !== wanted.distanceEnd || saved.distanceOrbit !== wanted.distanceOrbit || saved.distanceScale !== wanted.distanceScale || saved.distanceIntro !== wanted.distanceIntro) stop('The engine did not keep the footer / step - restart Scale Maker (it needs the newest engine) and run this again.')
+  const timing = timingOf({ step: saved.distanceStep, at: saved.distanceAt, end: saved.distanceEnd, orbit: saved.distanceOrbit, scale: saved.distanceScale, intro: saved.distanceIntro ? INTRO_SECONDS : 0 })
   const seconds = totalSeconds(n, timing)
   say(`  Title:  ${today.banner}`)
   say(`  Line 2: ${today.hook}`)

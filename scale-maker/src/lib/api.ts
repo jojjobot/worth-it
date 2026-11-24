@@ -15,6 +15,10 @@ export type Settings = {
   distanceEnd: number | null
   /** Distance videos: the things go round the hub once shown, each with its orbit drawn (today.txt ORBIT: yes). */
   distanceOrbit: boolean
+  /** Distance video: lines at their TRUE lengths (today.txt SCALE: yes). */
+  distanceScale: boolean
+  /** Distance video: opens on the Milky Way and zooms into the hub (today.txt INTRO: milkyway). */
+  distanceIntro: boolean
   background: string
   objectColor: string
   fontSize: number
@@ -167,6 +171,8 @@ export const DEFAULT_SETTINGS: Settings = {
   distanceAt: [],
   distanceEnd: null,
   distanceOrbit: false,
+  distanceScale: false,
+  distanceIntro: false,
   background: '#0b0d12',
   objectColor: '#3ec5ff',
   fontSize: 46,

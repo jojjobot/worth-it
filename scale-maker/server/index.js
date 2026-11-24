@@ -37,6 +37,8 @@ const DEFAULTS = {
   distanceEnd: null,
   /** ...and whether the things orbit the hub, each with its orbit drawn (today.txt ORBIT: yes). */
   distanceOrbit: false,
+  distanceScale: false,
+  distanceIntro: false,
   background: '#0b0d12',
   objectColor: '#3ec5ff',
   fontSize: 46,
@@ -175,6 +177,8 @@ const RULES = {
   distanceAt: (v) => Array.isArray(v) && v.length <= 20 && v.every((x) => Number.isFinite(x) && x >= 0 && x < 300),
   distanceEnd: (v) => v === null || (Number.isFinite(v) && v >= 5 && v <= 180),
   distanceOrbit: (v) => typeof v === 'boolean',
+  distanceScale: (v) => typeof v === 'boolean',
+  distanceIntro: (v) => typeof v === 'boolean',
   background: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v),
   objectColor: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v),
   fontSize: (v) => Number.isFinite(v) && v >= 20 && v <= 110,

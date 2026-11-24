@@ -22,7 +22,7 @@ export const TEXT_MAX = { banner: 60, hook: 120 }
 
 const KEYS = ['BANNER', 'HOOK', 'PRESET'] as const
 /** Only for distance videos (a @from line): the small print at the bottom, seconds per object - or the second each line connects, and the length. */
-const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS', 'PAIRTIMES', 'PAIRHOLD', 'TITLE', 'INFOBOX', 'DROP', 'SWITCHES'] as const
+const OPTIONAL = ['FOOTER', 'STEP', 'CONNECT', 'END', 'SPLIT', 'ORBIT', 'PAIRS', 'PAIRTIMES', 'PAIRHOLD', 'TITLE', 'INFOBOX', 'DROP', 'SWITCHES', 'SCALE', 'INTRO'] as const
 type Key = (typeof KEYS)[number] | (typeof OPTIONAL)[number]
 
 /** A problem, pointing at a line of today.txt (0 = the file as a whole). */
@@ -46,6 +46,10 @@ export type Today = {
   split?: number
   /** ORBIT: yes - a distance video's things go round the hub, each with its orbit drawn. Left out = no. */
   orbit?: boolean
+  /** SCALE: yes - a distance video's lines at their TRUE lengths (objects still drawn big enough to see). */
+  scale?: boolean
+  /** INTRO: milkyway - a distance video opens on the Milky Way and zooms down into the hub (Earth). */
+  intro?: boolean
   /** PAIRS: ASTEROID, MOON, ... - every two lines one short video, a cut between (settings.pairs); each word makes SMALLEST x: / LARGEST x:. */
   pairs?: string[]
   /** PAIRTIMES: each pair's start + the end, in seconds - to land the cuts on a song's hits. */
@@ -84,7 +88,7 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
     const m = /^\s*([A-Za-z]+)\s*:(.*)$/.exec(raw)
     const key = m?.[1].toUpperCase() as Key | undefined
     if (!m || !key || !([...KEYS, ...OPTIONAL] as readonly string[]).includes(key)) {
-      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and SPLIT:, PAIRS:, TITLE:, INFOBOX:, DROP:, SWITCHES:, and for a distance video FOOTER:, STEP:, CONNECT:, END:, ORBIT:). If this is an object, it goes under OBJECTS:.` })
+      problems.push({ line, text: raw.trim(), message: `Above OBJECTS: only these lines can go: ${KEYS.map((k) => `${k}: ...`).join(', ')} (and SPLIT:, PAIRS:, TITLE:, INFOBOX:, DROP:, SWITCHES:, and for a distance video FOOTER:, STEP:, CONNECT:, END:, ORBIT:, SCALE:, INTRO:). If this is an object, it goes under OBJECTS:.` })
       continue
     }
     if (found[key]) {
@@ -131,6 +135,10 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
 
   const ob = found.ORBIT
   const orbit = !ob ? undefined : /^(yes|on|true)$/i.test(ob.value) ? true : /^(no|off|false)$/i.test(ob.value) ? false : null
+  const sc = found.SCALE, scale = !sc ? undefined : /^(yes|on|true)$/i.test(sc.value) ? true : /^(no|off|false)$/i.test(sc.value) ? false : null
+  if (sc && scale === null) problems.push({ line: sc.line, text: sc.value, message: 'SCALE is yes or no - like SCALE: yes (a distance video: every line at its true length)' })
+  const it = found.INTRO, intro = !it ? undefined : /^(milkyway|milky way|yes|on)$/i.test(it.value) ? true : /^(no|off|none)$/i.test(it.value) ? false : null
+  if (it && intro === null) problems.push({ line: it.line, text: it.value, message: 'INTRO is milkyway or no - like INTRO: milkyway (a distance video opens on the Milky Way and zooms into the hub)' })
   if (ob && orbit === null) problems.push({ line: ob.line, text: ob.value, message: 'ORBIT is yes or no - like ORBIT: yes (a distance video: everything goes round the @from thing, with its orbit drawn)' })
 
   const dr = found.DROP
@@ -148,7 +156,7 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}), ...(found.TITLE?.value ? { title: found.TITLE.value } : {}), ...(found.INFOBOX && /^(yes|on|true)$/i.test(found.INFOBOX.value) ? { infoBox: true } : {}), ...(drop ? { drop, ...(dropEvery ? { dropEvery } : {}), ...(dropSlide ? { dropSlide } : {}), ...(switches ? { switches } : {}) } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(scale ? { scale } : {}), ...(intro ? { intro } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}), ...(found.TITLE?.value ? { title: found.TITLE.value } : {}), ...(found.INFOBOX && /^(yes|on|true)$/i.test(found.INFOBOX.value) ? { infoBox: true } : {}), ...(drop ? { drop, ...(dropEvery ? { dropEvery } : {}), ...(dropSlide ? { dropSlide } : {}), ...(switches ? { switches } : {}) } : {}),
     },
     problems,
   }

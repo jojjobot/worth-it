@@ -13,6 +13,7 @@ import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 're
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { HEIGHT, ORBIT_DECO, WIDTH, type RingDraw } from '../lib/layout'
+import { CraftMesh, type CraftBall } from './Craft3D'
 import { glowReach, haloShape, hasSpots, starCharacter, starColour, starLook, starVariety } from '../lib/stars'
 import { makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
 import { makeHoleMaterial, setHoleFrame } from './blackHoleShader'
@@ -633,7 +634,7 @@ export function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => 
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, soft = false, holeDetail = false, showcase = false }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, soft = false, holeDetail = false, showcase = false, crafts }: {
   /** The Showcase look (SHOWCASE_LIGHT, SHOWCASE_RELIEF, SHOWCASE_AIR). Soft and Evenly lit win over its lamp. */
   showcase?: boolean
   /** Soft light (SOFT_LIGHT): lit side + dim night side. Beats `even`. */
@@ -655,6 +656,8 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
    * across - would otherwise swallow the camera and vanish.
    */
   deepest?: number
+  /** 3D spacecraft (Craft3D.tsx), lit by the same lamp (distance videos). */
+  crafts?: CraftBall[]
 }) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -702,6 +705,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         const moonMap = moonUrl ? maps.get(moonUrl) ?? null : null
         return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} moonMap={moonMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even || soft} showcase={showcase} />
       })}
+      {crafts?.map((c) => <CraftMesh key={c.key} craft={c} seconds={frame / fps} />)}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>
   )

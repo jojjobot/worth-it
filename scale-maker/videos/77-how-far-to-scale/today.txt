@@ -1,0 +1,19 @@
+BANNER: HOW FAR WE'VE SENT THINGS
+HOOK: EVERY DISTANCE HERE IS TO SCALE
+PRESET: anki-rings-copy-card
+FOOTER: Distances to scale = craft and planets drawn bigger to see them
+INTRO: milkyway
+SCALE: yes
+CONNECT: 9.57 12.90 16.23 19.56 22.88 26.21 29.54 32.87
+END: 39.53
+
+OBJECTS:
+@from Earth | sphere3d | earth.jpg
+The ISS | 400 km | spacecraft | station | note:Laps Earth about every 90 minutes
+Geostationary satellites | 35,786 km | spacecraft | comsat | note:They hang over one spot all day
+The Moon | 384,400 km | sphere3d | moon.jpg | note:Artemis II flew round it in 2026
+James Webb | 1.5 million km | spacecraft | jwst | note:Four times farther than the Moon
+Mars at its closest | 54,600,000 km | sphere3d | mars.jpg | note:Rovers have driven here since 1997
+The Sun | 149,597,871 km | star3d | 5772K | note:Parker Solar Probe flew through its corona
+New Horizons | 9,610,000,000 km | spacecraft | newhorizons | note:Flew past Pluto in 2015
+Voyager 1 | 25,841,735,754 km | spacecraft | probe | note:The farthest thing we have ever built
