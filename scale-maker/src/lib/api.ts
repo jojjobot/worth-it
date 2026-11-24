@@ -103,6 +103,8 @@ export type Settings = {
   softLight: boolean
   /** Showcase look (2026-11-22, the user: "better looking, higher quality"): crater relief on every rocky/icy globe, thin glowing atmospheres where a world has one, a faint night side, a bigger clearer caption without a repeated ratio. */
   showcase: boolean
+  /** Fact card captions (2026-11-24, the user: "more engaging, better facts, but still not too much attention"): under the size a coloured "2.4x NEPTUNE" comparison, then the note as one quiet line that fades in after the object has landed. */
+  factCard: boolean
   /** The drop hit (DropHit.tsx, today.txt DROP:): at each time in `at` (video seconds) a line flies down the screen and the picture is shot forward. */
   dropHit: { on: boolean; at: number[]; every?: boolean; switches?: number[]; slide?: number }
   /** Fine filaments in black hole discs. */
@@ -219,6 +221,7 @@ export const DEFAULT_SETTINGS: Settings = {
   evenLight: false,
   softLight: false,
   showcase: false,
+  factCard: false,
   dropHit: { on: false, at: [] },
   holeDetail: false,
   effects: DEFAULT_FX,

@@ -1,15 +1,15 @@
 BANNER: HOW FAR THE SUN REACHES
 HOOK: ONE HUMAN OBJECT HAS MADE IT OUT. IT TOOK 35 YEARS
-PRESET: anki-rings-copy-hq
+PRESET: anki-rings-copy-card
 DROP: 28.69 every slide:1.4
 SWITCHES: 32.28 35.87
 
 OBJECTS:
-Jupiter | 139822 km | sphere3d | jupiter.jpg | moon:europa.jpg | note:The biggest planet, for scale
-The Sun | 1391400 km | star3d | 5772K | note:Ten Jupiters across
-Mercury's orbit | 115800000 km | ring | 0.95 | #c9a86a | tilt:25 | body:sun.jpg small | orbiter:mercury.jpg | note:88 days for one lap
-Earth's orbit | 299200000 km | ring | 0.95 | #4fa8ff | tilt:25 | body:sun.jpg small | orbiter:earth.jpg | note:You are somewhere on this line
-Jupiter's orbit | 1557000000 km | ring | 0.95 | #e8a25a | tilt:25 | body:sun.jpg small | orbiter:jupiter.jpg | note:12 years for one lap
-Neptune's orbit | 9030000000 km | ring | 0.95 | #2a5cf0 | tilt:25 | body:sun.jpg small | orbiter:neptune.jpg | note:165 years. The last planet
-Where Voyager 1 crossed | 34000000000 km | ring | 0.95 | #9ae8c0 | tilt:25 | body:sun.jpg small | note:35 years to get here
-The Oort cloud | 29919574140000 km | ring | 0.31 | #c0b0ff | tilt:25 | body:sun.jpg small | note:Still the Sun's. 100,000 times Earth
+Jupiter | 139822 km | sphere3d | jupiter.jpg | moon:europa.jpg | note:Over 1,300 Earths would fit inside
+The Sun | 1391400 km | star3d | 5772K | note:Holds 99.8% of the solar system's mass
+Mercury's orbit | 115800000 km | ring | 0.95 | #c9a86a | tilt:25 | body:sun.jpg small | orbiter:mercury.jpg | note:Mercury laps it in just 88 days
+Earth's orbit | 299200000 km | ring | 0.95 | #4fa8ff | tilt:25 | body:sun.jpg small | orbiter:earth.jpg | note:We fly round it at 107,000 km/h
+Jupiter's orbit | 1557000000 km | ring | 0.95 | #e8a25a | tilt:25 | body:sun.jpg small | orbiter:jupiter.jpg | note:One Jupiter year = 12 Earth years
+Neptune's orbit | 9030000000 km | ring | 0.95 | #2a5cf0 | tilt:25 | body:sun.jpg small | orbiter:neptune.jpg | note:Sunlight takes 4 hours to get here
+Where Voyager 1 crossed | 34000000000 km | ring | 0.95 | #9ae8c0 | tilt:25 | body:sun.jpg small | note:Launched 1977. Got here in 2012
+The Oort cloud | 29919574140000 km | ring | 0.31 | #c0b0ff | tilt:25 | body:sun.jpg small | note:Sunlight takes 1.6 years to get here

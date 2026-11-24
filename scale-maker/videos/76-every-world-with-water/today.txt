@@ -1,15 +1,15 @@
 BANNER: EVERY WORLD WITH WATER
 HOOK: EARTH IS NOT THE WETTEST THING IN THIS VIDEO
-PRESET: anki-rings-copy-hq
+PRESET: anki-rings-copy-card
 DROP: 28.69 every slide:1.4
 SWITCHES: 32.28 35.87
 
 OBJECTS:
-Enceladus | 504 km | sphere3d | enceladus.jpg | note:504 km wide. It sprays water into space
-Ceres | 938 km | sphere3d | ceres.jpg | note:A quarter of it may be ice
+Enceladus | 504 km | sphere3d | enceladus.jpg | note:Geysers shoot its ocean into space
+Ceres | 938 km | sphere3d | ceres.jpg | note:Its bright spots are dried salt water
 Europa | 3122 km | sphere3d | europa.jpg | note:May hold twice Earth's oceans
-Callisto | 4821 km | sphere3d | callisto.jpg | note:An ocean under 100 km of rock and ice
-Mars | 6779 km | sphere3d | mars.jpg | moon:phobos.jpg | note:Ice caps you can see from here
-Earth | 12742 km | sphere3d | earth.jpg | moon:moon.jpg | note:Only the sixth biggest here
-Neptune | 49244 km | sphere3d | neptune.jpg | moon:triton.jpg | note:Mostly water, ammonia and methane
-Saturn | 116464 km | sphere3d | saturn.jpg | note:Rings made of almost pure water ice
+Callisto | 4821 km | sphere3d | callisto.jpg | note:The most cratered world we know
+Mars | 6779 km | sphere3d | mars.jpg | moon:phobos.jpg | note:Once had rivers and lakes
+Earth | 12742 km | sphere3d | earth.jpg | moon:moon.jpg | note:71% water, but only 0.02% of its mass
+Neptune | 49244 km | sphere3d | neptune.jpg | moon:triton.jpg | note:Deep inside, it may rain diamonds
+Saturn | 116464 km | sphere3d | saturn.jpg | note:Its rings are almost pure water ice

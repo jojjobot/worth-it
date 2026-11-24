@@ -137,6 +137,8 @@ const DEFAULTS = {
   softLight: false,
   /** Showcase look (ScaleScene SHOWCASE, Planets3D SHOWCASE_AIR). */
   showcase: false,
+  /** Fact card captions (ScaleScene FACT_CARD). */
+  factCard: false,
   /** The drop hit (src/video/DropHit.tsx). */
   dropHit: { on: false, at: [] },
   holeDetail: false,
@@ -194,6 +196,7 @@ const RULES = {
   evenLight: (v) => typeof v === 'boolean',
   softLight: (v) => typeof v === 'boolean',
   showcase: (v) => typeof v === 'boolean',
+  factCard: (v) => typeof v === 'boolean',
   dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && (v.every === undefined || typeof v.every === 'boolean') && (v.slide === undefined || (typeof v.slide === 'number' && v.slide >= 0.3 && v.slide <= 5)) && (v.switches === undefined || (Array.isArray(v.switches) && v.switches.every((x) => typeof x === 'number' && x >= 0 && x < 600))) && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),
   holeDetail: (v) => typeof v === 'boolean',
   planetLabels: (v) => typeof v === 'boolean',

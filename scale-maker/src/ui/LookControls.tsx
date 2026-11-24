@@ -173,6 +173,13 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.factCard} onChange={(e) => onChange({ factCard: e.target.checked })} />
+        <span>
+          <b>Fact card captions</b> - under each name and size, a coloured "2.4× NEPTUNE" says how it compares, and
+          the note becomes one quiet line that fades in just after the object lands. Keep notes short: one fact, no ratio.
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.evenLight} onChange={(e) => onChange({ evenLight: e.target.checked })} />
         <span>
           <b>Evenly lit</b> - 3D planets glow all round, with no dark night side (like An-Ki's Outerverse).

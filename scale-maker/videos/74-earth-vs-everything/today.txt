@@ -1,15 +1,15 @@
 BANNER: EARTH vs EVERYTHING
 HOOK: THE SMALLEST THING HERE IS THE ONLY ONE THAT MATTERS TO YOU
-PRESET: anki-rings-copy-hq
+PRESET: anki-rings-copy-card
 DROP: 28.69 every slide:1.4
 SWITCHES: 32.28 35.87
 
 OBJECTS:
 Earth | 12742 km | sphere3d | earth.jpg | note:Everyone who has ever lived is here
-Neptune | 49244 km | sphere3d | neptune.jpg | moon:triton.jpg | note:Four Earths wide
-Saturn | 116464 km | sphere3d | saturn.jpg | note:Nine Earths. Floats in water
-The Sun | 1391400 km | star3d | 5772K | note:109 Earths across
-Rigel | 103102740 km | star3d | 12100K | note:74 Suns. One star in Orion
-Betelgeuse | 973980000 km | star3d | 3779K | note:700 Suns. And cooler than ours
-Stephenson 2-18 | 2991510000 km | star3d | 3200K | note:2,150 Suns. The biggest we know of
-TON 618 | 240374200000 km | blackhole | jets | note:40.7 billion Suns of mass
+Neptune | 49244 km | sphere3d | neptune.jpg | moon:triton.jpg | note:Winds of 2,100 km/h. The fastest known
+Saturn | 116464 km | sphere3d | saturn.jpg | note:Light enough to float in water
+The Sun | 1391400 km | star3d | 5772K | note:1.3 million Earths would fit inside
+Rigel | 103102740 km | star3d | 12100K | note:Usually the brightest star in Orion
+Betelgeuse | 973980000 km | star3d | 3779K | note:Expected to explode within 100,000 years
+Stephenson 2-18 | 2991510000 km | star3d | 3200K | note:Light needs almost 9 hours to circle it
+TON 618 | 240374200000 km | blackhole | jets | note:Light needs 9 days to cross it

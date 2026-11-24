@@ -1476,6 +1476,18 @@ export function compareLine(now: Thing, before: Thing): string {
   return `${Math.round(r).toLocaleString('en-US')} times ${word} than ${before.name}`
 }
 
+/**
+ * The fact card's short comparison (settings.factCard, 2026-11-24): "2.4× Neptune", "1.4× Callisto", "880× Where Voyager 1
+ * crossed" - going down "÷2.4 Neptune". The same number as compareLine, half the words, so the eye reads it in one glance.
+ */
+export function compareShort(now: Thing, before: Thing): string {
+  const smaller = now.metres < before.metres
+  const r = smaller ? before.metres / now.metres : now.metres / before.metres
+  if (r < 1.005) return `≈ ${before.name}`
+  const n = r < 10 ? r.toFixed(1).replace(/\.0$/, '') : Math.round(r).toLocaleString('en-US')
+  return smaller ? `÷${n} ${before.name}` : `${n}× ${before.name}`
+}
+
 export type OnScreen = { left: number; width: number; top: number; height: number }
 
 export function onScreen(item: Placed, cam: Camera, stage: Stage = DEFAULT_STAGE): OnScreen {

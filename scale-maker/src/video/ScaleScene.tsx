@@ -12,7 +12,7 @@ import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres, isMass } from '../lib/parse'
 import { COSMIC_REACH, cosmicReach } from '../lib/cosmic'
 import {
-  camerasAt, splitPanes, paneShift, SPLIT, INFO_SPLIT, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
+  camerasAt, splitPanes, paneShift, SPLIT, INFO_SPLIT, captionAt, isNested, nestedAlpha, snapBlur, captionTop, compareLine, compareShort, coverOf, legAt, openingStage, zoomBodyAt, zoomCaptionAt, zoomSpin, facing, BODY_SPIN, DEFAULT_TOUR, firstSeen, FPS, GROUND_Y, HEIGHT, labelsAt, leadAt, microShare, onScreen, openingAt, placeRow, planTour, stageOf, backdropIn, type Backdrop,
   topFor, WIDTH, type Camera, type Placed, type Shapes, type Stage, type Textures, type TourOptions,
 } from '../lib/layout'
 import { blurAt, depthBlurAt, focusAt, fxOf, motionAt, shakeAt, speedLinesAt, streakAt, strength, type Effects } from '../lib/effects'
@@ -60,6 +60,8 @@ export type Look = {
   softLight?: boolean
   /** Showcase look (SHOWCASE below, Planets3D showcase). */
   showcase?: boolean
+  /** Fact card captions (FACT_CARD below). */
+  factCard?: boolean
   /** The drop hit's times (video seconds), or null (DropHit.tsx). */
   drop?: number[] | null
   /** The beam also on every switch after the first drop (DropHit.tsx). */
@@ -185,6 +187,13 @@ const SHOWCASE = { text: 0.72, note: 42, noteOpacity: 0.95 }
  * fun fact"): every line white; the glued label's name at `name` of the fixed caption's size, the size line at `size`, the
  * note and the comparison at `small` px (at 1080). The split's top-left block: `paneName` / `paneSmall` px.
  */
+/**
+ * Fact card captions (settings.factCard, 2026-11-24, the user: "make the text more engaging and interesting with better facts but
+ * still don't draw too much attention, keep most on the planet comparison"). Under name + size: the COMPARISON in one glance
+ * ("2.4× NEPTUNE", the number in `accent`), always shown, then the note as ONE quiet line (`fact` px, `factOpacity`) that fades
+ * in `delay` s after its object has landed, over `fade` s - the object first, the comparison second, the fact last.
+ */
+const FACT_CARD = { accent: '#ffd166', compare: 30, fact: 27, factOpacity: 0.72, delay: 0.45, fade: 0.6 }
 const SHOWCASE_TEXT = { name: 0.95, size: 0.6, small: 30, paneName: 62, paneSize: 30, paneSmall: 25 }
 /** A note that already compares sizes: "1.46 times Pluto", "Only 1.4 times the Moon", "46% bigger" (not "99.8% of the mass"). */
 const saysRatio = (note: string | null | undefined) => !!note && /\d\s*(times|x)\b|\d\s*%\s*(bigger|smaller|wider|larger|narrower)\b|\btwice\b/i.test(note)
@@ -1144,6 +1153,35 @@ function SizeScene(scene: SceneProps) {
     const note = row.items[ci].thing.caption
     const notePx = show ? SHOWCASE.note : hook.sizeNumber ? 36 : 54
     const glow = (core: string, outer: string, px: number, strength: number) => (quiet ? FOLLOW.shadow : textGlow(core, outer, px, strength))
+    if (quiet && look.factCard) {
+      const landed = tour.legs.find((l) => l.kind === 'hold' && l.index === ci)?.start
+      const factIn = landed === undefined ? 1 : Math.min(1, Math.max(0, (t - landed - FACT_CARD.delay) / FACT_CARD.fade))
+      const cmp = ci > 0 && hook.sizeNumber ? compareShort(row.items[ci].thing, row.items[ci - 1].thing) : null
+      const at = cmp ? cmp.indexOf(' ') : -1
+      return (
+        <>
+          <div style={{ fontSize: f.namePx * (show ? SHOWCASE_TEXT.name : m), fontWeight: 900, letterSpacing: `${TRACK.name}em`, textShadow: FOLLOW.shadow }}>
+            <Unbroken name={row.items[ci].thing.name} />
+          </div>
+          {hook.sizeNumber && (
+            <div style={{ fontSize: f.sizePx * (show ? SHOWCASE_TEXT.size : m), whiteSpace: 'nowrap', fontWeight: 800, letterSpacing: `${TRACK.size}em`, marginTop: 10 * k * m, fontVariantNumeric: 'tabular-nums', textShadow: FOLLOW.shadow }}>
+              {formatLike(row.items[ci].thing.metres * count, row.items[ci].thing.metres, row.items[ci].thing.unit)}
+            </div>
+          )}
+          {cmp && (
+            <div style={{ fontSize: FACT_CARD.compare * k, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', whiteSpace: 'nowrap', marginTop: 8 * k, textShadow: FOLLOW.shadow }}>
+              <span style={{ color: FACT_CARD.accent }}>{cmp.slice(0, at)}</span>{cmp.slice(at)}
+            </div>
+          )}
+          {note && (
+            <div style={{ fontSize: FACT_CARD.fact * k, fontWeight: 500, letterSpacing: `${TRACK.small}em`, marginTop: 8 * k, lineHeight: 1.2, opacity: FACT_CARD.factOpacity * factIn,
+              transform: `translateY(${((1 - factIn) * 8 * k).toFixed(1)}px)`, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textShadow: FOLLOW.shadow }}>
+              {note}
+            </div>
+          )}
+        </>
+      )
+    }
     return (
       <>
         <div style={{ fontSize: f.namePx * (big ? SHOWCASE_TEXT.name : m), fontWeight: 900, letterSpacing: `${TRACK.name}em`, textShadow: glow('#fff', glowColour(row.items[ci], look.objectColor), f.namePx, g) }}>
