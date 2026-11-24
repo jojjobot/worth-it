@@ -21,6 +21,7 @@ import { icyLook, icyQuery } from '../src/lib/icy.ts'
 import { lookOf, pairsOf, splitOf, tourOf } from '../src/lib/scene.ts'
 import { findFfmpeg } from '../server/ffmpeg.js'
 import { isDistancePaste } from '../src/lib/distance.ts'
+import { reportTitle } from '../src/lib/titleCheck.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // --file videos/x/today.txt reads that list instead; --slot x loads it into the window at ?slot=x, not the main one.
@@ -65,6 +66,12 @@ say(`Read ${FILE}`)
 say(`  BANNER: ${today.banner}`)
 say(`  HOOK:   ${today.hook}`)
 say(`  PRESET: ${today.preset}`)
+
+// The title check (CLAUDE.md "HOW TO WRITE THE TITLE"): a verdict on every load, two stronger lines when WEAK. Warns only.
+heading('Title check (a warning only - nothing is changed)')
+reportTitle(today.banner, 'BANNER', today.objects, say)
+if (today.title) reportTitle(today.title, 'TITLE', today.objects, say)
+if (flag('--title')) reportTitle(flag('--title'), 'Proposed title', today.objects, say)
 
 // A distance video (a @from line) has its own checks, scene and report.
 if (isDistancePaste(today.objects)) {

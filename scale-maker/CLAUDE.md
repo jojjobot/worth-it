@@ -2,6 +2,109 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+# Scalecraft
+
+Space size-comparison Shorts, 42-44 seconds, rendered from today.txt.
+6,630 subscribers, 4.58M lifetime views, 153 videos as of 24 Nov 2026.
+
+## Render rules
+
+- PRESET: anki-rings-copy-stars. Never edit anki-rings-copy - older videos use it.
+- Exactly 8 objects. Arrival times 3.00, 7.78, 12.57, 17.35, 22.13, 26.91, 31.70,
+  36.48. Object 7 is the drop.
+- Every step between objects at least 1.35x. First step under about 15x.
+- Ring syntax gives every parameter its own pipe:
+    ring | 0.95 | #6bd4e8 | tilt:80 | faint | body:uranus.jpg 50724 km
+  tilt must be 5 to 80. 85 is rejected.
+- sphere3d takes a texture filename, never a hex. circle takes a bare hex.
+- Notes are the last field, max about 44 characters.
+- SPLIT: 8 puts the first 8 objects on top, the rest underneath. The bottom half
+  plays BIGGEST FIRST. There is no shared scale between the halves.
+- Audio: render silent, always. Music goes on at upload through the YouTube sound
+  picker. A track baked into the MP4 is an unlicensed copy and Content ID will
+  claim it.
+- Do not render. Load into a Scale Maker window and open it.
+
+## Hard rules, every time
+
+- Never alter a number, a name or a note. If a line is rejected, stop and report it.
+- Never supply a figure you weren't given without saying plainly it's unverified.
+- Never fetch anything from the web, including textures, images and music.
+- Never substitute or invent a texture.
+- Every object must render as a distinct, vibrant, bright colour. If two
+  neighbouring objects look alike, stop and say so - do not fix it yourself.
+- Commit locally. Don't push.
+
+## HOW TO WRITE THE TITLE - this is measured, not opinion
+
+From 100 videos of this channel's own YouTube Analytics, 24 Nov 2026.
+
+Median views by title shape:
+
+    "X vs Y" / "Smallest vs Largest"        89,722   BEST - use this most
+    Listicle, "Top 5 Biggest ..."           49,389   best for SUBSCRIBERS
+    A claim, "UY Scuti Isn't the Biggest"   47,752
+    A plain range, "Earth to KELT-9"        34,852
+    "Everything at X, to Scale"             33,921   WORST - do not use
+
+The proof that this is about the title and not the subject: the same subject,
+nine days apart, in two different shapes:
+    "Every Galaxy Has One. Ours Is the Smallest Here."   679,805 views
+    "Every Galaxy, to Scale"                              25,805 views
+
+RULES:
+
+1. NEVER write a title containing "to Scale", "Everything at", or "Everything on".
+   Fifteen of those exist and the format is the channel's weakest by median.
+2. Prefer a versus framing whenever the video has two groups, two extremes or two
+   ends. Four of the channel's top ten are this one shape.
+3. Otherwise write a SENTENCE THAT COULD BE WRONG. The winners all invite the
+   viewer to disagree:
+     Ours Is the Smallest Here / The Star That Shouldn't Exist / Where the Solar
+     System Actually Ends / Rings Don't Only Go Around Planets / Saturn's Famous
+     Rings Are Only the Fourth Biggest / UY Scuti Isn't the Biggest / Our Black
+     Hole Fits Inside Mercury's Orbit / The Black Hole Is Smaller Than Its Shadow
+4. "Size Comparison:" as a prefix is fine. What follows the colon is what matters.
+   "Space Size Comparison: A Magnetar to a Void" did 160,976.
+   "Planet Size Comparison: Haumea to J1407b" did 29,019. Same prefix, 5.5x apart.
+5. Under 60 characters. Title Case. No emojis, no all-caps words, no "Shocking"
+   or "You Won't Believe".
+6. Every title must be true to what the video actually shows.
+
+Worked conversions:
+    Everything at Neptune, to Scale  ->  Neptune's Biggest Moon Came From
+                                         Somewhere Else
+    Every World With Water, to Scale ->  Earth Is Not the Wettest World Here
+    Every Ring in the Solar System   ->  Four of These Rings Aren't Around a Planet
+    Everything at Saturn, to Scale   ->  Saturn's Biggest Ring Is Invisible
+
+**The title check** (`src/lib/titleCheck.ts`) prints a WEAK / STRONG / NEUTRAL verdict on the BANNER (and TITLE, and
+`--title "..."`) every time `scripts/today.mjs` loads a today.txt, and two stronger lines when WEAK. It only warns -
+it never blocks and never edits anything. On its own: `npm run title-check -- --last 5` or
+`npm run title-check -- videos/x/today.txt --title "My Title"`.
+
+## HOW TO WRITE THE DESCRIPTION
+
+- Open with one line of what the video shows and the total range.
+- Then the single most surprising fact, in full, with its numbers.
+- Then flag any figure that is disputed, soft or measured a different way from the
+  others. Say so plainly. Wrong data in a published video has drawn comment
+  corrections before, and naming the uncertainty is better than being caught.
+- End with one question to the viewer.
+- Credit lines: the music by whatever was actually attached at upload, and
+  "Planet textures by Solar System Scope, CC BY 4.0" whenever a texture is used.
+- Never credit an artist or track that was not actually attached.
+- About 15-20 hashtags, specific object names first, generic terms last.
+
+## What does NOT matter
+
+Retention. Across 100 videos, views spread 113x while average view percentage
+spread only 1.82x, correlation r = +0.089. The three highest-retention videos rank
+83rd, 76th and 87th of 100 on views. Median retention is already 82.8%. Do not
+propose retention or pacing changes - there is nothing left to win there.
+
+# Scale Maker - the code (kept from the earlier CLAUDE.md)
+
 Scale Maker makes vertical (1080x1920, 30 fps) scale-comparison Shorts. The "scale-maker" section of the
 repo-root `../CLAUDE.md` is the detailed record of every shape, camera rule and measured trap - read the
 part about whatever you are touching there. This file is the map and the commands.
@@ -18,6 +121,7 @@ is plain TS with no enums - the verify scripts import the real code under plain 
 | `npm run check` | `tsc --noEmit` - the only type check / lint |
 | `npm run verify:<area>` | one test file, e.g. `npm run verify:parse`. Areas: parse camera slide holes beats effects textures stars hook direction micro storm zoom punch ring opening mottle presets |
 | `node scripts/snapshot-tour.mjs > a.txt` | hash of every camera/caption/label per frame for fixed lists - diff before/after a change that must not alter existing videos |
+| `npm run title-check -- --last 5` | the title check on its own: WEAK / STRONG / NEUTRAL for each BANNER (+ `--title "..."`), two stronger lines when WEAK. Warns only |
 | `npm run today -- --setup` | read `today.txt`, check it, load preset + banner + hook + objects into the running app, print arrival times. **No render.** |
 | `npm run today -- --setup --stills 0,100,515` | the same, then draws just those FRAMES as PNGs into `data/stills/` - the way to look at a change. **No video.** |
 | `npm run audio-start -- --drop <s>` | where to start a song so its drop lands on each object slot |
