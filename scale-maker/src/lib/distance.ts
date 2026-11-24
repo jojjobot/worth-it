@@ -203,7 +203,7 @@ export const INTRO_SECONDS = 7
  * scale - so the space station hangs just over Earth's limb, and by Voyager every earlier line has shrunk into Earth. The
  * objects are drawn big enough to see (`newest` px for the one just arrived, MIN_PX for the rest) - NOT to scale.
  */
-export const TRUE_SCALE = { hubKm: 12742, newest: 250, craft: 300 }
+export const TRUE_SCALE = { hubKm: 12742, newest: 250, craft: 300, finalBack: 0.55, hubMin: 96 }
 
 /** The drawn diameter (world px) of a thing. */
 export function sizeOf(f: Far): number {
@@ -302,7 +302,7 @@ function fit(spots: Spot[], n: number, from = 0, scale = false): Cam {
   const b = DISTANCE.box, m = DISTANCE.fitMargin
   const room = { w: b.right - b.left - 2 * m.x, h: b.bottom - b.top - 2 * m.y }
   const extent = (s: number) => {
-    const hubPx = Math.max(DISTANCE.hubSize * s, MIN_PX * 1.6)
+    const hubPx = Math.max(DISTANCE.hubSize * s, scale ? TRUE_SCALE.hubMin : MIN_PX * 1.6)
     const hubName = nameSize(hubPx, true)
     let x0 = -hubPx / 2, x1 = hubPx / 2, y0 = -hubPx * 0.6 - hubName * 1.3, y1 = hubPx / 2
     for (let i = from; i < n; i++) {
@@ -349,7 +349,10 @@ export function cameraAt(still: Spot[], t: number, timing: Timing): Cam {
   // With orbits there is no last pull-back: eight whole orbits never fit a phone screen, and pulling back to everything
   // pushed Neptune half off the edge (2026-10-30) - the shot stays on the hub and the last one while they go round.
   const sc = !!timing.scale
-  const shot = (k: number) => (k > n ? (timing.orbit ? fit(spots, n, Math.max(0, n - DISTANCE.keep), sc) : fit(spots, n, sc ? n - 1 : 0, sc)) : fit(spots, k, Math.max(0, k - DISTANCE.keep), sc))
+  // True scale: the last shot already frames everything that is not inside Earth, so the end pull-back steps back FINAL_BACK
+  // further (the drawing shrinks the last object with it) - it held still for 5 s otherwise.
+  const back = (c: Cam): Cam => ({ ...c, s: c.s * TRUE_SCALE.finalBack })
+  const shot = (k: number) => (k > n ? (timing.orbit ? fit(spots, n, Math.max(0, n - DISTANCE.keep), sc) : sc ? back(fit(spots, n, n - 1, sc)) : fit(spots, n, 0, sc)) : fit(spots, k, Math.max(0, k - DISTANCE.keep), sc))
   // Shot k (1..n) starts as object k-1 starts to come in; shot n+1 is the last pull-back.
   const startAt = (k: number) => (k > n ? startOf(n - 1, timing) + DISTANCE.finalAt : startOf(k - 1, timing))
   let k = 0

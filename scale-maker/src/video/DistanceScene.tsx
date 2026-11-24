@@ -6,7 +6,7 @@
  */
 import { useMemo } from 'react'
 import { AbsoluteFill, Audio, useCurrentFrame } from 'remotion'
-import { cameraAt, DISTANCE, GALAXY_MIN_PX, ladderLeast, MIN_PX, nameSize, fadeAt, objectAt, spotsAt, spotsOf, startOf, timingOf, toScreen, type CraftKind, type DistanceRead, type Far, type Timing } from '../lib/distance'
+import { cameraAt, DISTANCE, TRUE_SCALE, GALAXY_MIN_PX, ladderLeast, MIN_PX, nameSize, fadeAt, objectAt, spotsAt, spotsOf, startOf, timingOf, toScreen, type CraftKind, type DistanceRead, type Far, type Timing } from '../lib/distance'
 import { drawGalaxy, drawNebula, tiltOf } from '../lib/galaxy'
 import { BODY_SPIN, facing, FPS, HEIGHT, placeRow, WIDTH, type Placed, type Textures } from '../lib/layout'
 import { starHex } from '../lib/stars'
@@ -317,7 +317,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     // Pushed far apart for drama, the near ones would shrink to specks: never under MIN_PX.
     // Planets, stars and the hub a little bigger even when far back (the user, 2026-10-19: "make the planets and earth a little bit bigger").
     const round = !f.galaxy && !f.spacecraft && drawn.get(f)?.draw.kind !== 'hole'
-    const px = exact ? drawnPx : Math.max(f.galaxy && f !== hub ? GALAXY_MIN_PX : round ? (f === hub ? MIN_PX * 1.6 : MIN_PX * 1.3) : MIN_PX, drawnPx)
+    const px = exact ? drawnPx : Math.max(f.galaxy && f !== hub ? GALAXY_MIN_PX : round ? (f === hub ? (timing.scale ? TRUE_SCALE.hubMin : MIN_PX * 1.6) : MIN_PX * 1.3) : MIN_PX, drawnPx)
     if (px < 0.6 || alpha <= 0.01) return { px, nameFs: nameSize(Math.max(px, 1), f === hub), nameTop: at.y, below: false }
     // A soft halo in its own colour, like the glow round everything in theirs.
     const glow = glowOf(f)
@@ -367,11 +367,13 @@ export function DistanceView({ distance, textures, title, question, audio }: {
     if (timing.scale) {
       // True scale: exactly where it is (no ladder). The one just arrived is drawn big; when the next one comes in it
       // shrinks to MIN_PX over the camera move, and once the zoom has put it inside the hub's disc it shrinks into it.
-      const nextStart = i + 1 < items.length ? startOf(i + 1, timing) : Infinity
+      const last = i + 1 >= items.length
+      const nextStart = last ? startOf(i, timing) + DISTANCE.finalAt : startOf(i + 1, timing)
       const featured = 1 - Math.min(1, Math.max(0, (t - nextStart) / DISTANCE.camera))
       const small = items[i].spacecraft ? MIN_PX * 1.2 : MIN_PX * 1.3
-      const size = small + (spots[i].min - small) * featured
-      const hubR = Math.max(hubPx, MIN_PX * 1.6) / 2
+      // The last one is not replaced: at the end pull-back it shrinks WITH the zoom instead (to TRUE_SCALE.finalBack of itself).
+      const size = last ? spots[i].min * (TRUE_SCALE.finalBack + (1 - TRUE_SCALE.finalBack) * featured) : small + (spots[i].min - small) * featured
+      const hubR = Math.max(hubPx, TRUE_SCALE.hubMin) / 2
       const out = featured > 0.99 ? 1 : Math.min(1, Math.max(0, (dist - hubR) / (size * 0.9)))
       return { o, px: size * (0.25 + 0.75 * out), at: natural, ring: spots[i].length * cam.s, alpha: out }
     }
@@ -427,7 +429,7 @@ export function DistanceView({ distance, textures, title, question, audio }: {
   // The hub's name over it, or - when a line runs through there (Earth's went straight up through "Sun") - under it,
   // then beside it; none clear = over it as before.
   {
-    const px = Math.max(MIN_PX * 1.6, hubPx), fs = nameSize(px, true), half = (hub.thing.name.length * fs * 0.55) / 2, h = fs * 1.2
+    const px = Math.max(timing.scale ? TRUE_SCALE.hubMin : MIN_PX * 1.6, hubPx), fs = nameSize(px, true), half = (hub.thing.name.length * fs * 0.55) / 2, h = fs * 1.2
     const box = (cx: number, top: number): Box => ({ x0: cx - half, x1: cx + half, y0: top, y1: top + h })
     const tries = [box(hubAt.x, hubAt.y - px * 0.6 - fs * 1.15), box(hubAt.x, hubAt.y + px * 0.55 + 4), box(hubAt.x - px * 0.55 - 10 - half, hubAt.y - h / 2), box(hubAt.x + px * 0.55 + 10 + half, hubAt.y - h / 2)]
     const clear = tries.find((b) => !onLine(b) && !bodies.some((x, k) => x && k > 0 && hits(b, x))) ?? tries[0]
