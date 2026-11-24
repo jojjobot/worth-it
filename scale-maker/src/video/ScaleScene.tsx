@@ -1614,7 +1614,14 @@ function SizeScene(scene: SceneProps) {
         const above = !!look.mirror
         const top = above ? arrived.top - FOLLOW.gap : arrived.top + arrived.height + FOLLOW.gap
         const settled = first && t < firstHoldEnd
-        const fs = settled ? 1 : Math.min(FOLLOW.most, now.width / Math.max(1e-9, arrived.width))
+        // Grown past its arrival size (the last pull-back can frame the biggest one WIDER than it arrived), the label stops
+        // growing once its widest line spans the frame - "The Oort cloud" ran off both edges of the last shot (2026-11-24).
+        const fNote = item.thing.caption
+        const widest = Math.min(WIDTH - 80, Math.max(
+          textWidth(item.thing.name, 104 * k * (look.showcase ? SHOWCASE_TEXT.name : FOLLOW.text), 900, TRACK.name),
+          fNote ? textWidth(fNote, look.showcase ? SHOWCASE_TEXT.small * k : 36 * k * FOLLOW.text, 500, TRACK.small) : 0))
+        const grown = now.width / Math.max(1e-9, arrived.width)
+        const fs = settled ? 1 : Math.min(FOLLOW.most, grown > 1 ? Math.min(grown, Math.max(1, (WIDTH - 40) / Math.max(1, widest))) : grown)
         if (fs * 104 * k * FOLLOW.text < FOLLOW.leastPx) return null
         const dx = settled ? 0 : now.left + now.width / 2 - WIDTH / 2
         const dy = settled ? 0 : (above ? now.top - FOLLOW.gap * fs : now.top + now.height + FOLLOW.gap * fs) - top
