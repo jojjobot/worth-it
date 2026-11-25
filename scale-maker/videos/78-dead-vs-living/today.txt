@@ -1,0 +1,13 @@
+BANNER: DEAD STARS vs LIVING STARS
+HOOK: THE THREE DEAD ONES ARE SMALLER THAN THE SMALLEST LIVING STAR
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+A neutron star | 22 km | star3d | 600000K | note:DEAD. A whole star the size of a city
+A 10-Sun black hole | 59 km | blackhole | nojets | note:DEAD. What a heavier star leaves
+Sirius B | 11268 km | star3d | 25000K | note:DEAD. A burnt-out core smaller than Earth
+Proxima Centauri | 214594 km | star3d | 3042K | note:ALIVE. And still 3,600 times bigger
+The Sun | 1391400 km | star3d | 5772K | note:ALIVE. Completely average
+Rigel | 103102740 km | star3d | 12100K | note:ALIVE. 74 Suns wide
+Betelgeuse | 973980000 km | star3d | 3779K | note:ALIVE. 700 Suns, and dying
+RW Cephei | 1530540000 km | star3d | 4200K | note:ALIVE. 1,100 Suns, and cooler than ours

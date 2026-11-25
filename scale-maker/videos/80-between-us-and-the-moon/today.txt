@@ -1,0 +1,13 @@
+BANNER: EVERY PLANET FITS BETWEEN US AND THE MOON
+HOOK: AND IT ONLY JUST WORKS
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Mercury | 4879 km | sphere3d | mercury.jpg | note:The smallest of the seven
+Mars | 6779 km | sphere3d | mars.jpg | note:Only 1.39 times Mercury
+Venus | 12104 km | sphere3d | venus.jpg | note:Almost exactly Earth's size
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Four times Venus. The gap starts here
+Saturn | 116464 km | sphere3d | saturn.jpg | note:Nine Earths, and less dense than water
+All seven planets in a row | 380016 km | circle | #ffd98a | note:4,384 km short of the Moon
+The Moon's orbit | 768800 km | ring | 0.95 | #9ab8d0 | tilt:14 | note:The whole orbit, side to side
+The Sun | 1391400 km | star3d | 5772K | note:109 Earths across
