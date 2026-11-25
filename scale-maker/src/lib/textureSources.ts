@@ -77,6 +77,7 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
 
   // Made by this app from code (fixed seeds) - no credit.
   'generic-ring.png': made('generic-ring.mjs'), 'orbit-line.png': made('orbit-line.mjs'),
+  'lava-world.jpg': made('lava-world.mjs - illustrative molten surface for 55 Cancri e'),
   'basketball.jpg': made('ball-textures.mjs'), 'fast-dish.jpg': made('ball-textures.mjs'),
   'cmb.jpg': made('verse-textures.mjs'), 'cmb-blue.jpg': made('verse-textures.mjs'), 'cmb-dark.jpg': made('verse-textures.mjs'),
   'megaverse.jpg': made('verse-textures.mjs'), 'hyperverse.jpg': made('verse-textures.mjs'), 'omniverse.jpg': made('verse-textures.mjs'),
@@ -87,3 +88,11 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
 }
 
 export const sourceOf = (file: string): TextureSource => TEXTURE_SOURCES[file.toLowerCase()] ?? { kind: 'unknown', by: '', licence: 'not in TEXTURE_SOURCES' }
+
+/**
+ * Pictures in assets/objects (the `image` shape), keyed by file name. The credit is that of the maps they were built
+ * from (2026-11-25: all-seven-planets-in-a-row.png = seven Solar System Scope maps on balls, planet-row.mjs).
+ */
+export const OBJECT_SOURCES: Record<string, TextureSource> = {
+  'all-seven-planets-in-a-row.png': sssChanged('seven planet maps drawn as balls side by side (planet-row.mjs)'),
+}

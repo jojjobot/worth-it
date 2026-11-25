@@ -8,6 +8,6 @@ The Moon | 3475 km | sphere3d | moon.jpg | note:Only 1.46 times Pluto
 Mercury | 4879 km | sphere3d | mercury.jpg | note:Only 1.4 times the Moon
 Mars | 6779 km | sphere3d | mars.jpg | note:Only 1.39 times Mercury
 Earth | 12742 km | sphere3d | earth.jpg | note:The biggest rocky world we have
-55 Cancri e | 23675 km | circle | #ff6a28 | note:A super-Earth. We have nothing this size
+55 Cancri e | 23675 km | sphere3d | lava-world.jpg | note:A super-Earth. We have nothing this size
 Neptune | 49244 km | sphere3d | neptune.jpg | note:The next one up, and twice as wide
 Saturn | 116464 km | sphere3d | saturn.jpg | note:Nine Earths. Floats in water

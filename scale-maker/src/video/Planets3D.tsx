@@ -400,6 +400,9 @@ function airMaterial(colour: [number, number, number]) {
 }
 
 /** A textured planet, and its rings if it has them, each shading the other. */
+/** How strongly a lava world's own map glows (2026-11-25; 1 = the map at full brightness with no lamp). */
+const LAVA_GLOW = 0.55
+
 function Globe({ ball, map, ringMap, moonMap = null, turn, seconds, punch, even = false, showcase = false }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; moonMap?: THREE.Texture | null; turn: number; seconds: number; punch: boolean; even?: boolean; showcase?: boolean }) {
   const ring = ringMap ? ball.ring : null
   // `| orbit` / `| moon:` (layout ORBIT_DECO): a ring of orbit-line.png with a moon riding it. The planet is NOT tipped
@@ -426,6 +429,9 @@ function Globe({ ball, map, ringMap, moonMap = null, turn, seconds, punch, even 
   const planet = useMemo(() => {
     const m = ring || life ? planetMaterial(map, uniforms, life) : new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 })
     if (rocky && rocky.bump > 0 && !ring && !life) { m.bumpMap = map; m.bumpScale = rocky.bump }
+    // A lava world (lava-world.jpg, 55 Cancri e) shines by its own heat: the glowing seams and seas light up the night
+    // side too, the dark crust stays dark (emissive = the map itself).
+    if (/lava/i.test(ball.texture ?? '')) { m.emissiveMap = map; m.emissive.set('#ffffff'); m.emissiveIntensity = LAVA_GLOW }
     m.color.setRGB(...tint)
     return m
   }, [map, !!ring, life, uniforms, tint.join(), rocky])

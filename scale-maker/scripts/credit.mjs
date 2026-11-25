@@ -12,7 +12,7 @@ import { SURFACE_FILES } from '../src/lib/stars.ts'
 import { craterLookIn } from '../src/lib/crater.ts'
 import { isDistancePaste, parseDistance } from '../src/lib/distance.ts'
 import { presetFile } from '../src/lib/presets.ts'
-import { sourceOf } from '../src/lib/textureSources.ts'
+import { OBJECT_SOURCES, sourceOf } from '../src/lib/textureSources.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const file = process.argv[2]
@@ -30,6 +30,8 @@ const use = (f, why) => { if (f && textures[f.toLowerCase()]) used.set(f.toLower
 const isEarth = (f) => f === 'earth.jpg' || f === '2k_earth_daymap.jpg'
 const earthExtras = (why) => { if (textures['earth-clouds.jpg']) for (const f of ['earth-8k.jpg', 'earth-clouds.jpg', 'earth-night.jpg']) use(f, `${why} (detailed Earth)`) }
 const unknownPictures = []
+/** assets/objects pictures with a recorded source: file -> [source, why] */
+const pictureSources = new Map()
 
 function sphere(t, why) {
   const tex = textureFor(t, textures)
@@ -48,7 +50,11 @@ function thing(t, all) {
     if (b) use(b.url, `${why} body`)
     if (t.ringSystem?.orbiter) use(t.ringSystem.orbiter.file, `${why} orbiter`)
   } else if (t.shape === 'crater') use(craterLookIn(t, all).ground, `${why} ground`)
-  else if (t.shape === 'image') unknownPictures.push(`${t.name} (a picture from assets/objects - its source is not recorded)`)
+  else if (t.shape === 'image') {
+    const f = `${t.slug}.png`
+    if (OBJECT_SOURCES[f]) pictureSources.set(f, [OBJECT_SOURCES[f], why])
+    else unknownPictures.push(`${t.name} (a picture from assets/objects - its source is not recorded)`)
+  }
 }
 
 if (isDistancePaste(today.objects)) {
@@ -72,7 +78,8 @@ if (isDistancePaste(today.objects)) {
 console.log(`${path.relative(ROOT, path.resolve(file))}`)
 console.log('Pictures this video uses:')
 for (const [f, why] of used) { const s = sourceOf(f); console.log(`  ${f.padEnd(22)} ${s.kind.padEnd(7)} ${[...new Set(why)].join(', ')}`) }
-if (!used.size) console.log('  none')
+for (const [f, [src, why]] of pictureSources) console.log(`  ${('objects/' + f).padEnd(22)} ${src.kind.padEnd(7)} ${why} (${src.changed ?? 'picture'})`)
+if (!used.size && !pictureSources.size) console.log('  none')
 
 const unknown = [...used.keys()].filter((f) => sourceOf(f).kind === 'unknown').map((f) => `${f} (${sourceOf(f).licence})`).concat(unknownPictures)
 if (unknown.length) {
@@ -84,9 +91,10 @@ if (unknown.length) {
 
 const lines = []
 const sss = [...used.keys()].filter((f) => sourceOf(f).kind === 'sss')
-if (sss.length) {
-  const changed = sss.filter((f) => sourceOf(f).changed)
-  lines.push(`Planet textures by Solar System Scope (solarsystemscope.com), CC BY 4.0${changed.length ? ' - some recoloured by Scalecraft' : ''}`)
+const sssPictures = [...pictureSources.values()].filter(([src]) => src.kind === 'sss')
+if (sss.length || sssPictures.length) {
+  const changed = sss.filter((f) => sourceOf(f).changed).length + sssPictures.length
+  lines.push(`Planet textures by Solar System Scope (solarsystemscope.com), CC BY 4.0${changed ? ' - some changed by Scalecraft' : ''}`)
 }
 // Everyone else, one line per picture: what it shows, what was done to it, who to credit and the licence.
 const NAMES = { 'milkyway-faceon.jpg': 'Milky Way illustration' }
@@ -99,7 +107,7 @@ for (const f of used.keys()) {
 console.log('')
 if (!lines.length) console.log('Credit line: none needed - every picture in this video is made by the app (or there are none).')
 else {
-  if (lines.length === 1 && sss.length) console.log('Only Solar System Scope textures. Credit line:')
+  if (lines.length === 1 && (sss.length || sssPictures.length)) console.log('Only Solar System Scope textures. Credit line:')
   else console.log('Mixed sources. Credit lines:')
   for (const l of lines) console.log(`  ${l}`)
 }
