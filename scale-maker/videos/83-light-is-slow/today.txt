@@ -7,7 +7,7 @@ Jupiter | 139822 km | sphere3d | jupiter.jpg | moon:io.jpg | note:Light crosses 
 Barnard's Star | 260000 km | star3d | 3200K | note:A red dwarf. Light crosses it in under a second
 The Sun | 1391400 km | star3d | 5772K | note:Light takes 4.6 seconds to cross it
 Capella Aa | 16700000 km | star3d | 4970K | #ffcf4a | note:Light takes about one minute to cross it
-Betelgeuse | 1063000000 km | star3d | 3600K | note:About one light-hour across. Past Jupiter's orbit
+Betelgeuse | 1063000000 km | star3d | 3600K | note:About one light-hour across. In the Sun's place it would swallow Mars
 The solar wind bubble | 26600000000 km | circle | #4fd8ff | surface:swirl | note:Where the solar wind stops. About one light-day across
 Sedna's orbit | 151400000000 km | ring | 0.95 | #ff4f6a | tilt:14 | note:Light needs about six days to cross it
 The Ring Nebula | 1 ly | ring | 0.55 | #b06bff | tilt:80 | note:About one light-year across. The nearest star is 4.2 of these
