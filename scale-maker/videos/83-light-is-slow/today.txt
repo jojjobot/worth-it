@@ -1,0 +1,13 @@
+BANNER: HOW FAR LIGHT GETS
+HOOK: IN ONE SECOND LIGHT BARELY CLEARS JUPITER
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Jupiter | 139822 km | sphere3d | jupiter.jpg | note:Light crosses this in half a second
+One light-second | 299792 km | circle | #fff2a8 | note:The Moon is 1.28 of these away
+The Sun | 1391400 km | star3d | 5772K | note:Light takes 4.6 seconds to cross it
+One light-minute | 17987547 km | circle | #ffd54a | note:Still inside Mercury's orbit
+One light-hour | 1079252849 km | circle | #ffae2e | note:Past Saturn. Not past Uranus
+One light-day | 25902068371 km | circle | #ff7a3d | note:Three times Neptune's orbit
+One light-week | 181314478598 km | circle | #ff4f6a | note:Still nowhere near another star
+One light-year | 9460730472581 km | circle | #b06bff | note:And the nearest star is 4.2 of these
