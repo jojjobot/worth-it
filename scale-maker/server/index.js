@@ -52,6 +52,7 @@ const DEFAULTS = {
    */
   backdrop: 'plain',
   backdropBrightness: 35,
+  skyTint: null,
   /** The snow background's wind, -100 (drifting left) to 100 (drifting right). */
   snowWind: -35,
   /** 0 = off, 100 = brightest: a glow round the objects and the writing, to catch the eye. */
@@ -188,6 +189,7 @@ const RULES = {
   backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway' || v === 'snow' || v === 'halloween',
   snowWind: (v) => Number.isFinite(v) && v >= -100 && v <= 100,
   backdropBrightness: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
+  skyTint: (v) => v === null || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)),
   glow: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   style: (v) => v === 'punch' || v === 'natural',
   punch: (v) => !!v && typeof v === 'object' &&

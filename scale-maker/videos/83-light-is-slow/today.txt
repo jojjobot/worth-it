@@ -1,6 +1,6 @@
 BANNER: HOW FAR LIGHT GETS
 HOOK: IN ONE SECOND LIGHT BARELY CLEARS JUPITER
-PRESET: anki-rings-copy-card
+PRESET: anki-rings-copy-card-deepblue
 
 OBJECTS:
 Jupiter | 139822 km | sphere3d | jupiter.jpg | moon:io.jpg | note:Light crosses this in half a second

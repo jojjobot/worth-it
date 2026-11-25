@@ -920,6 +920,7 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
 - Slides may now be up to 5 s (`slideSeconds`; was 3). `micro` is now in the export's GPU-shape list (draw-worker.mjs).
 - **`scripts/verse-textures.mjs`** makes cmb.jpg (HIGH-KEY like the Planck map An-Ki uses: mostly white, pastel gold/sky-blue worm blobs), cmb-blue.jpg (leaning blue-white), cmb-dark.jpg (royal blue, orange blobs with a thin DARK outline), megaverse/hyperverse/omniverse/outerverse.jpg and
   verse-ring-blue/orange.png (fixed seeds, no credit) into assets/textures. Not part of fetch-textures yet.
+- **`settings.skyTint`** (2026-11-25, presets `more.skyTint`, hex or null): the layer that dims a picture sky (`backdropBrightness`) is that colour as a radial glow round the middle instead of black - a faint coloured sky. Only shows when brightness < 100. Presets anki-rings-copy-card-milkyway (Milky Way 80 + violet #6a2ab8), -ember (#8a2a0c), -deepblue (#2a34a8). The Milky Way at 60 reads as plain black.
 - Settings live in `data/settings.json` via the engine (git-ignored), written atomically
   and merged over DEFAULTS so an older file gains new options. `assets/silhouettes/` is
   git-ignored except its README.txt.

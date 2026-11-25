@@ -46,6 +46,8 @@ import { DropHit, type Hit } from './DropHit'
 
 export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number; snowWind?: number
+  /** The sky-dimming layer's colour (Settings.skyTint); null/absent = black. */
+  skyTint?: string | null
   /** 0 = none, 100 = brightest: a soft glow round every object and every piece of writing. */
   glow?: number
   /** The Mirror floor layout: everything drawn is reflected, blurred and fading, under the ground line (MIRROR). */
@@ -1286,7 +1288,7 @@ function SizeScene(scene: SceneProps) {
       {look.backdrop === 'snow' && <Snow frame={frame} wind={look.snowWind ?? -35} rush={snowRush[Math.min(frame, snowRush.length - 1)] ?? 0} />}
       {/* The Halloween night (moon, bats, witch, graveyard): its own colours, not dimmed - it is dark where the planets are. */}
       {look.backdrop === 'halloween' && <Halloween frame={frame} />}
-      {(stars || look.backdrop === 'snow') && dim > 0 && <div style={{ position: 'absolute', inset: 0, background: '#000', opacity: dim }} />}
+      {(stars || look.backdrop === 'snow') && dim > 0 && <div style={{ position: 'absolute', inset: 0, background: look.skyTint ? `radial-gradient(ellipse 130% 85% at 50% 40%, ${look.skyTint} 0%, #000 90%)` : '#000', opacity: dim }} />}
       {/* The microscope grid: fixed to the screen like an eyepiece's, under the objects. */}
       {grid > 0 && (
         <div style={{

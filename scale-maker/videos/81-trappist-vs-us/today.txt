@@ -1,6 +1,6 @@
 BANNER: THEIR SOLAR SYSTEM vs OURS
 HOOK: ALL SEVEN OF THEIR PLANETS FIT INSIDE MERCURY'S ORBIT
-PRESET: anki-rings-copy-card
+PRESET: anki-rings-copy-card-milkyway
 
 OBJECTS:
 The Sun | 1391400 km | star3d | 5772K | note:Here for scale. Everything else is an orbit
