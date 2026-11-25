@@ -3,11 +3,11 @@ HOOK: OBJECT THREE IS HOTTER THAN OBJECT SIX, AND ONE OF THEM IS A STAR
 PRESET: anki-rings-copy-card
 
 OBJECTS:
-Kepler-37b | 3952 km | circle | #ffb347 | note:Smaller than Mercury. The smallest known
-Earth | 12742 km | sphere3d | earth.jpg | note:Here so the rest make sense
-55 Cancri e | 23675 km | circle | #ff4a1e | note:A PLANET. 3,771 K on the day side
-Neptune | 49244 km | sphere3d | neptune.jpg | note:The last familiar object
+Kepler-37b | 3952 km | sphere3d | io.jpg | note:Smaller than Mercury. The smallest known
+Earth | 12742 km | sphere3d | earth.jpg | moon:moon.jpg | note:Here so the rest make sense
+55 Cancri e | 23675 km | sphere3d | lava-world.jpg | note:A PLANET. 3,771 K on the day side
+Neptune | 49244 km | sphere3d | neptune.jpg | moon:triton.jpg | note:The last familiar object
 EBLM J0555-57Ab | 116878 km | star3d | 3000K | note:A STAR. Smaller than Saturn
 Proxima Centauri | 214594 km | star3d | 3042K | note:A STAR. 3,042 K. Cooler than object 3
-Proplyd 133-353 | 1058082 km | circle | #ff9a50 | note:Maybe a planet. Nobody is sure
+Proplyd 133-353 | 1058082 km | circle | #ff9a50 | surface:swirl | note:Maybe a planet. Nobody is sure
 Sirius A | 2383468 km | star3d | 9842K | note:The brightest star in our sky

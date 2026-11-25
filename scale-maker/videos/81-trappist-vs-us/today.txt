@@ -5,9 +5,9 @@ PRESET: anki-rings-copy-card
 OBJECTS:
 The Sun | 1391400 km | star3d | 5772K | note:Here for scale. Everything else is an orbit
 TRAPPIST-1's whole system | 18517224 km | ring | 0.18 | #ff7a4a | tilt:14 | note:THEIRS. All seven planets, 40 light years away
-Mercury's orbit | 115800000 km | ring | 0.95 | #c9a86a | tilt:14 | note:OURS. Six times wider than their whole system
-Earth's orbit | 299200000 km | ring | 0.95 | #4fa8ff | tilt:14 | note:OURS. You are somewhere on this line
-Mars's orbit | 456000000 km | ring | 0.95 | #e0552a | tilt:14 | note:OURS. Only 1.5 times Earth's
-Jupiter's orbit | 1557000000 km | ring | 0.95 | #e8a25a | tilt:14 | note:OURS. The asteroid belt gap
-Saturn's orbit | 2864000000 km | ring | 0.95 | #e8c88a | tilt:14 | note:OURS. 29 years for one lap
-Neptune's orbit | 9030000000 km | ring | 0.95 | #2a5cf0 | tilt:14 | note:OURS. 487 times their whole system
+Mercury's orbit | 115800000 km | ring | 0.95 | #c9a86a | tilt:14 | orbiter:mercury.jpg | note:OURS. Six times wider than their whole system
+Earth's orbit | 299200000 km | ring | 0.95 | #4fa8ff | tilt:14 | orbiter:earth.jpg | note:OURS. You are somewhere on this line
+Mars's orbit | 456000000 km | ring | 0.95 | #e0552a | tilt:14 | orbiter:mars.jpg | note:OURS. Only 1.5 times Earth's
+Jupiter's orbit | 1557000000 km | ring | 0.95 | #e8a25a | tilt:14 | orbiter:jupiter.jpg | note:OURS. The asteroid belt gap
+Saturn's orbit | 2864000000 km | ring | 0.95 | #e8c88a | tilt:14 | orbiter:saturn.jpg | note:OURS. 29 years for one lap
+Neptune's orbit | 9030000000 km | ring | 0.95 | #2a5cf0 | tilt:14 | orbiter:neptune.jpg | note:OURS. 487 times their whole system

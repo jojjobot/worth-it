@@ -3,11 +3,11 @@ HOOK: IN ONE SECOND LIGHT BARELY CLEARS JUPITER
 PRESET: anki-rings-copy-card
 
 OBJECTS:
-Jupiter | 139822 km | sphere3d | jupiter.jpg | note:Light crosses this in half a second
-One light-second | 299792 km | circle | #fff2a8 | note:The Moon is 1.28 of these away
+Jupiter | 139822 km | sphere3d | jupiter.jpg | moon:io.jpg | note:Light crosses this in half a second
+Barnard's Star | 260000 km | star3d | 3200K | note:A red dwarf. Light crosses it in under a second
 The Sun | 1391400 km | star3d | 5772K | note:Light takes 4.6 seconds to cross it
-One light-minute | 17987547 km | circle | #ffd54a | note:Still inside Mercury's orbit
-One light-hour | 1079252849 km | circle | #ffae2e | note:Past Saturn. Not past Uranus
-One light-day | 25902068371 km | circle | #ff7a3d | note:Three times Neptune's orbit
-One light-week | 181314478598 km | circle | #ff4f6a | note:Still nowhere near another star
-One light-year | 9460730472581 km | circle | #b06bff | note:And the nearest star is 4.2 of these
+Capella Aa | 16700000 km | star3d | 4970K | #ffcf4a | note:Light takes about one minute to cross it
+Betelgeuse | 1063000000 km | star3d | 3600K | note:About one light-hour across. Past Jupiter's orbit
+The solar wind bubble | 26600000000 km | circle | #4fd8ff | surface:swirl | note:Where the solar wind stops. About one light-day across
+Sedna's orbit | 151400000000 km | ring | 0.95 | #ff4f6a | tilt:14 | note:Light needs about six days to cross it
+The Ring Nebula | 1 ly | ring | 0.55 | #b06bff | tilt:80 | note:About one light-year across. The nearest star is 4.2 of these
