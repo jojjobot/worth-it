@@ -1,0 +1,13 @@
+BANNER: IF EARTH WERE A TENNIS BALL
+HOOK: THE SUN WOULD BE 7 METRES WIDE
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Enceladus | 504.2 km | sphere3d | enceladus.jpg | note:At this scale, 2.7 mm. A peppercorn
+Ceres | 939.4 km | sphere3d | ceres.jpg | #c9a86a | note:4.9 mm. A grain of rice on its end
+Europa | 3121.6 km | sphere3d | europa.jpg | note:1.6 cm. A glass marble
+Titan | 5149.5 km | sphere3d | titan.jpg | note:2.7 cm. A walnut, with thicker air than Earth
+Earth | 12756.3 km | sphere3d | earth.jpg | note:THE TENNIS BALL. 6.7 cm. Everything scales from here
+Neptune | 49528 km | sphere3d | neptune.jpg | note:26 cm. Bigger than a basketball
+Jupiter | 142984 km | sphere3d | jupiter.jpg | note:75 cm. A gym exercise ball, almost exactly
+The Sun | 1391400 km | star3d | 5772K | note:7.31 m. It would not fit inside your house

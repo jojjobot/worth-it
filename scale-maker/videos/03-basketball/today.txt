@@ -1,0 +1,13 @@
+BANNER: IF THE SUN WERE A BASKETBALL
+HOOK: ONE OF THESE STARS IS 339 METRES WIDE
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+EBLM J0555-57Ab | 117434 km | star3d | 2500K | note:At this scale, 2 cm. A marble. The smallest star known
+Proxima Centauri | 214276 km | star3d | 3042K | note:3.7 cm. A table tennis ball. Our nearest star
+The Sun | 1391400 km | star3d | 5772K | note:THE BASKETBALL. 23.9 cm. Everything scales from here
+Sirius A | 2383468 km | star3d | 9845K | note:40.9 cm. A large pizza. Brightest star in our sky
+Pollux | 12480858 km | star3d | 4666K | note:2.14 m. A doorway
+Aldebaran | 62752140 km | star3d | 3900K | note:10.8 m. A three-storey house
+Antares A | 946152000 km | star3d | 3660K | note:162 m. A 50-storey tower. It pulsates by 19 percent
+VY Canis Majoris | 1975788000 km | star3d | 3490K | note:339 m. Taller than the Eiffel Tower
