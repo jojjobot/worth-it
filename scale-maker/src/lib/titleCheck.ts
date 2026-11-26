@@ -8,7 +8,7 @@ import { readSize, isMass } from './parse.ts'
 export type Verdict = 'WEAK' | 'STRONG' | 'NEUTRAL'
 export type TitleCheck = { text: string; verdict: Verdict; why: string }
 
-export const WEAK_MESSAGE = 'Weak shape. Measured median 33,921 views against 89,722 for a versus framing. Suggest a versus or a claim.'
+export const WEAK_MESSAGE = 'Weak shape: a plain range is a label, not a claim. Suggest a hybrid (familiar class + a claim that could be wrong), a versus, or a claim.'
 
 /** Words that make a title a claim (it could be wrong, so viewers argue). The second row added 2026-11-24 (FIX 6). */
 const CLAIM = ["isn't", "aren't", "doesn't", "don't", 'only', 'actually', 'smaller than', 'bigger than', 'wider than', 'came from',
@@ -24,7 +24,9 @@ const TOP_N = /(^|\s)top \d+(\s|$)/
 export const EXOTIC = ['magnetar', 'void', 'quasar', 'hypergiant', 'proplyd',
   'pulsar', 'blazar', 'neutron star', 'white dwarf', 'brown dwarf', 'wolf-rayet', 'nebula', 'supercluster', 'quasi-star', 'wormhole', 'kilonova', 'hypernova',
   'universe', 'observable universe', 'atom', 'quark', 'planck length']
-const WEAK_PHRASES = ['to scale', 'everything at', 'everything on']
+// Emptied 2026-11-26 (the user): on QUALIFIED views catalogue titles ("Everything at X, to Scale") are mid-pack and
+// convert subscribers best - the old ban was ranked on raw views.
+const WEAK_PHRASES: string[] = []
 
 const tidy = (s: string) => s.replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim()
 
@@ -39,7 +41,8 @@ export function checkTitle(raw: string): TitleCheck {
   if (TOP_N.test(low)) return { text, verdict: 'STRONG', why: 'a "Top N" listicle' }
   // A plain range: "Earth to KELT-9", "From the Universe to an Atom", "Planet Size Comparison: Haumea to J1407b".
   const tail = text.includes(':') ? text.slice(text.lastIndexOf(':') + 1).trim() : text
-  const range = /^(?:from\s+)?(\S.*?)\s+to\s+(\S.*)$/i.exec(tail)
+  // "..., to Scale" is a catalogue title, not a range ("Jupiter to Scale" is not Jupiter-to-something).
+  const range = /,?\s+to\s+scale\s*$/i.test(tail) ? null : /^(?:from\s+)?(\S.*?)\s+to\s+(\S.*)$/i.exec(tail)
   if (range) {
     const ends = [range[1], range[2]].map((e) => ` ${e.toLowerCase()} `)
     const odd = EXOTIC.find((w) => ends.some((e) => new RegExp(`[^a-z]${w}s?[^a-z]`).test(e)))

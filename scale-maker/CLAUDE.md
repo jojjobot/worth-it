@@ -19,8 +19,8 @@ Space size-comparison Shorts, 41.27 seconds (anki-rings-copy-card, 8 objects, no
   lines in total - the number after SPLIT: is how many go on top, the rest go
   underneath.
 - Arrival times are 3.00, 7.78, 12.57, 17.35, 22.13, 26.91, 31.70, 36.48 ONLY
-  when there are no DROP or SWITCHES lines. Those lines move the arrivals. Silent
-  renders have no drop to hit, so DROP and SWITCHES lines should be removed.
+  when there are no DROP or SWITCHES lines. Those lines move the arrivals, so the
+  standing format uses neither.
 - Every step between objects at least 1.35x. First step under about 15x - this is
   my rule and is not enforced anywhere (the loader only asks about steps under 1.35x).
 - Ring syntax gives every parameter its own pipe:
@@ -43,7 +43,7 @@ Space size-comparison Shorts, 41.27 seconds (anki-rings-copy-card, 8 objects, no
 
 ## Hard rules, every time
 
-- Never alter a number, a name or a note. If a line is rejected, stop and report it.
+- Never alter a number, a name or a note in any today.txt. If a line is rejected, stop and report that line.
 - Never supply a figure you weren't given without saying plainly it's unverified.
 - Never fetch anything from the web, including textures, images and music.
 - Never substitute or invent a texture.
@@ -51,59 +51,61 @@ Space size-comparison Shorts, 41.27 seconds (anki-rings-copy-card, 8 objects, no
   neighbouring objects look alike, stop and say so - do not fix it yourself.
 - Commit locally. Don't push.
 
-## HOW TO WRITE THE TITLE - this is measured, not opinion
+## WHAT COUNTS - qualified views, not views
 
-From 100 videos of this channel's own YouTube Analytics, 24 Nov 2026.
+YouTube Partner Program by the Shorts path = 1,000 subscribers + 10,000,000 QUALIFIED Shorts
+views in a rolling 90 days. Scalecraft has ~7,000 subscribers, so views are the constraint. A
+qualified view is an ENGAGED view on a public Short - loops do not count. Studio's raw "views"
+counts from the first frame (since 24 Aug 2026), runs about 2x higher and decides nothing. The
+title rules this replaced were ranked on raw views.
 
-Median views by title shape:
+Measured on 50 videos, 1-25 November 2026:
+    r(average view percentage, qualified ratio) = -0.559
+    r(duration, qualified ratio)                = +0.618
+    "Everything at Jupiter, to Scale", same title and subject at two lengths:
+        44 s -> 73,262 views, 58.8% qualified,  75.5% retention
+        26 s -> 14,617 views, 45.4% qualified, 107.2% retention
+    Title shape moves the qualified ratio by only 4.5 points across every format.
 
-    "X vs Y" / "Smallest vs Largest"        89,722   BEST - use this most
-    Listicle, "Top 5 Biggest ..."           49,389   best for SUBSCRIBERS
-    A claim, "UY Scuti Isn't the Biggest"   47,752
-    A plain range, "Earth to KELT-9"        34,852
-    "Everything at X, to Scale"             33,921   WORST - do not use
+1. LENGTH. Target 41-44 seconds. Never cut below 36 seconds, and never propose trimming a
+   video to "improve retention". If a brief specifies a length, keep it.
+2. NEVER optimise or report retention as a success metric. When reporting on a video,
+   report engagedViews - not views, not averageViewPercentage. Retention above ~89% on a
+   Short is a warning sign that it is looping, not a success.
 
-The proof that this is about the title and not the subject: the same subject,
-nine days apart, in two different shapes:
-    "Every Galaxy Has One. Ours Is the Smallest Here."   679,805 views
-    "Every Galaxy, to Scale"                              25,805 views
+## HOW TO WRITE THE TITLE
 
-RULES:
+Priority order, for views:
 
-1. NEVER write a title containing "to Scale", "Everything at", or "Everything on".
-   Fifteen of those exist and the format is the channel's weakest by median.
-2. Prefer a versus framing whenever the video has two groups, two extremes or two
-   ends. Four of the channel's top ten are this one shape.
-3. Otherwise write a SENTENCE THAT COULD BE WRONG. The winners all invite the
-   viewer to disagree:
-     Ours Is the Smallest Here / The Star That Shouldn't Exist / Where the Solar
-     System Actually Ends / Rings Don't Only Go Around Planets / Saturn's Famous
-     Rings Are Only the Fourth Biggest / UY Scuti Isn't the Biggest / Our Black
-     Hole Fits Inside Mercury's Orbit / The Black Hole Is Smaller Than Its Shadow
-4. "Size Comparison:" as a prefix is fine. What follows the colon is what matters.
-   "Space Size Comparison: A Magnetar to a Void" did 160,976.
-   "Planet Size Comparison: Haumea to J1407b" did 29,019. Same prefix, 5.5x apart.
-5. Under 60 characters. Title Case. No emojis, no all-caps words, no "Shocking"
-   or "You Won't Believe".
-6. Every title must be true to what the video actually shows.
+a) THE HYBRID - the channel's best performer by a wide margin: a familiar class of object
+   plus a claim that could be wrong.
+   "Every Galaxy Has One. Ours Is the Smallest Here." - 722,326 views, 395,853 qualified.
+b) VERSUS, "X vs Y" - the highest median views (63,087) but the WORST subscriber converter
+   (0.99 per 1,000, against 1.88 for catalogue titles). Use it for reach.
+c) A plain claim sentence, or "Size Comparison:" with a surprise after the colon.
+   "Space Size Comparison: A Magnetar to a Void" did 160,976;
+   "Planet Size Comparison: Haumea to J1407b" did 29,019 - same prefix, 5.5x apart.
 
-Worked conversions:
-    Everything at Neptune, to Scale  ->  Neptune's Biggest Moon Came From
-                                         Somewhere Else
-    Every World With Water, to Scale ->  Earth Is Not the Wettest World Here
-    Every Ring in the Solar System   ->  Four of These Rings Aren't Around a Planet
-    Everything at Saturn, to Scale   ->  Saturn's Biggest Ring Is Invisible
+Catalogue titles ("Everything at X, to Scale") are NOT banned: on qualified views they are
+mid-pack, and they convert subscribers best.
+
+Always: under 60 characters, Title Case, no emojis, no all-caps words, no "Shocking" or
+"You Won't Believe". Every title a sentence that could be wrong, never a label, and true to
+what the video actually shows.
+
+Sentences that could be wrong, from the channel's winners: Ours Is the Smallest Here / The
+Star That Shouldn't Exist / Where the Solar System Actually Ends / Rings Don't Only Go
+Around Planets / Saturn's Famous Rings Are Only the Fourth Biggest / UY Scuti Isn't the
+Biggest / Our Black Hole Fits Inside Mercury's Orbit / The Black Hole Is Smaller Than Its
+Shadow
 
 **The title check** (`src/lib/titleCheck.ts`) prints a WEAK / STRONG / NEUTRAL verdict on the BANNER (and TITLE, and
-`--title "..."`) every time `scripts/today.mjs` loads a today.txt, and two stronger lines when WEAK. It only warns -
-it never blocks and never edits anything. STRONG = " vs ", a "Top N" listicle, or a claim word (isn't, aren't,
-doesn't, don't, shouldn't, is not, only, actually, smaller/bigger/wider than, came from, fits inside, smallest here,
-biggest here). A plain range is WEAK only when both endpoints are familiar objects - Earth, Mars, Haumea, Jupiter.
-When one endpoint is an exotic or unfamiliar object - magnetar, void, quasar, hypergiant, proplyd - treat it as
-STRONG. Evidence: 'Space Size Comparison: A Magnetar to a Void' did 160,976 views, while 'Planet Size Comparison:
-Haumea to J1407b' did 29,019. (The check knows exotic KINDS from the list `EXOTIC` in titleCheck.ts; it cannot tell
-whether a catalogue name like J1407b is familiar.) On its own: `npm run title-check -- --last 5` or
-`npm run title-check -- videos/x/today.txt --title "My Title"`.
+`--title "..."`) every time `scripts/today.mjs` loads a today.txt. It only warns - it never blocks and never edits
+anything. STRONG = " vs ", a "Top N" listicle, or a claim word (isn't, aren't, doesn't, don't, shouldn't, is not, only,
+actually, smaller/bigger/wider than, came from, fits inside, smallest here, biggest here). WEAK = only a plain range
+("<Something> to <Something>") between familiar objects; an exotic endpoint (magnetar, void, quasar, hypergiant, proplyd -
+the `EXOTIC` list) makes it STRONG. Since 2026-11-26 "to Scale" / "Everything at" no longer count as weak.
+On its own: `npm run title-check -- --last 5` or `npm run title-check -- videos/x/today.txt --title "My Title"`.
 
 ## HOW TO WRITE THE DESCRIPTION
 
@@ -115,6 +117,11 @@ whether a catalogue name like J1407b is familiar.) On its own: `npm run title-ch
 - End with one question to the viewer.
 - Credit lines: the music by whatever was actually attached at upload, and the
   texture credit printed by `npm run credit -- videos/x/today.txt`.
+- ALWAYS run `npm run credit -- videos/<x>/today.txt` per video. Never write the blanket
+  "Planet textures by Solar System Scope, CC BY 4.0" - it is a false attribution and has already
+  gone out on dozens of descriptions. Enceladus and the Milky Way face-on picture are NASA;
+  ganymede.jpg is Björn Jónsson and asks for credit; eros / ryugu / apophis are Askaniy
+  Anpilogov, CC BY-SA 3.0.
 - Never write a blanket texture credit. Build the credit line from the textures the
   video actually uses. A wrong CC BY attribution is a licence problem, not a typo.
   `npm run credit` lists every picture the video uses (sky, every star's sun.jpg, the
@@ -123,13 +130,6 @@ whether a catalogue name like J1407b is familiar.) On its own: `npm run title-ch
   source is unknown. A new texture goes into textureSources.ts the day it is made.
 - Never credit an artist or track that was not actually attached.
 - About 15-20 hashtags, specific object names first, generic terms last.
-
-## What does NOT matter
-
-Retention. Across 100 videos, views spread 113x while average view percentage
-spread only 1.82x, correlation r = +0.089. The three highest-retention videos rank
-83rd, 76th and 87th of 100 on views. Median retention is already 82.8%. Do not
-propose retention or pacing changes - there is nothing left to win there.
 
 # Scale Maker - the code (kept from the earlier CLAUDE.md)
 
