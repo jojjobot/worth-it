@@ -13,10 +13,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const SFX_DIR = path.join(ROOT, 'data', 'sfx')
 const RATE = 48000
 /** Bump when the sound changes, so old cached files are not reused. */
-const SFX_VERSION = 1
+const SFX_VERSION = 3
 
 /** Mirrors SFX in src/lib/sfx.ts (the server never imports TS). */
-const IMPACT = { high: 1500, low: 55, shortest: 0.09, longest: 1.7, sub: 0.35 }
+const IMPACT = { high: 2000, low: 350, shortest: 0.09, longest: 1.7, sub: 0.35, attackMin: 0.0008, attackMax: 0.11, roomMin: 0.1, roomMax: 2.6 }
 const DRONE = { high: 98, octaves: 1, fade: 1.5 }
 /** The music dip under each impact - mirrors SFX.duck in src/lib/sfx.ts (duckAt, the preview's version). */
 const DUCK = { db: -3.5, attack: 0.01, hold: 0.2, release: 0.15 }
@@ -34,37 +34,105 @@ function noise(seed) {
   }
 }
 
-/** One impact into L/R at sample `start`. u = 0 smallest (short high tick) .. 1 biggest (long low boom). */
-function impact(L, R, start, u, rnd) {
+/**
+ * One impact, landing ON the arrival `at` (a slow attack starts before it). u = 0 smallest .. 1 biggest.
+ * Retuned 2026-11-26 for PHONE SPEAKERS (down ~6 dB by 500-700 Hz, gone under 200): everything that says
+ * "how big" sits above 300 Hz and is carried four ways at once, so size still reads with the lows cut -
+ *   pitch    2,000 Hz -> 350 Hz on the log of the size,
+ *   length   0.09 s -> 1.7 s,
+ *   attack   an instant click -> a 0.11 s swell (a slow attack reads as mass),
+ *   room     dry -> a long, roomy reverb tail (a big object sounds like it is in a big space).
+ * The sub-bass drop is a BONUS layer on its own switch: headphones only, it carries nothing the rest does not.
+ */
+function impact(L, R, at, u, rnd, withSub) {
   const dur = IMPACT.shortest + (IMPACT.longest - IMPACT.shortest) * Math.pow(u, 1.3)
-  const n = Math.min(L.length - start, Math.round(dur * RATE))
+  const atk = IMPACT.attackMin + (IMPACT.attackMax - IMPACT.attackMin) * Math.pow(u, 1.5)
   const f0 = IMPACT.high * Math.pow(IMPACT.low / IMPACT.high, u)
-  const bend = 0.03 + 0.22 * u // the pitch falls from 1.8x to f0 over this long
+  const bend = 0.02 + 0.12 * u // the pitch falls from 1.5x to f0 over this long
   const bodyDecay = dur * 0.35
-  const clickDecay = 0.006 + 0.09 * u
-  // The thump: noise through a one-pole lowpass whose corner falls from bright (small) to dull (big).
-  const corner = 9000 * Math.pow(250 / 9000, u)
-  const a = 1 - Math.exp((-2 * Math.PI * corner) / RATE)
-  const sub = u > IMPACT.sub ? (u - IMPACT.sub) / (1 - IMPACT.sub) : 0
-  let ph = 0, ph2 = 0, phs = 0, lp = 0
-  for (let i = 0; i < n; i++) {
-    const t = i / RATE
-    const f = f0 * (1 + 0.8 * Math.exp(-t / bend))
+  // The noise layer is a BAND that never sinks under ~400 Hz: bright crack (small) -> dull thud (big).
+  const hiC = 9000 * Math.pow(2600 / 9000, u), loC = 1500 * Math.pow(420 / 1500, u)
+  const aHi = 1 - Math.exp((-2 * Math.PI * hiC) / RATE), aLo = 1 - Math.exp((-2 * Math.PI * loC) / RATE)
+  const noiseDecay = 0.008 + 0.16 * u
+  const room = IMPACT.roomMin + (IMPACT.roomMax - IMPACT.roomMin) * Math.pow(u, 1.2)
+  const wet = 0.1 + 0.5 * u
+  const nA = Math.round(atk * RATE)
+  const nDry = nA + Math.round(dur * RATE)
+  const n = nDry + Math.round(room * 1.1 * RATE)
+  const dry = new Float32Array(n)
+  const sub = new Float32Array(withSub && u > IMPACT.sub ? nDry : 0)
+  let ph = 0, ph2 = 0, phs = 0, l1 = 0, l2 = 0
+  for (let i = 0; i < nDry; i++) {
+    const t = (i - nA) / RATE // 0 = the arrival
+    // Attack: a raised-sine swell into the hit (an instant step for the smallest).
+    const rise = t >= 0 ? 1 : Math.pow(Math.sin(((i / Math.max(1, nA)) * Math.PI) / 2), 2)
+    const tt = Math.max(0, t)
+    const tail = Math.min(1, (nDry - i) / (0.02 * RATE)) // never cut off with a click
+    const f = f0 * (1 + 0.5 * Math.exp(-tt / bend))
     ph += (2 * Math.PI * f) / RATE
-    ph2 += (4 * Math.PI * f) / RATE
-    const attack = Math.min(1, t / 0.002)
-    const tail = Math.min(1, (n - i) / (0.02 * RATE)) // never cut off with a click
-    const body = (Math.sin(ph) + 0.3 * Math.sin(ph2)) * Math.exp(-t / bodyDecay)
-    lp += a * (rnd() - lp)
-    const click = lp * (2.5 - 1.5 * u) * Math.exp(-t / clickDecay)
-    // The sub drop: 55 -> 32 Hz over the impact, only on the big ones.
-    const fs = 55 - 23 * Math.min(1, t / dur)
-    phs += (2 * Math.PI * fs) / RATE
-    const low = sub * 0.9 * Math.sin(phs) * Math.exp(-t / (dur * 0.5))
-    const v = GAIN.impact * attack * tail * (body * (0.55 + 0.25 * u) + click + low)
-    L[start + i] += v
-    R[start + i] += v
+    ph2 += (2 * Math.PI * f * 2.01) / RATE
+    const body = (Math.sin(ph) + 0.35 * Math.sin(ph2)) * Math.exp(-tt / bodyDecay)
+    const x = rnd()
+    l1 += aHi * (x - l1)
+    l2 += aLo * (x - l2)
+    const band = (l1 - l2) * 2.2 * Math.exp(-tt / noiseDecay)
+    dry[i] = rise * tail * (body * 0.8 + band * (1.1 - 0.4 * u))
+    if (sub.length) {
+      // The sub drop (55 -> 32 Hz): felt on headphones, silent on a phone - and it says nothing new.
+      const fs = 55 - 23 * Math.min(1, tt / dur)
+      phs += (2 * Math.PI * fs) / RATE
+      sub[i] = rise * tail * ((u - IMPACT.sub) / (1 - IMPACT.sub)) * 0.9 * Math.sin(phs) * Math.exp(-tt / (dur * 0.5))
+    }
   }
+  const [wl, wr] = reverb(dry, room, 0.6 + 0.8 * u)
+  // Louder with size, so the biggest is the HARDEST hit on a phone too. Measured through the 300 Hz filter
+  // without it the Sun came out 2.7 dB softer than Earth; this lift (dB = 9u^2 - 4.5u) makes the loudness rise.
+  const lift = Math.pow(10, (9 * u * u - 4.5 * u) / 20)
+  const start = Math.round(at * RATE) - nA
+  for (let i = 0; i < n; i++) {
+    const k = start + i
+    if (k < 0 || k >= L.length) continue
+    const d = dry[i] * (1 - 0.35 * u) + (i < sub.length ? sub[i] : 0)
+    L[k] += GAIN.impact * lift * (d + wet * wl[i])
+    R[k] += GAIN.impact * lift * (d + wet * wr[i])
+  }
+}
+
+/**
+ * A small Schroeder reverb (4 feedback combs + 2 all-passes per side, the two sides a little apart for width).
+ * `rt` = seconds for the tail to fall 60 dB; `size` stretches the delays - a bigger room.
+ */
+function reverb(x, rt, size) {
+  const side = (combs) => {
+    const out = new Float32Array(x.length)
+    for (const ms of combs) {
+      const d = Math.max(1, Math.round((ms * size * RATE) / 1000))
+      const g = Math.pow(10, (-3 * d) / (RATE * Math.max(0.02, rt)))
+      const buf = new Float32Array(d)
+      let p = 0, damp = 0
+      for (let i = 0; i < x.length; i++) {
+        const y = buf[p]
+        damp = y * 0.7 + damp * 0.3 // a little high-cut in the loop: the tail darkens as it dies, like a real room
+        buf[p] = x[i] + damp * g
+        p = (p + 1) % d
+        out[i] += y * 0.25
+      }
+    }
+    for (const ms of [5.0, 1.7]) {
+      const d = Math.round((ms * RATE) / 1000)
+      const buf = new Float32Array(d)
+      let p = 0
+      for (let i = 0; i < out.length; i++) {
+        const bb = buf[p]
+        const v = out[i] + bb * 0.5
+        buf[p] = v
+        out[i] = bb - v * 0.5
+        p = (p + 1) % d
+      }
+    }
+    return out
+  }
+  return [side([29.7, 37.1, 41.1, 43.7]), side([30.9, 35.9, 40.3, 45.1])]
 }
 
 /** The whoosh: noise through a band-pass that opens and brightens with the camera's speed, panned with it. */
@@ -82,7 +150,7 @@ function whoosh(L, R, plan, rnd) {
     pan += (pn * 0.75 - pan) * 0.002
     if (gain < 1e-4 && sp === 0) { low1 = low2 = 0; continue }
     // Band = difference of two lowpasses; both corners rise with speed (a rushing, rising air sound).
-    const hiC = 600 + 4200 * gain, loC = 180 + 900 * gain
+    const hiC = 900 + 4200 * gain, loC = 380 + 900 * gain
     const a1 = 1 - Math.exp((-2 * Math.PI * hiC) / RATE)
     const a2 = 1 - Math.exp((-2 * Math.PI * loC) / RATE)
     const x = rnd()
@@ -129,7 +197,7 @@ export function sfxFile(plan) {
   const rnd = noise(0x5eed)
   if (plan.layers.drone) drone(L, R, plan)
   if (plan.layers.whoosh) whoosh(L, R, plan, rnd)
-  if (plan.layers.impacts) for (const { at, u } of plan.impacts) if (at >= 0 && at < plan.seconds) impact(L, R, Math.round(at * RATE), u, rnd)
+  if (plan.layers.impacts) for (const { at, u } of plan.impacts) if (at >= 0 && at < plan.seconds) impact(L, R, at, u, rnd, plan.layers.sub !== false)
   const bus = Math.pow(10, (plan.level ?? 0) / 20)
   // 16-bit PCM, soft-clipped so a stack of hits never cracks.
   const data = Buffer.alloc(n * 4)
@@ -151,7 +219,7 @@ export function validPlan(p) {
   const nums = (a, max) => Array.isArray(a) && a.length <= max && a.every((x) => typeof x === 'number' && Number.isFinite(x))
   return !!p && typeof p === 'object' &&
     Number.isFinite(p.seconds) && p.seconds > 0 && p.seconds <= 200 && p.fps === 30 &&
-    !!p.layers && ['impacts', 'whoosh', 'drone', 'duck'].every((k) => typeof p.layers[k] === 'boolean') &&
+    !!p.layers && ['impacts', 'whoosh', 'drone', 'duck'].every((k) => typeof p.layers[k] === 'boolean') && (p.layers.sub === undefined || typeof p.layers.sub === 'boolean') &&
     Number.isFinite(p.level) &&
     Array.isArray(p.impacts) && p.impacts.length <= 60 && p.impacts.every((i) => i && Number.isFinite(i.at) && Number.isFinite(i.u)) &&
     nums(p.speed, 6000) && nums(p.pan, 6000) && nums(p.size, 6000)

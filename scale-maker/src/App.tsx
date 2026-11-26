@@ -207,7 +207,7 @@ export default function App() {
     const row = placeRow(firstThings, shapes, photos, textures, { opts: tourShown, fontSize: settings.fontSize }, result.zoomFrom)
     return sfxPlan(row, planTour(row, tourShown, settings.fontSize), sfx, sizeFrames / FPS)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, sfx.on, sfx.impacts, sfx.whoosh, sfx.drone, sfx.duck, sfx.level, sfxBlocked, firstThings, shapes, photos, textures, tourShown, settings.fontSize, result.zoomFrom, sizeFrames])
+  }, [ready, sfx.on, sfx.impacts, sfx.whoosh, sfx.drone, sfx.duck, sfx.sub, sfx.level, sfxBlocked, firstThings, shapes, photos, textures, tourShown, settings.fontSize, result.zoomFrom, sizeFrames])
   // The engine synthesises the plan into a WAV (the same file the export mixes in); asked for once the list settles.
   const [sfxUrl, setSfxUrl] = useState<{ plan: unknown; url: string } | null>(null)
   useEffect(() => {
@@ -356,7 +356,7 @@ export default function App() {
 
           <section className="panel">
             <h2>5. Sound</h2>
-            <SoundPanel settings={settings} onChange={change} onSettings={takeSounds} sfxBlocked={sfxBlocked} />
+            <SoundPanel settings={settings} onChange={change} onSettings={takeSounds} sfxBlocked={sfxBlocked} sfxPlan={sfxPlanned} />
             {settings.music && (
               <div className="subsection">
                 <h3>The beats of your music</h3>

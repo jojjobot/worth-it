@@ -18,20 +18,22 @@ export type SfxSettings = {
   drone: boolean
   /** The music dips under each impact. */
   duck: boolean
+  /** The sub-bass drop under the big impacts - a headphones-only bonus that carries nothing the rest does not. */
+  sub: boolean
   /** The whole bus, in dB against its own design level (-12 to +6). */
   level: number
 }
-export const DEFAULT_SFX: SfxSettings = { on: false, impacts: true, whoosh: true, drone: true, duck: true, level: 0 }
+export const DEFAULT_SFX: SfxSettings = { on: false, impacts: true, whoosh: true, drone: true, duck: true, sub: true, level: 0 }
 export const sfxOf = (s: Partial<SfxSettings> | undefined): SfxSettings => ({ ...DEFAULT_SFX, ...s })
 
 /**
  * The numbers the synthesiser and the ducking read. Pitch is by the LOG of the object's size, spread over
  * the row (smallest = `high`, biggest = `low`), so the arrivals are heard as one falling line whatever the
- * range of the list. Phone speakers give out under ~150 Hz, so a big impact is a low body + a mid thump +
- * a sub drop: the sub is felt on headphones, the thump is what a phone plays.
+ * range of the list - 2,000 Hz down to 350 Hz, all above a phone speaker's ~300 Hz floor. Length, attack and
+ * room size grow with size too (server/sfx.js), so size reads even with everything under 300 Hz cut away.
  */
 export const SFX = {
-  impact: { high: 1500, low: 55, shortest: 0.09, longest: 1.7, sub: 0.35 },
+  impact: { high: 2000, low: 350, shortest: 0.09, longest: 1.7, sub: 0.35, attackMin: 0.0008, attackMax: 0.11, roomMin: 0.1, roomMax: 2.6 },
   /** Music dip under each impact: -3.5 dB, in 10 ms, held 200 ms, back over 150 ms. Mirrored in server/sfx.js (the export's ffmpeg expression). */
   duck: { db: -3.5, attack: 0.01, hold: 0.2, release: 0.15 },
   /** Whoosh: camera speed (px/frame, motionAt) that counts as full; pan at most this far. */
@@ -45,7 +47,7 @@ export type SfxPlan = {
   /** The whole length, seconds. */
   seconds: number
   fps: number
-  layers: { impacts: boolean; whoosh: boolean; drone: boolean; duck: boolean }
+  layers: { impacts: boolean; whoosh: boolean; drone: boolean; duck: boolean; sub: boolean }
   level: number
   /** One per arrival: when (video seconds) and how big, 0 = the smallest in the row, 1 = the biggest. */
   impacts: SfxImpact[]
@@ -96,7 +98,7 @@ export function sfxPlan(row: Row, tour: Tour, s: SfxSettings, seconds: number, o
   }
   return {
     seconds, fps: FPS,
-    layers: { impacts: s.impacts, whoosh: s.whoosh, drone: s.drone, duck: s.duck },
+    layers: { impacts: s.impacts, whoosh: s.whoosh, drone: s.drone, duck: s.duck, sub: s.sub },
     level: clamp(s.level, -12, 6),
     impacts, speed, pan, size,
   }

@@ -198,12 +198,13 @@ async function run(job, { scene, durationInFrames, sound, musicDb, firstOnly }) 
  * short; everything is cut to the picture's exact length and fades out at the very end.
  * No sound at all still gets a silent AAC track - some apps refuse a video without one.
  */
-export function mux({ silent, out, seconds, sound, musicDb }) {
+export function mux({ silent, out, seconds, sound, musicDb, phone = false }) {
   const ff = findFfmpeg()
   if (!ff.ok) throw new Problem('NO_FFMPEG')
-  const args = ['-y', '-v', 'error', '-i', silent]
+  // silent = null: SOUND ONLY, written as a WAV (the phone-speaker test, scripts/sfx-test.mjs) - the same mix, no picture.
+  const args = silent ? ['-y', '-v', 'error', '-i', silent] : ['-y', '-v', 'error']
   const parts = []
-  let n = 1
+  let n = silent ? 1 : 0
   if (sound.voice) {
     args.push('-i', pathOf(sound.voice))
     parts.push(`[${n++}:a]${LEVEL},aresample=48000,apad[voice]`)
@@ -230,7 +231,7 @@ export function mux({ silent, out, seconds, sound, musicDb }) {
   const layers = [sound.voice && '[voice]', sound.music && '[music]', sound.whoosh && '[whoosh]', sound.sfx && '[sfx]'].filter(Boolean)
   if (!layers.length) {
     args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo')
-    parts.push(`[1:a]anull[mix]`)
+    parts.push(`[${n}:a]anull[mix]`)
   } else if (layers.length > 1) {
     // normalize=0: amix would otherwise halve each, quietly undoing the levelling.
     parts.push(`${layers.join('')}amix=inputs=${layers.length}:normalize=0:duration=longest[mix]`)
@@ -242,14 +243,18 @@ export function mux({ silent, out, seconds, sound, musicDb }) {
   // With the SFX bus on, a limiter at -2 dBFS last (at -1 the AAC encode still overshot to +0.3 true peak): a boom on top of a loud bar of music must never clip.
   // Without it nothing changes - an old video's sound comes out byte for byte as before.
   const limit = sound.sfx ? ',alimiter=limit=0.794:attack=5:release=60:level=0:latency=1' : ''
-  parts.push(`[mix]afade=t=out:st=${fadeAt}:d=${fade.toFixed(3)},atrim=0:${seconds.toFixed(3)}${limit}[a]`)
+  // The PHONE-SPEAKER test (2026-11-26): everything under 300 Hz cut away, 36 dB/octave (three 12 dB/octave stages) -
+  // roughly what a phone's speaker leaves. If the sizes cannot be told apart through this, the mix is not finished.
+  const hp = phone ? ',highpass=f=300:p=2,highpass=f=300:p=2,highpass=f=300:p=2' : ''
+  parts.push(`[mix]afade=t=out:st=${fadeAt}:d=${fade.toFixed(3)},atrim=0:${seconds.toFixed(3)}${limit}${hp}[a]`)
 
-  args.push(
+  if (silent) args.push(
     '-filter_complex', parts.join(';'),
     '-map', '0:v', '-map', '[a]',
     '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
     '-t', seconds.toFixed(3), '-movflags', '+faststart', out,
   )
+  else args.push('-filter_complex', parts.join(';'), '-map', '[a]', '-c:a', 'pcm_s16le', '-ar', '48000', '-t', seconds.toFixed(3), out)
   return new Promise((resolve, reject) => {
     const p = spawn(ff.ffmpegPath, args, { windowsHide: true })
     let err = ''

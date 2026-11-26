@@ -1,7 +1,8 @@
 // Proves the presets: rankly-default reads into exactly the settings it names, a bad preset sets
 // NOTHING, a saved preset reads back to the same settings, and the first/last hold lengths
 // really reach the tour (and a narration's stretch still lands on every hold).
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -68,6 +69,28 @@ for (const style of ['travel', 'slide']) {
   check(near(tour.total - plain.total, 1 + 3.5), `${style}: the video is 4.5 s longer than with equal holds`)
   const stretched = planTour(row, opts, 46, tour.total + 4)
   check(JSON.stringify(holds(stretched)) === '[4,3,3,6.5]' && near(stretched.total, tour.total + 4), `${style}: a narration 4 s longer adds 1 s to every hold (got ${holds(stretched)})`)
+}
+
+// 5. EVERY preset on disk reads with no problems - a broken one is found here, not on the day it is used.
+const dir = new URL('../presets/', import.meta.url)
+for (const f of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+  let raw = null
+  try { raw = JSON.parse(readFileSync(new URL(f, dir), 'utf8')) } catch (e) { check(false, `${f}: not valid JSON (${e.message})`); continue }
+  const r = readPreset(raw, DEFAULT_SETTINGS)
+  check(r.loaded && r.problems.length === 0, `${f} reads with no problems${r.problems.length ? ` - ${r.problems.map((p) => p.message).join(' / ')}` : ''}`)
+}
+
+// 6. The presets POSTED VIDEOS depend on must never change (2026-11-26, the user: a wrong preset went out on a week of
+// videos). Their content is pinned here; an edit fails this check. Line endings do not count. Make a NEW preset instead.
+const PINNED = {
+  'anki-rings-copy.json': '57d28bbe3806334de7e4bcb3db15142818afdaa5602b048bf343a28a2d509f53',
+  'anki-rings-copy-card.json': 'c5b7b50e5e68851a0050639312848e65fc1747a763caa609203ef7b695d18d5c',
+  'anki-rings-copy-stars.json': 'ea50d868b8a2b1954ff8b36300c9dfe44823f70fb89569d8656573f18958d3fd',
+  'anki-rings-copy-short.json': '9ef3e2b94b976be722f5a3417fd762c2732678fb99786852ef6b634c3a12fe52',
+}
+for (const [f, want] of Object.entries(PINNED)) {
+  const got = createHash('sha256').update(readFileSync(new URL(f, dir), 'utf8').replace(/\r\n/g, '\n')).digest('hex')
+  check(got === want, `${f} is unchanged (posted videos depend on it)`)
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall presets checks passed')

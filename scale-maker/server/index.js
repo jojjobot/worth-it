@@ -11,11 +11,11 @@ import { listTextures } from './textures.js'
 import { loadTimings } from './timings.js'
 import { waveform } from './waveform.js'
 import { AUDIO, bringIn, forget, pathOf } from './audio.js'
-import { jobState, makeStills, OUTPUT, startRender, runningJob } from './render.js'
+import { jobState, makeStills, mux, OUTPUT, startRender, runningJob } from './render.js'
 import { explain, Problem } from './errors.js'
 import { craterFile } from './craters.js'
 import { icyFile } from './icy.js'
-import { SFX_DIR, sfxFile, validPlan } from './sfx.js'
+import { duckExpression, SFX_DIR, sfxFile, validPlan } from './sfx.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'data')
@@ -146,7 +146,7 @@ const DEFAULTS = {
   /** The drop hit (src/video/DropHit.tsx). */
   dropHit: { on: false, at: [] },
   /** Sound effects (src/lib/sfx.ts) - mirrors DEFAULT_SFX. Off = exactly the old sound. */
-  sfx: { on: false, impacts: true, whoosh: true, drone: true, duck: true, level: 0 },
+  sfx: { on: false, impacts: true, whoosh: true, drone: true, duck: true, sub: true, level: 0 },
   holeDetail: false,
   /** Split screen - mirrors DEFAULT_SPLIT in src/lib/api.ts. */
   split: { on: false, first: 0 },
@@ -208,7 +208,7 @@ const RULES = {
   factCard: (v) => typeof v === 'boolean',
   dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && (v.every === undefined || typeof v.every === 'boolean') && (v.slide === undefined || (typeof v.slide === 'number' && v.slide >= 0.3 && v.slide <= 5)) && (v.switches === undefined || (Array.isArray(v.switches) && v.switches.every((x) => typeof x === 'number' && x >= 0 && x < 600))) && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),
   holeDetail: (v) => typeof v === 'boolean',
-  sfx: (v) => !!v && typeof v === 'object' && ['on', 'impacts', 'whoosh', 'drone', 'duck'].every((k) => typeof v[k] === 'boolean') && Number.isFinite(v.level) && v.level >= -12 && v.level <= 6,
+  sfx: (v) => !!v && typeof v === 'object' && ['on', 'impacts', 'whoosh', 'drone', 'duck'].every((k) => typeof v[k] === 'boolean') && (v.sub === undefined || typeof v.sub === 'boolean') && Number.isFinite(v.level) && v.level >= -12 && v.level <= 6,
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',
   measureGrid: (v) => typeof v === 'boolean',
@@ -468,6 +468,23 @@ app.post('/api/sfx', express.json({ limit: '2mb' }), (req, res) => {
   }
 })
 app.use('/api/sfx/file', express.static(SFX_DIR, { fallthrough: false }))
+// The PHONE-SPEAKER test: this window's music + the effects, mixed as the export mixes them, then 300 Hz high-pass.
+app.post('/api/sfx/phone', async (req, res) => {
+  try {
+    if (!validPlan(req.body)) throw new Problem('NOT_READY')
+    const settings = loadSettings(slotOf(req))
+    const plan = req.body
+    const file = sfxFile(plan)
+    const out = path.join(SFX_DIR, `phone-${path.basename(file, '.wav')}-${settings.music ? path.parse(settings.music.file).name : 'none'}.wav`)
+    if (!existsSync(out)) {
+      await mux({ silent: null, out, seconds: plan.seconds, musicDb: settings.musicDb, phone: true,
+        sound: { voice: settings.voice, music: settings.music, whoosh: null, sfx: { file, duck: duckExpression(plan) } } })
+    }
+    res.json({ url: `/api/sfx/file/${path.basename(out)}` })
+  } catch (e) {
+    res.status(400).json({ error: explain(e) })
+  }
+})
 
 // ---------- making the video ----------
 /** The pictures a drawing browser fetches itself, with the engine's full address. */

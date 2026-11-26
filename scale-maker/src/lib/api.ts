@@ -252,7 +252,8 @@ export type EngineState = { kind: 'checking' } | { kind: 'ok' } | { kind: 'no-ff
 export const NOT_RUNNING = 'The app is not running. Double-click Start Scale Maker in the games folder, then try again.'
 
 /** `?slot=comets` on the address: this window has its own settings file (see slotOf in server/index.js). */
-export const SLOT = new URLSearchParams(window.location.search).get('slot')
+// typeof window: node scripts (verify:presets) load this file too, and node has no window - it crashed them.
+export const SLOT = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('slot')
 
 export async function ask<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response
@@ -329,6 +330,10 @@ export type RenderState = {
   error: string | null
   done: boolean
 }
+
+/** The phone-speaker test: this window's music + the effects plan, mixed like the export, 300 Hz high-passed. */
+export const phoneTest = (plan: unknown) =>
+  ask<{ url: string }>('/api/sfx/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plan) })
 
 export const startRender = (body: unknown) =>
   ask<{ id: string }>('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })

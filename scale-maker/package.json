@@ -33,7 +33,8 @@
     "credit": "node scripts/credit.mjs",
     "audio-start": "node scripts/audio-start.mjs",
     "textures": "node scripts/textures.mjs",
-    "log": "node scripts/log.mjs"
+    "log": "node scripts/log.mjs",
+    "sfx-test": "node scripts/sfx-test.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "8.18.0",
