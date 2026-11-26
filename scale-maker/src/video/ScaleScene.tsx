@@ -36,6 +36,7 @@ import { PASS, punchOf, type PunchLevels, type Style } from '../lib/punch'
 import { barTopOf, boxHeight, HOOK_TEXT, hookOf, questionFor, type Hook } from '../lib/hook'
 import { HookText } from './hook/HookText'
 import { IntroCard } from './hook/IntroCard'
+import { duckAt, type SfxPlan } from '../lib/sfx'
 import { HOOK_FONT } from './hook/safe'
 import { PeekText } from './hook/PeekText'
 import { ProgressCounter } from './hook/ProgressCounter'
@@ -120,7 +121,7 @@ export type SceneProps = {
    * PREVIEW ONLY: the sound to hear while scrubbing. The export never passes this - there
    * the picture is drawn silent and ffmpeg levels and mixes the sound properly.
    */
-  audio?: { voice: string | null; music: string | null; musicVolume: number }
+  audio?: { voice: string | null; music: string | null; musicVolume: number; sfx?: string | null; duck?: Pick<SfxPlan, 'impacts' | 'layers'> | null }
   /** The engine's address, set by the engine for the export (crater pictures come from it); the page uses its own. */
   engine?: string
   /** A DISTANCE video (a `@from` line in the paste): drawn by DistanceScene.tsx instead, `things` = the hub and the objects. */
@@ -1260,7 +1261,10 @@ function SizeScene(scene: SceneProps) {
   const picture = (
     <AbsoluteFill style={{ background: look.background, overflow: 'hidden', fontFamily: FONT }}>
       {audio?.voice && !still && <Audio src={audio.voice} />}
-      {audio?.music && !still && <Audio src={audio.music} loop volume={audio.musicVolume} />}
+      {audio?.music && !still && (audio.duck
+        ? <Audio src={audio.music} loop volume={(f) => audio.musicVolume * duckAt(audio.duck!, f / 30)} />
+        : <Audio src={audio.music} loop volume={audio.musicVolume} />)}
+      {audio?.sfx && !still && <Audio src={audio.sfx} />}
       {/* The sky (stars or the Milky Way): one still picture filling the frame, behind
           everything. It does not move with the camera - stars are so far away that they would not. */}
       {stars && <Img src={stars.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover' }} />}

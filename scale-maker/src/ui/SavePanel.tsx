@@ -4,6 +4,7 @@ import { currentRender, loadTimings, renderState, showInFolder, startRender, typ
 import type { SceneProps } from '../video/ScaleScene'
 import { FIRST_SECONDS } from '../lib/hook'
 import { FPS } from '../lib/layout'
+import type { SfxPlan } from '../lib/sfx'
 
 type Props = {
   scene: SceneProps | null
@@ -11,6 +12,8 @@ type Props = {
   hasSound: boolean
   /** Seconds into the video of the punch-in, where the whoosh goes; null = no punch-in. */
   whooshAt: number | null
+  /** The sound effects' plan (src/lib/sfx.ts), or null when they are off - the engine synthesises and mixes it. */
+  sfx?: SfxPlan | null
   /** Pictures the list asks for that are not on disk, one sentence each. Any = no export. */
   missing: string[]
 }
@@ -26,7 +29,7 @@ function roughly(seconds: number): string {
  * The render button, the progress bar, and - once it is done - the file: where it is, a
  * button that opens that folder, and the video itself to play right here.
  */
-export default function SavePanel({ scene, durationInFrames, hasSound, whooshAt, missing }: Props) {
+export default function SavePanel({ scene, durationInFrames, hasSound, whooshAt, sfx = null, missing }: Props) {
   const [jobId, setJobId] = useState<string | null>(null)
   const [state, setState] = useState<RenderState | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -74,8 +77,8 @@ export default function SavePanel({ scene, durationInFrames, hasSound, whooshAt,
       // The preview's own sound is left behind: the engine mixes the real files itself.
       const { audio: _preview, ...drawn } = scene
       const { id } = await startRender(first
-        ? { scene: { ...drawn, planSeconds: durationInFrames / FPS }, durationInFrames: firstFrames, firstOnly: true, whooshAt }
-        : { scene: drawn, durationInFrames, whooshAt })
+        ? { scene: { ...drawn, planSeconds: durationInFrames / FPS }, durationInFrames: firstFrames, firstOnly: true, whooshAt, sfx }
+        : { scene: drawn, durationInFrames, whooshAt, sfx })
       setJobId(id)
     } catch (e) {
       // Busy after all (made from elsewhere since the page loaded): show that one's progress.

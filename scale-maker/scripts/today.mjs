@@ -19,6 +19,7 @@ import { camerasAt, captionAt, captionTop, framesFor, FPS, HEIGHT, openingStage,
 import { craterLookIn, craterQuery } from '../src/lib/crater.ts'
 import { icyLook, icyQuery } from '../src/lib/icy.ts'
 import { lookOf, pairsOf, splitOf, tourOf } from '../src/lib/scene.ts'
+import { sfxOf, sfxPlan } from '../src/lib/sfx.ts'
 import { findFfmpeg } from '../server/ffmpeg.js'
 import { isDistancePaste } from '../src/lib/distance.ts'
 import { reportTitle } from '../src/lib/titleCheck.ts'
@@ -211,6 +212,9 @@ const introFrames = saved.intro?.on && saved.intro.text.trim() ? Math.round(save
 const durationInFrames = framesFor(pairs ? pairs.total : Math.max(firstPlan.total, bottomPlan?.total ?? 0, saved.voice?.seconds ?? 0)) + introFrames
 const pairsPart = { ...(pairs ? { parts: pairs.parts } : {}), ...(introFrames ? { intro: { text: saved.intro.text, frames: introFrames } } : {}) }
 const whooshAtAll = punchAt(firstPlan) != null ? punchAt(firstPlan) + introFrames / FPS : null
+// Sound effects (src/lib/sfx.ts): the same plan the page makes, only for an ordinary one-row video (as the page).
+const sfxSet = sfxOf(saved.sfx)
+const sfx = sfxSet.on && !halves && !pairs && !saved.secondPart?.on && !introFrames ? sfxPlan(row, firstPlan, sfxSet, durationInFrames / FPS) : null
 if (setupOnly) {
   say(`  Not rendering (--setup): open the page, preview it there and export it yourself.`)
   say(`  Planned length ${(durationInFrames / FPS).toFixed(2)} s. Each object arrives (its hold starts) at:`)
@@ -244,8 +248,8 @@ const scene = { things: topThings, zoomFrom, shapes: {}, photos: {}, textures: {
   ...(halves ? { split: { things: halves.bottom, tour: halves.bottomTour, topHook: hook.titleText, bottomHook: hook.question, info: !!saved.split?.info } } : {}) }
 const started = Date.now()
 const body = firstOnly
-  ? { scene: { ...scene, planSeconds: durationInFrames / FPS }, durationInFrames: FPS, firstOnly: true, whooshAt: whooshAtAll }
-  : { scene, durationInFrames, whooshAt: whooshAtAll }
+  ? { scene: { ...scene, planSeconds: durationInFrames / FPS }, durationInFrames: FPS, firstOnly: true, whooshAt: whooshAtAll, sfx }
+  : { scene, durationInFrames, whooshAt: whooshAtAll, sfx }
 const { id } = await engine(SLOT ? `/api/render?slot=${encodeURIComponent(SLOT)}` : '/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 let st
 let lastShown = ''

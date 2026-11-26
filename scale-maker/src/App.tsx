@@ -24,6 +24,7 @@ import LookControls from './ui/LookControls'
 import SoundPanel from './ui/SoundPanel'
 import SavePanel from './ui/SavePanel'
 import BeatSyncPanel from './ui/BeatSyncPanel'
+import { sfxOf, sfxPlan } from './lib/sfx'
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
@@ -194,7 +195,35 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dist, distTiming, settings.distanceFooter, shapes, photos, textures, hook, settings.voice, settings.music])
   const durationInFrames = dist ? framesFor(totalSeconds(dist.items.length, distTiming)) : sizeFrames
-  const shownScene = dist ? distScene : sceneShown
+  const plainScene = dist ? distScene : sceneShown
+
+  // Sound effects (src/lib/sfx.ts, step 2a): planned from the same tour as the picture, for an ordinary
+  // one-row video only - the other kinds say why the switch is greyed instead of silently doing nothing.
+  const sfx = sfxOf(settings.sfx)
+  const sfxBlocked = dist ? 'Not for distance videos yet.' : pairs ? 'Not for pairs videos yet.' : halves ? 'Not for split-screen videos yet.'
+    : second ? 'Not for two-part videos yet.' : introFrames ? 'Not with a title card before the video yet.' : null
+  const sfxPlanned = useMemo(() => {
+    if (!ready || !sfx.on || sfxBlocked) return null
+    const row = placeRow(firstThings, shapes, photos, textures, { opts: tourShown, fontSize: settings.fontSize }, result.zoomFrom)
+    return sfxPlan(row, planTour(row, tourShown, settings.fontSize), sfx, sizeFrames / FPS)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, sfx.on, sfx.impacts, sfx.whoosh, sfx.drone, sfx.duck, sfx.level, sfxBlocked, firstThings, shapes, photos, textures, tourShown, settings.fontSize, result.zoomFrom, sizeFrames])
+  // The engine synthesises the plan into a WAV (the same file the export mixes in); asked for once the list settles.
+  const [sfxUrl, setSfxUrl] = useState<{ plan: unknown; url: string } | null>(null)
+  useEffect(() => {
+    if (!sfxPlanned) return
+    let gone = false
+    const wait = setTimeout(() => {
+      fetch('/api/sfx', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sfxPlanned) })
+        .then((r) => r.json())
+        .then((j) => { if (!gone && j.url) setSfxUrl({ plan: sfxPlanned, url: j.url }) }, () => {})
+    }, 500)
+    return () => { gone = true; clearTimeout(wait) }
+  }, [sfxPlanned])
+  const shownScene = useMemo<SceneProps | null>(() => {
+    if (!plainScene || !sfxPlanned || sfxUrl?.plan !== sfxPlanned) return plainScene
+    return { ...plainScene, audio: { ...(plainScene.audio ?? { voice: null, music: null, musicVolume: 1 }), sfx: sfxUrl.url, duck: { impacts: sfxPlanned.impacts, layers: sfxPlanned.layers } } }
+  }, [plainScene, sfxPlanned, sfxUrl])
 
   // A sound upload answers with the whole settings file, but only the sounds are taken from
   // it - anything typed in the last moment and not yet saved must not be overwritten.
@@ -327,7 +356,7 @@ export default function App() {
 
           <section className="panel">
             <h2>5. Sound</h2>
-            <SoundPanel settings={settings} onChange={change} onSettings={takeSounds} />
+            <SoundPanel settings={settings} onChange={change} onSettings={takeSounds} sfxBlocked={sfxBlocked} />
             {settings.music && (
               <div className="subsection">
                 <h3>The beats of your music</h3>
@@ -338,7 +367,7 @@ export default function App() {
 
           <section className="panel">
             <h2>6. Save the video</h2>
-            <SavePanel scene={shownScene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music)} whooshAt={whooshShown} missing={lostPictures} />
+            <SavePanel scene={shownScene} durationInFrames={durationInFrames} hasSound={!!(settings.voice || settings.music || sfxPlanned)} whooshAt={whooshShown} sfx={sfxPlanned} missing={lostPictures} />
             {result.things.some((t) => t.shape === 'sphere3d') && (
               <div className="credit">
                 <label className="field">

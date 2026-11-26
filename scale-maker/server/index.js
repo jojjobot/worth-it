@@ -15,6 +15,7 @@ import { jobState, makeStills, OUTPUT, startRender, runningJob } from './render.
 import { explain, Problem } from './errors.js'
 import { craterFile } from './craters.js'
 import { icyFile } from './icy.js'
+import { SFX_DIR, sfxFile, validPlan } from './sfx.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'data')
@@ -144,6 +145,8 @@ const DEFAULTS = {
   factCard: false,
   /** The drop hit (src/video/DropHit.tsx). */
   dropHit: { on: false, at: [] },
+  /** Sound effects (src/lib/sfx.ts) - mirrors DEFAULT_SFX. Off = exactly the old sound. */
+  sfx: { on: false, impacts: true, whoosh: true, drone: true, duck: true, level: 0 },
   holeDetail: false,
   /** Split screen - mirrors DEFAULT_SPLIT in src/lib/api.ts. */
   split: { on: false, first: 0 },
@@ -205,6 +208,7 @@ const RULES = {
   factCard: (v) => typeof v === 'boolean',
   dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && (v.every === undefined || typeof v.every === 'boolean') && (v.slide === undefined || (typeof v.slide === 'number' && v.slide >= 0.3 && v.slide <= 5)) && (v.switches === undefined || (Array.isArray(v.switches) && v.switches.every((x) => typeof x === 'number' && x >= 0 && x < 600))) && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),
   holeDetail: (v) => typeof v === 'boolean',
+  sfx: (v) => !!v && typeof v === 'object' && ['on', 'impacts', 'whoosh', 'drone', 'duck'].every((k) => typeof v[k] === 'boolean') && Number.isFinite(v.level) && v.level >= -12 && v.level <= 6,
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',
   measureGrid: (v) => typeof v === 'boolean',
@@ -453,6 +457,18 @@ app.delete('/api/sound/:kind', (req, res) => {
 
 app.use('/api/sound/file', express.static(AUDIO, { fallthrough: false }))
 
+// The SFX bus for the PREVIEW (step 2a): the page posts its plan, the same synthesiser the export uses
+// makes (or finds) the WAV, and the page plays that file. Same plan = same bytes as the export.
+app.post('/api/sfx', express.json({ limit: '2mb' }), (req, res) => {
+  try {
+    if (!validPlan(req.body)) throw new Problem('NOT_READY')
+    res.json({ url: `/api/sfx/file/${path.basename(sfxFile(req.body))}` })
+  } catch (e) {
+    res.status(400).json({ error: explain(e) })
+  }
+})
+app.use('/api/sfx/file', express.static(SFX_DIR, { fallthrough: false }))
+
 // ---------- making the video ----------
 /** The pictures a drawing browser fetches itself, with the engine's full address. */
 function addressedFiles() {
@@ -487,7 +503,7 @@ app.post('/api/stills', async (req, res) => {
 app.post('/api/render', (req, res) => {
   try {
     const settings = loadSettings(slotOf(req))
-    const { scene, durationInFrames, firstOnly, whooshAt } = req.body ?? {}
+    const { scene, durationInFrames, firstOnly, whooshAt, sfx } = req.body ?? {}
     const { shapes, photos, textures } = addressedFiles()
     const frames = Math.round(Number(durationInFrames))
     if (!Number.isFinite(frames) || frames < 30 || frames > 30 * 200) throw new Problem('NOT_READY')
@@ -500,6 +516,8 @@ app.post('/api/render', (req, res) => {
         voice: settings.voice,
         music: settings.music,
         whoosh: settings.whoosh && Number.isFinite(whooshAt) && whooshAt >= 0 ? { ...settings.whoosh, at: whooshAt } : null,
+        // The SFX bus: only when the window has it switched on AND the page sent a plan for this video.
+        sfx: settings.sfx?.on && validPlan(sfx) ? sfx : null,
       },
       musicDb: settings.musicDb,
       firstOnly: firstOnly === true,

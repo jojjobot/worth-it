@@ -33,12 +33,12 @@ Space size-comparison Shorts, 41.27 seconds (anki-rings-copy-card, 8 objects, no
   parser limit: the parser accepts up to 120 and will not warn at 44.
 - SPLIT: 8 puts the first 8 objects on top, the rest underneath. The bottom half
   plays BIGGEST FIRST. There is no shared scale between the halves.
-- Audio: render silent, always. Music goes on at upload through the YouTube sound
-  picker. A track baked into the MP4 is an unlicensed copy and Content ID will
-  claim it.
-- Before any render, confirm the window's music is empty. A render uses the
-  window's music. Eight videos were rendered with a track baked in before this rule
-  existed.
+- Audio: the music is BAKED INTO THE RENDER (reversed on 24 Nov 2026). The Shorts
+  sound picker is mobile only and the user uploads from a PC, so the old "render
+  silent, add music at upload" route does not exist for them. Load the brief's song
+  into the window before any render and confirm it is the intended track.
+  REVISIT NOTE: the day the channel is accepted into YPP, a Content ID claim starts
+  redirecting real revenue - reopen this decision then.
 - Do not render. Load into a Scale Maker window and open it.
 
 ## Hard rules, every time

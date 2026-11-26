@@ -10,6 +10,7 @@ import { findFfmpeg } from './ffmpeg.js'
 import { explain, Problem } from './errors.js'
 import { pathOf } from './audio.js'
 import { remember } from './timings.js'
+import { duckExpression, sfxFile } from './sfx.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const OUTPUT = path.join(ROOT, 'output')
@@ -137,7 +138,7 @@ export function startRender({ scene, durationInFrames, sound, musicDb, firstOnly
   if (sound.voice && !existsSync(pathOf(sound.voice))) throw new Problem('VOICE_MISSING')
   if (sound.music && !existsSync(pathOf(sound.music))) throw new Problem('MUSIC_MISSING')
   if (sound.whoosh && !existsSync(pathOf(sound.whoosh))) sound = { ...sound, whoosh: null } // gone: just the zoom
-  if ((sound.voice || sound.music || sound.whoosh) && !findFfmpeg().ok) throw new Problem('NO_FFMPEG')
+  if ((sound.voice || sound.music || sound.whoosh || sound.sfx) && !findFfmpeg().ok) throw new Problem('NO_FFMPEG')
 
   const id = randomUUID()
   const job = { id, phase: 'Getting ready', progress: 0, file: null, folder: OUTPUT, error: null, done: false, started: Date.now() }
@@ -180,7 +181,9 @@ async function run(job, { scene, durationInFrames, sound, musicDb, firstOnly }) 
   const name = uniqueName(order, firstOnly ? ' FIRST 3s' : '')
   const finished = path.join(OUTPUT, name)
   const temp = path.join(WORK, `${job.id}-final.mp4`)
-  await mux({ silent, out: temp, seconds, sound, musicDb })
+  // The SFX bus (step 2a): synthesised from the page's plan, cut to this video's length.
+  const sfx = sound.sfx ? { file: sfxFile({ ...sound.sfx, seconds }), duck: duckExpression(sound.sfx) } : null
+  await mux({ silent, out: temp, seconds, sound: { ...sound, sfx }, musicDb })
   renameSync(temp, finished)
   rmSync(silent, { force: true })
 
@@ -209,7 +212,9 @@ export function mux({ silent, out, seconds, sound, musicDb }) {
     args.push('-stream_loop', '-1', '-i', pathOf(sound.music))
     // With no narration there is nothing to sit under, so the music plays at full level.
     const gain = sound.voice ? musicDb : 0
-    parts.push(`[${n++}:a]${LEVEL},aresample=48000,volume=${gain}dB[music]`)
+    // Under the SFX bus the music dips at each impact; asetnsamples makes ffmpeg work the dip out every 5 ms.
+    const duck = sound.sfx?.duck ? `,asetnsamples=n=240:p=0,volume='${sound.sfx.duck}':eval=frame` : ''
+    parts.push(`[${n++}:a]${LEVEL},aresample=48000,volume=${gain}dB${duck}[music]`)
   }
   if (sound.whoosh) {
     // Laid in at the punch-in; it neither ducks the music nor is ducked - it lands ON TOP.
@@ -217,7 +222,12 @@ export function mux({ silent, out, seconds, sound, musicDb }) {
     args.push('-i', pathOf(sound.whoosh))
     parts.push(`[${n++}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${WHOOSH_DB}dB,adelay=${ms}:all=1,apad[whoosh]`)
   }
-  const layers = [sound.voice && '[voice]', sound.music && '[music]', sound.whoosh && '[whoosh]'].filter(Boolean)
+  if (sound.sfx) {
+    // Synthesised at its own design level - never loudness-levelled (a bus of short hits levels badly).
+    args.push('-i', sound.sfx.file)
+    parts.push(`[${n++}:a]aresample=48000,aformat=channel_layouts=stereo,apad[sfx]`)
+  }
+  const layers = [sound.voice && '[voice]', sound.music && '[music]', sound.whoosh && '[whoosh]', sound.sfx && '[sfx]'].filter(Boolean)
   if (!layers.length) {
     args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo')
     parts.push(`[1:a]anull[mix]`)
@@ -229,7 +239,10 @@ export function mux({ silent, out, seconds, sound, musicDb }) {
   }
   const fade = Math.min(FADE_OUT, seconds / 4)
   const fadeAt = Math.max(0, seconds - fade).toFixed(3)
-  parts.push(`[mix]afade=t=out:st=${fadeAt}:d=${fade.toFixed(3)},atrim=0:${seconds.toFixed(3)}[a]`)
+  // With the SFX bus on, a limiter at -2 dBFS last (at -1 the AAC encode still overshot to +0.3 true peak): a boom on top of a loud bar of music must never clip.
+  // Without it nothing changes - an old video's sound comes out byte for byte as before.
+  const limit = sound.sfx ? ',alimiter=limit=0.794:attack=5:release=60:level=0:latency=1' : ''
+  parts.push(`[mix]afade=t=out:st=${fadeAt}:d=${fade.toFixed(3)},atrim=0:${seconds.toFixed(3)}${limit}[a]`)
 
   args.push(
     '-filter_complex', parts.join(';'),

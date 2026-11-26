@@ -4,6 +4,7 @@ import { DEFAULT_FX, type Effects } from './effects'
 import type { Backdrop } from './layout'
 import { DEFAULT_HOOK, type Hook } from './hook'
 import { DEFAULT_PUNCH, type PunchLevels, type Style } from './punch'
+import { DEFAULT_SFX, type SfxSettings } from './sfx'
 
 export type Settings = {
   paste: string
@@ -115,6 +116,8 @@ export type Settings = {
   dropHit: { on: boolean; at: number[]; every?: boolean; switches?: number[]; slide?: number }
   /** Fine filaments in black hole discs. */
   holeDetail: boolean
+  /** Sound effects (src/lib/sfx.ts): impacts pitched by size, whoosh, drone, music ducking. Master off = the old sound. */
+  sfx: SfxSettings
   layout: 'centred' | 'grounded' | 'nested' | 'mirror'
   centreLine: number
   /** A video in TWO parts (the first objects as set everywhere else, then a zoom-out - see SecondPart). */
@@ -233,6 +236,7 @@ export const DEFAULT_SETTINGS: Settings = {
   factCard: false,
   dropHit: { on: false, at: [] },
   holeDetail: false,
+  sfx: DEFAULT_SFX,
   effects: DEFAULT_FX,
   cameraLooks: [],
   beats: [],
