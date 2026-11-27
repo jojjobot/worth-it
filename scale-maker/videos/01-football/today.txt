@@ -1,0 +1,13 @@
+BANNER: IF SATURN WERE A FOOTBALL
+HOOK: PLUTO IS SMALLER THAN OUR OWN MOON
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Pluto | 2376 km | sphere3d | pluto.jpg | note:At this scale, 4.3 mm. A grain of rice
+The Moon | 3474.8 km | sphere3d | moon.jpg | note:6.3 mm. A pea. Still wider than Pluto
+Mercury | 4881.1 km | sphere3d | mercury.jpg | #c9a86a | note:8.9 mm. A blueberry. Smaller than Ganymede
+Mars | 6792.4 km | sphere3d | mars.jpg | note:1.2 cm. A marble. Just over half Earth's width
+Venus | 12103.6 km | sphere3d | venus.jpg | note:2.2 cm. A grape. 95 percent of Earth's width
+Uranus | 51118 km | sphere3d | uranus.jpg | note:9.3 cm. A grapefruit
+Saturn | 120536 km | sphere3d | saturn.jpg | note:THE FOOTBALL. 22 cm. The planet only, no rings
+The Sun | 1391400 km | star3d | 5772K | note:2.54 m. Taller than a door

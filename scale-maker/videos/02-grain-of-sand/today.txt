@@ -1,0 +1,13 @@
+BANNER: IF APOPHIS WERE A GRAIN OF SAND
+HOOK: IT PASSES INSIDE OUR OWN SATELLITES IN 2029
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Apophis | 0.34 km | sphere3d | apophis.jpg | note:THE GRAIN OF SAND. 0.5 mm across
+Bennu | 0.49 km | sphere3d | bennu.jpg | note:0.7 mm. Coarse sand. We brought a piece home
+Ryugu | 0.896 km | sphere3d | ryugu.jpg | note:1.3 mm. A poppy seed. We brought this home too
+Comet 67P | 2.881 km | circle | #6b6f7a | note:4.2 mm. A peppercorn. We landed on it in 2014
+Eros | 16.84 km | sphere3d | eros.jpg | note:2.5 cm. A grape. We landed on this one in 2001
+Vesta | 525.4 km | sphere3d | vesta.jpg | note:77 cm. A gym ball
+Ceres | 939.4 km | sphere3d | ceres.jpg | note:1.38 m. A cafe table. A dwarf planet
+The Moon | 3474.8 km | sphere3d | moon.jpg | note:5.11 m. A house. Here for scale
