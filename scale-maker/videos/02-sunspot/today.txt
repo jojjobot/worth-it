@@ -1,0 +1,13 @@
+BANNER: EVERYTHING ON THE SUN
+HOOK: ONE SUNSPOT GROUP WAS TWENTY-THREE EARTHS WIDE
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+A solar granule | 1000 km | star3d | 5772K | #ffe08a | note:About 1,000 km. A convection cell lasting minutes
+Mars | 6792.4 km | sphere3d | mars.jpg | note:6,792 km. Nearly seven granules wide
+Earth | 12756.3 km | sphere3d | earth.jpg | note:12,756 km. Here so the rest make sense
+A supergranule | 30000 km | star3d | 5772K | #ffa828 | note:About 30,000 km. Over two Earths wide
+Neptune | 49528 km | sphere3d | neptune.jpg | note:49,528 km. The farthest planet
+Jupiter | 142984 km | sphere3d | jupiter.jpg | note:142,984 km. The largest planet
+The 1947 sunspot group | 300000 km | star3d | 4000K | #d98a3a | note:300,000 km long. Twenty-three Earths wide
+The Sun | 1391400 km | star3d | 5772K | note:1,391,400 km. That sunspot was a fifth of this

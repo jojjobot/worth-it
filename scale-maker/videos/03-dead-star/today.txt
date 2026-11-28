@@ -1,0 +1,13 @@
+BANNER: THE SMALLEST STAR HERE IS DEAD
+HOOK: OBJECT ONE STOPPED FUSING ANYTHING MILLIONS OF YEARS AGO
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Sirius B | 11268 km | star3d | 25000K | note:A white dwarf. 11,268 km. Dead, and still 25,000 K
+EBLM J0555-57Ab | 117434 km | star3d | 2500K | note:117,434 km. The smallest star still fusing hydrogen
+Barnard's Star | 260192 km | star3d | 3195K | note:260,192 km. Six light years away
+Alpha Centauri B | 1201056 km | star3d | 5260K | note:1.2 million km. The nearest Sun-like star
+Sirius A | 2383468 km | star3d | 9845K | note:2.38 million km. Only 1.7 times the Sun's width
+Pollux | 12480858 km | star3d | 4666K | note:12.5 million km. Nine times the Sun
+Aldebaran | 62752140 km | star3d | 3900K | note:62.8 million km. Forty-five times the Sun
+Deneb | 192013200 km | star3d | 8525K | note:192 million km. Was thought to be 203 Suns. It is 138
