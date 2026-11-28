@@ -1,0 +1,13 @@
+BANNER: BLACK HOLES vs OUR WHOLE SOLAR SYSTEM
+HOOK: THE LAST ONE IS 27 TIMES WIDER THAN NEPTUNE'S ORBIT
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Sagittarius A* | 25378082 km | blackhole | nojets | note:25.4 million km. Ours. It fits inside Mercury's orbit
+Mercury's orbit | 115800000 km | ring | 0.95 | #c9a86a | tilt:12 | body:sun.jpg small | orbiter:mercury.jpg | note:115.8 million km. Four times our black hole
+Earth's orbit | 299200000 km | ring | 0.95 | #4fa8ff | tilt:18 | body:sun.jpg small | orbiter:earth.jpg | note:299.2 million km. You are somewhere on this line
+Mars's orbit | 456000000 km | ring | 0.95 | #e0552a | tilt:24 | body:sun.jpg small | orbiter:mars.jpg | note:456 million km. Only 1.5 times Earth's
+Jupiter's orbit | 1557000000 km | ring | 0.95 | #e8a25a | tilt:30 | body:sun.jpg small | orbiter:jupiter.jpg | note:1.557 billion km. Past the asteroid belt
+Neptune's orbit | 9030000000 km | ring | 0.95 | #2a5cf0 | tilt:36 | body:sun.jpg small | orbiter:neptune.jpg | note:9.03 billion km. The last planet
+M87* | 38389000000 km | blackhole | nojets | note:38.4 billion km. 6.5 billion Suns. The first one photographed
+TON 618 | 240374200000 km | blackhole | nojets | note:240 billion km. 27 times Neptune's orbit
