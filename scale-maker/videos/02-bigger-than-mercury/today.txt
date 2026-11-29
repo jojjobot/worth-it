@@ -1,0 +1,13 @@
+BANNER: ONE OF THESE MOONS BEATS A PLANET
+HOOK: OBJECT FIVE IS WIDER THAN MERCURY
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Enceladus | 504.2 km | sphere3d | enceladus.jpg | note:504.2 km. It sprays water into space from its south pole
+Tethys | 1062.2 km | sphere3d | tethys.jpg | note:1,062.2 km. Almost entirely water ice
+Rhea | 1527 km | sphere3d | rhea.jpg | note:1,527 km. Saturn's second largest moon
+Europa | 3121.6 km | sphere3d | europa.jpg | note:3,121.6 km. Smaller than our own Moon
+Ganymede | 5262.4 km | sphere3d | ganymede.jpg | note:5,262.4 km. Wider than Mercury. The largest moon there is
+Venus | 12103.6 km | sphere3d | venus.jpg | note:12,103.6 km. 95 percent of Earth's width
+Uranus | 51118 km | sphere3d | uranus.jpg | note:51,118 km. Nearly ten Ganymedes across
+Saturn | 120536 km | sphere3d | saturn.jpg | norings | note:120,536 km. The planet only, no rings

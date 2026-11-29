@@ -1,0 +1,13 @@
+BANNER: ONLY ONE OF THESE IS A PLANET
+HOOK: SEVEN OF THESE EIGHT ARE OFFICIALLY SOMETHING ELSE
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Chariklo | 249.6 km | sphere3d | chariklo.jpg | note:249.6 km. The smallest object known to have rings
+Vesta | 525.4 km | sphere3d | vesta.jpg | note:525.4 km. An asteroid. Dawn orbited it in 2011
+Ceres | 939.4 km | sphere3d | ceres.jpg | note:939.4 km. A dwarf planet, and the largest asteroid
+Haumea | 1595 km | sphere3d | haumea.jpg | note:1,595 km. Egg-shaped, and it has a ring too
+Pluto | 2376 km | sphere3d | pluto.jpg | note:2,376 km. A dwarf planet since 2006
+The Moon | 3474.8 km | sphere3d | moon.jpg | note:3,474.8 km. A satellite. Ours
+Ganymede | 5262.4 km | sphere3d | ganymede.jpg | note:5,262.4 km. A moon, and bigger than Mercury
+Earth | 12756.3 km | sphere3d | earth.jpg | note:12,756 km. The only planet in this video

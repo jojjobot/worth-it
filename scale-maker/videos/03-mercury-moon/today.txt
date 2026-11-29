@@ -1,0 +1,13 @@
+BANNER: MERCURY IS NOT A SMALL EARTH
+HOOK: MERCURY IS CLOSER TO OUR MOON'S SIZE THAN TO EARTH'S
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Mimas | 396.4 km | sphere3d | mimas.jpg | note:396.4 km. Saturn's smallest major moon
+Ariel | 1157.8 km | sphere3d | ariel.jpg | note:1,157.8 km. A moon of Uranus
+Pluto | 2376 km | sphere3d | pluto.jpg | note:2,376 km. Two thirds of our Moon's width
+The Moon | 3474.8 km | sphere3d | moon.jpg | note:3,474.8 km. Mercury is only 1.4 times this
+Mercury | 4881.1 km | sphere3d | mercury.jpg | note:4,881 km. Nearer the Moon's size than Earth's
+Mars | 6792.4 km | sphere3d | mars.jpg | note:6,792 km. Just over half Earth's width
+Earth | 12756.3 km | sphere3d | earth.jpg | note:12,756 km. 2.6 times Mercury
+Neptune | 49528 km | sphere3d | neptune.jpg | note:49,528 km. Almost four Earths
