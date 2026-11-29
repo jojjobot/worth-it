@@ -4,7 +4,7 @@ PRESET: anki-rings-copy-card
 
 OBJECTS:
 Enceladus | 504.2 km | sphere3d | enceladus.jpg | note:504.2 km. It sprays water into space from its south pole
-Tethys | 1062.2 km | sphere3d | tethys.jpg | note:1,062.2 km. Almost entirely water ice
+Tethys | 1062.2 km | sphere3d | tethys.jpg | #ffd9a8 | note:1,062.2 km. Almost entirely water ice
 Rhea | 1527 km | sphere3d | rhea.jpg | note:1,527 km. Saturn's second largest moon
 Europa | 3121.6 km | sphere3d | europa.jpg | note:3,121.6 km. Smaller than our own Moon
 Ganymede | 5262.4 km | sphere3d | ganymede.jpg | note:5,262.4 km. Wider than Mercury. The largest moon there is
