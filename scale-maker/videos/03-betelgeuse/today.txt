@@ -1,0 +1,13 @@
+BANNER: HOW FAR BETELGEUSE WOULD REACH
+HOOK: PUT IT WHERE THE SUN IS AND IT SWALLOWS MARS
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+The Sun | 1391400 km | star3d | 5772K | note:1,391,400 km. Here for scale
+Capella Aa | 16668972 km | star3d | 4970K | note:12 times the Sun. A yellow giant
+Arcturus | 35341560 km | star3d | 4286K | note:25 times the Sun. Fourth brightest star in our sky
+Aldebaran | 62752140 km | star3d | 3900K | note:45 times the Sun
+Deneb | 192013200 km | star3d | 8525K | note:138 times the Sun. Was thought to be 203
+Mars's orbit | 456000000 km | ring | 0.95 | #e0552a | tilt:14 | note:456 million km. Betelgeuse swallows this
+Betelgeuse | 1063029600 km | star3d | 3600K | note:764 times the Sun. Its surface would sit at 3.6 AU
+Jupiter's orbit | 1557000000 km | ring | 0.95 | #e8a25a | tilt:14 | note:1.557 billion km. Betelgeuse stops short of this

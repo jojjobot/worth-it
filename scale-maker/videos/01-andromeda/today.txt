@@ -1,0 +1,13 @@
+BANNER: OUR GALAXY IS NOT THE BIG ONE
+HOOK: ANDROMEDA IS NEARLY TWICE OUR WIDTH
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Small Magellanic Cloud | 18900 ly | galaxy | irregular | note:18,900 light years. A satellite of our galaxy
+Large Magellanic Cloud | 32200 ly | galaxy | irregular | note:32,200 ly. The brightest satellite galaxy we have
+Triangulum | 61120 ly | galaxy | spiral | note:61,120 ly. Third largest in the Local Group
+The Milky Way | 87400 ly | galaxy | barred | note:87,400 ly. Not 100,000. That figure is out of date
+Andromeda | 152300 ly | galaxy | spiral | note:152,300 ly. Nearly twice our galaxy's width
+Alcyoneus | 242900 ly | galaxy | elliptical | note:242,900 ly. Measured in red light, not blue
+The Tadpole Galaxy | 558400 ly | galaxy | spiral | note:558,400 ly. Most of it is a tail torn off in a collision
+ESO 306-17 | 1070000 ly | galaxy | elliptical | note:1,070,000 ly. Measured by light fraction, not isophote
