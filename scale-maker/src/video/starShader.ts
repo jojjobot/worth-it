@@ -23,6 +23,12 @@ import { GLOW, LIMB_U, RAMP_MID, SPOTS, SURFACE, type HaloShape, type StarCharac
 
 const num = (x: number) => x.toFixed(5)
 
+/**
+ * An-Ki look stars (2026-12-04): their VY Canis Majoris is brightest at the EDGE, saturated, in a wide glow. Light =
+ * base + rim (1 - mu)^rimPow; saturation pushed by `saturate`; the glow (corona + halo) times `glow`.
+ */
+export const ANKI_STAR = { base: 0.95, rim: 0.75, rimPow: 3, saturate: 0.3, glow: 2.2 }
+
 const vertex = /* glsl */ `
 varying vec3 vNormal;
 varying vec3 vPos;
@@ -110,6 +116,7 @@ uniform vec2 uFlip;          // 1 or -1 each way: its own way round
 uniform float uTime;         // seconds, from the frame number
 uniform float uSeed;
 uniform float uLimb;         // I(mu) = 1 - u (1 - mu)
+uniform float uEdge;         // 1 = An-Ki look: a bright rim instead of limb darkening, richer colour
 uniform float uSpots;        // 1 = starspots (a cool star with the Look step's tick on)
 uniform float uStyle;        // its character: 0 cells, 1 granules, 2 filaments, 3 swirl, 4 marble, 5 flares (starCharacter)
 uniform float uScale;        // features across, as noise frequency on the unit sphere
@@ -241,7 +248,9 @@ void main() {
   vec3 colour = ramp(rampPlace());
   // Limb darkening, in light (not on screen values).
   float mu = clamp(normalize(vNormal).z, 0.0, 1.0);
-  float light = 1.0 - uLimb * (1.0 - mu);
+  float light = mix(1.0 - uLimb * (1.0 - mu), ${num(ANKI_STAR.base)} + ${num(ANKI_STAR.rim)} * pow(1.0 - mu, ${num(ANKI_STAR.rimPow)}), uEdge);
+  float grey = dot(colour, vec3(0.299, 0.587, 0.114));
+  colour = clamp(mix(vec3(grey), colour, 1.0 + ${num(ANKI_STAR.saturate)} * uEdge), 0.0, 1.0);
   vec3 screen = toSrgb(toLinear(colour) * light);
   if (uSpots > 0.0) screen *= 1.0 - ${num(SPOTS.darker)} * starspot();
   gl_FragColor = vec4(clamp(screen, 0.0, 1.0), 1.0);
@@ -263,6 +272,7 @@ export function makeStarMaterial(look: StarLook, variety: StarVariety, character
       uTime: { value: 0 },
       uSeed: { value: seed },
       uLimb: { value: LIMB_U },
+      uEdge: { value: 0 },
       uSpots: { value: 0 },
       uStyle: { value: character.style },
       uScale: { value: character.scale },
@@ -275,7 +285,8 @@ export function makeStarMaterial(look: StarLook, variety: StarVariety, character
 }
 
 /** This frame's time, and whether its starspots show. */
-export function setStarFrame(m: THREE.ShaderMaterial, seconds: number, spots: boolean) {
+export function setStarFrame(m: THREE.ShaderMaterial, seconds: number, spots: boolean, anki = false) {
+  m.uniforms.uEdge.value = anki ? 1 : 0
   m.uniforms.uTime.value = seconds
   m.uniforms.uSpots.value = spots ? 1 : 0
 }
@@ -299,13 +310,14 @@ uniform vec3 uScreen;   // the star's colour ON SCREEN (sRGB 0-1)
 uniform float uWidth;   // halo: where it is down to 5%, radii past the edge
 uniform float uSharp;   // halo: 1 = gentle exponential .. 2 = Gaussian
 uniform float uCorona;  // corona: where it is down to 1/e, radii past the edge
+uniform float uGain;    // 1 = as measured; the An-Ki look turns it up
 varying vec2 vAt;
 void main() {
   float x = length(vAt) - 1.0;
   if (x < 0.0) discard; // behind the disc
   float corona = ${num(GLOW.corona.strength)} * exp(-x / uCorona);
   float halo = ${num(GLOW.halo.strength)} * exp(-3.0 * pow(x / uWidth, uSharp));
-  float a = min(1.0, corona + halo);
+  float a = min(1.0, (corona + halo) * uGain);
   // Premultiplied: the canvas is laid over the page's own background and stars.
   gl_FragColor = vec4(uScreen * a, a);
 }
@@ -320,6 +332,7 @@ export function makeGlowMaterial(screen: [number, number, number]): THREE.Shader
       uSharp: { value: 1 },
       uCorona: { value: 0.04 },
       uSpan: { value: 1 },
+      uGain: { value: 1 },
     },
     vertexShader: glowVertex,
     fragmentShader: glowFragment,
@@ -330,7 +343,8 @@ export function makeGlowMaterial(screen: [number, number, number]): THREE.Shader
 }
 
 /** This frame's glow: the star's radius in pixels, and the shape at that size (see haloShape). */
-export function setGlowFrame(m: THREE.ShaderMaterial, radiusPx: number, shape: HaloShape) {
+export function setGlowFrame(m: THREE.ShaderMaterial, radiusPx: number, shape: HaloShape, gain = 1) {
+  m.uniforms.uGain.value = gain
   m.uniforms.uSpan.value = radiusPx
   m.uniforms.uWidth.value = shape.width
   m.uniforms.uSharp.value = shape.sharp

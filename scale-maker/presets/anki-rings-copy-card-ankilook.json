@@ -1,0 +1,40 @@
+{
+  "_about": "An-Ki look version of anki-rings-copy-card (2026-12-04, after studying An-Ki Scale's 5.1M Largest vs Smallest frame by frame): every 3D planet lit from the front so its whole map shows with a soft edge, stars with a bright rim, richer colour and a 2.2x glow (more.ankiLook); Punch rim 0, since lit from the front it outlined every planet. Same timing (41.27 s, arrivals 3.00 7.78 12.57 17.35 22.13 26.91 31.70 36.48). Fact card version of anki-rings-copy-hq (2026-11-24, the user: \"make the text under every planet more engaging with better facts, but not drawing too much attention - keep most on the comparison\"): the same look and timing, with fact card captions - name, size, a gold \"2.4x NEPTUNE\" comparison, then ONE short fact fading in just after the object lands. Write notes as one fact under ~40 characters, no ratio (the comparison line says it). Showcase version of anki-rings-copy-stars (2026-11-22, the user: \"better looking, higher quality\"): the Showcase look on (crater relief on every rocky/icy world, thin atmospheres, a faint night side, bigger captions with no repeated ratio), objects centred a little higher (42%) so they come in bigger, the star sky at 60, Punch rim 35 (60 drew a grey ring round the night side), glow 25 round each object. Timing as anki-rings-copy-stars but the last pull-back 2.2 s, like anki-rings-copy-short (4.24 s looked frozen at the end). Copy of anki-rings-copy with the star sky at brightness 35 (2026-11-21, Jupiter vs Saturn split). Copy of An-Ki Scale's 'PLANET and EXOPLANET RINGS, but' Short (made 2026-10-15): smallest first, each object SLIDES in from the right on a 3 s braking slide + 1.783 s hold = one move every 4.783 s (8 beats at 100.35 BPM, measured from theirs), the one before parked at the left edge, objects about 75% of the width, centred 47% down. Since 2026-10-17 there is NO empty sky first (more.slideEmpty 0): the first object is already sliding in at frame 0, so every move starts 0.2 s earlier, on the song's own beats with the song at 0:00; the last hold is 0.2 s longer to keep 43.3 s.",
+  "direction": "ascending",
+  "hold": 1.783,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "stars",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "hookLine": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 3,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.75,
+    "centreLine": 0.42,
+    "finalShot": true,
+    "layout": "centred",
+    "slideEmpty": 0,
+    "finalMoveSeconds": 2.2,
+    "backdropBrightness": 60,
+    "showcase": true,
+    "punch": {
+      "saturation": 1.45,
+      "contrast": 1.2,
+      "rim": 0,
+      "glow": 40
+    },
+    "glow": 25,
+    "factCard": true,
+    "ankiLook": true
+  },
+  "_ending": "2026-10-22 (the user): no long last hold - the last object holds like the others, then the camera pulls back to the whole row; pull-back starts 38.26 s (song beat 64), 4.24 s + 0.8 s still = 43.30 s."
+}

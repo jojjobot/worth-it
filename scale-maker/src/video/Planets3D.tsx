@@ -15,7 +15,7 @@ import { useThree } from '@react-three/fiber'
 import { HEIGHT, ORBIT_DECO, WIDTH, type RingDraw } from '../lib/layout'
 import { CraftMesh, type CraftBall } from './Craft3D'
 import { glowReach, haloShape, hasSpots, starCharacter, starColour, starLook, starVariety } from '../lib/stars'
-import { makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
+import { ANKI_STAR, makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
 import { makeHoleMaterial, setHoleFrame } from './blackHoleShader'
 import type { HoleLook } from '../lib/blackholes'
 import { makeMicroMaterial, setMicroFrame } from './microShader'
@@ -50,6 +50,13 @@ const SOFT_LIGHT = { ...LIGHT, strength: 2.3, ambient: 0.75 }
  * enough fill that the night side shows its surface faintly - with Punch's 0.035 it went pitch black and the rim light drew
  * a grey ring round nothing.
  */
+/**
+ * An-Ki look (settings.ankiLook, 2026-12-04): the lamp sits just above-left of the CAMERA, so every globe shows its whole
+ * face with a natural soft darkening towards the edge - measured off An-Ki's 5.1M "Largest vs Smallest", where 30-50% of
+ * each of our planets was night side and theirs showed the full map.
+ */
+const FACE_LIGHT = { sun: [-0.25, 0.3, 1] as [number, number, number], strength: 2.5, ambient: 0.32 }
+const FACE_EARTH = { ...FACE_LIGHT, strength: 3.1, ambient: 0.2 }
 const SHOWCASE_LIGHT = { ...LIGHT, ...PUNCH_LIGHT, ambient: 0.16 }
 /** Showcase: crater relief (bump-lit from the map itself) on every rocky or icy world, not just the Moon, Mars and Mercury. */
 const SHOWCASE_RELIEF = { match: /(^|[^a-z])(2k_)?(vesta|ceres|pluto|charon|mimas|tethys|dione|rhea|iapetus|enceladus|titania|oberon|umbriel|ariel|miranda|triton|callisto|ganymede|europa|io|phobos|deimos|eros|bennu|ryugu)(-surface)?\.jpg/i, bump: 0.6, turnSeconds: 10 }
@@ -110,8 +117,9 @@ export type Ball3D = {
 }
 
 /** A planet's face, worked out per pixel over the whole frame (faceShader.ts) - any size at all. */
-function FaceMesh({ ball, map, clouds, night, punch }: { ball: Ball3D; map: THREE.Texture; clouds: THREE.Texture | null; night: THREE.Texture | null; punch: boolean }) {
-  const light = lightFor(punch)
+function FaceMesh({ ball, map, clouds, night, punch, anki = false }: { ball: Ball3D; map: THREE.Texture; clouds: THREE.Texture | null; night: THREE.Texture | null; punch: boolean; anki?: boolean }) {
+  // An-Ki look: the detailed Earth lit from the front too (its own shader ignores the canvas lamp); a little stronger, as its sum is darker.
+  const light = anki ? FACE_EARTH : lightFor(punch)
   const tint = tintFor(ball.texture, punch)
   const material = useMemo(() => makeFaceMaterial({ day: map, clouds, night }, light.sun, light.strength, light.ambient, tint), [map, clouds, night, light.strength, light.ambient, tint.join()])
   useEffect(() => () => material.dispose(), [material])
@@ -191,7 +199,7 @@ function seedOf(key: string): number {
  * One star: the Sun's texture recoloured to its temperature, turned to its own face, turning at
  * its own slow speed - and its glow behind it. Materials made once, then only fed the time.
  */
-function StarMesh({ ball, surface, seconds, spots }: { ball: Ball3D; surface: THREE.Texture | null; seconds: number; spots: boolean }) {
+function StarMesh({ ball, surface, seconds, spots, anki = false }: { ball: Ball3D; surface: THREE.Texture | null; seconds: number; spots: boolean; anki?: boolean }) {
   const kelvin = ball.kelvin!
   const seed = seedOf(ball.key)
   const variety = useMemo(() => starVariety(seed), [seed])
@@ -203,9 +211,9 @@ function StarMesh({ ball, surface, seconds, spots }: { ball: Ball3D; surface: TH
     return { material: makeStarMaterial(starLook(kelvin, k, ball.starColour), variety, character, seed, surface), glow: makeGlowMaterial(starColour(kelvin, k, ball.starColour)) }
   }, [kelvin, k, ball.starColour, seed, variety, character, surface])
   useEffect(() => () => { material.dispose(); glow.dispose() }, [material, glow])
-  setStarFrame(material, seconds, hasSpots(kelvin, spots))
+  setStarFrame(material, seconds, hasSpots(kelvin, spots), anki)
   const shape = haloShape(kelvin, ball.r)
-  setGlowFrame(glow, ball.r, shape)
+  setGlowFrame(glow, ball.r, shape, anki ? ANKI_STAR.glow : 1)
   const side = 2 * ball.r * (1 + glowReach(shape))
   return (
     <group position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]}>
@@ -403,7 +411,7 @@ function airMaterial(colour: [number, number, number]) {
 /** How strongly a lava world's own map glows (2026-11-25; 1 = the map at full brightness with no lamp). */
 const LAVA_GLOW = 0.55
 
-function Globe({ ball, map, ringMap, moonMap = null, turn, seconds, punch, even = false, showcase = false }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; moonMap?: THREE.Texture | null; turn: number; seconds: number; punch: boolean; even?: boolean; showcase?: boolean }) {
+function Globe({ ball, map, ringMap, moonMap = null, turn, seconds, punch, even = false, showcase = false, anki = false }: { ball: Ball3D; map: THREE.Texture; ringMap: THREE.Texture | undefined; moonMap?: THREE.Texture | null; turn: number; seconds: number; punch: boolean; even?: boolean; showcase?: boolean; anki?: boolean }) {
   const ring = ringMap ? ball.ring : null
   // `| orbit` / `| moon:` (layout ORBIT_DECO): a ring of orbit-line.png with a moon riding it. The planet is NOT tipped
   // with it (tipped 72 degrees it would show its pole), only real rings tip their planet.
@@ -435,7 +443,8 @@ function Globe({ ball, map, ringMap, moonMap = null, turn, seconds, punch, even 
     m.color.setRGB(...tint)
     return m
   }, [map, !!ring, life, uniforms, tint.join(), rocky])
-  const air = useMemo(() => (rocky?.air ? airMaterial(rocky.air) : null), [rocky])
+  // An-Ki look: no atmosphere shell - lit from the front its fresnel edge drew an outline all the way round (Jupiter, Mars).
+  const air = useMemo(() => (rocky?.air && !anki ? airMaterial(rocky.air) : null), [rocky, anki])
   useEffect(() => () => air?.dispose(), [air])
   const rings = useMemo(() => (ring && ringMap ? ringMaterial(ringMap, uniforms, punch, life) : null), [ringMap, !!ring, uniforms, punch, life])
   useEffect(() => () => { planet.dispose(); rings?.dispose() }, [planet, rings])
@@ -640,11 +649,13 @@ export function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => 
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, soft = false, holeDetail = false, showcase = false, crafts }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, soft = false, anki = false, holeDetail = false, showcase = false, crafts }: {
   /** The Showcase look (SHOWCASE_LIGHT, SHOWCASE_RELIEF, SHOWCASE_AIR). Soft and Evenly lit win over its lamp. */
   showcase?: boolean
   /** Soft light (SOFT_LIGHT): lit side + dim night side. Beats `even`. */
   soft?: boolean
+  /** An-Ki look (FACE_LIGHT + bright-rimmed stars). Beats soft and even. */
+  anki?: boolean
   balls: Ball3D[]; textures: string[]; filter?: string
   /** Fine filaments in black hole discs (settings.holeDetail). */
   holeDetail?: boolean
@@ -670,7 +681,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
   const { maps, version, drawn } = useTextures(textures)
   // Deep enough for the biggest sphere (or ring) on screen, so none is clipped front or back.
   const depth = Math.max(1000, deepest, ...balls.map((b) => b.r * (b.ring?.outer ?? 1))) * 2 + 10
-  const light = soft ? SOFT_LIGHT : even ? EVEN_LIGHT : showcase ? SHOWCASE_LIGHT : lightFor(punch)
+  const light = anki ? FACE_LIGHT : soft ? SOFT_LIGHT : even ? EVEN_LIGHT : showcase ? SHOWCASE_LIGHT : lightFor(punch)
 
   return (
     <ThreeCanvas
@@ -700,16 +711,16 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
           return <RingSystemMesh key={b.key} ball={b} map={bodyMap} orbiterMap={riderTex ? maps.get(riderTex) ?? null : null} seconds={frame / fps} punch={punch} />
         }
         // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
-        if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} />
+        if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} anki={anki} />
         const map = b.texture ? maps.get(b.texture) : undefined
         if (!map) return null
-        if (b.face) return <FaceMesh key={b.key} ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} />
+        if (b.face) return <FaceMesh key={b.key} ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} anki={anki} />
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
         const moonUrl = b.ring?.moon?.url ?? null
         // Its moon's picture still on its way: wait rather than draw a dot for a frame.
         if (moonUrl && !maps.has(moonUrl)) return null
         const moonMap = moonUrl ? maps.get(moonUrl) ?? null : null
-        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} moonMap={moonMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even || soft} showcase={showcase} />
+        return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} moonMap={moonMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even || soft || anki} showcase={showcase} anki={anki} />
       })}
       {crafts?.map((c) => <CraftMesh key={c.key} craft={c} seconds={frame / fps} />)}
       <DrawNow version={version} onDrawn={drawn} />

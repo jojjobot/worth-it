@@ -139,6 +139,7 @@ const DEFAULTS = {
   evenLight: false,
   /** Soft light: a lit side and a dim night side (Planets3D SOFT_LIGHT). */
   softLight: false,
+  ankiLook: false,
   /** Showcase look (ScaleScene SHOWCASE, Planets3D SHOWCASE_AIR). */
   showcase: false,
   /** Fact card captions (ScaleScene FACT_CARD). */
@@ -204,6 +205,7 @@ const RULES = {
   turn: (v) => typeof v === 'boolean',
   evenLight: (v) => typeof v === 'boolean',
   softLight: (v) => typeof v === 'boolean',
+  ankiLook: (v) => typeof v === 'boolean',
   showcase: (v) => typeof v === 'boolean',
   factCard: (v) => typeof v === 'boolean',
   dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && (v.every === undefined || typeof v.every === 'boolean') && (v.slide === undefined || (typeof v.slide === 'number' && v.slide >= 0.3 && v.slide <= 5)) && (v.switches === undefined || (Array.isArray(v.switches) && v.switches.every((x) => typeof x === 'number' && x >= 0 && x < 600))) && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),

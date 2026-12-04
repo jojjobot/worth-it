@@ -158,6 +158,14 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.ankiLook} onChange={(e) => onChange({ ankiLook: e.target.checked })} />
+        <span>
+          <b>An-Ki look</b> - every 3D planet is lit from the front like An-Ki Scale's videos, so its whole face and map
+          show with only a soft darker edge; stars get a bright rim, richer colour and a bigger glow. Wins over Soft light
+          and Evenly lit.
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.softLight} onChange={(e) => onChange({ softLight: e.target.checked })} />
         <span>
           <b>Soft light</b> - each 3D globe has a clearly lit side and a dim, coloured night side (never black), and
