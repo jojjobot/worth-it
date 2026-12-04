@@ -1539,10 +1539,13 @@ function SizeScene(scene: SceneProps) {
         // line, to the right of where it is parked (INFO_SPLIT). Fades and rises in with the caption, like every caption.
         const item = row.items[caption.index]
         const shadow = '0 2px 8px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.9)'
+        // On the last pull-back it fades out over 0.4 s - left up, it lay over the biggest one in the wide shot (2026-12-04).
+        const lastLeg = legAt(tour, frame / FPS)
+        const leaving = lastLeg.kind === 'final' ? Math.max(0, 1 - (frame / FPS - lastLeg.start) / 0.4) : 1
         return (
           <div style={{
             position: 'absolute', left: WIDTH * INFO_SPLIT.boxX, width: INFO_SPLIT.boxW, top: HEIGHT * SPLIT.centre, textAlign: 'left',
-            transform: `translateY(calc(-50% + ${(caption.rise ?? 0).toFixed(1)}px))`, opacity: caption.opacity,
+            transform: `translateY(calc(-50% + ${(caption.rise ?? 0).toFixed(1)}px))`, opacity: caption.opacity * leaving,
             borderLeft: '3px solid rgba(255,255,255,0.9)', padding: '26px 0 26px 22px', color: '#fff', textShadow: shadow, fontFamily: HOOK_FONT,
           }}>
             <div style={{ fontSize: 40 * k, fontWeight: 800, lineHeight: 1.1 }}><Unbroken name={item.thing.name} /></div>
@@ -1606,7 +1609,7 @@ function SizeScene(scene: SceneProps) {
         </div>
         )
       })()}
-      {caption && caption.opacity > 0.01 && !hook.followCaption && look.measureRuler && (() => {
+      {caption && caption.opacity > 0.01 && !hook.followCaption && look.measureRuler && !infoBox && (() => {
         // An-Ki's Venus-to-Sun label: the name in yellow standing ON the held object's top edge, the size in
         // white just inside it, fading in and out with the hold (captionAt). Measured at 1080: name 72 px, size 44 px.
         const item = row.items[caption.index]
@@ -1651,6 +1654,7 @@ function SizeScene(scene: SceneProps) {
         // the user: it "just pops up" when it appeared once the slide-in was over). Only the zoom-in
         // opening still holds it back until its hold, and keeps it put through that hold.
         if (scene.pairCaption) return null // pairs write both names at the top (PairPart)
+        if (infoBox) return null // the info box on the right is the caption (An-Ki lineup on the mirror floor)
         const first = ci === 0 && !!tour.zoom
         if (first ? t < (firstHold?.start ?? 0) : seen[ci] > frame) return null
         const now = onScreen(item, cams[ci], drawStage)

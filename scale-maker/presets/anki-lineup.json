@@ -1,0 +1,46 @@
+{
+  "_about": "An-Ki LINEUP (2026-12-04, the user: \"a normal size comparison but like theirs\" - An-Ki Scale BS3yJwKma4g, 5.1M): objects standing on a MIRROR floor with their reflection, a still ruler on the left, each held object parked left of centre with the info card (name, size, jump, note) on its right, the one before still in view, the title bar staying all video, An-Ki lighting (ankiLook). Use with INFOBOX: yes in today.txt. Timing as anki-rings-copy-card (41.27 s).",
+  "direction": "ascending",
+  "hold": 1.783,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "stars",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 3,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.5,
+    "centreLine": 0.42,
+    "finalShot": true,
+    "layout": "mirror",
+    "slideEmpty": 0,
+    "finalMoveSeconds": 2.2,
+    "backdropBrightness": 35,
+    "showcase": true,
+    "punch": {
+      "saturation": 1.45,
+      "contrast": 1.2,
+      "rim": 0,
+      "glow": 40
+    },
+    "glow": 25,
+    "factCard": false,
+    "ankiLook": true,
+    "measureRuler": true,
+    "hook": {
+      "barStays": true,
+      "hookText": false,
+      "titleBox": true,
+      "captionPlace": "under"
+    }
+  },
+  "_ending": "2026-10-22 (the user): no long last hold - the last object holds like the others, then the camera pulls back to the whole row; pull-back starts 38.26 s (song beat 64), 4.24 s + 0.8 s still = 43.30 s."
+}

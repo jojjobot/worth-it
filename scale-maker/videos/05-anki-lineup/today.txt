@@ -1,0 +1,14 @@
+BANNER: THE SUN IS A DOT HERE
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup
+INFOBOX: yes
+
+OBJECTS:
+Moon | 3474.8 km | sphere3d | moon.jpg | note:Drifts 3.8 cm further from us every year
+Mars | 6779 km | sphere3d | mars.jpg | note:Home of the tallest volcano we know
+Earth | 12742 km | sphere3d | earth.jpg | note:The only place we know has life
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:Its Great Red Spot is wider than Earth
+The Sun | 1391400 km | star3d | 5778K | note:Holds 99.8% of the Solar System's mass
+Rigel | 109800000 km | star3d | 12100K | note:A blue supergiant 860 light-years away
+Betelgeuse | 1063029600 km | star3d | 3600K | note:It could explode any time in 100,000 years
+VY Canis Majoris | 1976000000 km | star3d | 3490K | note:Its light takes over 1.5 hours to cross it

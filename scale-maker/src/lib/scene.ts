@@ -11,6 +11,8 @@ export function tourOf(s: Settings, hook: Hook): TourOptions {
   const tour = tourBase(s, hook)
   // The info-box look WITHOUT a split (today.txt INFOBOX: yes, no SPLIT; 2026-11-21): slides only, every held object
   // parked at INFO_SPLIT.aim across, centred half way down, the box of facts on its right (ScaleScene draws it).
+  // On the Mirror floor (2026-12-04, An-Ki's look in full: floor, reflection, ruler, card) it stays grounded - objects stand on the line.
+  if (s.split?.info && !s.split.on && s.moveStyle === 'slide' && s.layout === 'mirror') return { ...tour, nested: false, firstSame: true, aimX: INFO_SPLIT.aim }
   if (s.split?.info && !s.split.on && s.moveStyle === 'slide') return { ...tour, layout: 'centred', nested: false, centre: 0.5, firstSame: true, aimX: INFO_SPLIT.aim }
   return tour
 }
