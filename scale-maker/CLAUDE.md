@@ -15,6 +15,9 @@ Space size-comparison Shorts, 41.27 seconds (anki-rings-copy-card, 8 objects, no
   3 s, and lacks the showcase look and fact-card captions. Do not use it.
   anki-rings-copy-short has the 2.2 s pull-back but a PLAIN black sky and no showcase
   or fact cards.
+- 2026-12-04, the user: "make our videos more like [An-Ki Scale] from now on" - the look to use is PRESET: anki-lineup
+  with INFOBOX: yes (same 41.27 s timing and arrivals as anki-rings-copy-card; mirror floor, ruler, scale bar, info card,
+  front-lit planets). Keep black holes off the mirror floor.
 - Normal video: exactly 8 objects. SPLIT: a split takes 2-10 on top and up to 24
   lines in total - the number after SPLIT: is how many go on top, the rest go
   underneath.

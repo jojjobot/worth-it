@@ -930,6 +930,14 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   that flag lists IPv4 only and Vite often listens on [::1] alone, so a leftover page was
   never found.
 
+- **An-Ki look + lineup** (2026-12-04, after BS3yJwKma4g, 5.1M): `settings.ankiLook` (Look tick "An-Ki look") lights every globe from
+  the VIEWER (`FACE_LIGHT`, the detailed Earth `FACE_EARTH`) so the whole map shows with a soft edge, drops the atmosphere shell
+  (it outlined every planet), and gives stars a bright rim, +30% saturation, glow x2.2 and no near-black veins (`ANKI_STAR` in
+  starShader.ts, `floor` 0.4). Preset `anki-lineup` + today.txt `INFOBOX: yes` = the whole An-Ki layout: the info box now works on
+  the MIRROR floor (scene.ts keeps it grounded), ruler, one staying title bar, `LINEUP_CARD` (card 1.2x, from 65.5% across, 345 px,
+  level with its object, fades on the last pull-back) and `LINEUP_BAR` (white bar with end ticks under the title, longest round
+  length up to 330 px, in the held object's unit). Off = unchanged. Known: the first card shows while its object slides in.
+
 ## video-analyser (Video Analyser)
 
 Studies OTHER people's Shorts so their structure can be rebuilt with our own visuals (for
