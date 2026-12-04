@@ -45,6 +45,11 @@ import { TitleBox } from './hook/TitleBox'
 import { DistanceView, type DistanceScene } from './DistanceScene'
 import { DropHit, type Hit } from './DropHit'
 
+/** An-Ki lineup (mirror floor + info box, one video): the card this much bigger, from x (share of the width), w px wide - at 0.705 it ran off the right edge. */
+const LINEUP_CARD = { grow: 1.2, x: 0.655, w: 345 }
+/** ...and its scale bar under the title bar: at most `most` px long, `top` px down (measured off An-Ki: ~30% of the width). */
+const LINEUP_BAR = { most: 330, top: 330 }
+
 export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number; snowWind?: number
   /** The sky-dimming layer's colour (Settings.skyTint); null/absent = black. */
@@ -1315,6 +1320,23 @@ function SizeScene(scene: SceneProps) {
           </div>
         )
       })()}
+      {/* An-Ki lineup's scale bar (2026-12-04, copied from BS3yJwKma4g): a white line with end ticks under the title bar, the
+          longest round length that fits LINEUP_BAR.most px at the camera now, its length written under it. */}
+      {infoBox && !scene.infoBox && look.mirror && (() => {
+        const li = still ? row.items.length - 1 : leadAt(tour, t)
+        const bar = scaleBar((still ? tour.wide.s : cams[li].s) * (220 / LINEUP_BAR.most)) // scaleBar aims at 220 px
+        const px = bar.px * (LINEUP_BAR.most / 220)
+        const tick = { position: 'absolute' as const, top: -10 * k, width: 4 * k, height: 24 * k, background: '#fff' }
+        return (
+          <div style={{ position: 'absolute', left: (WIDTH - px) / 2, top: LINEUP_BAR.top, width: px, color: '#fff', fontFamily: HOOK_FONT, textAlign: 'center', textShadow: '0 1px 6px #000' }}>
+            <div style={{ position: 'relative', height: 4 * k, background: '#fff' }}>
+              <div style={{ ...tick, left: 0 }} />
+              <div style={{ ...tick, right: 0 }} />
+            </div>
+            <div style={{ fontSize: 24 * k, fontWeight: 700, marginTop: 18 * k, whiteSpace: 'nowrap' }}>{formatMetres(bar.metres, row.items[li].thing.unit)}</div>
+          </div>
+        )
+      })()}
       {/* The measuring grid: a floor through the objects' centre line, origin at the measured object's left edge. */}
       {look.measureGrid && (() => {
         const li = still ? row.items.length - 1 : leadAt(tour, t)
@@ -1533,7 +1555,7 @@ function SizeScene(scene: SceneProps) {
         </div>
       )}
 
-      {caption && caption.opacity > 0.01 && infoBox && (() => {
+      {caption && caption.opacity > 0.01 && infoBox && ((kk: number) => {
         // The info-box look (An-Ki's "Largest vs Smallest", measured at 1080 wide): no background, a thin white line on the
         // left, then the name, the size (counting up), the jump from the one before and the note - centred on the object's
         // line, to the right of where it is parked (INFO_SPLIT). Fades and rises in with the caption, like every caption.
@@ -1542,9 +1564,14 @@ function SizeScene(scene: SceneProps) {
         // On the last pull-back it fades out over 0.4 s - left up, it lay over the biggest one in the wide shot (2026-12-04).
         const lastLeg = legAt(tour, frame / FPS)
         const leaving = lastLeg.kind === 'final' ? Math.max(0, 1 - (frame / FPS - lastLeg.start) / 0.4) : 1
+        // An-Ki lineup (one video on the mirror floor, 2026-12-04): the card is bigger (LINEUP_CARD) and level with the
+        // middle of its object as it lands, not half way down the frame - objects stand on the floor, so their middles vary.
+        const lineup = !scene.infoBox && !!look.mirror
+        const box = lineup ? onScreen(item, tour.cams[caption.index], stage) : null
+        const k = lineup ? kk * LINEUP_CARD.grow : kk
         return (
           <div style={{
-            position: 'absolute', left: WIDTH * INFO_SPLIT.boxX, width: INFO_SPLIT.boxW, top: HEIGHT * SPLIT.centre, textAlign: 'left',
+            position: 'absolute', left: WIDTH * (lineup ? LINEUP_CARD.x : INFO_SPLIT.boxX), width: lineup ? LINEUP_CARD.w : INFO_SPLIT.boxW, top: box ? box.top + box.height / 2 : HEIGHT * SPLIT.centre, textAlign: 'left',
             transform: `translateY(calc(-50% + ${(caption.rise ?? 0).toFixed(1)}px))`, opacity: caption.opacity * leaving,
             borderLeft: '3px solid rgba(255,255,255,0.9)', padding: '26px 0 26px 22px', color: '#fff', textShadow: shadow, fontFamily: HOOK_FONT,
           }}>
@@ -1566,7 +1593,7 @@ function SizeScene(scene: SceneProps) {
             )}
           </div>
         )
-      })()}
+      })(k)}
       {caption && caption.opacity > 0.01 && !hook.followCaption && hook.captionPlace === 'topLeft' && !infoBox && (() => {
         // Showcase: a bigger name, everything white, the rest small (SHOWCASE_TEXT).
         const sc = !!look.showcase && !!scene.paneCaption

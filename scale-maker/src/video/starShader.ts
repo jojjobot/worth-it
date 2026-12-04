@@ -25,9 +25,10 @@ const num = (x: number) => x.toFixed(5)
 
 /**
  * An-Ki look stars (2026-12-04): their VY Canis Majoris is brightest at the EDGE, saturated, in a wide glow. Light =
- * base + rim (1 - mu)^rimPow; saturation pushed by `saturate`; the glow (corona + halo) times `glow`.
+ * base + rim (1 - mu)^rimPow; saturation pushed by `saturate`; the glow (corona + halo) times `glow`; the ramp starts at `floor`
+ * (0.4 of the way up) so the surface has no near-black veins - theirs are bright orange/yellow blobs.
  */
-export const ANKI_STAR = { base: 0.95, rim: 0.75, rimPow: 3, saturate: 0.3, glow: 2.2 }
+export const ANKI_STAR = { base: 0.95, rim: 0.75, rimPow: 3, saturate: 0.3, glow: 2.2, floor: 0.4 }
 
 const vertex = /* glsl */ `
 varying vec3 vNormal;
@@ -245,7 +246,9 @@ float starspot() {
 }
 
 void main() {
-  vec3 colour = ramp(rampPlace());
+  // An-Ki look: their stars are bright blobs with no near-black veins - the darkest part of the ramp is skipped.
+  float place = rampPlace();
+  vec3 colour = ramp(mix(place, ${num(ANKI_STAR.floor)} + (1.0 - ${num(ANKI_STAR.floor)}) * place, uEdge));
   // Limb darkening, in light (not on screen values).
   float mu = clamp(normalize(vNormal).z, 0.0, 1.0);
   float light = mix(1.0 - uLimb * (1.0 - mu), ${num(ANKI_STAR.base)} + ${num(ANKI_STAR.rim)} * pow(1.0 - mu, ${num(ANKI_STAR.rimPow)}), uEdge);
