@@ -59,7 +59,7 @@ const FACE_LIGHT = { sun: [-0.25, 0.3, 1] as [number, number, number], strength:
 const FACE_EARTH = { ...FACE_LIGHT, strength: 3.1, ambient: 0.2 }
 const SHOWCASE_LIGHT = { ...LIGHT, ...PUNCH_LIGHT, ambient: 0.16 }
 /** Showcase: crater relief (bump-lit from the map itself) on every rocky or icy world, not just the Moon, Mars and Mercury. */
-const SHOWCASE_RELIEF = { match: /(^|[^a-z])(2k_)?(vesta|ceres|pluto|charon|mimas|tethys|dione|rhea|iapetus|enceladus|titania|oberon|umbriel|ariel|miranda|triton|callisto|ganymede|europa|io|phobos|deimos|eros|bennu|ryugu)(-surface)?\.jpg/i, bump: 0.6, turnSeconds: 10 }
+const SHOWCASE_RELIEF = { match: /(^|[^a-z])(2k_)?(vesta|ceres|pluto|charon|mimas|tethys|dione|rhea|iapetus|enceladus|titania|oberon|umbriel|ariel|miranda|triton|callisto|ganymede|europa|io|phobos|deimos|eros|bennu|ryugu|crowd|plastic|salt)(-surface)?\.jpg/i, bump: 0.6, turnSeconds: 10 } // + the made 'stuff' balls (2026-12-05)
 /** Showcase: a thin glowing atmosphere (the same fresnel shell as Mars') on the worlds that have one. Colours are a look, not a measurement. */
 const SHOWCASE_AIR: { match: RegExp; air: [number, number, number] }[] = [
   { match: /(^|[^a-z])(2k_)?venus(_atmosphere)?\.jpg/i, air: [1.0, 0.86, 0.55] },

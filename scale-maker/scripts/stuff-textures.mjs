@@ -75,56 +75,117 @@ function paint(px, fn) {
   }
 }
 
-/** Every human alive: a crowd seen from straight above - heads (hair, a bit of forehead), shoulders in bright shirts. */
+/**
+ * Things scattered over the sphere, each lying flat on it: one per cell of a 3D grid (F cells across the unit sphere),
+ * each with its own spot, turn, size and stacking height. `shape(u, v, item)` gets the point in the item's own flat
+ * coordinates (u along it, v across, in grid cells) and returns a colour or null; the topmost hit wins.
+ */
+function scatter(p, F, seed, shape) {
+  const x = p[0] * F, y = p[1] * F, z = p[2] * F
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z)
+  let best = null, bestH = -1
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+    const cx = xi + dx, cy = yi + dy, cz = zi + dz
+    let c = [cx + hash3(cx, cy, cz, seed), cy + hash3(cx, cy, cz, seed + 1), cz + hash3(cx, cy, cz, seed + 2)]
+    const len = Math.hypot(c[0], c[1], c[2]) || 1
+    c = [c[0] / len, c[1] / len, c[2] / len] // its spot ON the sphere
+    if (c[0] * p[0] + c[1] * p[1] + c[2] * p[2] < 0.97) continue
+    const h = hash3(cx, cy, cz, seed + 3)
+    if (h < bestH) continue
+    // Flat coordinates on the sphere's surface round its spot, turned by its own angle.
+    const up = Math.abs(c[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
+    let e1 = [up[1] * c[2] - up[2] * c[1], up[2] * c[0] - up[0] * c[2], up[0] * c[1] - up[1] * c[0]]
+    const l1 = Math.hypot(...e1); e1 = e1.map((v) => v / l1)
+    const e2 = [c[1] * e1[2] - c[2] * e1[1], c[2] * e1[0] - c[0] * e1[2], c[0] * e1[1] - c[1] * e1[0]]
+    const d = [p[0] - c[0], p[1] - c[1], p[2] - c[2]]
+    const a = d[0] * e1[0] + d[1] * e1[1] + d[2] * e1[2], b = d[0] * e2[0] + d[1] * e2[1] + d[2] * e2[2]
+    const turn = hash3(cx, cy, cz, seed + 4) * Math.PI * 2
+    const u = (a * Math.cos(turn) + b * Math.sin(turn)) * F, v = (-a * Math.sin(turn) + b * Math.cos(turn)) * F
+    const hit = shape(u, v, { id: hash3(cx, cy, cz, seed + 5), k: hash3(cx, cy, cz, seed + 6), size: 0.8 + 0.5 * hash3(cx, cy, cz, seed + 7) })
+    if (hit) { best = hit; bestH = h }
+  }
+  return best
+}
+
+/**
+ * Every human alive: a packed crowd seen from straight above, as in a stadium photo - each person a head of hair
+ * (mostly dark) over a pair of shoulders in everyday clothes, packed shoulder to shoulder with dark gaps between.
+ */
 function crowd(px) {
-  const hair = ['#1a1210', '#2b1b12', '#3d2716', '#140f0d', '#6b4a2b', '#b08a4e', '#d8c08a', '#8a8580', '#4a2c1a', '#0e0c0c'].map(hex)
-  const skin = ['#f1c7a5', '#e0a982', '#c68863', '#a0694a', '#7a4b33', '#5a3725', '#f6d6bd'].map(hex)
-  const shirt = ['#ff3b5c', '#ffb020', '#2fd3ff', '#3a7bff', '#ffe23a', '#29d17a', '#ff6fd8', '#ffffff', '#ff7a2a', '#8b5cff', '#16c4b0', '#e8e8e8', '#222a3a', '#c41e3a'].map(hex)
-  const F = 14 // people big enough to read as people on a ball half the screen wide
+  const hair = ['#141010', '#1c1512', '#251a14', '#0d0b0b', '#3a2618', '#2a1d16', '#5b3d24', '#8a6a3f', '#b89a62', '#7d7872', '#141010', '#1c1512'].map(hex)
+  const skin = ['#e8bf9c', '#d29e78', '#b97f5a', '#8f5c3e', '#6a412b', '#4c2e1f'].map(hex)
+  const clothes = ['#1d1f24', '#2b3446', '#4d5563', '#e9e9e6', '#7c8794', '#3f5f8f', '#1b2d4f', '#8c1f28', '#556b3a', '#c9b48f', '#d7d2c8', '#26282c', '#b23a2c', '#2f6f8f', '#e0c341'].map(hex)
+  const F = 12 // big enough that each person reads on a ball half the screen wide
   paint(px, (p) => {
-    const w = worley(p[0] * F, p[1] * F, p[2] * F, 11)
-    // The head: a circle round the cell's point; hair with a sliver of face on one side.
-    const head = 0.4 + 0.06 * w.id
-    const r = w.d1
-    if (r < head) {
-      const face = (w.ox * Math.cos(w.id * 40) + w.oy * Math.sin(w.id * 40)) / head
-      const h = pick(hair, hash3(Math.floor(w.id * 1e6), 3, 5, 1))
-      const s = pick(skin, hash3(Math.floor(w.id * 1e6), 7, 1, 2))
-      const c = face > 0.55 ? s : h
-      const shine = dome(w.ox, w.oy, head)
-      const edge = clamp01((head - r) / 0.05)
-      return scale(c, shine * mix(0.55, 1, edge))
-    }
-    // Shoulders and shirt to the cell's edge, shadowed where people touch.
-    const sh = pick(shirt, hash3(Math.floor(w.id * 1e6), 9, 9, 3))
-    const gap = w.d2 - w.d1
-    const fold = 0.85 + 0.3 * fbm(p, 220, 2, 21)
-    const shade = mix(0.12, 0.95, clamp01(gap / 0.3)) * mix(0.55, 1, clamp01((r - head) / 0.2))
-    return scale(sh, shade * fold)
+    const hit = scatter(p, F, 11, (u, v, it) => {
+      const s = it.size * 0.95
+      // Shoulders: a wide ellipse; the head: a circle a little forward of their middle.
+      const hu = u - 0.16 * s, hd = Math.hypot(hu, v) / (0.3 * s)
+      if (hd < 1) {
+        const bald = it.k > 0.93
+        const c = bald ? pick(skin, it.id) : pick(hair, it.k / 0.93)
+        // a parting / crown whorl and light from the upper left
+        const strand = bald ? 1 : 0.85 + 0.25 * noise3(u * 40, v * 40, it.id * 50, 3)
+        return scale(c, strand * dome(hu, v, 0.3 * s) * mix(0.55, 1, clamp01((1 - hd) / 0.25)))
+      }
+      const e = ((u + 0.06 * s) / (0.3 * s)) ** 2 + (v / (0.66 * s)) ** 2
+      if (e < 1) {
+        const c = pick(clothes, it.id)
+        const fold = 0.8 + 0.3 * noise3(u * 18, v * 18, it.k * 30, 4)
+        return scale(c, fold * mix(0.45, 1, clamp01((1 - e) / 0.35)))
+      }
+      return null
+    })
+    return hit ?? [10, 9, 9] // the dark gaps between people
   })
 }
 
-/** All plastic ever made: a heap of litter - bottles, bags, caps, wrappers in loud colours, crumpled and shiny. */
+/**
+ * All plastic ever made: a dump of it seen up close - bottles (clear, green, blue; a label round the middle, a cap),
+ * on a bed of crumpled bags and film, white, grey, black and a few coloured ones.
+ */
 function plastic(px) {
-  const colours = ['#7fd3ff', '#f4f4f4', '#ff3b3b', '#ffd23a', '#36d16f', '#ff8a1f', '#2a6bff', '#ff6fb5', '#b8f0ff', '#ffffff', '#16c4b0', '#a35cff'].map(hex)
+  const bagColours = ['#ecece8', '#d9dad6', '#f4f4f0', '#c9ccd0', '#1e2024', '#e8e6df', '#3a62b8', '#e2d24a', '#d23c3c', '#f0f0ec'].map(hex)
+  const bodies = [['#bfe3f2', 0.55], ['#cfeef7', 0.6], ['#8fd0a8', 0.5], ['#7fb4e8', 0.5], ['#e9f6fb', 0.6], ['#9b6a3a', 0.45]].map(([h, a]) => [hex(h), a])
+  const labels = ['#d7262e', '#1f5bd6', '#f2f2f2', '#14a34a', '#ff8a1f', '#ffd23a', '#2a2a2a', '#7a2fd0'].map(hex)
+  const caps = ['#1f5bd6', '#f2f2f2', '#d7262e', '#14a34a', '#ffd23a', '#2a2a2a'].map(hex)
+  const F = 9 // bottles big enough to read as bottles
   paint(px, (p) => {
-    const big = worley(p[0] * 7, p[1] * 16, p[2] * 7, 41) // stretched: long bottles and strips
-    const small = worley(p[0] * 34 + 3, p[1] * 34, p[2] * 34, 43)
-    const useSmall = small.d1 < 0.42 && small.id > 0.8
-    const cell = useSmall ? small : big
-    let c = pick(colours, hash3(Math.floor(cell.id * 1e6), 1, 2, 5))
-    // Crumples: ridged noise as creases; highlights on the crest, shadow either side.
-    const crease = ridged(p, useSmall ? 60 : 26, 3, Math.floor(cell.id * 1000))
-    const light = 0.5 + 0.7 * crease
-    const spec = clamp01((crease - 0.62) * 3.5)
-    c = mixc(scale(c, light), [255, 255, 255], spec)
-    // Clear bottle plastic: lighter, a soft label band on some.
-    if (cell.id < 0.15) c = mixc(c, [210, 240, 255], 0.35)
-    const edge = clamp01((cell.d2 - cell.d1) / 0.12)
-    return scale(c, mix(0.22, 1, edge))
+    // The bed: big crumpled sheets of film, creased, each its own colour.
+    const sheet = worley(p[0] * 3.5, p[1] * 3.5, p[2] * 3.5, 41)
+    let bed = pick(bagColours, sheet.id)
+    const crease = ridged(p, 16, 4, 42)
+    bed = scale(bed, 0.55 + 0.6 * crease)
+    bed = mixc(bed, [255, 255, 255], clamp01((crease - 0.7) * 3) * 0.6)
+    bed = scale(bed, mix(0.45, 1, clamp01((sheet.d2 - sheet.d1) / 0.1)))
+    const bottle = scatter(p, F, 43, (u, v, it) => {
+      if (it.k < 0.25) return null // gaps: not every cell has a bottle
+      const L = 0.62 * it.size, R = 0.17 * it.size
+      const au = Math.abs(u)
+      let r = R
+      if (u > L * 0.55) r = R * mix(1, 0.42, clamp01((u - L * 0.55) / (L * 0.3))) // shoulder into the neck
+      if (u > L * 1.02 || u < -L) {
+        if (u > L * 1.02 && u < L * 1.18 && Math.abs(v) < R * 0.5) { // the cap
+          const cap = pick(caps, it.id)
+          return scale(cap, 0.75 + 0.35 * (1 - Math.abs(v) / (R * 0.5)))
+        }
+        return null
+      }
+      if (Math.abs(v) > r) return null
+      const [body, clear] = pick(bodies, it.id)
+      // Round across: dark edges, a bright streak where it catches the light, the bed showing through clear plastic.
+      const across = v / r
+      const round = Math.sqrt(Math.max(0, 1 - across * across))
+      let c = scale(body, 0.55 + 0.5 * round)
+      if (Math.abs(u) < L * 0.28 && it.k > 0.4) c = scale(pick(labels, it.k), 0.6 + 0.45 * round) // the label
+      c = mixc(c, [255, 255, 255], clamp01(1 - Math.abs(across + 0.45) / 0.14) * 0.85)
+      // ridges moulded into the bottle
+      if (au < L * 0.55 && Math.abs(u) > L * 0.3) c = scale(c, 0.9 + 0.15 * Math.cos(u * 60))
+      return c.map((x, i) => mix(x, bed[i], clear * 0.35))
+    })
+    return bottle ?? bed
   })
 }
-
 /** All oil ever pumped: glossy near-black, swirled, with thin-film rainbow sheen where it is spread thin. */
 function oil(px) {
   paint(px, (p) => {
@@ -133,18 +194,18 @@ function oil(px) {
     const hue = (swirl * 4.5) % 1
     const rainbow = [0.5 + 0.5 * Math.cos(6.283 * (hue + 0.0)), 0.5 + 0.5 * Math.cos(6.283 * (hue + 0.33)), 0.5 + 0.5 * Math.cos(6.283 * (hue + 0.67))].map((v) => v * 255)
     const film = clamp01((fbm(q, 4, 4, 65) - 0.42) * 3.2)
-    const base = [9, 9, 14]
-    let c = mixc(base, rainbow, film * 0.75)
+    const base = [30, 24, 20] // crude: very dark brown-black (pure black vanished on the night side)
+    let c = mixc(base, rainbow, film * 0.32)
     // Long glossy streaks.
     const streak = clamp01((ridged(q, 10, 3, 66) - 0.7) * 3.5)
-    c = mixc(c, [235, 240, 255], streak * 0.45)
+    c = mixc(c, [235, 240, 255], streak * 0.6)
     return c
   })
 }
 
 /** All lakes and rivers: emerald fresh water, sunlit caustic network, ripples, glints. */
 function lake(px) {
-  const deep = hex('#04584f'), mid = hex('#0fa58c'), shallow = hex('#5fe8c8')
+  const deep = hex('#0a3b3c'), mid = hex('#17696a'), shallow = hex('#3fa398') // natural lake green-blue, not pool teal
   paint(px, (p) => {
     const warp = [p[0] + 0.15 * fbm(p, 8, 3, 81), p[1] + 0.15 * fbm(p, 8, 3, 82), p[2]]
     const depth = fbm(p, 2.5, 4, 83)
@@ -152,7 +213,7 @@ function lake(px) {
     const w = worley(warp[0] * 22, warp[1] * 22, warp[2] * 22, 84)
     const w2 = worley(warp[0] * 55 + 5, warp[1] * 55, warp[2] * 55, 87)
     const caustic = Math.max(clamp01(1 - (w.d2 - w.d1) / 0.16) ** 1.6, 0.6 * clamp01(1 - (w2.d2 - w2.d1) / 0.14) ** 2)
-    c = mixc(scale(c, 0.85), [200, 255, 235], caustic * 0.7)
+    c = mixc(c, [170, 225, 215], caustic * 0.35)
     const ripple = 0.95 + 0.1 * noise3(p[0] * 160, p[1] * 160, p[2] * 160, 85)
     c = scale(c, ripple)
     if (hash3(Math.floor(p[0] * 700), Math.floor(p[1] * 700), Math.floor(p[2] * 700), 86) > 0.9985) c = [255, 255, 255]
@@ -160,24 +221,32 @@ function lake(px) {
   })
 }
 
-/** All the salt in the sea: a mass of white cubic crystals, each face its own brightness, faint pink/blue casts, sparkles. */
+/**
+ * All the salt in the sea: a heap of salt crystals - little cubes, each seen corner-on so three faces show (bright top,
+ * mid left, shaded right), translucent white with grey-blue shadow between them and the odd sparkle on a top face.
+ */
 function salt(px) {
+  const F = 10
   paint(px, (p) => {
-    const a = worley(p[0] * 24, p[1] * 24, p[2] * 24, 101)
-    const b = worley(p[0] * 70 + 7, p[1] * 70, p[2] * 70, 103)
-    const cell = b.d1 < 0.3 && b.id > 0.5 ? b : a
-    const facet = 0.86 + 0.16 * hash3(Math.floor(cell.id * 1e6), Math.sign(cell.ox) + 2, Math.sign(cell.oy) + 2, 7)
-    const tint = cell.id < 0.2 ? [255, 228, 236] : cell.id > 0.85 ? [226, 240, 255] : [250, 250, 252]
-    let c = scale(tint, facet)
-    const edge = clamp01((cell.d2 - cell.d1) / 0.08)
-    c = mixc([150, 170, 200], c, mix(0.25, 1, edge ** 0.6))
-    const glint = clamp01((cell.ox + cell.oy) * 3 - 0.6) * 0.5
-    c = mixc(c, [255, 255, 255], glint)
-    if (hash3(Math.floor(p[0] * 900), Math.floor(p[1] * 900), Math.floor(p[2] * 900), 105) > 0.992) c = [255, 255, 255]
-    return c
+    const hit = scatter(p, F, 101, (u, v, it) => {
+      const s = 0.5 * it.size
+      // A cube corner-on is a hexagon split into three rhombi meeting at the middle.
+      const ang = Math.atan2(v, u), r = Math.hypot(u, v)
+      const hexR = s / Math.cos(((ang % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3) - Math.PI / 6)
+      if (r > hexR) return null
+      const sector = Math.floor(((ang + Math.PI * 2 + Math.PI / 6) % (Math.PI * 2)) / ((Math.PI * 2) / 3))
+      const face = [1.04, 0.9, 0.76][sector]
+      const tint = it.id < 0.15 ? [248, 238, 240] : it.id > 0.88 ? [236, 242, 250] : [246, 246, 244]
+      let c = scale(tint, face * (0.9 + 0.1 * it.k))
+      // edges of the faces a touch darker, the cube's rim darker still
+      const rim = clamp01((hexR - r) / (0.08 * s))
+      c = mixc([120, 132, 150], c, mix(0.3, 1, rim))
+      if (sector === 0 && it.k > 0.9 && r < s * 0.3) c = [255, 255, 255]
+      return c
+    })
+    return hit ?? [92, 100, 112] // shadow down between the grains
   })
 }
-
 /** All the water on Earth: deep ocean blue, wind waves, whitecaps, glints. */
 function ocean(px) {
   const deep = hex('#06225e'), mid = hex('#0d4fb8'), light = hex('#2f8bf0')

@@ -45,10 +45,10 @@ import { TitleBox } from './hook/TitleBox'
 import { DistanceView, type DistanceScene } from './DistanceScene'
 import { DropHit, type Hit } from './DropHit'
 
-/** An-Ki lineup (mirror floor + info box, one video): the card this much bigger, from x (share of the width), w px wide - at 0.705 it ran off the right edge. */
-const LINEUP_CARD = { grow: 1.2, x: 0.655, w: 345 }
-/** ...and its scale bar under the title bar: at most `most` px long, `top` px down (measured off An-Ki: ~30% of the width). */
-const LINEUP_BAR = { most: 330, top: 330 }
+/** An-Ki lineup (mirror floor + info box, one video), since 2026-12-05: the card is a big centred block under the floor -
+ *  `below` px under the floor line, `side` px in from each edge, its writing sizes in px. (The scale bar under the title
+ *  bar is gone: the user wanted fewer scales.) */
+const LINEUP_CARD = { below: 24, side: 40, name: 92, size: 66, note: 46, compare: 38 }
 
 export type Look = {
   background: string; objectColor: string; fontSize: number; backdrop?: Backdrop; backdropBrightness?: number; snowWind?: number
@@ -1320,23 +1320,6 @@ function SizeScene(scene: SceneProps) {
           </div>
         )
       })()}
-      {/* An-Ki lineup's scale bar (2026-12-04, copied from BS3yJwKma4g): a white line with end ticks under the title bar, the
-          longest round length that fits LINEUP_BAR.most px at the camera now, its length written under it. */}
-      {infoBox && !scene.infoBox && look.mirror && (() => {
-        const li = still ? row.items.length - 1 : leadAt(tour, t)
-        const bar = scaleBar((still ? tour.wide.s : cams[li].s) * (220 / LINEUP_BAR.most)) // scaleBar aims at 220 px
-        const px = bar.px * (LINEUP_BAR.most / 220)
-        const tick = { position: 'absolute' as const, top: -10 * k, width: 4 * k, height: 24 * k, background: '#fff' }
-        return (
-          <div style={{ position: 'absolute', left: (WIDTH - px) / 2, top: LINEUP_BAR.top, width: px, color: '#fff', fontFamily: HOOK_FONT, textAlign: 'center', textShadow: '0 1px 6px #000' }}>
-            <div style={{ position: 'relative', height: 4 * k, background: '#fff' }}>
-              <div style={{ ...tick, left: 0 }} />
-              <div style={{ ...tick, right: 0 }} />
-            </div>
-            <div style={{ fontSize: 24 * k, fontWeight: 700, marginTop: 18 * k, whiteSpace: 'nowrap' }}>{formatMetres(bar.metres, row.items[li].thing.unit)}</div>
-          </div>
-        )
-      })()}
       {/* The measuring grid: a floor through the objects' centre line, origin at the measured object's left edge. */}
       {look.measureGrid && (() => {
         const li = still ? row.items.length - 1 : leadAt(tour, t)
@@ -1564,14 +1547,38 @@ function SizeScene(scene: SceneProps) {
         // On the last pull-back it fades out over 0.4 s - left up, it lay over the biggest one in the wide shot (2026-12-04).
         const lastLeg = legAt(tour, frame / FPS)
         const leaving = lastLeg.kind === 'final' ? Math.max(0, 1 - (frame / FPS - lastLeg.start) / 0.4) : 1
-        // An-Ki lineup (one video on the mirror floor, 2026-12-04): the card is bigger (LINEUP_CARD) and level with the
-        // middle of its object as it lands, not half way down the frame - objects stand on the floor, so their middles vary.
         const lineup = !scene.infoBox && !!look.mirror
-        const box = lineup ? onScreen(item, tour.cams[caption.index], stage) : null
-        const k = lineup ? kk * LINEUP_CARD.grow : kk
+        if (lineup) {
+          // 2026-12-05 (the user: "less scales, more of what's actually going on, make the information cover more of the
+          // screen"): the card is a BIG block in the empty space under the floor, centred under the object.
+          const C = LINEUP_CARD
+          return (
+            <div style={{
+              position: 'absolute', left: C.side, right: C.side, top: GROUND_Y + C.below, textAlign: 'center',
+              transform: `translateY(${(caption.rise ?? 0).toFixed(1)}px)`, opacity: caption.opacity * leaving,
+              color: '#fff', textShadow: '0 3px 12px rgba(0,0,0,1), 0 0 4px rgba(0,0,0,1)', fontFamily: HOOK_FONT,
+            }}>
+              <div style={{ fontSize: Math.min(C.name, (WIDTH - 2 * C.side) / (0.58 * item.thing.name.length)), fontWeight: 900, lineHeight: 1.05, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>{item.thing.name}</div>
+              {hook.sizeNumber && (
+                <div style={{ fontSize: C.size, fontWeight: 800, marginTop: 10, color: '#ffd166', fontVariantNumeric: 'tabular-nums' }}>
+                  {formatLike(item.thing.metres * caption.count, item.thing.metres, item.thing.unit)}
+                </div>
+              )}
+              {item.thing.caption && (
+                <div style={{ fontSize: C.note, fontWeight: 600, marginTop: 12, lineHeight: 1.25 }}>{item.thing.caption}</div>
+              )}
+              {caption.index > 0 && hook.sizeNumber && (
+                <div style={{ fontSize: C.compare, fontWeight: 700, marginTop: 10, lineHeight: 1.2, color: '#9fe3ff' }}>
+                  {compareLine(item.thing, row.items[caption.index - 1].thing)}
+                </div>
+              )}
+            </div>
+          )
+        }
+        const k = kk
         return (
           <div style={{
-            position: 'absolute', left: WIDTH * (lineup ? LINEUP_CARD.x : INFO_SPLIT.boxX), width: lineup ? LINEUP_CARD.w : INFO_SPLIT.boxW, top: box ? box.top + box.height / 2 : HEIGHT * SPLIT.centre, textAlign: 'left',
+            position: 'absolute', left: WIDTH * INFO_SPLIT.boxX, width: INFO_SPLIT.boxW, top: HEIGHT * SPLIT.centre, textAlign: 'left',
             transform: `translateY(calc(-50% + ${(caption.rise ?? 0).toFixed(1)}px))`, opacity: caption.opacity * leaving,
             borderLeft: '3px solid rgba(255,255,255,0.9)', padding: '26px 0 26px 22px', color: '#fff', textShadow: shadow, fontFamily: HOOK_FONT,
           }}>

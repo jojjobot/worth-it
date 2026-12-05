@@ -1,0 +1,47 @@
+{
+    "_about":  "An-Ki lineup, SOLID variant (2026-12-05, the user: \u0027not just a ball of glowing things\u0027): anki-lineup with no halo glow, no Punch glow, the showcase lamp instead of An-Ki\u0027s flat front light (a lit side and a shaded side, so a ball reads as a solid thing), objects bigger (arriveFill 0.6). The card is the big block under the floor (ScaleScene LINEUP_CARD). Use with INFOBOX: yes.",
+    "direction":  "ascending",
+    "hold":  1.783,
+    "firstObjectExtra":  0,
+    "lastObjectHold":  "same",
+    "background":  "stars",
+    "backgroundColour":  "#000000",
+    "opening":  "flyin",
+    "lightDirection":  "upper-left",
+    "style":  "punch",
+    "resolution":  "1080x1920",
+    "fps":  30,
+    "premiseBanner":  "",
+    "more":  {
+                 "moveStyle":  "slide",
+                 "slideSeconds":  3,
+                 "slideEase":  2.5,
+                 "keepPrevious":  true,
+                 "arriveFill":  0.6,
+                 "centreLine":  0.42,
+                 "finalShot":  true,
+                 "layout":  "mirror",
+                 "slideEmpty":  0,
+                 "finalMoveSeconds":  2.2,
+                 "backdropBrightness":  35,
+                 "showcase":  true,
+                 "punch":  {
+                               "saturation":  1.45,
+                               "contrast":  1.2,
+                               "rim":  25,
+                               "glow":  0
+                           },
+                 "glow":  0,
+                 "factCard":  false,
+                 "ankiLook":  false,
+                 "measureRuler":  true,
+                 "hook":  {
+                              "barStays":  true,
+                              "hookText":  false,
+                              "titleBox":  true,
+                              "captionPlace":  "under"
+                          },
+                 "softLight":  true
+             },
+    "_ending":  "2026-10-22 (the user): no long last hold - the last object holds like the others, then the camera pulls back to the whole row; pull-back starts 38.26 s (song beat 64), 4.24 s + 0.8 s still = 43.30 s."
+}
