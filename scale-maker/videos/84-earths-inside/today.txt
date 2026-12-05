@@ -1,0 +1,14 @@
+BANNER: HOW MANY EARTHS FIT INSIDE?
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup
+INFOBOX: yes
+
+OBJECTS:
+Pluto | 2376.6 km | sphere3d | pluto.jpg | note:About 150 Plutos would fill one Earth
+Mercury | 4879.4 km | sphere3d | mercury.jpg | note:About 18 Mercurys would fill one Earth
+Mars | 6779 km | sphere3d | mars.jpg | note:About 6.6 Mars would fill one Earth
+Earth | 12742 km | sphere3d | earth.jpg | note:One Earth - the yardstick for the rest
+Neptune | 49244 km | sphere3d | neptune.jpg | note:About 58 Earths would fit inside
+Saturn | 116460 km | sphere3d | saturn.jpg | note:About 764 Earths would fit inside
+The Sun | 1391400 km | star3d | 5772K | note:About 1.3 million Earths would fit inside
+Arcturus | 35340000 km | star3d | 4286K | #ff8a2a | note:About 21 billion Earths would fit inside
