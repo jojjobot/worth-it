@@ -1,0 +1,18 @@
+{
+  "__about": "FILL video (src/lib/fill.ts). Each container becomes the next one's filler. Counts = volume ratio (r1/r2)^3 from mean radii: Ceres 469.7 km, Moon 1737.4, Earth 6371, Jupiter 69911, Sun 695700, Betelgeuse 764 Suns (Joyce et al. 2020 - an ESTIMATE, quoted 640-1000+). Steps end on the song's bars (0.56 + k x 2.449 s); the last one starts on its hard return at 34.84 s.",
+  "name": "HOW MANY FIT INSIDE THE NEXT ONE",
+  "bar": "HOW MANY FIT INSIDE THE NEXT?",
+  "song": { "file": "anki-how-many-earths song (An-Ki Short audio).wav", "seconds": 46.74 },
+  "steps": [
+    { "container": "The Moon", "texture": "moon.jpg", "filler": "Ceres", "fillerTexture": "ceres.jpg", "count": 50,
+      "fact": "Ceres is the biggest thing in the asteroid belt", "seconds": 7.91 },
+    { "container": "Earth", "texture": "earth.jpg", "filler": "Moons", "fillerTexture": "moon.jpg", "count": 49,
+      "fact": "Almost the same number - by pure chance", "seconds": 7.34 },
+    { "container": "Jupiter", "texture": "jupiter.jpg", "filler": "Earths", "fillerTexture": "earth.jpg", "count": 1321,
+      "fact": "Jupiter is 2.5x as heavy as all other planets combined", "seconds": 9.80 },
+    { "container": "The Sun", "texture": "sun.jpg", "filler": "Jupiters", "fillerTexture": "jupiter.jpg", "count": 985,
+      "fact": "Fewer Jupiters fit in the Sun than Earths fit in Jupiter", "seconds": 9.79, "glow": "#ffb020" },
+    { "container": "Betelgeuse", "texture": "sun.jpg", "tint": "#ff8a4a", "filler": "Suns", "fillerTexture": "sun.jpg", "fillerGlow": true,
+      "count": 446000000, "fact": "An estimate - its true size is still argued about", "seconds": 11.90, "glow": "#ff5a1f" }
+  ]
+}

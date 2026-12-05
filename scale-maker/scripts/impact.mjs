@@ -19,6 +19,7 @@ import { MAG_SONG, setStory, storyProblems, STEPS, FACTS, timeOf, INSERTS } from
 import { readFileSync } from 'node:fs'
 import { RANK_SONG } from '../src/lib/ranking.ts'
 import { DEFEAT_SONG } from '../src/lib/defeat.ts'
+import { fillStoryProblems, storySeconds } from '../src/lib/fill.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ENGINE = 'http://localhost:5193'
@@ -62,6 +63,16 @@ const root = linkedRoot()
 const ia = process.argv.indexOf('--impactor')
 const which = ia > 0 ? process.argv[ia + 1] : 'rock'
 if (!IMPACTORS[which]) throw new Error(`Unknown impactor "${which}" - one of ${Object.keys(IMPACTORS).join(', ')}`)
+// --fill stories/<name>.json: a FILL video (src/lib/fill.ts) - how many X fit inside Y.
+const fi = process.argv.indexOf('--fill')
+const fillStory = fi > 0 ? JSON.parse(readFileSync(path.resolve(process.argv[fi + 1]), 'utf8')) : null
+if (fillStory) {
+  const problems = fillStoryProblems(fillStory)
+  if (!existsSync(path.join(ROOT, 'data', 'audio', fillStory.song.file))) problems.push(`The song file is not in data/audio: ${fillStory.song.file}`)
+  for (const st of fillStory.steps) for (const f of [st.texture, st.fillerTexture]) if (!existsSync(path.join(ROOT, 'assets', 'textures', f))) problems.push(`The texture ${f} (${st.container}) is not in assets/textures.`)
+  if (problems.length) { console.log('The fill story has problems - nothing drawn:'); for (const p of problems) console.log('  - ' + p); process.exit(1) }
+  console.log(`Fill story "${fillStory.name}" - ${storySeconds(fillStory).toFixed(2)} s`)
+}
 const si = process.argv.indexOf('--story')
 const story = si > 0 ? JSON.parse(readFileSync(path.resolve(process.argv[si + 1]), 'utf8')) : null
 if (story) {
@@ -81,8 +92,8 @@ const magnitude = !!story || process.argv.includes('--magnitude')
 // --ranking: the TOP 11 BIGGEST BLACK HOLES ranking video (src/lib/ranking.ts).
 const ranking = process.argv.includes('--ranking')
 const defeat = process.argv.includes('--defeat')
-const id = defeat ? 'DefeatVideo' : ranking ? 'RankingVideo' : magnitude ? 'MagnitudeVideo' : 'ImpactVideo'
-const inputProps = defeat || ranking ? { engine: ENGINE } : magnitude ? { engine: ENGINE, debug: process.env.IMPACT_DEBUG ?? '', story } : { engine: ENGINE, impactor: which }
+const id = fillStory ? 'FillVideo' : defeat ? 'DefeatVideo' : ranking ? 'RankingVideo' : magnitude ? 'MagnitudeVideo' : 'ImpactVideo'
+const inputProps = fillStory ? { engine: ENGINE, story: fillStory } : defeat || ranking ? { engine: ENGINE } : magnitude ? { engine: ENGINE, debug: process.env.IMPACT_DEBUG ?? '', story } : { engine: ENGINE, impactor: which }
 
 if (frames) {
   const outDir = path.join(ROOT, 'data', 'stills', `impact-${stamp}`)
@@ -95,10 +106,10 @@ if (frames) {
   writeFileSync(job, JSON.stringify({ id, inputProps, output: silent }))
   const t0 = Date.now()
   await run(process.execPath, ['--preserve-symlinks', '--preserve-symlinks-main', path.join(root, 'server', 'impact-worker.mjs'), job], { cwd: root })
-  const song = path.join(ROOT, 'data', 'audio', defeat ? DEFEAT_SONG.file : ranking ? RANK_SONG.file : story ? story.song.file : magnitude ? MAG_SONG.file : IMPACT_SONG.file)
+  const song = path.join(ROOT, 'data', 'audio', fillStory ? fillStory.song.file : defeat ? DEFEAT_SONG.file : ranking ? RANK_SONG.file : story ? story.song.file : magnitude ? MAG_SONG.file : IMPACT_SONG.file)
   if (!existsSync(song)) throw new Error(`The song is missing: ${song}`)
   mkdirSync(path.join(ROOT, 'output'), { recursive: true })
-  const name = defeat ? 'WHAT CAN DEFEAT A BLACK HOLE (MONTAGEM GLORIA)' : ranking ? 'TOP 11 BIGGEST BLACK HOLES (VAI SENTAR - NEAR DEATH)' : story ? story.name.replace(/[<>:"/\|?*]/g, '') : magnitude ? 'METEORS ON THE MAGNITUDE SCALE' : which === 'rock' ? 'WHAT IF GIANT ROCKS RAINED ON EARTH' : `WHAT IF ${IMPACTORS[which].name.toUpperCase()} HIT EARTH`
+  const name = fillStory ? fillStory.name.replace(/[<>:"/\\|?*]/g, '') : defeat ? 'WHAT CAN DEFEAT A BLACK HOLE (MONTAGEM GLORIA)' : ranking ? 'TOP 11 BIGGEST BLACK HOLES (VAI SENTAR - NEAR DEATH)' : story ? story.name.replace(/[<>:"/\|?*]/g, '') : magnitude ? 'METEORS ON THE MAGNITUDE SCALE' : which === 'rock' ? 'WHAT IF GIANT ROCKS RAINED ON EARTH' : `WHAT IF ${IMPACTORS[which].name.toUpperCase()} HIT EARTH`
   const out = path.join(ROOT, 'output', `${name} ${stamp.slice(0, 16).replace('T', ' ')}.mp4`)
   // The song from 0:00 under the picture, levelled to -14 LUFS (it is a clipping -5 LUFS cut), cut to the picture's length.
   await run('ffmpeg', ['-y', '-v', 'error', '-i', silent, '-i', song, '-filter_complex', '[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]',
