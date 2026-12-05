@@ -121,7 +121,7 @@ export type Pile = { r: number; balls: Ball[]; /** shell height after k balls ha
 
 function sites(r: number, off: [number, number, number] = [0, 0, 0]) {
   const a = r * Math.SQRT2 // FCC: nearest neighbours 2r apart
-  const lim = 1 - r * 1.04
+  const lim = 1 - r * 1.3 // the jitter and the bounce must never poke a ball through the closed shell
   const n = Math.ceil(1 / a) + 1
   const out: [number, number, number][] = []
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (let k = -n; k <= n; k++) {

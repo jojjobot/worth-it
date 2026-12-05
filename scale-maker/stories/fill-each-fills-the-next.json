@@ -5,14 +5,14 @@
   "song": { "file": "anki-how-many-earths song (An-Ki Short audio).wav", "seconds": 46.74 },
   "steps": [
     { "container": "The Moon", "texture": "moon.jpg", "filler": "Ceres", "fillerTexture": "ceres.jpg", "count": 50,
-      "fact": "Ceres is the biggest thing in the asteroid belt", "seconds": 7.91 },
+      "fact": "The biggest thing in the asteroid belt", "fillerTint": "#f0c79a", "seconds": 7.91 },
     { "container": "Earth", "texture": "earth.jpg", "filler": "Moons", "fillerTexture": "moon.jpg", "count": 49,
       "fact": "Almost the same number - by pure chance", "seconds": 7.34 },
     { "container": "Jupiter", "texture": "jupiter.jpg", "filler": "Earths", "fillerTexture": "earth.jpg", "count": 1321,
-      "fact": "Jupiter is 2.5x as heavy as all other planets combined", "seconds": 9.80 },
+      "fact": "Heavier than all other planets together", "seconds": 9.80 },
     { "container": "The Sun", "texture": "sun.jpg", "filler": "Jupiters", "fillerTexture": "jupiter.jpg", "count": 985,
-      "fact": "Fewer Jupiters fit in the Sun than Earths fit in Jupiter", "seconds": 9.79, "glow": "#ffb020" },
+      "fact": "Fewer than the Earths inside Jupiter!", "seconds": 9.79, "glow": "#ffb020" },
     { "container": "Betelgeuse", "texture": "sun.jpg", "tint": "#ff8a4a", "filler": "Suns", "fillerTexture": "sun.jpg", "fillerGlow": true,
-      "count": 446000000, "fact": "An estimate - its true size is still argued about", "seconds": 11.90, "glow": "#ff5a1f" }
+      "count": 446000000, "fact": "An estimate - its true size is disputed", "seconds": 11.90, "glow": "#ff5a1f" }
   ]
 }
