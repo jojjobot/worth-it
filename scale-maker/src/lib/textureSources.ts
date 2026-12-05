@@ -79,6 +79,10 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
   'generic-ring.png': made('generic-ring.mjs'), 'orbit-line.png': made('orbit-line.mjs'),
   'lava-world.jpg': made('lava-world.mjs - illustrative molten surface for 55 Cancri e'),
   'basketball.jpg': made('ball-textures.mjs'), 'fast-dish.jpg': made('ball-textures.mjs'),
+  // 2026-12-05, EVERYTHING AS ONE BALL: balls of stuff, made by scripts/stuff-textures.mjs.
+  'crowd.jpg': made('stuff-textures.mjs'), 'plastic.jpg': made('stuff-textures.mjs'), 'oil.jpg': made('stuff-textures.mjs'),
+  'lake-water.jpg': made('stuff-textures.mjs'), 'salt.jpg': made('stuff-textures.mjs'), 'ocean-water.jpg': made('stuff-textures.mjs'),
+  'sky-air.jpg': made('stuff-textures.mjs'),
   'cmb.jpg': made('verse-textures.mjs'), 'cmb-blue.jpg': made('verse-textures.mjs'), 'cmb-dark.jpg': made('verse-textures.mjs'),
   'megaverse.jpg': made('verse-textures.mjs'), 'hyperverse.jpg': made('verse-textures.mjs'), 'omniverse.jpg': made('verse-textures.mjs'),
   'outerverse.jpg': made('verse-textures.mjs'), 'verse-ring-blue.png': made('verse-textures.mjs'), 'verse-ring-orange.png': made('verse-textures.mjs'),

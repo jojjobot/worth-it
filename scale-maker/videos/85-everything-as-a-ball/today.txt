@@ -1,0 +1,16 @@
+BANNER: EVERYTHING AS ONE BALL
+HOOK: WAIT FOR THE AIR
+PRESET: anki-lineup
+INFOBOX: yes
+DROP: 17.35 34.95 slide:1.6
+SWITCHES: 5.35 10.35 21.35 25.35 29.35 39.95
+
+OBJECTS:
+Every Human Alive | 920 m | sphere3d | crowd.jpg | note:8.1 billion people, squeezed into one ball
+All Plastic Ever Made | 2.7 km | sphere3d | plastic.jpg | note:Over 10 billion tonnes since the 1950s
+All Oil Ever Pumped | 7.7 km | sphere3d | oil.jpg | note:About 1.5 trillion barrels since 1859
+All Lakes and Rivers | 56.2 km | sphere3d | lake-water.jpg | note:Every lake and river, poured together
+All the Salt in the Sea | 349 km | sphere3d | salt.jpg | note:Enough to bury all land 166 m deep
+All the Water on Earth | 1385 km | sphere3d | ocean-water.jpg | note:Oceans, ice, rivers, clouds - all of it
+All the Air | 2000 km | sphere3d | sky-air.jpg | note:Squeezed to the pressure we breathe
+Earth | 12742 km | sphere3d | earth.jpg | note:All of it came from here
