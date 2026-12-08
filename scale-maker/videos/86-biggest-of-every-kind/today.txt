@@ -1,0 +1,14 @@
+BANNER: THE BIGGEST OF EVERY KIND
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-ember
+INFOBOX: yes
+
+OBJECTS:
+Comet Bernardinelli-Bernstein | 137 km | comet | #9fb4c8 | note:The biggest comet nucleus ever measured
+Ceres | 939.4 km | sphere3d | ceres.jpg | note:The biggest thing in the asteroid belt
+Pluto | 2376.6 km | sphere3d | pluto.jpg | note:The biggest dwarf planet we know
+Ganymede | 5268.2 km | sphere3d | ganymede.jpg | note:The biggest moon - wider than Mercury
+Earth | 12742 km | sphere3d | earth.jpg | note:The biggest rocky planet in our system
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:The biggest planet - 11 Earths across
+Saturn's Rings | 273550 km | ring | 0.55 | #e8d2a0 | tilt:25 | body:saturn.jpg 116460 km | note:The biggest rings - mostly 10 m thick
+The Sun | 1391400 km | star3d | 5772K | note:The biggest of all - 109 Earths across

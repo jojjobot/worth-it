@@ -14,6 +14,8 @@ const SKIES: { value: Backdrop; name: string }[] = [
   { value: 'plain', name: 'Plain' },
   { value: 'stars', name: 'Stars' },
   { value: 'milkyway', name: 'Milky Way' },
+  { value: 'nebula', name: 'Violet nebula' },
+  { value: 'ember', name: 'Ember nebula' },
   { value: 'snow', name: 'Snowfall' },
   { value: 'halloween', name: 'Halloween night' },
 ]
@@ -257,6 +259,7 @@ export default function LookControls({ settings, onChange, found }: Props) {
           {sky === 'plain' && 'The background colour above, and nothing else.'}
           {sky === 'stars' && 'A starfield behind everything. It stays still while the camera moves - stars are that far away.'}
           {sky === 'milkyway' && 'The band of the Milky Way behind everything. It stays still while the camera moves.'}
+          {(sky === 'nebula' || sky === 'ember') && 'Painted space art: glowing nebula clouds, big stars and a far galaxy, slowly drifting closer over the video.'}
           {sky === 'halloween' && 'A purple night: a full moon a witch flies across, flapping bats, fog and a graveyard with a black cat. It stays put while the camera moves.'}
           {sky === 'snow' && 'Soft snow drifting down the whole video, far flakes small and slow, near ones big and quick. It stays put while the camera moves.'}
         </span>

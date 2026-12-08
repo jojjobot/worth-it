@@ -64,7 +64,7 @@ export type Textures = Record<string, Texture>
 
 /** What is behind the objects: the plain colour, or one of two pictures of the sky. */
 /** 'snow' is drawn in code (src/video/Snow.tsx), not a picture. */
-export type Backdrop = 'plain' | 'stars' | 'milkyway' | 'snow' | 'halloween'
+export type Backdrop = 'plain' | 'stars' | 'milkyway' | 'nebula' | 'ember' | 'snow' | 'halloween'
 export type PictureBackdrop = Exclude<Backdrop, 'plain' | 'snow' | 'halloween'>
 /**
  * The pictures, from the same folder as the planet textures: the short names that
@@ -73,6 +73,9 @@ export type PictureBackdrop = Exclude<Backdrop, 'plain' | 'snow' | 'halloween'>
 export const BACKDROP_FILES: Record<PictureBackdrop, string[]> = {
   stars: ['stars.jpg', '2k_stars.jpg'],
   milkyway: ['milkyway.jpg', '8k_stars_milky_way.jpg', '2k_stars_milky_way.jpg'],
+  /** Painted background art (scripts/backdrop-art.mjs, 2026-12-08): violet/teal and ember/gold nebulae. */
+  nebula: ['nebula-violet.jpg'],
+  ember: ['nebula-ember.jpg'],
 }
 export const backdropIn = (textures: Textures, backdrop: Backdrop): Texture | null =>
   backdrop === 'plain' || backdrop === 'snow' || backdrop === 'halloween' ? null : BACKDROP_FILES[backdrop].map((f) => textures[f]).find(Boolean) ?? null

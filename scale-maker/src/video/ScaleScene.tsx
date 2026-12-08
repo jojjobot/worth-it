@@ -48,6 +48,9 @@ import { DropHit, type Hit } from './DropHit'
 /** An-Ki lineup (mirror floor + info box, one video), since 2026-12-05: the card is a big centred block under the floor -
  *  `below` px under the floor line, `side` px in from each edge, its writing sizes in px. (The scale bar under the title
  *  bar is gone: the user wanted fewer scales.) */
+/** Painted background art (nebula / ember) drifts closer: +ART_DRIFT scale and ART_TURN degrees per 50 s (2026-12-08). */
+const ART_DRIFT = 0.12
+const ART_TURN = 2.5
 const LINEUP_CARD = { below: 24, side: 40, name: 92, size: 66, note: 46, compare: 38 }
 
 export type Look = {
@@ -1274,10 +1277,11 @@ function SizeScene(scene: SceneProps) {
       {audio?.sfx && !still && <Audio src={audio.sfx} />}
       {/* The sky (stars or the Milky Way): one still picture filling the frame, behind
           everything. It does not move with the camera - stars are so far away that they would not. */}
-      {stars && <Img src={stars.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover' }} />}
+      {stars && <Img src={stars.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover',
+        ...(look.backdrop === 'nebula' || look.backdrop === 'ember' ? { transform: `scale(${(1 + ART_DRIFT * frame / 1500).toFixed(5)}) rotate(${(ART_TURN * frame / 1500).toFixed(4)}deg)` } : {}) }} />}
       {/* Star streak: the starfield once more, smeared sideways into lines, brightened back up,
           shifted half a line back so it trails - over the stars. Only while moving. */}
-      {stars && streak.length > 0 && (
+      {stars && streak.length > 0 && look.backdrop !== 'nebula' && look.backdrop !== 'ember' && (
         <>
           <svg width={0} height={0} style={{ position: 'absolute' }}>
             <filter id="scale-star-streak" x="-10%" y="0" width="120%" height="100%" colorInterpolationFilters="sRGB">

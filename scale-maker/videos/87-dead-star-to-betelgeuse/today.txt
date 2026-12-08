@@ -1,0 +1,14 @@
+BANNER: A DEAD STAR TO BETELGEUSE
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-violet
+INFOBOX: yes
+
+OBJECTS:
+Sirius B | 11690 km | star3d | 25000K | note:A dead star - smaller than Earth
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:The biggest planet - 11 Earths across
+Proxima Centauri | 214550 km | star3d | 3042K | note:Our nearest star, 4.2 light-years away
+The Sun | 1391400 km | star3d | 5772K | note:Holds 99.8% of our system's mass
+Sirius A | 2380700 km | star3d | 9940K | note:The brightest star in our night sky
+Arcturus | 35340000 km | star3d | 4286K | #ff8a2a | note:An orange giant, 37 light-years away
+Rigel | 109780000 km | star3d | 12100K | note:Shines like about 120,000 Suns
+Betelgeuse | 1063000000 km | star3d | 3600K | note:In the Sun's place it would reach past Mars

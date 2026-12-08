@@ -83,6 +83,8 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
   'crowd.jpg': made('stuff-textures.mjs'), 'plastic.jpg': made('stuff-textures.mjs'), 'oil.jpg': made('stuff-textures.mjs'),
   'lake-water.jpg': made('stuff-textures.mjs'), 'salt.jpg': made('stuff-textures.mjs'), 'ocean-water.jpg': made('stuff-textures.mjs'),
   'sky-air.jpg': made('stuff-textures.mjs'),
+  // 2026-12-08: painted background art skies, scripts/backdrop-art.mjs.
+  'nebula-violet.jpg': made('backdrop-art.mjs'), 'nebula-ember.jpg': made('backdrop-art.mjs'),
   'cmb.jpg': made('verse-textures.mjs'), 'cmb-blue.jpg': made('verse-textures.mjs'), 'cmb-dark.jpg': made('verse-textures.mjs'),
   'megaverse.jpg': made('verse-textures.mjs'), 'hyperverse.jpg': made('verse-textures.mjs'), 'omniverse.jpg': made('verse-textures.mjs'),
   'outerverse.jpg': made('verse-textures.mjs'), 'verse-ring-blue.png': made('verse-textures.mjs'), 'verse-ring-orange.png': made('verse-textures.mjs'),
