@@ -44,6 +44,7 @@ import { TeaseText } from './hook/TeaseText'
 import { TitleBox } from './hook/TitleBox'
 import { DistanceView, type DistanceScene } from './DistanceScene'
 import { DropHit, type Hit } from './DropHit'
+import { PaintIntro } from './PaintIntro'
 
 /** An-Ki lineup (mirror floor + info box, one video), since 2026-12-05: the card is a big centred block under the floor -
  *  `below` px under the floor line, `side` px in from each edge, its writing sizes in px. (The scale bar under the title
@@ -73,6 +74,8 @@ export type Look = {
   ankiLook?: boolean
   /** Showcase look (SHOWCASE below, Planets3D showcase). */
   showcase?: boolean
+  /** Paint-splash opening over the first 0.8 s (PaintIntro.tsx). */
+  paintIntro?: boolean
   /** Fact card captions (FACT_CARD below). */
   factCard?: boolean
   /** The drop hit's times (video seconds), or null (DropHit.tsx). */
@@ -844,8 +847,15 @@ function focusLayers(items: Placed[], focus: number[], camFor: (item: Placed) =>
 export function ScaleScene(scene: SceneProps) {
   // The drop hit goes over the WHOLE picture (both halves of a split too), on the video's own clock.
   const drop = scene.look?.drop
-  if (drop?.length && !scene.still && scene.split) return <DropHit hits={drop.map((t) => ({ t, big: true }))}><SceneBody {...scene} /></DropHit>
-  return <SceneBody {...scene} />
+  const body = drop?.length && !scene.still && scene.split
+    ? <DropHit hits={drop.map((t) => ({ t, big: true }))}><SceneBody {...scene} /></DropHit>
+    : <SceneBody {...scene} />
+  // The paint-splash opening: a sibling OVER the picture, decided by the setting alone (never by the frame), so the tree never changes mid-video.
+  return scene.look?.paintIntro ? <AbsoluteFill>{body}<PaintLayer /></AbsoluteFill> : body
+}
+
+function PaintLayer() {
+  return <PaintIntro frame={useCurrentFrame()} />
 }
 
 function SceneBody(scene: SceneProps) {

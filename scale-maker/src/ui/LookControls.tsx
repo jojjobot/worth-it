@@ -175,6 +175,13 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.paintIntro} onChange={(e) => onChange({ paintIntro: e.target.checked })} />
+        <span>
+          <b>Paint-splash opening</b> - the video starts black for a split second, then coloured paint splats hit the
+          screen and wash the black away into the video (0.8 s).
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.showcase} onChange={(e) => onChange({ showcase: e.target.checked })} />
         <span>
           <b>Showcase look</b> - craters stand out in 3D on every rocky and icy world, worlds with air get a thin
