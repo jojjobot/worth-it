@@ -87,7 +87,8 @@ export function DropHit({ hits, beat, children }: { hits: Hit[]; beat?: Beat | n
   const big = near.find((h) => h.big)
   const kick = beat ? kickAt(now, beat, hits) : null
   const p = kick ?? (big ? punchAt(big.dt) : null)
-  const beams = near.map((h) => beamAt(h.dt)).filter((b): b is NonNullable<typeof b> => !!b)
+  // No light beam in the beat videos (2026-12-09, the user: it "feels forced").
+  const beams = beat ? [] : near.map((h) => beamAt(h.dt)).filter((b): b is NonNullable<typeof b> => !!b)
   // The SAME elements at every frame (2026-11-22, the user: "the song doesn't need to stop for the switch thing ... less laggy"):
   // the first version returned the bare picture between hits and a wrapper during them, so React threw the picture away and
   // built it again at every hit - the music restarted and the 3D canvas reloaded. Now only styles change.
