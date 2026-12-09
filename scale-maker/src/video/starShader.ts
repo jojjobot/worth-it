@@ -119,7 +119,9 @@ uniform float uSeed;
 uniform float uLimb;         // I(mu) = 1 - u (1 - mu)
 uniform float uEdge;         // 1 = An-Ki look: a bright rim instead of limb darkening, richer colour
 uniform float uSpots;        // 1 = starspots (a cool star with the Look step's tick on)
-uniform float uStyle;        // its character: 0 cells, 1 granules, 2 filaments, 3 swirl, 4 marble, 5 flares (starCharacter)
+// STYLE (a #define) = its character: 0 cells, 1 granules, 2 filaments, 3 swirl, 4 marble, 5 flares (starCharacter).
+// One program per character, NOT one branch per style in a shared one: Windows builds every branch, which took 17 s and froze the
+// whole browser the first time a star was drawn (measured 2026-12-09).
 uniform float uScale;        // features across, as noise frequency on the unit sphere
 uniform float uMix;          // how much of the character shows over the texture
 uniform float uBoil;         // how fast it churns, radians a second
@@ -182,48 +184,45 @@ float fbm(vec3 p, float t) {
 float characterPlace() {
   vec3 p = vPos * uScale + uSeed;
   float t = uTime * uBoil;
-  if (uStyle < 0.5) {
+#if STYLE == 0
     // cells: huge convection cells, bright middles, dark lanes, a little fine grain on top
     // Bent by noise first: straight-edged cells read as cracked tiles (the old Voronoi look, rejected).
     vec3 w = p + 0.45 * vec3(fbm(p * 0.9, t * 0.15), fbm(p * 0.9 + 7.0, t * 0.15), fbm(p * 0.9 + 13.0, t * 0.15));
     vec2 c = cells(w, t);
     float lane = smoothstep(0.0, 0.35, c.y - c.x);
     return 0.15 + 0.5 * lane + 0.35 * (1.0 - c.x) + 0.12 * snoise(vec4(vPos * 18.0, t));
-  }
-  if (uStyle < 1.5) {
+#elif STYLE == 1
     // granules: fine boiling cells, brighter where big slow active regions are
     vec3 w = p + 0.5 * vec3(fbm(p * 0.6, t * 0.2), fbm(p * 0.6 + 7.0, t * 0.2), fbm(p * 0.6 + 13.0, t * 0.2));
     vec2 c = cells(w, t);
     float busy = 0.5 + 0.5 * snoise(vec4(vPos * 2.0 + uSeed, t * 0.1));
     return 0.1 + 0.55 * smoothstep(0.0, 0.45, c.y - c.x) * (0.6 + 0.6 * busy) + 0.2 * busy;
-  }
-  if (uStyle < 2.5) {
+#elif STYLE == 2
     // filaments: two layers of ridged noise = bright veins twisting through a darker surface
     float a = 1.0 - abs(snoise(vec4(p, t * 0.25)));
     float b = 1.0 - abs(snoise(vec4(p * 2.3 + 11.0, t * 0.35)));
     return 0.15 + 0.6 * pow(a, 5.0) + 0.35 * pow(b, 4.0) + 0.15 * fbm(p * 1.5, t * 0.2);
-  }
-  if (uStyle > 3.5 && uStyle < 4.5) {
+#elif STYLE == 4
     // marble: noise folded into itself - long flowing ribbons of bright and dark plasma.
     // Kept to 5 noise calls: folding fbm into fbm (18 calls) made the export ~20x slower and it failed.
     vec3 q = vec3(snoise(vec4(p, t * 0.2)), snoise(vec4(p + 5.2, t * 0.2)), 0.0);
     float n = fbm(p + 1.8 * q, t * 0.3);
     return 0.5 + 0.9 * n + 0.2 * length(q);
-  }
-  if (uStyle > 4.5) {
+#elif STYLE == 5
     // flares: a darker, finely churning surface broken by a few blazing plumes that flicker
     float base = 0.3 + 0.25 * snoise(vec4(p * 2.2, t * 0.3));
     float plume = smoothstep(0.25, 0.75, snoise(vec4(p * 0.8 + 3.0, t * 0.12)));
     float flicker = 0.75 + 0.25 * sin(t * 2.3 + 6.0 * snoise(vec4(p * 3.0, t * 0.5)));
     float vein = pow(1.0 - abs(snoise(vec4(p * 1.6, t * 0.3))), 6.0);
     return base + 0.7 * plume * flicker + 0.35 * vein;
-  }
+#else
   // swirl: bands along the latitude, the equator turning ahead of the poles
   float lat = vPos.y;
   float ang = 1.6 * (1.0 - lat * lat) + 0.12 * t;
   vec3 q = vec3(cos(ang) * vPos.x - sin(ang) * vPos.z, vPos.y, sin(ang) * vPos.x + cos(ang) * vPos.z) * uScale + uSeed;
   float n = fbm(vec3(q.x * 0.7, q.y * 3.2, q.z * 0.7), t * 0.15);
   return 0.5 + 0.55 * n + 0.15 * sin(lat * uScale * 4.0 + 2.0 * n);
+#endif
 }
 
 // Where on the ramp this point of the surface sits: 0 dark .. middle .. 1 light.
@@ -277,11 +276,11 @@ export function makeStarMaterial(look: StarLook, variety: StarVariety, character
       uLimb: { value: LIMB_U },
       uEdge: { value: 0 },
       uSpots: { value: 0 },
-      uStyle: { value: character.style },
       uScale: { value: character.scale },
       uMix: { value: character.mix },
       uBoil: { value: character.boil },
     },
+    defines: { STYLE: character.style },
     vertexShader: vertex,
     fragmentShader: fragment,
   })

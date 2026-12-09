@@ -14,8 +14,9 @@ import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { HEIGHT, ORBIT_DECO, WIDTH, type RingDraw } from '../lib/layout'
 import { CraftMesh, type CraftBall } from './Craft3D'
-import { glowReach, haloShape, hasSpots, starCharacter, starColour, starLook, starVariety } from '../lib/stars'
+import { STAR_CHARACTERS, glowReach, haloShape, hasSpots, starCharacter, starColour, starLook, starVariety } from '../lib/stars'
 import { ANKI_STAR, makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
+import { BuildAhead, WhenBuilt } from './WhenBuilt'
 import { makeHoleMaterial, setHoleFrame } from './blackHoleShader'
 import type { HoleLook } from '../lib/blackholes'
 import { makeMicroMaterial, setMicroFrame } from './microShader'
@@ -186,6 +187,12 @@ function HoleMesh({ ball, seconds, detail = false }: { ball: Ball3D; seconds: nu
       <planeGeometry args={[side, side]} />
     </mesh>
   )
+}
+
+/** One of every star character, so all their shaders are built before the first star slides in. */
+function starMaterials() {
+  const look = starLook(5772, 0)
+  return Array.from({ length: STAR_CHARACTERS.length }, (_, k) => makeStarMaterial(look, starVariety(1), starCharacter(k, 1), 1, null))
 }
 
 /** A steady number from a star's key, so its face of the texture is the same in every frame and render. */
@@ -701,23 +708,23 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
       <ambientLight intensity={light.ambient} />
       <directionalLight position={light.sun} intensity={light.strength} />
       {balls.map((b) => {
-        if (b.hole) return <HoleMesh key={b.key} ball={b} seconds={frame / fps} detail={holeDetail} />
-        if (b.micro) return <MicroMesh key={b.key} ball={b} seconds={frame / fps} />
-        if (b.storm) return <StormMesh key={b.key} ball={b} seconds={frame / fps} punch={punch} />
-        if (b.cosmic) return <CosmicMesh key={b.key} ball={b} seconds={frame / fps} beat={beat} />
+        if (b.hole) return <WhenBuilt key={b.key}><HoleMesh ball={b} seconds={frame / fps} detail={holeDetail} /></WhenBuilt>
+        if (b.micro) return <WhenBuilt key={b.key}><MicroMesh ball={b} seconds={frame / fps} /></WhenBuilt>
+        if (b.storm) return <WhenBuilt key={b.key}><StormMesh ball={b} seconds={frame / fps} punch={punch} /></WhenBuilt>
+        if (b.cosmic) return <WhenBuilt key={b.key}><CosmicMesh ball={b} seconds={frame / fps} beat={beat} /></WhenBuilt>
         if (b.ringSystem) {
           const bodyMap = b.ringSystem.body?.texture ? maps.get(b.ringSystem.body.texture) ?? null : null
           // Its picture still on its way: wait for it rather than draw a plain ball for a frame.
           if (b.ringSystem.body?.texture && !maps.has(b.ringSystem.body.texture)) return null
           const riderTex = b.ringSystem.orbiter?.texture ?? null
           if (riderTex && !maps.has(riderTex)) return null
-          return <RingSystemMesh key={b.key} ball={b} map={bodyMap} orbiterMap={riderTex ? maps.get(riderTex) ?? null : null} seconds={frame / fps} punch={punch} />
+          return <WhenBuilt key={b.key}><RingSystemMesh ball={b} map={bodyMap} orbiterMap={riderTex ? maps.get(riderTex) ?? null : null} seconds={frame / fps} punch={punch} /></WhenBuilt>
         }
         // Self-lit: the lamp above does not touch a ShaderMaterial, so no terminator.
-        if (b.kelvin !== null) return <StarMesh key={b.key} ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} anki={anki} />
+        if (b.kelvin !== null) return <WhenBuilt key={b.key}><StarMesh ball={b} surface={(b.texture && maps.get(b.texture)) || null} seconds={frame / fps} spots={spots} anki={anki} /></WhenBuilt>
         const map = b.texture ? maps.get(b.texture) : undefined
         if (!map) return null
-        if (b.face) return <FaceMesh key={b.key} ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} anki={anki} />
+        if (b.face) return <WhenBuilt key={b.key}><FaceMesh ball={b} map={map} clouds={(b.face.clouds && maps.get(b.face.clouds)) || null} night={(b.face.night && maps.get(b.face.night)) || null} punch={punch} anki={anki} /></WhenBuilt>
         const ringMap = b.ring ? maps.get(b.ring.url) ?? undefined : undefined
         const moonUrl = b.ring?.moon?.url ?? null
         // Its moon's picture still on its way: wait rather than draw a dot for a frame.
@@ -726,6 +733,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
         return <Globe key={b.key} ball={b} map={map} ringMap={ringMap} moonMap={moonMap} turn={(frame / fps) * ((2 * Math.PI) / TURN_SECONDS)} seconds={frame / fps} punch={punch} even={even || soft || anki} showcase={showcase} anki={anki} />
       })}
       {crafts?.map((c) => <CraftMesh key={c.key} craft={c} seconds={frame / fps} />)}
+      {textures.some((t) => /sun\.jpg/i.test(t)) && <BuildAhead materials={starMaterials} />}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>
   )
