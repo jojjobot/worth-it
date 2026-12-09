@@ -117,7 +117,7 @@ export type Settings = {
   /** Fact card captions (2026-11-24, the user: "more engaging, better facts, but still not too much attention"): under the size a coloured "2.4x NEPTUNE" comparison, then the note as one quiet line that fades in after the object has landed. */
   factCard: boolean
   /** The drop hit (DropHit.tsx, today.txt DROP:): at each time in `at` (video seconds) a line flies down the screen and the picture is shot forward. */
-  dropHit: { on: boolean; at: number[]; every?: boolean; switches?: number[]; slide?: number }
+  dropHit: { on: boolean; at: number[]; every?: boolean; switches?: number[]; slide?: number; pulse?: number; glow?: string }
   /** Fine filaments in black hole discs. */
   holeDetail: boolean
   /** Sound effects (src/lib/sfx.ts): impacts pitched by size, whoosh, drone, music ducking. Master off = the old sound. */

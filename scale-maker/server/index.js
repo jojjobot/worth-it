@@ -210,7 +210,7 @@ const RULES = {
   showcase: (v) => typeof v === 'boolean',
   paintIntro: (v) => typeof v === 'boolean',
   factCard: (v) => typeof v === 'boolean',
-  dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && (v.every === undefined || typeof v.every === 'boolean') && (v.slide === undefined || (typeof v.slide === 'number' && v.slide >= 0.3 && v.slide <= 5)) && (v.switches === undefined || (Array.isArray(v.switches) && v.switches.every((x) => typeof x === 'number' && x >= 0 && x < 600))) && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),
+  dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && (v.every === undefined || typeof v.every === 'boolean') && (v.slide === undefined || (typeof v.slide === 'number' && v.slide >= 0.3 && v.slide <= 5)) && (v.pulse === undefined || (typeof v.pulse === 'number' && v.pulse >= 0.2 && v.pulse <= 5)) && (v.glow === undefined || /^#[0-9a-f]{6}$/i.test(v.glow)) && (v.switches === undefined || (Array.isArray(v.switches) && v.switches.every((x) => typeof x === 'number' && x >= 0 && x < 600))) && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),
   holeDetail: (v) => typeof v === 'boolean',
   sfx: (v) => !!v && typeof v === 'object' && ['on', 'impacts', 'whoosh', 'drone', 'duck'].every((k) => typeof v[k] === 'boolean') && (v.sub === undefined || typeof v.sub === 'boolean') && Number.isFinite(v.level) && v.level >= -12 && v.level <= 6,
   planetLabels: (v) => typeof v === 'boolean',

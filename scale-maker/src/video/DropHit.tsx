@@ -21,6 +21,38 @@ export const DROP_HIT = {
   flash: 0.12, flashFade: 0.07,
 }
 
+/**
+ * The beat kick (DROP: ... pulse:<seconds> glow:<colour>; 2026-12-09, the user: "a special effect or the planets should
+ * switch on the beat drops ... to keep the emotion"). In the half second before the drop the picture goes dark and leans
+ * back; on the drop it slams in (`drop` x) with a shake and a flash; after it every beat gives a small push and a glow of
+ * the sky's colour round the edges, and every switch a bigger one. The push only ever enlarges, so no edge of the
+ * picture can show, and the shake stays inside what the push adds.
+ */
+export const BEAT = { beat: 0.018, change: 0.055, drop: 0.12, fade: 0.16, dropFade: 0.3, shake: 0.28, dark: 0.6, build: 0.5, glow: 0.5, dropGlow: 1, flash: 0.45 }
+export type Beat = { from: number; period: number; colour: string }
+
+export function kickAt(now: number, beat: Beat, hits: Hit[]) {
+  const b = BEAT, t = now - beat.from
+  if (t < -b.build) return { scale: 1, x: 0, y: 0, dark: 0, glow: 0, flash: 0 }
+  if (t < 0) return { scale: 1, x: 0, y: 0, dark: b.dark * Math.pow((t + b.build) / b.build, 1.6), glow: 0, flash: 0 }
+  const since = t - Math.floor(t / beat.period + 1e-6) * beat.period
+  let push = b.beat * Math.exp(-Math.max(0, since) / b.fade)
+  let glow = b.glow * Math.exp(-Math.max(0, since) / (b.fade * 1.4))
+  let shake = 0, flash = 0
+  for (const h of hits) {
+    const u = now - h.t
+    if (u < 0 || u > 1.6) continue
+    const e = Math.exp(-u / (h.big ? b.dropFade : b.fade * 1.3))
+    push = Math.max(push, (h.big ? b.drop : b.change) * e)
+    glow = Math.max(glow, (h.big ? b.dropGlow : 0.8) * e)
+    shake = Math.max(shake, (h.big ? 1 : 0.5) * e)
+    if (h.big) flash = Math.max(flash, b.flash * Math.exp(-u / 0.09))
+  }
+  // Half the push is spare picture on each side of 1080 px; the shake uses a share of it.
+  const room = push * 540 * b.shake * shake
+  return { scale: 1 + push, x: room * Math.sin(t * 71), y: room * Math.cos(t * 57), dark: 0, glow: glow < 0.01 ? 0 : glow, flash: flash < 0.004 ? 0 : flash }
+}
+
 export type Hit = { t: number; big: boolean }
 
 /** The beam at `t` s from its switch: centre (share of the width, may be off screen), core width, strength; null = none. */
@@ -46,22 +78,25 @@ export function punchAt(t: number) {
   return { scale: 1 + (d.punch - 1) * push, flash: flash < 0.004 ? 0 : flash }
 }
 
-export function DropHit({ hits, children }: { hits: Hit[]; children: ReactNode }) {
+export function DropHit({ hits, beat, children }: { hits: Hit[]; beat?: Beat | null; children: ReactNode }) {
   const frame = useCurrentFrame()
   const { fps, width, height } = useVideoConfig()
   const now = frame / fps
   const d = DROP_HIT
   const near = hits.map((h) => ({ ...h, dt: now - h.t })).filter((h) => h.dt > -d.lead - 0.05 && h.dt < Math.max(d.sweep, h.big ? d.punchIn + d.settle : 0) + 0.05)
   const big = near.find((h) => h.big)
-  const p = big ? punchAt(big.dt) : null
+  const kick = beat ? kickAt(now, beat, hits) : null
+  const p = kick ?? (big ? punchAt(big.dt) : null)
   const beams = near.map((h) => beamAt(h.dt)).filter((b): b is NonNullable<typeof b> => !!b)
   // The SAME elements at every frame (2026-11-22, the user: "the song doesn't need to stop for the switch thing ... less laggy"):
   // the first version returned the bare picture between hits and a wrapper during them, so React threw the picture away and
   // built it again at every hit - the music restarted and the 3D canvas reloaded. Now only styles change.
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{ transform: p && p.scale !== 1 ? `scale(${p.scale.toFixed(4)})` : undefined, transformOrigin: '50% 50%' }}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{ transform: p && p.scale !== 1 ? `${kick ? `translate(${kick.x.toFixed(2)}px, ${kick.y.toFixed(2)}px) ` : ''}scale(${p.scale.toFixed(4)})` : undefined, transformOrigin: '50% 50%' }}>{children}</AbsoluteFill>
       <AbsoluteFill style={{ pointerEvents: 'none' }}>
+        {kick && beat && <AbsoluteFill style={{ opacity: kick.glow, background: `radial-gradient(ellipse 75% 62% at 50% 45%, ${beat.colour}00 62%, ${beat.colour}66 84%, ${beat.colour}cc 100%)` }} />}
+        {kick && <AbsoluteFill style={{ background: '#000', opacity: kick.dark }} />}
         {beams.map((b, i) => {
           const glowW = d.width * width
           const coreW = Math.max(2, b.core * width)

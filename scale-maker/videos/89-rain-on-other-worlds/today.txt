@@ -2,6 +2,8 @@ BANNER: IT EVEN RAINS ON THE SUN
 HOOK: WAIT FOR THE LAST ONE
 PRESET: anki-lineup-aurora
 INFOBOX: yes
+DROP: 9.57 every slide:1.2 pulse:0.5978 glow:#b05cff
+SWITCHES: 4.783 14.95 20.33 25.11 29.89 34.67 39.46
 
 OBJECTS:
 Io | 3643 km | sphere3d | io-clean.jpg | note:Snows sulphur, thrown up by volcanoes

@@ -43,7 +43,7 @@ import { ProgressCounter } from './hook/ProgressCounter'
 import { TeaseText } from './hook/TeaseText'
 import { TitleBox } from './hook/TitleBox'
 import { DistanceView, type DistanceScene } from './DistanceScene'
-import { DropHit, type Hit } from './DropHit'
+import { DropHit, type Beat, type Hit } from './DropHit'
 import { PaintIntro } from './PaintIntro'
 
 /** An-Ki lineup (mirror floor + info box, one video), since 2026-12-05: the card is a big centred block under the floor -
@@ -82,6 +82,8 @@ export type Look = {
   drop?: number[] | null
   /** The beam also on every switch after the first drop (DropHit.tsx). */
   dropEvery?: boolean
+  /** The beat kick from the drop on (DropHit.tsx), or null. */
+  dropBeat?: Beat | null
   /** Fine filaments in black hole discs (Planets3D holeDetail). */
   holeDetail?: boolean
   /** Beat sync's beat, for the cosmic shapes' pulse (null = none). */
@@ -848,7 +850,7 @@ export function ScaleScene(scene: SceneProps) {
   // The drop hit goes over the WHOLE picture (both halves of a split too), on the video's own clock.
   const drop = scene.look?.drop
   const body = drop?.length && !scene.still && scene.split
-    ? <DropHit hits={drop.map((t) => ({ t, big: true }))}><SceneBody {...scene} /></DropHit>
+    ? <DropHit hits={drop.map((t) => ({ t, big: true }))} beat={scene.look?.dropBeat}><SceneBody {...scene} /></DropHit>
     : <SceneBody {...scene} />
   // The paint-splash opening: a sibling OVER the picture, decided by the setting alone (never by the frame), so the tree never changes mid-video.
   return scene.look?.paintIntro ? <AbsoluteFill>{body}<PaintLayer /></AbsoluteFill> : body
@@ -1797,5 +1799,5 @@ function SizeScene(scene: SceneProps) {
       )}
     </AbsoluteFill>
   )
-  return hits.length ? <DropHit hits={hits}>{picture}</DropHit> : picture
+  return hits.length ? <DropHit hits={hits} beat={look.dropBeat}>{picture}</DropHit> : picture
 }

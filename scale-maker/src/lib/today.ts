@@ -66,6 +66,9 @@ export type Today = {
   dropEvery?: boolean
   /** DROP: 17.0 every slide:1.4 - slides from the drop on take 1.4 s. */
   dropSlide?: number
+  /** DROP: 9.57 every pulse:0.598 glow:#b05cff - from the drop on, the picture kicks every 0.598 s with a glow of that colour at the edges. */
+  dropPulse?: number
+  dropGlow?: string
   /** SWITCHES: 6 11.5 20.68 ... - more seconds a switch (the next slide, or the last pull-back) starts on; needs DROP. */
   switches?: number[]
 }
@@ -146,17 +149,21 @@ export function readToday(text: string): { today: Today | null; problems: TodayP
   const slideM = dr ? /\bslide\s*:\s*(\d+(?:[.,]\d+)?)/i.exec(dr.value) : null
   const dropSlide = slideM ? Number(slideM[1].replace(',', '.')) : undefined
   if (dr && dropSlide !== undefined && !(dropSlide >= 0.3 && dropSlide <= 5)) problems.push({ line: dr.line, text: dr.value, message: 'slide: is how many seconds each slide after the drop takes, 0.3 to 5 - like DROP: 17.0 every slide:1.4' })
+  const pulseM = dr ? /\bpulse\s*:\s*(\d+(?:[.,]\d+)?)/i.exec(dr.value) : null
+  const dropPulse = pulseM ? Number(pulseM[1].replace(',', '.')) : undefined
+  if (dr && dropPulse !== undefined && !(dropPulse >= 0.2 && dropPulse <= 5)) problems.push({ line: dr.line, text: dr.value, message: 'pulse: is the seconds between two beats, 0.2 to 5 - like DROP: 9.57 every pulse:0.598' })
+  const dropGlow = dr ? /\bglow\s*:\s*(#[0-9a-f]{6})\b/i.exec(dr.value)?.[1] : undefined
   const sw = found.SWITCHES
   const switches = sw ? sw.value.split(/[\s,;]+/).filter(Boolean).map(Number) : undefined
   if (sw && (!dr || !switches!.length || switches!.some((x) => !(x >= 0 && x < 600)))) problems.push({ line: sw.line, text: sw.value, message: 'SWITCHES is the seconds a switch starts on, like SWITCHES: 6 11.5 20.68 - and it needs a DROP: line' })
-  const drop = dr ? dr.value.replace(/\bevery\b/i, '').replace(/\bslide\s*:\s*\d+(?:[.,]\d+)?/i, '').split(/[\s,;]+/).filter(Boolean).map((x) => Number(x.replace(/s$/i, ''))) : undefined
+  const drop = dr ? dr.value.replace(/\bevery\b/i, '').replace(/\bglow\s*:\s*#[0-9a-f]{6}\b/i, '').replace(/\b(?:slide|pulse)\s*:\s*\d+(?:[.,]\d+)?/gi, '').split(/[\s,;]+/).filter(Boolean).map((x) => Number(x.replace(/s$/i, ''))) : undefined
   if (dr && (!drop!.length || drop!.some((x) => !(x >= 0 && x < 600)))) problems.push({ line: dr.line, text: dr.value, message: 'DROP is the second (or seconds) the song drops, like DROP: 17.0 - add "every" for the beam on every switch after it: DROP: 17.0 every' })
 
   if (problems.length || !objectsAt) return { today: null, problems }
   return {
     today: {
       banner: b!.value, hook: h!.value, preset: found.PRESET!.value, objects: lines.slice(objectsAt - 1).join('\n'), objectsAt,
-      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(scale ? { scale } : {}), ...(intro ? { intro } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}), ...(found.TITLE?.value ? { title: found.TITLE.value } : {}), ...(found.INFOBOX && /^(yes|on|true)$/i.test(found.INFOBOX.value) ? { infoBox: true } : {}), ...(drop ? { drop, ...(dropEvery ? { dropEvery } : {}), ...(dropSlide ? { dropSlide } : {}), ...(switches ? { switches } : {}) } : {}),
+      ...(found.FOOTER?.value ? { footer: found.FOOTER.value } : {}), ...(step ? { step } : {}), ...(connect ? { connect } : {}), ...(end ? { end } : {}), ...(split != null ? { split } : {}), ...(orbit ? { orbit } : {}), ...(scale ? { scale } : {}), ...(intro ? { intro } : {}), ...(pairs ? { pairs } : {}), ...(pairTimes ? { pairTimes } : {}), ...(pairHold ? { pairHold } : {}), ...(found.TITLE?.value ? { title: found.TITLE.value } : {}), ...(found.INFOBOX && /^(yes|on|true)$/i.test(found.INFOBOX.value) ? { infoBox: true } : {}), ...(drop ? { drop, ...(dropEvery ? { dropEvery } : {}), ...(dropSlide ? { dropSlide } : {}), ...(dropPulse ? { dropPulse } : {}), ...(dropGlow ? { dropGlow } : {}), ...(switches ? { switches } : {}) } : {}),
     },
     problems,
   }

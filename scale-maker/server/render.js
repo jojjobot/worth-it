@@ -13,8 +13,10 @@ import { remember } from './timings.js'
 import { duckExpression, sfxFile } from './sfx.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-export const OUTPUT = path.join(ROOT, 'output')
-const WORK = path.join(ROOT, 'data', 'work')
+// Finished videos go to the Videos folder, NOT output/: the project sits in OneDrive, which is full (2026-12-09, the user).
+export const OUTPUT = path.join(os.homedir(), 'Videos', 'Scale Maker')
+const LOCAL = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'ScaleMaker')
+const WORK = path.join(LOCAL, 'work')
 const FPS = 30
 
 /** Loudness both sounds are levelled to before the music is set under the voice. */
@@ -59,7 +61,7 @@ export function makeStills({ scene, durationInFrames, frames }) {
   if (running) throw new Problem('BUSY')
   if (!scene?.things || scene.things.length < 2) throw new Problem('NOT_READY')
   const root = linkedRoot()
-  const outDir = path.join(ROOT, 'data', 'stills', new Date().toISOString().replace(/[:.]/g, '-'))
+  const outDir = path.join(LOCAL, 'stills', new Date().toISOString().replace(/[:.]/g, '-'))
   mkdirSync(outDir, { recursive: true })
   mkdirSync(WORK, { recursive: true })
   const jobFile = path.join(WORK, `stills-${randomUUID()}.json`)

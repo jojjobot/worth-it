@@ -2,6 +2,8 @@ BANNER: THE SUN WILL DIE THIS SMALL
 HOOK: WAIT FOR THE LAST ONE
 PRESET: anki-lineup-cobalt
 INFOBOX: yes
+DROP: 9.57 every slide:1.2 pulse:0.5978 glow:#4a8cff
+SWITCHES: 14.35 19.13 23.91 28.70 33.48 38.26
 
 OBJECTS:
 The Sun, Dead | 18200 km | star3d | 17000K | #c9b4ff | note:A white dwarf - half the Sun's mass

@@ -14,6 +14,7 @@
 import { existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
+import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { readToday } from '../src/lib/today.ts'
 import { findFfmpeg } from '../server/ffmpeg.js'
@@ -21,7 +22,7 @@ import { findFfmpeg } from '../server/ffmpeg.js'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // RESULTS_CSV / RESULTS_OUTPUT / RESULTS_TODAY are for testing on copies; normally all three are unset.
 const CSV = process.env.RESULTS_CSV || path.join(ROOT, 'results.csv')
-const OUTPUT = process.env.RESULTS_OUTPUT || path.join(ROOT, 'output')
+const OUTPUT = process.env.RESULTS_OUTPUT || path.join(homedir(), 'Videos', 'Scale Maker')
 const TODAY = process.env.RESULTS_TODAY || path.join(ROOT, 'today.txt')
 
 const COLUMNS = ['date', 'slug', 'topic', 'demand_monthly', 'title', 'objects', 'duration_s', 'views_48h', 'views_7d', 'viewed_pct', 'avg_view_s', 'likes', 'notes']
