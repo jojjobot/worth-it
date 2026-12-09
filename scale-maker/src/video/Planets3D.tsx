@@ -399,7 +399,10 @@ function airMaterial(colour: [number, number, number]) {
     vertexShader: `varying vec3 vN; void main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform vec3 uColour; uniform vec3 uSun; varying vec3 vN;
       void main() {
-        float rim = pow(1.0 - clamp(vN.z, 0.0, 1.0), ${AIR.power.toFixed(2)});
+        // Brightest AT the planet's edge, fading to nothing outwards (2026-12-09): brightest at the shell's own outer edge,
+        // it drew a detached outline round Neptune, Jupiter and Titan with a dark gap inside it.
+        float rho = sqrt(max(0.0, 1.0 - vN.z * vN.z)); float limb = ${(1 / AIR.size).toFixed(4)};
+        float rim = rho < limb ? 0.55 * pow(rho / limb, 9.0) : 0.55 * pow(clamp((1.0 - rho) / (1.0 - limb), 0.0, 1.0), 1.6);
         float day = smoothstep(-0.25, 0.6, dot(vN, uSun));
         float a = clamp(rim * day * ${AIR.strength.toFixed(2)}, 0.0, 1.0);
         gl_FragColor = vec4(uColour * a, a);

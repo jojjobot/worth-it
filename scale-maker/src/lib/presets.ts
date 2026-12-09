@@ -12,7 +12,7 @@ export type Preset = {
   firstObjectExtra?: number
   /** Seconds on the last object, or "same" for the same as the rest. */
   lastObjectHold?: number | 'same'
-  background?: 'plain' | 'stars' | 'milkyway' | 'nebula' | 'ember' | 'snow' | 'halloween'
+  background?: 'plain' | 'stars' | 'milkyway' | 'nebula' | 'ember' | 'cobalt' | 'aurora' | 'snow' | 'halloween'
   backgroundColour?: string
   opening?: 'static' | 'flyin' | 'flyleft'
   /** Fixed in this app - kept in the file so a preset says everything, checked on loading. */
@@ -119,10 +119,10 @@ export function readPreset(raw: unknown, current: Settings): { loaded: Loaded | 
     }
   }
   if (p.background !== undefined) {
-    if (p.background === 'plain' || p.background === 'stars' || p.background === 'milkyway' || p.background === 'nebula' || p.background === 'ember' || p.background === 'snow' || p.background === 'halloween') {
+    if (p.background === 'plain' || p.background === 'stars' || p.background === 'milkyway' || p.background === 'nebula' || p.background === 'ember' || p.background === 'cobalt' || p.background === 'aurora' || p.background === 'snow' || p.background === 'halloween') {
       patch.backdrop = p.background
-      summary.push({ label: 'Background', value: { plain: 'Plain colour', stars: 'Stars', milkyway: 'Milky Way', nebula: 'Violet nebula', ember: 'Ember nebula', snow: 'Snowfall', halloween: 'Halloween night' }[p.background] })
-    } else bad('background', `background is ${said(p.background)} - it must be "plain", "stars", "milkyway", "nebula", "ember", "snow" or "halloween".`)
+      summary.push({ label: 'Background', value: { plain: 'Plain colour', stars: 'Stars', milkyway: 'Milky Way', nebula: 'Violet nebula', ember: 'Ember nebula', cobalt: 'Cobalt nebula', aurora: 'Aurora nebula', snow: 'Snowfall', halloween: 'Halloween night' }[p.background] })
+    } else bad('background', `background is ${said(p.background)} - it must be "plain", "stars", "milkyway", "nebula", "ember", "cobalt", "aurora", "snow" or "halloween".`)
   }
   if (p.backgroundColour !== undefined) {
     if (typeof p.backgroundColour === 'string' && /^#[0-9a-f]{6}$/i.test(p.backgroundColour)) {

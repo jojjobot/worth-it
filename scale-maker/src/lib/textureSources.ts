@@ -46,6 +46,7 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
   'triton.jpg': pd('NASA / JPL / LPI, Paul Schenk (Voyager 2)'),
   'europa.jpg': pd('USGS / NASA (Voyager, Galileo)'),
   'io.jpg': pd('NASA / JPL / USGS (Galileo)'),
+  'io-clean.jpg': pd('NASA / JPL / USGS (Galileo)'),
   'callisto.jpg': pd('USGS Astrogeology (Voyager, Galileo)'),
   'titan.jpg': pd('NASA / JPL-Caltech / Univ. Arizona (Cassini)'),
   'rhea.jpg': pd('NASA / JPL / Space Science Institute, LPI (Cassini)'),
@@ -85,6 +86,8 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
   'sky-air.jpg': made('stuff-textures.mjs'),
   // 2026-12-08: painted background art skies, scripts/backdrop-art.mjs.
   'nebula-violet.jpg': made('backdrop-art.mjs'), 'nebula-ember.jpg': made('backdrop-art.mjs'),
+  'nebula-cobalt.jpg': made('backdrop-art.mjs'),
+  'nebula-aurora.jpg': made('backdrop-art.mjs'),
   'cmb.jpg': made('verse-textures.mjs'), 'cmb-blue.jpg': made('verse-textures.mjs'), 'cmb-dark.jpg': made('verse-textures.mjs'),
   'megaverse.jpg': made('verse-textures.mjs'), 'hyperverse.jpg': made('verse-textures.mjs'), 'omniverse.jpg': made('verse-textures.mjs'),
   'outerverse.jpg': made('verse-textures.mjs'), 'verse-ring-blue.png': made('verse-textures.mjs'), 'verse-ring-orange.png': made('verse-textures.mjs'),

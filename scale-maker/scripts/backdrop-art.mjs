@@ -59,6 +59,18 @@ const LOOKS = {
     b: [[0, hex('#000000')], [0.4, hex('#1a0a24')], [0.7, hex('#6a1a50')], [1, hex('#ff7aa8')]],
     galaxy: [0.2, 0.1, hex('#fff0d0')], stars: hex('#fff0e0'),
   },
+  cobalt: {
+    seed: 9137, lift: 0.5, file: 'nebula-cobalt.jpg',
+    a: [[0, hex('#000000')], [0.35, hex('#06103e')], [0.6, hex('#1638a8')], [0.8, hex('#4a8cff')], [1, hex('#cfe4ff')]],
+    b: [[0, hex('#000000')], [0.4, hex('#1e1206')], [0.7, hex('#8a5a16')], [1, hex('#ffd98a')]],
+    galaxy: [0.8, 0.13, hex('#ffe6b8')], stars: hex('#e6eeff'),
+  },
+  aurora: {
+    seed: 5573, lift: 0.22, file: 'nebula-aurora.jpg',
+    a: [[0, hex('#000000')], [0.35, hex('#03261f')], [0.6, hex('#0a7a5c')], [0.8, hex('#2fe0a0')], [1, hex('#d4ffe6')]],
+    b: [[0, hex('#000000')], [0.4, hex('#1a0838')], [0.7, hex('#6a2ab0')], [1, hex('#ff9af0')]],
+    galaxy: [0.2, 0.12, hex('#e0fff2')], stars: hex('#e6fff6'),
+  },
 }
 
 function paint(look) {
@@ -77,7 +89,7 @@ function paint(look) {
     const band = Math.exp(-(((x / W) * 0.6 + (y / H) - 0.28) ** 2) / 0.05)
     const lower = Math.exp(-(((x / W) * -0.5 + (y / H) - 0.93) ** 2) / 0.012) * 0.5
     const mid = 1 - 0.45 * Math.exp(-(((y / H) - 0.48) ** 2) / 0.02)
-    const amt = clamp((band + lower) * 1.25 + 0.15) * mid
+    const amt = clamp((band + lower) * 1.25 + 0.15 + (look.lift ?? 0)) * mid
     const ca = ramp(look.a, smooth(0.35, 0.78, d1) * amt * (1 - lane * 0.85))
     const cb = ramp(look.b, smooth(0.42, 0.8, d2) * amt * 0.9 * (1 - lane * 0.7))
     const i = (y * W + x) * 3

@@ -72,7 +72,7 @@ if (isDistancePaste(today.objects)) {
   if (r.zoomFrom) thing(r.zoomFrom, r.things)
   const pf = path.join(ROOT, 'presets', `${presetFile(today.preset)}.json`)
   const sky = existsSync(pf) ? JSON.parse(readFileSync(pf, 'utf8')).background : null
-  if (sky === 'stars' || sky === 'milkyway' || sky === 'nebula' || sky === 'ember') use(BACKDROP_FILES[sky].find((f) => textures[f]), `background (${today.preset})`)
+  if (sky === 'stars' || sky === 'milkyway' || sky === 'nebula' || sky === 'ember' || sky === 'cobalt' || sky === 'aurora') use(BACKDROP_FILES[sky].find((f) => textures[f]), `background (${today.preset})`)
 }
 
 console.log(`${path.relative(ROOT, path.resolve(file))}`)

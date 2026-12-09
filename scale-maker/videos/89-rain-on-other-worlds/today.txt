@@ -1,0 +1,14 @@
+BANNER: IT EVEN RAINS ON THE SUN
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-aurora
+INFOBOX: yes
+
+OBJECTS:
+Io | 3643 km | sphere3d | io-clean.jpg | note:Snows sulphur, thrown up by volcanoes
+Titan | 5150 km | sphere3d | titan.jpg | note:Rains liquid methane into lakes
+Earth | 12742 km | sphere3d | earth.jpg | note:Rains water - the only gentle one here
+K2-141b | 19240 km | sphere3d | lava-world.jpg | note:Likely rains rock into a lava ocean
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Probably rains diamonds, deep inside
+Saturn | 116460 km | sphere3d | saturn.jpg | note:Likely rains helium, deep inside
+WASP-76b | 263400 km | sphere3d | jupiter.jpg | #ff5a6e | note:May rain liquid iron at night
+The Sun | 1391400 km | star3d | 5772K | note:Rains plasma, far hotter than lava

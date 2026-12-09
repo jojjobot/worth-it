@@ -1,0 +1,14 @@
+BANNER: THE SUN WILL DIE THIS SMALL
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-cobalt
+INFOBOX: yes
+
+OBJECTS:
+The Sun, Dead | 18200 km | star3d | 17000K | #c9b4ff | note:A white dwarf - half the Sun's mass
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Four Earths wide, 2.7 dead Suns
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:Still wider than the dead Sun - 7.7x
+The Sun, Today | 1391400 km | star3d | 5772K | note:4.6 billion years old, about half-way
+Out of Hydrogen | 1906200 km | star3d | 5751K | #ffb030 | note:The Sun, 5.4 billion years from now
+Burning Helium | 15583700 km | star3d | 4667K | #ff7a1e | note:The Sun, about 7.6 billion years from now
+The Second Swell | 207318600 km | star3d | 3200K | #ff3d6e | note:The Sun's last breath before it dies
+The Sun at Its Biggest | 356198400 km | star3d | 2602K | #ff2a12 | note:Wider than Earth's orbit today

@@ -304,7 +304,7 @@ export default function App() {
 
           <section className="panel">
             <h2>2. The look</h2>
-            <LookControls settings={settings} onChange={change} found={{ stars: !!backdropIn(textures, 'stars'), milkyway: !!backdropIn(textures, 'milkyway'), nebula: !!backdropIn(textures, 'nebula'), ember: !!backdropIn(textures, 'ember') }} />
+            <LookControls settings={settings} onChange={change} found={{ stars: !!backdropIn(textures, 'stars'), milkyway: !!backdropIn(textures, 'milkyway'), nebula: !!backdropIn(textures, 'nebula'), ember: !!backdropIn(textures, 'ember'), cobalt: !!backdropIn(textures, 'cobalt'), aurora: !!backdropIn(textures, 'aurora') }} />
             <div className="pictures">
               <p className="muted small">
                 A line can say <b>circle</b> (drawn as a sphere), <b>sphere3d</b> (a textured planet from

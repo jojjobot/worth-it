@@ -1288,10 +1288,10 @@ function SizeScene(scene: SceneProps) {
       {/* The sky (stars or the Milky Way): one still picture filling the frame, behind
           everything. It does not move with the camera - stars are so far away that they would not. */}
       {stars && <Img src={stars.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover',
-        ...(look.backdrop === 'nebula' || look.backdrop === 'ember' ? { transform: `scale(${(1 + ART_DRIFT * frame / 1500).toFixed(5)}) rotate(${(ART_TURN * frame / 1500).toFixed(4)}deg)` } : {}) }} />}
+        ...(look.backdrop === 'nebula' || look.backdrop === 'ember' || look.backdrop === 'cobalt' || look.backdrop === 'aurora' ? { transform: `scale(${(1 + ART_DRIFT * frame / 1500).toFixed(5)}) rotate(${(ART_TURN * frame / 1500).toFixed(4)}deg)` } : {}) }} />}
       {/* Star streak: the starfield once more, smeared sideways into lines, brightened back up,
           shifted half a line back so it trails - over the stars. Only while moving. */}
-      {stars && streak.length > 0 && look.backdrop !== 'nebula' && look.backdrop !== 'ember' && (
+      {stars && streak.length > 0 && look.backdrop !== 'nebula' && look.backdrop !== 'ember' && look.backdrop !== 'cobalt' && look.backdrop !== 'aurora' && (
         <>
           <svg width={0} height={0} style={{ position: 'absolute' }}>
             <filter id="scale-star-streak" x="-10%" y="0" width="120%" height="100%" colorInterpolationFilters="sRGB">
