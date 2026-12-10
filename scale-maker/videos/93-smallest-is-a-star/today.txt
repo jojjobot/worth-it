@@ -1,0 +1,13 @@
+BANNER: THE SMALLEST IS A STAR
+HOOK: AND IT'S THE HEAVIEST ONE HERE
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+A Neutron Star | 22 km | star3d | 40000K | #ff5fa8 | note:A dead star, heavier than the Sun
+Mimas | 397 km | sphere3d | mimas.jpg | #8ab8ff | note:The moon that looks like the Death Star
+Pluto | 2377 km | sphere3d | pluto.jpg | note:It has a giant heart made of ice
+Io | 3643 km | sphere3d | io-clean.jpg | note:Covered in hundreds of volcanoes
+Mars | 6779 km | sphere3d | mars.jpg | note:Its sunsets are blue
+Earth | 12742 km | sphere3d | earth.jpg | note:The only world here with life we know
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Deep inside, it may rain diamonds
+Saturn | 116460 km | sphere3d | saturn.jpg | note:Light enough to float on water

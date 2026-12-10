@@ -1,0 +1,16 @@
+BANNER: OUR GALAXY IS ONLY A DOT
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-violet-card
+INFOBOX: yes
+DROP: 19.635 every slide:1.2 pulse:0.6522 glow:#b05cff
+SWITCHES: 3.983 9.2 14.417 24.852 30.07 35.287 40.504
+
+OBJECTS:
+Earth | 12742 km | sphere3d | earth.jpg | note:Everyone who ever lived, lived here
+The Sun | 1391400 km | star3d | 5772K | note:Holds 99.8% of our system's mass
+Betelgeuse | 1063000000 km | star3d | 3600K | #ff4a1e | note:In the Sun's place, it would swallow Mars
+TON 618 | 240374200000 km | blackhole | jets | note:A black hole. Light needs 9 days to cross it
+The Oort Cloud | 29919574140000 km | ring | 0.31 | #4affc8 | tilt:35 | busy | body:sun.jpg small | note:The comets around our Sun
+The Milky Way | 87400 ly | galaxy | barred | note:You are somewhere in here
+Laniakea | 520000000 ly | structure | supercluster | note:About 100,000 galaxies, including ours
+The Observable Universe | 93000000000 ly | structure | sphere | note:Everything we can ever see

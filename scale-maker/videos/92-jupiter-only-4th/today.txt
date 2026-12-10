@@ -1,0 +1,13 @@
+BANNER: JUPITER IS ONLY 4TH
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-rings-copy-card
+
+OBJECTS:
+Titan | 5150 km | sphere3d | titan.jpg | note:A moon with rivers of methane
+Earth | 12742 km | sphere3d | earth.jpg | note:Everyone you know lives here
+K2-141b | 19240 km | sphere3d | lava-world.jpg | note:It likely rains rock here
+Uranus | 50724 km | sphere3d | uranus-bands.jpg | note:It rolls around the Sun on its side
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:Its storm has raged for centuries
+WASP-76b | 263400 km | sphere3d | jupiter.jpg | #ff5a9e | note:At night it may rain liquid iron
+Proplyd 133-353 | 1058082 km | sphere3d | venus.jpg | #ff9a50 | note:Maybe a planet. Nobody is sure
+J1407b's Rings | 179517445 km | ring | 0.10 | #6ec6ff | busy | tilt:35 | body:j1407b-rust.jpg small | note:Seen only once, in 2007

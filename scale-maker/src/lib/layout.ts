@@ -2020,7 +2020,9 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
   const half = (j: number) => halfAt(j, s)
   const whole = (j: number) => (items[j].w / 2 + items[j].pad) * s
   const reach = (j: number) => (items[j].draw.kind === 'star' ? 260 : 4)
-  const right = (j: number) => WIDTH + whole(j) + reach(j)
+  // Something over 1e12 px wide (the universe while Earth fills the screen) waits further out: the computer's own
+  // rounding is thousands of px there, which put it in the picture at frame 0 and gave it every caption (2026-12-10).
+  const right = (j: number) => WIDTH + whole(j) + reach(j) + (whole(j) > 1e12 ? whole(j) * 1e-9 : 0)
   const left = (j: number) => -whole(j) - reach(j)
   const park = (j: number, k: number, at: number) => at - half(k) - SLIDE.gap - half(j)
 

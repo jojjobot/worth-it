@@ -1,0 +1,49 @@
+{
+  "_about": "anki-lineup-crimson (centred, big fact card) with the painted violet sky (2026-12-10, OUR GALAXY IS ONLY A DOT).",
+  "direction": "ascending",
+  "hold": 3,
+  "firstObjectExtra": 0,
+  "lastObjectHold": "same",
+  "background": "nebula",
+  "backgroundColour": "#000000",
+  "opening": "flyin",
+  "lightDirection": "upper-left",
+  "style": "punch",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "premiseBanner": "",
+  "more": {
+    "moveStyle": "slide",
+    "slideSeconds": 3,
+    "slideEase": 2.5,
+    "keepPrevious": true,
+    "arriveFill": 0.8,
+    "centreLine": 0.4,
+    "finalShot": true,
+    "layout": "centred",
+    "slideEmpty": 0,
+    "finalMoveSeconds": 2.2,
+    "backdropBrightness": 80,
+    "showcase": true,
+    "punch": {
+      "saturation": 1.45,
+      "contrast": 1.2,
+      "rim": 25,
+      "glow": 0
+    },
+    "glow": 20,
+    "factCard": false,
+    "ankiLook": false,
+    "measureRuler": false,
+    "hook": {
+      "barStays": true,
+      "hookText": false,
+      "titleBox": true,
+      "captionPlace": "under"
+    },
+    "softLight": true,
+    "paintIntro": false,
+    "bigCard": true
+  },
+  "_ending": "2026-10-22 (the user): no long last hold - the last object holds like the others, then the camera pulls back to the whole row; pull-back starts 38.26 s (song beat 64), 4.24 s + 0.8 s still = 43.30 s."
+}
