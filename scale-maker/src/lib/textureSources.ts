@@ -88,6 +88,8 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
   'nebula-violet.jpg': made('backdrop-art.mjs'), 'nebula-ember.jpg': made('backdrop-art.mjs'),
   'nebula-cobalt.jpg': made('backdrop-art.mjs'),
   'nebula-aurora.jpg': made('backdrop-art.mjs'),
+  'nebula-pillars.jpg': made('backdrop-art.mjs'),
+  'nebula-crimson.jpg': made('backdrop-art.mjs'),
   'cmb.jpg': made('verse-textures.mjs'), 'cmb-blue.jpg': made('verse-textures.mjs'), 'cmb-dark.jpg': made('verse-textures.mjs'),
   'megaverse.jpg': made('verse-textures.mjs'), 'hyperverse.jpg': made('verse-textures.mjs'), 'omniverse.jpg': made('verse-textures.mjs'),
   'outerverse.jpg': made('verse-textures.mjs'), 'verse-ring-blue.png': made('verse-textures.mjs'), 'verse-ring-orange.png': made('verse-textures.mjs'),

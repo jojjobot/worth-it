@@ -64,7 +64,7 @@ export type Textures = Record<string, Texture>
 
 /** What is behind the objects: the plain colour, or one of two pictures of the sky. */
 /** 'snow' is drawn in code (src/video/Snow.tsx), not a picture. */
-export type Backdrop = 'plain' | 'stars' | 'milkyway' | 'nebula' | 'ember' | 'cobalt' | 'aurora' | 'snow' | 'halloween'
+export type Backdrop = 'plain' | 'stars' | 'milkyway' | 'nebula' | 'ember' | 'cobalt' | 'aurora' | 'pillars' | 'crimson' | 'snow' | 'halloween'
 export type PictureBackdrop = Exclude<Backdrop, 'plain' | 'snow' | 'halloween'>
 /**
  * The pictures, from the same folder as the planet textures: the short names that
@@ -78,6 +78,8 @@ export const BACKDROP_FILES: Record<PictureBackdrop, string[]> = {
   ember: ['nebula-ember.jpg'],
   cobalt: ['nebula-cobalt.jpg'],
   aurora: ['nebula-aurora.jpg'],
+  pillars: ['nebula-pillars.jpg'],
+  crimson: ['nebula-crimson.jpg'],
 }
 export const backdropIn = (textures: Textures, backdrop: Backdrop): Texture | null =>
   backdrop === 'plain' || backdrop === 'snow' || backdrop === 'halloween' ? null : BACKDROP_FILES[backdrop].map((f) => textures[f]).find(Boolean) ?? null
@@ -695,6 +697,8 @@ export type TourOptions = {
    * it left of centre so a box of facts fits on its right. The last wide shot is still centred.
    */
   aimX?: number
+  /** Slide: a parked black hole keeps room for its WHOLE disc, so it never lies over the object beside it (left out: discs may overlap). */
+  apart?: boolean
   /** Slide: false = the camera stands still while an object is held (no slow zoom towards the next). Left out = as before. */
   holdZoom?: boolean
   /**
@@ -1721,6 +1725,7 @@ export type SlidePlan = {
   dark: (DarkRush | null)[]
   /** Where across the frame a held object stops (TourOptions.aimX); 0.5 = dead centre. */
   aimX?: number
+  apart?: boolean
   /** TourOptions.slideCap as a log: the most a slide down is seen to zoom. */
   cap?: number
 }
@@ -1872,6 +1877,7 @@ function planSlide(row: Row, opts: TourOptions, fontSize: number, stretchTo: num
     keepPrevious: opts.keepPrevious !== false && !isDescending(opts),
     down,
     ...(opts.aimX != null && opts.aimX !== 0.5 ? { aimX: opts.aimX } : {}),
+    ...(opts.apart ? { apart: true } : {}),
     ...(cap != null ? { cap } : {}),
   }
   return {
@@ -2010,7 +2016,7 @@ export function slideCameras(row: Row, tour: Tour, t: number): Camera[] {
   // Half its width, rings included; a star's glow reaches up to 240 px further (stars.ts maxPx).
   // A black hole's disc reaches far past the next one - side by side they would never both
   // show - so beside a neighbour only its framed room counts and the discs pass behind.
-  const halfAt = (j: number, zoom: number) => (items[j].w / 2 + (items[j].draw.kind === 'hole' ? framedPad(items[j]) : items[j].pad)) * zoom
+  const halfAt = (j: number, zoom: number) => (items[j].w / 2 + (items[j].draw.kind === 'hole' && !p.apart ? framedPad(items[j]) : items[j].pad)) * zoom
   const half = (j: number) => halfAt(j, s)
   const whole = (j: number) => (items[j].w / 2 + items[j].pad) * s
   const reach = (j: number) => (items[j].draw.kind === 'star' ? 260 : 4)

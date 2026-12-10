@@ -71,6 +71,19 @@ const LOOKS = {
     b: [[0, hex('#000000')], [0.4, hex('#1a0838')], [0.7, hex('#6a2ab0')], [1, hex('#ff9af0')]],
     galaxy: [0.2, 0.12, hex('#e0fff2')], stars: hex('#e6fff6'),
   },
+  // 2026-12-10: the Hubble palette (gold dust on teal gas) and a deep red on steel blue
+  pillars: {
+    seed: 3319, lift: 0.55, file: 'nebula-pillars.jpg',
+    a: [[0, hex('#000000')], [0.35, hex('#2a1604')], [0.6, hex('#8c5410')], [0.8, hex('#f0aa3a')], [1, hex('#fff0c4')]],
+    b: [[0, hex('#000000')], [0.35, hex('#032a30')], [0.65, hex('#0c7a80')], [1, hex('#7af0e6')]],
+    galaxy: [0.8, 0.14, hex('#fff2d6')], stars: hex('#f4fffb'),
+  },
+  crimson: {
+    seed: 6607, lift: 0.3, file: 'nebula-crimson.jpg',
+    a: [[0, hex('#000000')], [0.35, hex('#2c040c')], [0.6, hex('#96122e')], [0.8, hex('#f0486a')], [1, hex('#ffd0d4')]],
+    b: [[0, hex('#000000')], [0.35, hex('#081838')], [0.65, hex('#24509a')], [1, hex('#a8d0ff')]],
+    galaxy: [0.2, 0.13, hex('#ffe0e0')], stars: hex('#ffeef0'),
+  },
 }
 
 function paint(look) {

@@ -14,6 +14,8 @@ export function tourOf(s: Settings, hook: Hook): TourOptions {
   // On the Mirror floor (2026-12-04, An-Ki's look in full: floor, reflection, ruler, card) it stays grounded - objects stand on the line.
   // The lineup (mirror floor): the card is under the floor since 2026-12-05, so the object stands in the MIDDLE.
   if (s.split?.info && !s.split.on && s.moveStyle === 'slide' && s.layout === 'mirror') return { ...tour, nested: false, firstSame: true, aimX: 0.5 }
+  // The same big card for black holes: centred, no floor, and a black hole's whole disc kept off its neighbour.
+  if (s.split?.info && !s.split.on && s.moveStyle === 'slide' && s.bigCard) return { ...tour, layout: 'centred', nested: false, firstSame: true, aimX: 0.5, apart: true }
   if (s.split?.info && !s.split.on && s.moveStyle === 'slide') return { ...tour, layout: 'centred', nested: false, centre: 0.5, firstSame: true, aimX: INFO_SPLIT.aim }
   return tour
 }
@@ -143,5 +145,5 @@ export function pairsOf<T extends { order: number; metres: number }>(s: Settings
 
 /** The look: colours, text size, sky, glow, style. */
 export function lookOf(s: Settings) {
-  return { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, skyTint: s.skyTint, snowWind: s.snowWind, glow: s.glow, mirror: s.layout === 'mirror', starspots: s.starspots, turn: s.turn, evenLight: s.evenLight, softLight: s.softLight, ankiLook: s.ankiLook, showcase: s.showcase, paintIntro: s.paintIntro, factCard: s.factCard, drop: s.dropHit?.on && s.dropHit.at.length ? s.dropHit.at : null, dropEvery: !!(s.dropHit?.on && s.dropHit.every), dropBeat: s.dropHit?.on && s.dropHit.at.length && s.dropHit.pulse ? { from: Math.min(...s.dropHit.at), period: s.dropHit.pulse, colour: s.dropHit.glow ?? '#ffffff' } : null, holeDetail: s.holeDetail, beat: s.beatSync?.on ? { period: 60 / s.beatSync.bpm, offset: s.beatSync.offset } : null, planetLabels: s.planetLabels, microGrid: s.microGrid, measureGrid: s.measureGrid, measureRuler: s.measureRuler, style: s.style, punch: s.punch }
+  return { background: s.background, objectColor: s.objectColor, fontSize: s.fontSize, backdrop: s.backdrop, backdropBrightness: s.backdropBrightness, skyTint: s.skyTint, snowWind: s.snowWind, glow: s.glow, mirror: s.layout === 'mirror', starspots: s.starspots, turn: s.turn, evenLight: s.evenLight, softLight: s.softLight, bigCard: s.bigCard, ankiLook: s.ankiLook, showcase: s.showcase, paintIntro: s.paintIntro, factCard: s.factCard, drop: s.dropHit?.on && s.dropHit.at.length ? s.dropHit.at : null, dropEvery: !!(s.dropHit?.on && s.dropHit.every), dropBeat: s.dropHit?.on && s.dropHit.at.length && s.dropHit.pulse ? { from: Math.min(...s.dropHit.at), period: s.dropHit.pulse, colour: s.dropHit.glow ?? '#ffffff' } : null, holeDetail: s.holeDetail, beat: s.beatSync?.on ? { period: 60 / s.beatSync.bpm, offset: s.beatSync.offset } : null, planetLabels: s.planetLabels, microGrid: s.microGrid, measureGrid: s.measureGrid, measureRuler: s.measureRuler, style: s.style, punch: s.punch }
 }

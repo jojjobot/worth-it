@@ -139,6 +139,7 @@ const DEFAULTS = {
   evenLight: false,
   /** Soft light: a lit side and a dim night side (Planets3D SOFT_LIGHT). */
   softLight: false,
+  bigCard: false,
   ankiLook: false,
   /** Showcase look (ScaleScene SHOWCASE, Planets3D SHOWCASE_AIR). */
   showcase: false,
@@ -191,7 +192,7 @@ const RULES = {
   duration: (v) => Number.isFinite(v) && v >= 5 && v <= 180,
   musicDb: (v) => Number.isFinite(v) && v >= -40 && v <= 0,
   attribution: (v) => typeof v === 'string' && v.length <= 500,
-  backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway' || v === 'nebula' || v === 'ember' || v === 'cobalt' || v === 'aurora' || v === 'snow' || v === 'halloween',
+  backdrop: (v) => v === 'plain' || v === 'stars' || v === 'milkyway' || v === 'nebula' || v === 'ember' || v === 'cobalt' || v === 'aurora' || v === 'pillars' || v === 'crimson' || v === 'snow' || v === 'halloween',
   snowWind: (v) => Number.isFinite(v) && v >= -100 && v <= 100,
   backdropBrightness: (v) => Number.isFinite(v) && v >= 0 && v <= 100,
   skyTint: (v) => v === null || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)),
@@ -206,6 +207,7 @@ const RULES = {
   turn: (v) => typeof v === 'boolean',
   evenLight: (v) => typeof v === 'boolean',
   softLight: (v) => typeof v === 'boolean',
+  bigCard: (v) => typeof v === 'boolean',
   ankiLook: (v) => typeof v === 'boolean',
   showcase: (v) => typeof v === 'boolean',
   paintIntro: (v) => typeof v === 'boolean',

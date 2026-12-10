@@ -108,6 +108,8 @@ export type Settings = {
   evenLight: boolean
   /** Soft light (SOFT_LIGHT in Planets3D): a clear lit side and a dim, never-black night side. Beats evenLight. */
   softLight: boolean
+  /** The lineup's big card under the object, with the objects CENTRED (no mirror floor) - for black holes (2026-12-10). Needs INFOBOX: yes. */
+  bigCard: boolean
   /** An-Ki look (2026-12-04, studied from An-Ki Scale's 5.1M "Largest vs Smallest"): 3D globes lit from the VIEWER (the whole face shows, soft edge), stars with a bright rim, richer colour and a stronger glow. Beats soft/even. */
   ankiLook: boolean
   /** Showcase look (2026-11-22, the user: "better looking, higher quality"): crater relief on every rocky/icy globe, thin glowing atmospheres where a world has one, a faint night side, a bigger clearer caption without a repeated ratio. */
@@ -236,6 +238,7 @@ export const DEFAULT_SETTINGS: Settings = {
   split: DEFAULT_SPLIT,
   evenLight: false,
   softLight: false,
+  bigCard: false,
   ankiLook: false,
   showcase: false,
   paintIntro: false,

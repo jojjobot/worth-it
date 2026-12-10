@@ -62,6 +62,8 @@ export type Look = {
   glow?: number
   /** The Mirror floor layout: everything drawn is reflected, blurred and fading, under the ground line (MIRROR). */
   mirror?: boolean
+  /** The lineup's big card with the objects centred (settings.bigCard). */
+  bigCard?: boolean
   /** Starspots on the cool stars (under 4500K). Off unless ticked. */
   starspots?: boolean
   /** Plain spheres turn slowly on the spot (TURN). */
@@ -1290,10 +1292,10 @@ function SizeScene(scene: SceneProps) {
       {/* The sky (stars or the Milky Way): one still picture filling the frame, behind
           everything. It does not move with the camera - stars are so far away that they would not. */}
       {stars && <Img src={stars.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover',
-        ...(look.backdrop === 'nebula' || look.backdrop === 'ember' || look.backdrop === 'cobalt' || look.backdrop === 'aurora' ? { transform: `scale(${(1 + ART_DRIFT * frame / 1500).toFixed(5)}) rotate(${(ART_TURN * frame / 1500).toFixed(4)}deg)` } : {}) }} />}
+        ...(look.backdrop === 'nebula' || look.backdrop === 'ember' || look.backdrop === 'cobalt' || look.backdrop === 'aurora' || look.backdrop === 'pillars' || look.backdrop === 'crimson' ? { transform: `scale(${(1 + ART_DRIFT * frame / 1500).toFixed(5)}) rotate(${(ART_TURN * frame / 1500).toFixed(4)}deg)` } : {}) }} />}
       {/* Star streak: the starfield once more, smeared sideways into lines, brightened back up,
           shifted half a line back so it trails - over the stars. Only while moving. */}
-      {stars && streak.length > 0 && look.backdrop !== 'nebula' && look.backdrop !== 'ember' && look.backdrop !== 'cobalt' && look.backdrop !== 'aurora' && (
+      {stars && streak.length > 0 && look.backdrop !== 'nebula' && look.backdrop !== 'ember' && look.backdrop !== 'cobalt' && look.backdrop !== 'aurora' && look.backdrop !== 'pillars' && look.backdrop !== 'crimson' && (
         <>
           <svg width={0} height={0} style={{ position: 'absolute' }}>
             <filter id="scale-star-streak" x="-10%" y="0" width="120%" height="100%" colorInterpolationFilters="sRGB">
@@ -1563,7 +1565,7 @@ function SizeScene(scene: SceneProps) {
         // On the last pull-back it fades out over 0.4 s - left up, it lay over the biggest one in the wide shot (2026-12-04).
         const lastLeg = legAt(tour, frame / FPS)
         const leaving = lastLeg.kind === 'final' ? Math.max(0, 1 - (frame / FPS - lastLeg.start) / 0.4) : 1
-        const lineup = !scene.infoBox && !!look.mirror
+        const lineup = !scene.infoBox && (!!look.mirror || !!look.bigCard)
         if (lineup) {
           // 2026-12-05 (the user: "less scales, more of what's actually going on, make the information cover more of the
           // screen"): the card is a BIG block in the empty space under the floor, centred under the object.

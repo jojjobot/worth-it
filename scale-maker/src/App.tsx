@@ -145,7 +145,7 @@ export default function App() {
             },
           }
         : null,
-    [ready, firstThings, result.zoomFrom, shapes, photos, textures, threeD, tourShown, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.skyTint, settings.snowWind, settings.glow, settings.starspots, settings.planetLabels, settings.microGrid, settings.measureGrid, settings.measureRuler, settings.evenLight, settings.ankiLook, settings.softLight, settings.showcase, settings.paintIntro, settings.factCard, settings.dropHit, settings.turn, settings.holeDetail, settings.layout, settings.style, settings.punch, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
+    [ready, firstThings, result.zoomFrom, shapes, photos, textures, threeD, tourShown, settings.background, settings.objectColor, settings.fontSize, settings.backdrop, settings.backdropBrightness, settings.skyTint, settings.snowWind, settings.glow, settings.starspots, settings.planetLabels, settings.microGrid, settings.measureGrid, settings.measureRuler, settings.evenLight, settings.ankiLook, settings.softLight, settings.bigCard, settings.showcase, settings.paintIntro, settings.factCard, settings.dropHit, settings.turn, settings.holeDetail, settings.layout, settings.style, settings.punch, settings.effects, hook, settings.voice, settings.music, settings.musicDb],
   )
 
   // The length comes from the tour; a longer narration stretches the holds to fit it.
@@ -304,7 +304,7 @@ export default function App() {
 
           <section className="panel">
             <h2>2. The look</h2>
-            <LookControls settings={settings} onChange={change} found={{ stars: !!backdropIn(textures, 'stars'), milkyway: !!backdropIn(textures, 'milkyway'), nebula: !!backdropIn(textures, 'nebula'), ember: !!backdropIn(textures, 'ember'), cobalt: !!backdropIn(textures, 'cobalt'), aurora: !!backdropIn(textures, 'aurora') }} />
+            <LookControls settings={settings} onChange={change} found={{ stars: !!backdropIn(textures, 'stars'), milkyway: !!backdropIn(textures, 'milkyway'), nebula: !!backdropIn(textures, 'nebula'), ember: !!backdropIn(textures, 'ember'), cobalt: !!backdropIn(textures, 'cobalt'), aurora: !!backdropIn(textures, 'aurora'), pillars: !!backdropIn(textures, 'pillars'), crimson: !!backdropIn(textures, 'crimson') }} />
             <div className="pictures">
               <p className="muted small">
                 A line can say <b>circle</b> (drawn as a sphere), <b>sphere3d</b> (a textured planet from

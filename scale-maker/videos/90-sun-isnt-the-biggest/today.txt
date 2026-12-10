@@ -1,0 +1,16 @@
+BANNER: THE SUN ISN'T THE BIGGEST
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-pillars
+INFOBOX: yes
+DROP: 9.2 every slide:1.2 pulse:0.6522 glow:#ffb43a
+SWITCHES: 3.983 14.417 19.635 24.852 30.07 35.287 40.504
+
+OBJECTS:
+Earth | 12742 km | sphere3d | earth.jpg | note:Everyone you know lives here
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:The biggest planet - 11 Earths across
+The Sun | 1391400 km | star3d | 5772K | note:The biggest? Not even close
+Jupiter's Magnetic Field | 21000000 km | cosmic | #5fb8ff | note:Invisible - 15 times wider than the Sun
+Saturn's Phoebe Ring | 32540000 km | ring | 0.37 | #ff8a4a | tilt:38 | body:saturn.jpg small | note:Found only in 2009
+Comet Hale-Bopp's Gas Cloud | 100000000 km | cosmic | #b8ffe0 | note:One comet made this in 1997
+The Asteroid Belt | 987000000 km | ring | 0.62 | #ffe14a | tilt:40 | busy | body:sun.jpg small | note:Mostly empty space
+The Kuiper Belt | 14960000000 km | ring | 0.6 | #6ec6ff | tilt:40 | body:sun.jpg small | note:Pluto lives here
