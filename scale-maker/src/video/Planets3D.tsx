@@ -18,7 +18,7 @@ import { STAR_CHARACTERS, glowReach, haloShape, hasSpots, starCharacter, starCol
 import { ANKI_STAR, makeGlowMaterial, makeStarMaterial, setGlowFrame, setStarFrame } from './starShader'
 import { BuildAhead, WhenBuilt } from './WhenBuilt'
 import { makeHoleMaterial, setHoleFrame } from './blackHoleShader'
-import type { HoleLook } from '../lib/blackholes'
+import { holeLook, type HoleLook } from '../lib/blackholes'
 import { makeMicroMaterial, setMicroFrame } from './microShader'
 import type { MicroLook } from '../lib/micro'
 import { makeStormMaterial, setStormFrame } from './stormShader'
@@ -188,6 +188,9 @@ function HoleMesh({ ball, seconds, detail = false }: { ball: Ball3D; seconds: nu
     </mesh>
   )
 }
+
+/** The black hole's shader (one program, whatever the look), built before the first hole slides in. */
+const holeMaterials = () => [makeHoleMaterial(holeLook(0, 'ahead', null))]
 
 /** One of every star character, so all their shaders are built before the first star slides in. */
 function starMaterials() {
@@ -659,7 +662,11 @@ export function DrawNow({ version, onDrawn }: { version: number; onDrawn: () => 
   return null
 }
 
-export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, soft = false, anki = false, holeDetail = false, showcase = false, crafts }: {
+export function Planets3D({ balls, textures, filter, spots = false, deepest = 0, punch = false, beat = null, even = false, soft = false, anki = false, holeDetail = false, showcase = false, crafts, holesAhead = false, onHolesReady }: {
+  /** Preview: start building the black hole shader now - a hole comes on later in the video. */
+  holesAhead?: boolean
+  /** ...and say when it is built. */
+  onHolesReady?: () => void
   /** The Showcase look (SHOWCASE_LIGHT, SHOWCASE_RELIEF, SHOWCASE_AIR). Soft and Evenly lit win over its lamp. */
   showcase?: boolean
   /** Soft light (SOFT_LIGHT): lit side + dim night side. Beats `even`. */
@@ -734,6 +741,7 @@ export function Planets3D({ balls, textures, filter, spots = false, deepest = 0,
       })}
       {crafts?.map((c) => <CraftMesh key={c.key} craft={c} seconds={frame / fps} />)}
       {textures.some((t) => /sun\.jpg/i.test(t)) && <BuildAhead materials={starMaterials} />}
+      {holesAhead && <BuildAhead materials={holeMaterials} onReady={onHolesReady} />}
       <DrawNow version={version} onDrawn={drawn} />
     </ThreeCanvas>
   )

@@ -7,7 +7,7 @@ import Snow, { rushSeconds } from './Snow'
 import Halloween from './Halloween'
 import { MonsterFace } from './MonsterFace'
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { AbsoluteFill, Audio, continueRender, delayRender, Img, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
+import { AbsoluteFill, Audio, continueRender, delayRender, getRemotionEnvironment, Img, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import type { Thing } from '../lib/parse'
 import { formatLike, formatMetres, isMass } from '../lib/parse'
 import { COSMIC_REACH, cosmicReach } from '../lib/cosmic'
@@ -1083,6 +1083,8 @@ function SizeScene(scene: SceneProps) {
     () => (look.backdrop === 'snow' && tour && !still ? rushSeconds((f) => { const c = camerasAt(row, tour, f / FPS); return c[leadAt(tour, f / FPS)].s }, durationInFrames) : [0]),
     [look.backdrop, row, tour, still, durationInFrames],
   )
+  // Preview only: until the black hole shader is built (seconds, in the background) a hole wears its flat stand-in.
+  const [holesReady, setHolesReady] = useState(() => getRemotionEnvironment().isRendering)
   // Anything for the 3D layer to draw: a textured planet or a star.
   const any3D = textureUrls.length > 0 || row.items.some((p) => p.draw.kind === 'star' || p.draw.kind === 'hole' || p.draw.kind === 'micro' || p.draw.kind === 'storm' || p.draw.kind === 'ring' || p.draw.kind === 'cosmic')
   // When each object first comes into view. Worked out once, not on every frame.
@@ -1264,8 +1266,10 @@ function SizeScene(scene: SceneProps) {
   const shaken = shake.x !== 0 || shake.y !== 0 ? `translate(${shake.x.toFixed(2)}px, ${shake.y.toFixed(2)}px)` : undefined
   // Depth blur: 0-1 in focus per object, and whether it is on at all.
   const depth = strength(fx, 'focus') > 0
+  // (The whole ROW is asked, not what is on now: its layer must exist from the first frame, or the preview only starts
+  // building the black hole's shader once one slides in and the first hole of the video is invisible - 2026-12-10.)
   // With Punch on (and no depth blur, which splits the 3D its own way), black holes leave the punched layer.
-  const holesApart = pl.on && !!threeD && !depth && drawnItems.some((p) => p.draw.kind === 'hole')
+  const holesApart = pl.on && !!threeD && !depth && row.items.some((p) => p.draw.kind === 'hole')
   const focusAll = depth && !still ? focusAt(tour, frame / FPS, row.items.length) : row.items.map(() => 1)
   // Lined up with drawnItems, which in the opening is one object, not the row.
   const focus = drawnItems.map((it) => focusAll[row.items.indexOf(it)])
@@ -1423,7 +1427,7 @@ function SizeScene(scene: SceneProps) {
         const filters = [...(glow ?? []).map((s) => `drop-shadow(${s})`), ...(soft > 0 ? [`blur(${soft.toFixed(2)}px)`] : [])]
         const key = item.thing.line + ':' + item.thing.name
         // A black hole: the 3D layer traces it; without 3D, a quick flat stand-in.
-        if (item.draw.kind === 'hole') return threeD ? null : <FlatHole key={key} look={item.draw.look} box={box} pad={item.pad * camFor(item).s} />
+        if (item.draw.kind === 'hole') return threeD && (holesReady || !holesApart) ? null : <FlatHole key={key} look={item.draw.look} box={box} pad={item.pad * camFor(item).s} />
         // Microscopic: drawn by the 3D layer with its own faint glow; without 3D, a flat sketch.
         if (item.draw.kind === 'micro') return threeD ? null : <FlatMicro key={key} look={item.draw.look} box={{ ...box, top: topFor(box.height, drawStage) }} />
         // A storm: drawn (and kept turning) by the 3D layer; without 3D, a flat sketch.
@@ -1518,7 +1522,7 @@ function SizeScene(scene: SceneProps) {
           transform: open && open.scale !== 1 ? `scale(${open.scale})` : undefined,
           transformOrigin: open ? `${open.cx}px ${open.cy}px` : undefined,
         }}>
-          <Planets3D balls={ballsAt(drawnItems, camFor, drawStage).filter((b) => b.hole)} textures={textureUrls} spots={false} punch={pl.on} holeDetail={!!look.holeDetail} />
+          <Planets3D balls={ballsAt(drawnItems, camFor, drawStage).filter((b) => b.hole)} textures={textureUrls} spots={false} punch={pl.on} holeDetail={!!look.holeDetail} holesAhead onHolesReady={() => setHolesReady(true)} />
         </AbsoluteFill>
       )}
       </div>

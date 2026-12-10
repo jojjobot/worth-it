@@ -54,11 +54,14 @@ export function WhenBuilt({ children }: { children: ReactNode }) {
 }
 
 /** Starts building shaders that will be needed later in the video, before their object comes on. */
-export function BuildAhead({ materials }: { materials: () => THREE.ShaderMaterial[] }) {
+export function BuildAhead({ materials, onReady }: { materials: () => THREE.ShaderMaterial[]; onReady?: () => void }) {
   const { gl, scene, camera } = useThree()
   useLayoutEffect(() => {
     if (getRemotionEnvironment().isRendering) return
-    for (const m of materials()) { build(gl, scene, camera, m); m.dispose() }
+    let live = true
+    const jobs = materials().map((m) => { const j = build(gl, scene, camera, m); m.dispose(); return j.done })
+    if (onReady) Promise.all(jobs).then(() => { if (live) onReady() })
+    return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl])
   return null
