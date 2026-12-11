@@ -1,0 +1,14 @@
+BANNER: WHAT KILLED THE DINOSAURS
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Apophis | 340 m | sphere3d | apophis.jpg | #ffd2a0 | note:Will pass closer than our satellites in 2029
+Bennu | 490 m | sphere3d | mercury.jpg | #c8c0b8 | note:NASA brought a piece of it home
+Ryugu | 900 m | sphere3d | ryugu.jpg | #b8c8ff | note:Shaped like a spinning top
+Dinosaur Killer | 10 km | sphere3d | oberon.jpg | #ff8a50 | note:Ended the dinosaurs 66 million years ago
+Phobos | 22.5 km | sphere3d | phobos.jpg | note:Mars will tear this moon apart
+Vesta | 525 km | sphere3d | vesta.jpg | #ffe0b8 | note:Has a mountain twice as tall as Everest
+Ceres | 939 km | sphere3d | callisto.jpg | #d0c8bc | note:The biggest thing in the asteroid belt
+Our Moon | 3474.8 km | sphere3d | moon.jpg | note:Its craters were made by rocks like these

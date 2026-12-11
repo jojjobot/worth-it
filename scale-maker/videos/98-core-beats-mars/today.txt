@@ -1,0 +1,14 @@
+BANNER: OUR CORE IS BIGGER THAN MARS
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Vesta | 525 km | sphere3d | vesta.jpg | #ffd9b0 | note:A giant asteroid with a broken south pole
+Ceres | 939 km | sphere3d | callisto.jpg | #d0c8bc | note:Ice may hide under its crust
+Earth's Inner Core | 2440 km | sphere3d | sun.jpg | #fff2a0 | note:Solid iron, about as hot as the Sun's surface
+Our Moon | 3474.8 km | sphere3d | moon.jpg | note:Smaller than what spins inside Earth
+Mercury | 4879.4 km | sphere3d | mercury.jpg | #d9b48a | note:The smallest planet
+Earth's Whole Core | 6966 km | sphere3d | lava-world.jpg | #ff3a10 | note:Wider than the whole planet Mars
+Earth | 12742 km | sphere3d | earth.jpg | note:The core sits 2,900 km under your feet
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Almost 4 Earths across
