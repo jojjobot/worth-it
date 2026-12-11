@@ -1,0 +1,14 @@
+BANNER: THE SUN IS ONLY 7TH
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Proxima Centauri | 214550 km | star3d | 3042K | note:Our nearest star, 4.2 light-years away
+The Sun | 1391400 km | star3d | 5772K | note:1.3 million Earths would fit inside
+Sirius A | 2380700 km | star3d | 9940K | note:The brightest star in our night sky
+Pollux | 12480858 km | star3d | 4666K | #ffa030 | note:Nine times wider than the Sun
+Aldebaran | 62752140 km | star3d | 3900K | #ff5a2a | note:The eye of Taurus the bull
+Rigel | 103102740 km | star3d | 12100K | #4f6dff | note:74 Suns wide, and still blue
+Deneb | 192013200 km | star3d | 8525K | #d0a0ff | note:138 Suns wide
+VY Canis Majoris | 1976000000 km | star3d | 3490K | #ff3a24 | note:Light takes over 1.5 hours to cross it

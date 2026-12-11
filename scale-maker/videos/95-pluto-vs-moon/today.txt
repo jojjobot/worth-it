@@ -1,0 +1,14 @@
+BANNER: PLUTO LOSES TO OUR MOON
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Enceladus | 504 km | sphere3d | enceladus.jpg | #bfe4ff | note:Geysers shoot its ocean into space
+Ceres | 938 km | sphere3d | ceres.jpg | #ffc890 | note:The biggest asteroid there is
+Pluto | 2376 km | sphere3d | pluto.jpg | note:It has a giant heart made of ice
+Our Moon | 3474.8 km | sphere3d | moon.jpg | note:Only 12 people have ever walked on it
+Titan | 5150 km | sphere3d | titan.jpg | note:A moon with rivers of methane
+Earth | 12742 km | sphere3d | earth.jpg | note:Everyone you know lives here
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Deep inside, it may rain diamonds
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:The biggest planet - 11 Earths across
