@@ -58,7 +58,7 @@
       "titleText": "",
       "barTop": 200,
       "captionPlace": "under",
-      "barStays": true
+      "barStays": false
     },
     "evenLight": false,
     "softLight": true

@@ -987,15 +987,14 @@ function SplitPanes(scene: SceneProps & { split: NonNullable<SceneProps['split']
     // instantCaption off too (2026-11-22): it names the newest object SEEN, and with the travelling camera the small ones
     // are seen as dots beside the big one long before they arrive - the bottom half named Larissa from 18 s on.
     counter: false, peek: false, tease: false, captionPlace: 'topLeft', followCaption: false, instantCaption: false,
-    // The info-box look keeps both bars up the whole video, like An-Ki's "LARGEST / SMALLEST THING IN THE UNIVERSE".
-    ...(split.info ? { barStays: true } : {}),
+    // 2026-12-13 (the user): the white bars ALWAYS leave after a while - the info-box look no longer keeps them up.
   })
   // The bottom half's caption goes under its hook bar, which would cover it while it hangs there.
   const underBar = (split.bottomHook.trim() ? SPLIT.hookY + boxHeight(split.bottomHook, HOOK_TEXT.fontSize, HOOK_TEXT.padX, HOOK_TEXT.padY) + SPLIT.captionGap : 0) + SPLIT.captionGap
   // Showcase (2026-11-22): once the bar has lifted out, the caption rises after it to the top of the pane - hung under
   // the bar all video it sat over every big planet's top (Neptune, Triton, Nereid). Eased over the bar's own rise.
   const t = useCurrentFrame() / FPS
-  const rise = scene.look?.showcase && !split.info ? Math.min(1, Math.max(0, (t - (HOOK_TEXT.seconds - HOOK_TEXT.rise)) / HOOK_TEXT.rise)) : 0
+  const rise = scene.look?.showcase ? Math.min(1, Math.max(0, (t - (HOOK_TEXT.seconds - HOOK_TEXT.rise)) / HOOK_TEXT.rise)) : 0
   const eased = rise * rise * (3 - 2 * rise)
   const bottomCaption = underBar + (SPLIT.captionGap - underBar) * eased
   const halves = [

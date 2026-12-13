@@ -46,7 +46,7 @@
       "titleText": "",
       "barTop": 200,
       "captionPlace": "topLeft",
-      "barStays": true,
+      "barStays": false,
       "bannerBig": true
     },
     "evenLight": false,
