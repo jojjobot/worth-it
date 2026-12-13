@@ -1,0 +1,14 @@
+BANNER: URANUS' MOONS TO SCALE
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Cordelia | 40.2 km | sphere3d | phobos.jpg | #b8b0c0 | note:Shepherds Uranus' brightest ring
+Puck | 162 km | sphere3d | vesta.jpg | #a8b0b8 | note:Found by Voyager 2 in 1985
+Miranda | 471.6 km | sphere3d | miranda.jpg | note:Has cliffs about 20 km tall
+Ariel | 1157.8 km | sphere3d | ariel.jpg | note:The brightest of Uranus' big moons
+Titania | 1576.8 km | sphere3d | titania.jpg | #e0c8a8 | note:Uranus' biggest moon
+Mars | 6779 km | sphere3d | mars.jpg | note:Half as wide as Earth
+Earth | 12742 km | sphere3d | earth.jpg | note:Here for scale
+Uranus | 50724 km | sphere3d | uranus-bands.jpg | note:It spins tipped over on its side

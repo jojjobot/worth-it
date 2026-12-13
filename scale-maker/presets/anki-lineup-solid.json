@@ -36,7 +36,7 @@
                  "ankiLook":  false,
                  "measureRuler":  true,
                  "hook":  {
-                              "barStays":  true,
+                              "barStays":  false,
                               "hookText":  false,
                               "titleBox":  true,
                               "captionPlace":  "under"
