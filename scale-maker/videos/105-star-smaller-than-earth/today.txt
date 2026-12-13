@@ -1,0 +1,14 @@
+BANNER: A STAR SMALLER THAN EARTH
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+The Moon | 3474.8 km | sphere3d | moon.jpg | note:Only 12 people have walked on it
+Mars | 6779 km | sphere3d | mars.jpg | note:Has the biggest canyon in the Solar System
+Sirius B | 11688 km | star3d | 25000K | note:A dead star as heavy as our Sun
+Earth | 12742 km | sphere3d | earth.jpg | note:Just a little wider than that star
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Deep inside, it may rain diamonds
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:11 Earths wide
+Proxima Centauri | 214550 km | star3d | 3042K | note:Our nearest star, 4.2 light-years away
+The Sun | 1391400 km | star3d | 5772K | note:1.3 million Earths would fit inside

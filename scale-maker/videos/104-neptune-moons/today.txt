@@ -1,0 +1,14 @@
+BANNER: NEPTUNE'S MOONS TO SCALE
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Hippocamp | 34.8 km | sphere3d | phobos.jpg | #a8a8b8 | note:Found in 2013 in old Hubble photos
+Naiad | 66 km | sphere3d | vesta.jpg | #c0b4a8 | note:Neptune's closest moon
+Despina | 156 km | sphere3d | mercury.jpg | #a89888 | note:Shepherds one of Neptune's rings
+Proteus | 420 km | sphere3d | callisto.jpg | #b8b0a8 | note:Almost too big to stay lumpy
+Triton | 2706.8 km | sphere3d | triton.jpg | note:Has geysers of frozen nitrogen
+Mars | 6779 km | sphere3d | mars.jpg | note:Half as wide as Earth
+Earth | 12742 km | sphere3d | earth.jpg | note:Here for scale
+Neptune | 49244 km | sphere3d | neptune.jpg | note:One lap around the Sun takes 165 years
