@@ -1,0 +1,14 @@
+BANNER: EARTH HAS BIGGER COUSINS
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+The Moon | 3474.8 km | sphere3d | moon.jpg | note:Drifts 3.8 cm farther from us every year
+Mercury | 4879.4 km | sphere3d | mercury.jpg | #d9b48a | note:The smallest planet
+Mars | 6779 km | sphere3d | mars.jpg | note:Home to the tallest volcano we know
+Earth | 12742 km | sphere3d | earth.jpg | note:The only world known to have life
+Kepler-452b | 20770 km | sphere3d | venus-surface.jpg | #8ad060 | note:Called Earth's older cousin
+K2-18b | 33260 km | sphere3d | uranus-bands.jpg | #6af0e0 | note:Might be covered by a deep ocean
+Neptune | 49244 km | sphere3d | neptune.jpg | note:Winds faster than 2,000 km/h
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:11 Earths wide

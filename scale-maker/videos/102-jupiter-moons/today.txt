@@ -1,0 +1,14 @@
+BANNER: JUPITER'S MOONS TO SCALE
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Adrastea | 16.4 km | sphere3d | phobos.jpg | #c8a888 | note:Its dust feeds Jupiter's faint rings
+Metis | 43 km | sphere3d | vesta.jpg | #b0a8a0 | note:Circles Jupiter in just 7 hours
+Thebe | 98.6 km | sphere3d | mercury.jpg | #e08a60 | note:Has a crater 40 km wide
+Amalthea | 167 km | sphere3d | vesta.jpg | #ff6a40 | note:The reddest moon we know
+Europa | 3121.6 km | sphere3d | europa.jpg | note:An ocean hides under its ice
+Ganymede | 5268.2 km | sphere3d | ganymede.jpg | note:The biggest moon in the Solar System
+Earth | 12742 km | sphere3d | earth.jpg | note:Here for scale
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:Over 90 known moons orbit it
