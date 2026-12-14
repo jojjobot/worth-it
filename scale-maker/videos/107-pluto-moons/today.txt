@@ -1,0 +1,14 @@
+BANNER: PLUTO'S MOONS TO SCALE
+HOOK: WAIT FOR THE LAST ONE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Styx | 16 km | sphere3d | phobos.jpg | #c0b8d0 | note:Lumpy - 16 km at its longest
+Nix | 50 km | sphere3d | vesta.jpg | #e0d0c0 | note:Tumbles end over end as it orbits
+Charon | 1212 km | sphere3d | charon.jpg | note:Half as wide as Pluto
+Pluto | 2376.6 km | sphere3d | pluto.jpg | note:Has a giant heart of nitrogen ice
+The Moon | 3474.8 km | sphere3d | moon.jpg | note:Here for scale
+Mercury | 4879.4 km | sphere3d | mercury.jpg | #d9b48a | note:The smallest planet
+Mars | 6779 km | sphere3d | mars.jpg | note:Home to the tallest volcano
+Earth | 12742 km | sphere3d | earth.jpg | note:Here for scale

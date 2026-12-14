@@ -1,0 +1,14 @@
+BANNER: THE KUIPER BELT TO SCALE
+HOOK: WAIT FOR THE SUN
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Arrokoth | 36 km | sphere3d | phobos.jpg | #e08a6a | note:The farthest world a probe has visited
+Orcus | 910 km | sphere3d | charon.jpg | #a8c0e0 | note:Has its own moon, Vanth
+Makemake | 1430 km | sphere3d | triton.jpg | #e8a070 | note:Named after an Easter Island god
+Pluto | 2376.6 km | sphere3d | pluto.jpg | note:One lap round the Sun takes 248 years
+The Moon | 3474.8 km | sphere3d | moon.jpg | note:Here for scale
+Earth | 12742 km | sphere3d | earth.jpg | note:Here for scale
+Neptune | 49244 km | sphere3d | neptune.jpg | note:The Kuiper Belt starts past it
+The Sun | 1391400 km | star3d | 5772K | note:Out there, just a bright star
