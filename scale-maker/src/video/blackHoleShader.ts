@@ -88,6 +88,7 @@ void main() {
   // Too far out to touch the disc (bending only pulls light IN) or the jets: nothing here.
   if (uSky < 0.5 && b > (uJets > 0.0 ? JET_REACH * uDisc : uDisc * 1.15 + 2.0)) discard;
   bool escaped = false;
+  bool fell = false;
 
   // The disc's plane: tilted uTilt from face-on, seen from -z.
   vec3 N = vec3(0.0, sin(uTilt), -cos(uTilt));
@@ -99,10 +100,14 @@ void main() {
   float h2 = dot(q, q);
   vec3 ini = toLinear(uInner), mid = toLinear(uMid), outc = toLinear(uOuter);
   vec3 jetColour = mix(toLinear(vec3(0.62, 0.78, 1.0)), mid, 0.25);
+  if (uDetail > 1.5) jetColour = mix(toLinear(vec3(0.3, 0.55, 1.0)), mid, 0.2);
 
   vec3 col = vec3(0.0);
   float alpha = 0.0;
   vec3 jetGlow = vec3(0.0); // the jets' light, gathered apart and given its own alpha after the march
+  // uDetail 2 = the CINEMATIC look (size videos with settings.holeDetail); 1 = the ranking video's filaments only.
+  float cine = step(1.5, uDetail);
+  vec3 haze = vec3(0.0); // cinematic: the glowing gas above and below the disc, gathered along the bent ray
   // A slow breath of light, 0..1: the disc and the glow round the shadow brighten and fade with it.
   float pulse = pow(0.5 + 0.5 * sin(TAU * uTime / PULSE + uSeed * 10.0), 2.0);
   for (int i = 0; i < ${STEPS}; i++) {
@@ -110,7 +115,7 @@ void main() {
     // Fell in: the rest of this pixel is black - but only INSIDE the drawn disc. The stepping puts
     // the capture edge a hair off 2.598, and the black disc must be exactly the size on the line,
     // so the edge is decided by b below, never by where the stepping happened to lose a ray.
-    if (r < 1.0) { if (b < SHADOW) alpha = 1.0; break; }
+    if (r < 1.0) { if (b < SHADOW) alpha = 1.0; fell = true; break; }
     float dt = clamp(0.06 * r, 0.012, 2.0);
     vec3 nv = vel - 1.5 * h2 * pos / pow(r, 5.0) * dt;
     vec3 np = pos + nv * dt;
@@ -163,14 +168,35 @@ void main() {
         // 2026-11-04 (the inner disc read as grey plastic): only the bright streaks run white - a dark lane keeps the
         // look's own colour, where it used to be the inner white turned down, which is grey.
         float lane = n * streak * streak;
+        float cineEdge = 0.0, cineGap = 1.0;
         // Fine filaments and knots threaded through the streaks (ranking video only).
         float fine = (fk[0] * w.x + fk[1] * w.y) / max(0.5, length(w)) * 0.5 + 0.5;
-        lane *= mix(1.0, 0.35 + 1.3 * smoothstep(0.35, 0.8, fine), uDetail);
+        lane *= mix(1.0, 0.35 + 1.3 * smoothstep(0.35, 0.8, fine), min(uDetail, 1.0));
+        if (cine > 0.5) {
+          // CINEMATIC (2026-12-14, the user's Gargantua / artist's-impression references): hundreds of thin
+          // concentric ringlets (noise along the radius only, so the turn never smears them), a turbulent
+          // second layer of flame-like knots, two faint spiral arms and dark dust lanes cut through it all.
+          float lr = log(rr);
+          float ringlets = 0.5 + 0.5 * snoise(vec4(lr * 38.0, 0.0, uSeed * 3.0, 1.7));
+          ringlets = 0.45 + 0.85 * ringlets * ringlets + 0.35 * (0.5 + 0.5 * snoise(vec4(lr * 105.0, 2.0, uSeed, 4.1)));
+          float ac = phi - uSpin * omegaMid * uTime;
+          float flame = 0.5 + 0.5 * fbm(vec4(cos(ac) * 6.0, sin(ac) * 6.0, lr * 34.0, uSeed + 5.3 + uTime * 0.12));
+          float arms = 0.5 + 0.5 * sin(2.0 * ac + uSpin * lr * 9.0 + n * 2.5);
+          float dust = smoothstep(0.32, 0.6, 0.5 + 0.5 * fbm(vec4(cos(ac) * 2.6, sin(ac) * 2.6, lr * 11.0, uSeed + 13.0)));
+          lane = lane * ringlets * (0.55 + 0.9 * flame) * (0.75 + 0.5 * arms) * mix(0.25, 1.0, dust);
+          lane = pow(lane, 1.6) * 2.0;      // more contrast: bright bands burn, the gaps go dark
+          cineEdge = smoothstep(0.55 + 0.3 * flame, 1.0, t);   // a ragged, wispy outer edge instead of a smooth lens
+          cineGap = mix(0.62, 1.0, smoothstep(0.04, 0.45, lane)); // see-through gaps between the bands
+        }
         base = mix(mix(mid, outc, 0.25 + 0.5 * t), base, smoothstep(0.1, 0.42, lane));
+        // Cinematic colour: white-hot at the inner edge, through the look's colour, to a deep ember outside.
+        if (cine > 0.5) base = mix(ini, mix(mid, outc * 0.7, smoothstep(0.3, 1.0, t)), smoothstep(0.0, 0.12, t));
         vec3 light = base * profile * beam * redshift * (0.12 + 1.9 * lane) * uBright * 3.2;
+        if (cine > 0.5) light *= 1.25 + 1.2 * smoothstep(0.12, 0.0, t);
         // Towards you the colour runs a little hotter, away from you deeper. (Mixed to plain grey at up to 0.45 it washed the colour out.)
         light *= 1.0 + 0.5 * clamp(delta - 1.0, 0.0, 1.0);
         float density = clamp((0.3 + 0.9 * n) * (1.0 - smoothstep(0.7, 1.0, t)) * smoothstep(INNER * 0.85, INNER * 1.05, rr), 0.0, 1.0);
+        if (cine > 0.5) density *= (1.0 - cineEdge) * cineGap;
         light *= 1.0 + 0.22 * pulse;
         // Hot spots (2026-10-07, "give viewers a reason to stay"): white-hot clumps whipping round
         // the middle of the disc - where it is orange, not already white - each with a tail
@@ -190,6 +216,21 @@ void main() {
         }
         col += (1.0 - alpha) * light * density;
         alpha += (1.0 - alpha) * density;
+      }
+    }
+
+    // Cinematic haze: hot gas puffed up above and below the disc, thickest at the inner edge, so the disc GLOWS
+    // instead of ending in a hard painted edge - and, gathered along the bent ray, the lensed arc over the top glows too.
+    if (cine > 0.5) {
+      float hd = dot(np, N);
+      float hr = length(np - N * hd);
+      if (hr > INNER * 0.8 && hr < uDisc * 1.25) {
+        float ht = clamp((hr - INNER) / (uDisc - INNER), 0.0, 1.0);
+        vec3 hc = mix(mix(ini, mid, 0.55), outc, smoothstep(0.0, 1.0, ht));
+        float fall = pow(INNER / hr, 1.7) * smoothstep(INNER * 0.8, INNER * 1.1, hr) * (1.0 - smoothstep(0.75, 1.0, hr / (uDisc * 1.25)));
+        float thin = exp(-abs(hd) / (0.18 + 0.05 * hr));
+        float wide = exp(-abs(hd) / (0.9 + 0.22 * hr));
+        haze += (1.0 - alpha) * hc * fall * (0.22 * thin + 0.025 * wide) * dt * uBright * (1.0 + 0.25 * pulse);
       }
     }
 
@@ -213,6 +254,19 @@ void main() {
       float sheathSeen = max(width, 0.7 * dt);
       sheath = exp(-pow(off / sheathSeen, 2.0)) * width / sheathSeen;
       float core = exp(-pow(off / coreSeen, 2.0)) * coreW / coreSeen;
+      if (cine > 0.5) {
+        // Cinematic: the jet TWISTS - a double helix of brighter plasma winding up it and travelling outwards.
+        // Two bright strands winding round the axis (a tube's position, not the angle - the angle is noise right on
+        // the axis and drew the jet as a string of beads).
+        vec3 perp = np - N * up;
+        vec2 pp = vec2(dot(perp, T), dot(perp, B));
+        float phase = far * 0.35 * sign(up) - uTime * 2.2 + uSeed * 7.0;
+        float rad = width * 0.55;
+        float sw = max(width * 0.35, 0.7 * dt);
+        float s1 = exp(-dot(pp - rad * vec2(cos(phase), sin(phase)), pp - rad * vec2(cos(phase), sin(phase))) / (sw * sw));
+        float s2 = exp(-dot(pp + rad * vec2(cos(phase), sin(phase)), pp + rad * vec2(cos(phase), sin(phase))) / (sw * sw));
+        sheath = sheath * 0.8 + (s1 + s2) * 1.3 * (width * 0.35) / sw;
+      }
       jetGlow += (1.0 - alpha) * (jetColour * sheath + mix(jetColour, vec3(1.0), 0.6) * core * JET_CORE) * fade * uJets * dt * JET_GAIN;
     }
 
@@ -226,12 +280,17 @@ void main() {
   float jetA = clamp(max(jetGlow.r, max(jetGlow.g, jetGlow.b)), 0.0, 1.0);
   col += (1.0 - alpha) * jetGlow;
   alpha += (1.0 - alpha) * jetA;
+  // The haze, the same way: light with an alpha of its own.
+  // Over the black shadow the haze is all but gone: the shadow must read as BLACK, like Gargantua's.
+  haze *= fell ? 0.08 : 0.8;
+  col += haze;
+  alpha += (1.0 - alpha) * clamp(max(haze.r, max(haze.g, haze.b)) * 1.2, 0.0, 1.0);
   // The light it gives off: a glow hugging the shadow's edge, breathing with the pulse. Added
   // light only (alpha untouched, the output is premultiplied), so it covers nothing behind it.
   // It starts AT the black disc's edge, never inside it (it used to start at 90%, greying the edge).
   float px = SHADOW / uShadowPx;          // one screen pixel, in horizon radii
   float rim = exp(-max(b - SHADOW, 0.0) / 1.4) * smoothstep(SHADOW, SHADOW + 0.08 * SHADOW, b);
-  col += mix(mid, vec3(1.0), 0.3) * rim * (0.18 + 0.5 * pulse) * uBright;
+  col += mix(mid, vec3(1.0), 0.3) * rim * (0.18 + 0.5 * pulse) * uBright * (cine > 0.5 ? 0.25 : 1.0);
   // The black disc: exactly the size on the line, solid black wherever no disc light is in front.
   // Anti-aliased over the one pixel just INSIDE the edge, so nothing outside it is ever darkened.
   if (b < SHADOW) alpha = max(alpha, 1.0 - smoothstep(SHADOW - px, SHADOW, b));
@@ -287,7 +346,17 @@ void main() {
   float edge = 1.0 - smoothstep(0.88, 1.0, max(abs(vXY.x), abs(vXY.y)) / uHalfPx);
   col *= edge;
   alpha *= edge;
-  col = 1.0 - exp(-col * 1.5); // never clips flat white
+  if (cine > 0.5) {
+    // Cinematic: compress by the brightest channel so a bright colour stays that COLOUR (per channel it all ran
+    // to white-grey), then let only the very hottest light bloom towards white.
+    float L = max(col.r, max(col.g, col.b));
+    col *= (1.0 - exp(-1.5 * L)) / max(L, 1e-4);
+    col = mix(col, vec3(max(col.r, max(col.g, col.b))), smoothstep(1.4, 4.0, L) * 0.6);
+    float gray = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col = max(mix(vec3(gray), col, 1.3), vec3(0.0)); // richer colour
+  } else {
+    col = 1.0 - exp(-col * 1.5); // never clips flat white
+  }
   gl_FragColor = vec4(toSrgb(col), alpha);
 }
 `

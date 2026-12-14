@@ -530,6 +530,14 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   in turn (colour, tilt, roll, spin, jets) but `HOLE.disc` the SAME for all, so no look reads as size.
   (Same day the user first asked for one uniform look, then for every hole visibly different.)
 - **`| nojets`** on a blackhole line (2026-10-15, `NO_JETS` in parse.ts -> `Thing.noJets` -> look.jets 0 in `drawFor`): the looks hand out jets in turn (quasar 1, ember 0.7) and a jet reads as size. Refused on any other shape. **`| jets`** (2026-10-24, the user: bring back "the light coming out of the black hole" from the ~50k-view black hole video) is the opposite: jets at full strength (1) whichever look it gets; refused with nojets or on another shape. Same day the jets were made VISIBLE: their light had no alpha, so the page's canvas compositing dropped it (the photon ring's old trap) - now gathered in `jetGlow` and given its own alpha after the march; JET_GAIN 1.1 (was 0.3) + a thin bright core (JET_CORE 1.6). The first render showed the far jet DOTTED (march steps longer than the core is wide): core and sheath are never drawn thinner than 0.7 x the step, dimmed by as much (unverified by a render).
+- **Cinematic black holes** (2026-12-14, the user: "absolutely crazy textures ... way more detailed", Gargantua / artist's-impression
+  references): Look tick "Detailed black hole discs" (`settings.holeDetail`, preset `anki-lineup-blackholes` = crimson's centred big-card
+  layout on the violet nebula, hold 1.783 = 41.27 s, Punch glow 40) now sends uDetail **2** (ranking/defeat keep 1 = filaments only). In
+  blackHoleShader.ts `cine`: concentric ringlets (noise along log r only, ~38/105 per log unit - finer than that is sub-pixel and vanished),
+  flame knots, two spiral arms, dust lanes, contrast pow 1.6, ragged outer edge, see-through gaps; glowing HAZE above/below the disc gathered
+  along the bent ray (own alpha; x0.08 over the shadow so it stays black - first try fogged it); twisting two-strand jets (a tube POSITION -
+  the angle round the axis is noise on the axis and drew beads); a hue-keeping tone map by the brightest channel + 1.3 saturation (per-channel
+  ran everything grey-white); rim glow x0.25 (grey smudge). Every look seen at least `CINE_TILT` 84 deg from face-on (Planets3D).
 - **`blackhole` shape** (2026-10-01; `src/lib/blackholes.ts`, `src/video/blackHoleShader.ts`): the
   size = EVENT HORIZON diameter (label); footprint w = SHADOW (2.598) x that, h = TALL (1.75) x w for
   the bent light, pad = disc edge. Drawn by a fragment shader on a camera-facing square that RAY

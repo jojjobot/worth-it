@@ -174,13 +174,19 @@ function MicroMesh({ ball, seconds }: { ball: Ball3D; seconds: number }) {
 }
 
 /** A black hole: one camera-facing square, every pixel of it traced by the black hole shader. */
+/** Cinematic black holes are seen at least this many degrees from face-on (90 = edge-on). */
+const CINE_TILT = 84
+
 function HoleMesh({ ball, seconds, detail = false }: { ball: Ball3D; seconds: number; detail?: boolean }) {
   const look = ball.hole!.look
   const material = useMemo(() => makeHoleMaterial(look), [look])
   useEffect(() => () => material.dispose(), [material])
   setHoleFrame(material, seconds, ball.r, ball.hole!.half)
   // Look step "Detailed black hole discs" (settings.holeDetail): the ranking video's fine filaments in the disc.
-  material.uniforms.uDetail.value = detail ? 1 : 0
+  // 2026-12-14: it is now the CINEMATIC look (uDetail 2: ringlets, flames, dust lanes, glowing haze, twisting jets),
+  // seen nearer edge-on like the user's Gargantua references - every look at least CINE_TILT from face-on.
+  material.uniforms.uDetail.value = detail ? 2 : 0
+  material.uniforms.uTilt.value = (detail ? Math.max(look.tilt, CINE_TILT) : look.tilt) * Math.PI / 180
   const side = 2 * ball.hole!.half
   return (
     <mesh position={[ball.cx - WIDTH / 2, HEIGHT / 2 - ball.cy, 0]} material={material} renderOrder={2}>
