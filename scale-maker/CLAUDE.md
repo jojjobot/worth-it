@@ -112,14 +112,38 @@ On its own: `npm run title-check -- --last 5` or `npm run title-check -- videos/
 
 ## HOW TO WRITE THE DESCRIPTION
 
-- Open with one line of what the video shows and the total range.
-- Then the single most surprising fact, in full, with its numbers.
-- Then flag any figure that is disputed, soft or measured a different way from the
-  others. Say so plainly. Wrong data in a published video has drawn comment
-  corrections before, and naming the uncertainty is better than being caught.
-- End with one question to the viewer.
-- Credit lines: the music by whatever was actually attached at upload, and the
-  texture credit printed by `npm run credit -- videos/x/today.txt`.
+**The template is the user's four best videos (2026-12-14): 1.8M (black holes of eight galaxies),
+204k (magnetar to Bootes Void), 194k (quasi-star), 110k (where the solar system ends). EVERY
+description from now on follows this order.** Plain, confident sentences, exact numbers with
+commas, em dashes, no emojis, no hype words, no "subscribe". 150-450 words.
+
+1. **Opening line** - one sentence: "<N> <things> at true relative scale, from <first> to <last>
+   - about <ratio> times wider / bigger / a range of about <ratio> times." (Name the range in the
+   video's own terms: "the black hole at the centre of eight galaxies", "eight boundaries".)
+2. **The ruler** - what exactly is measured and drawn, so one ruler runs through the whole video
+   ("What is drawn here is the event horizon...", "Everything here is a diameter..."), with the
+   formula if there is one (5.906 km per solar mass). Say which parts are NOT to scale here.
+3. **The objects, in video order** - one short paragraph (or one line) each, or grouped when they
+   share a source. Each gets its number and ONE specific, picturable fact ("the most magnetic
+   object ever found, and only about 20 km wide - the size of a city"). Tie to something familiar
+   ("would fit inside Mercury's orbit").
+4. **The headline fact, worked through** - the single most surprising thing, with the arithmetic
+   shown ("Here is the ratio that is hard to hold in your head... 169,000 to one").
+5. **Uncertainty, named plainly** - any disputed, model-based or loose figure with its range and
+   why; any famous candidate left OUT and why (Phoenix A: model-based, only 1.02x IC 1101). A
+   hypothetical object is said to be hypothetical up front.
+6. **Honesty line about the look** - "The black discs are to scale. The colours ... are only there
+   to tell them apart." / "the look of the glowing shells is illustrative".
+7. **Credits** - `Music: "<SONG>" by <Artist>` (only what is actually baked in), then the texture
+   credit line from `npm run credit` (never the blanket line, see below), no blank line between.
+8. **One short question**, on its own line ("Which jump surprised you most?", "Would you count it
+   as a star?", "Where did you think it ended?").
+9. **Hashtags** - 40-58, NEVER over 60 (YouTube then ignores all of them): every object's name
+   first, then the topic's terms, then generic (#astronomy #space #science #sizecomparison
+   #toscale), then #shorts #youtubeshorts last. Count them.
+
+Facts in it are CHECKED, not from memory - the same numbers as the video's captions.
+
 - ALWAYS run `npm run credit -- videos/<x>/today.txt` per video. Never write the blanket
   "Planet textures by Solar System Scope, CC BY 4.0" - it is a false attribution and has already
   gone out on dozens of descriptions. Enceladus and the Milky Way face-on picture are NASA;
@@ -132,7 +156,6 @@ On its own: `npm run title-check -- --last 5` or `npm run title-check -- videos/
   source from `src/lib/textureSources.ts`, and STOPS with no credit line if any
   source is unknown. A new texture goes into textureSources.ts the day it is made.
 - Never credit an artist or track that was not actually attached.
-- About 15-20 hashtags, specific object names first, generic terms last.
 
 # Scale Maker - the code (kept from the earlier CLAUDE.md)
 
