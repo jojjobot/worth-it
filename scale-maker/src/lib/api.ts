@@ -122,6 +122,8 @@ export type Settings = {
   dropHit: { on: boolean; at: number[]; every?: boolean; switches?: number[]; slide?: number; pulse?: number; glow?: string }
   /** Fine filaments in black hole discs. */
   holeDetail: boolean
+  /** The sky picture slowly turns and pushes in all video long, so the background visibly moves (2026-12-14). */
+  skyMove: boolean
   /** Sound effects (src/lib/sfx.ts): impacts pitched by size, whoosh, drone, music ducking. Master off = the old sound. */
   sfx: SfxSettings
   layout: 'centred' | 'grounded' | 'nested' | 'mirror'
@@ -245,6 +247,7 @@ export const DEFAULT_SETTINGS: Settings = {
   factCard: false,
   dropHit: { on: false, at: [] },
   holeDetail: false,
+  skyMove: false,
   sfx: DEFAULT_SFX,
   effects: DEFAULT_FX,
   cameraLooks: [],

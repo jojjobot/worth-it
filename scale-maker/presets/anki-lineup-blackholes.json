@@ -1,10 +1,10 @@
 {
-  "_about": "Black-hole-only videos (2026-12-14): anki-lineup-crimson (centred, big card, no floor) on the violet nebula sky, with the cinematic black hole look (holeDetail).",
+  "_about": "Black-hole-only videos (2026-12-14): centred, big card, no floor, cinematic black holes (holeDetail), big (arriveFill 1.0) on a plain starfield that slowly turns (skyMove) with a faint violet glow.",
   "direction": "ascending",
   "hold": 1.783,
   "firstObjectExtra": 0,
   "lastObjectHold": "same",
-  "background": "nebula",
+  "background": "stars",
   "backgroundColour": "#000000",
   "opening": "flyin",
   "lightDirection": "upper-left",
@@ -17,13 +17,13 @@
     "slideSeconds": 3,
     "slideEase": 2.5,
     "keepPrevious": true,
-    "arriveFill": 0.8,
+    "arriveFill": 1.15,
     "centreLine": 0.4,
     "finalShot": true,
     "layout": "centred",
     "slideEmpty": 0,
     "finalMoveSeconds": 2.2,
-    "backdropBrightness": 80,
+    "backdropBrightness": 100,
     "showcase": true,
     "punch": {
       "saturation": 1.45,
@@ -44,7 +44,8 @@
     "softLight": true,
     "paintIntro": false,
     "bigCard": true,
-    "holeDetail": true
+    "holeDetail": true,
+    "skyMove": true
   },
   "_ending": "2026-10-22 (the user): no long last hold - the last object holds like the others, then the camera pulls back to the whole row; pull-back starts 38.26 s (song beat 64), 4.24 s + 0.8 s still = 43.30 s."
 }

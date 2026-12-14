@@ -208,6 +208,12 @@ export default function LookControls({ settings, onChange, found }: Props) {
         </span>
       </label>
       <label className="check wide">
+        <input type="checkbox" checked={settings.skyMove} onChange={(e) => onChange({ skyMove: e.target.checked })} />
+        <span>
+          <b>Moving sky</b> - the background slowly turns and drifts closer all video long, so it is never a still picture.
+        </span>
+      </label>
+      <label className="check wide">
         <input type="checkbox" checked={settings.holeDetail} onChange={(e) => onChange({ holeDetail: e.target.checked })} />
         <span>
           <b>Detailed black hole discs</b> - fine streaks and filaments in the glowing disc round every black

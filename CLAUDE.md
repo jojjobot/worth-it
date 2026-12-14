@@ -538,6 +538,10 @@ tests one by one: parsing, still picture, pull-back, labels, audio, export.
   along the bent ray (own alpha; x0.08 over the shadow so it stays black - first try fogged it); twisting two-strand jets (a tube POSITION -
   the angle round the axis is noise on the axis and drew beads); a hue-keeping tone map by the brightest channel + 1.3 saturation (per-channel
   ran everything grey-white); rim glow x0.25 (grey smudge). Every look seen at least `CINE_TILT` 84 deg from face-on (Planets3D).
+  Same day, round 2 (the user: "bigger so there is more to see, background simpler but with movement"): preset arriveFill 1.15 (the
+  engine now allows up to 1.3 - over 1 a black hole's faint outer disc runs off the sides; with the info-box/bigCard look a hole is
+  framed by its WHOLE disc, which made them small), plain `stars` at brightness 100, and **`settings.skyMove`** (Look tick "Moving
+  sky", off by default): the sky picture turns `SKY_MOVE.turn` 7 deg and pushes in 12% per 30 s, from 1.32x so no corner shows.
 - **`blackhole` shape** (2026-10-01; `src/lib/blackholes.ts`, `src/video/blackHoleShader.ts`): the
   size = EVENT HORIZON diameter (label); footprint w = SHADOW (2.598) x that, h = TALL (1.75) x w for
   the bent light, pad = disc edge. Drawn by a fragment shader on a camera-facing square that RAY

@@ -52,6 +52,16 @@ import { PaintIntro } from './PaintIntro'
 /** Painted background art (nebula / ember) drifts closer: +ART_DRIFT scale and ART_TURN degrees per 50 s (2026-12-08). */
 const ART_DRIFT = 0.12
 const ART_TURN = 2.5
+/**
+ * "Moving sky" (settings.skyMove, 2026-12-14, the user: "make the background simpler but add some movement"): the sky picture
+ * turns SKY_MOVE.turn degrees per 30 s and pushes in SKY_MOVE.push of its size per 30 s - several times the painted art's drift,
+ * so it is seen at a glance. It starts at SKY_MOVE.from, enough over the frame that a turned portrait picture never shows a corner.
+ */
+const SKY_MOVE = { turn: 7, push: 0.12, from: 1.32 }
+const skyMoveAt = (frame: number) => {
+  const t = frame / 900
+  return `scale(${(SKY_MOVE.from * (1 + SKY_MOVE.push * t)).toFixed(5)}) rotate(${(SKY_MOVE.turn * t).toFixed(4)}deg)`
+}
 const LINEUP_CARD = { below: 24, side: 40, name: 92, size: 66, note: 46, compare: 38 }
 
 export type Look = {
@@ -88,6 +98,8 @@ export type Look = {
   dropBeat?: Beat | null
   /** Fine filaments in black hole discs (Planets3D holeDetail). */
   holeDetail?: boolean
+  /** The sky picture turns and pushes in all video long (settings.skyMove). */
+  skyMove?: boolean
   /** Beat sync's beat, for the cosmic shapes' pulse (null = none). */
   beat?: { period: number; offset: number } | null
   /** The small name tags next to each object. Off unless ticked: they could name an object
@@ -1295,7 +1307,7 @@ function SizeScene(scene: SceneProps) {
       {/* The sky (stars or the Milky Way): one still picture filling the frame, behind
           everything. It does not move with the camera - stars are so far away that they would not. */}
       {stars && <Img src={stars.url} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, objectFit: 'cover',
-        ...(look.backdrop === 'nebula' || look.backdrop === 'ember' || look.backdrop === 'cobalt' || look.backdrop === 'aurora' || look.backdrop === 'pillars' || look.backdrop === 'crimson' ? { transform: `scale(${(1 + ART_DRIFT * frame / 1500).toFixed(5)}) rotate(${(ART_TURN * frame / 1500).toFixed(4)}deg)` } : {}) }} />}
+        ...(look.skyMove ? { transform: skyMoveAt(frame) } : look.backdrop === 'nebula' || look.backdrop === 'ember' || look.backdrop === 'cobalt' || look.backdrop === 'aurora' || look.backdrop === 'pillars' || look.backdrop === 'crimson' ? { transform: `scale(${(1 + ART_DRIFT * frame / 1500).toFixed(5)}) rotate(${(ART_TURN * frame / 1500).toFixed(4)}deg)` } : {}) }} />}
       {/* Star streak: the starfield once more, smeared sideways into lines, brightened back up,
           shifted half a line back so it trails - over the stars. Only while moving. */}
       {stars && streak.length > 0 && look.backdrop !== 'nebula' && look.backdrop !== 'ember' && look.backdrop !== 'cobalt' && look.backdrop !== 'aurora' && look.backdrop !== 'pillars' && look.backdrop !== 'crimson' && (

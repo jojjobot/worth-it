@@ -151,6 +151,7 @@ const DEFAULTS = {
   /** Sound effects (src/lib/sfx.ts) - mirrors DEFAULT_SFX. Off = exactly the old sound. */
   sfx: { on: false, impacts: true, whoosh: true, drone: true, duck: true, sub: true, level: 0 },
   holeDetail: false,
+  skyMove: false,
   /** Split screen - mirrors DEFAULT_SPLIT in src/lib/api.ts. */
   split: { on: false, first: 0 },
   secondPart: { on: false, first: 3, arrivals: [], hold: 2, end: null, centreLine: 0.5, fill: 0.6, snap: true },
@@ -214,6 +215,7 @@ const RULES = {
   factCard: (v) => typeof v === 'boolean',
   dropHit: (v) => !!v && typeof v === 'object' && typeof v.on === 'boolean' && (v.every === undefined || typeof v.every === 'boolean') && (v.slide === undefined || (typeof v.slide === 'number' && v.slide >= 0.3 && v.slide <= 5)) && (v.pulse === undefined || (typeof v.pulse === 'number' && v.pulse >= 0.2 && v.pulse <= 5)) && (v.glow === undefined || /^#[0-9a-f]{6}$/i.test(v.glow)) && (v.switches === undefined || (Array.isArray(v.switches) && v.switches.every((x) => typeof x === 'number' && x >= 0 && x < 600))) && Array.isArray(v.at) && v.at.every((x) => typeof x === 'number' && x >= 0 && x < 600),
   holeDetail: (v) => typeof v === 'boolean',
+  skyMove: (v) => typeof v === 'boolean',
   sfx: (v) => !!v && typeof v === 'object' && ['on', 'impacts', 'whoosh', 'drone', 'duck'].every((k) => typeof v[k] === 'boolean') && (v.sub === undefined || typeof v.sub === 'boolean') && Number.isFinite(v.level) && v.level >= -12 && v.level <= 6,
   planetLabels: (v) => typeof v === 'boolean',
   microGrid: (v) => typeof v === 'boolean',
@@ -225,7 +227,7 @@ const RULES = {
   lastHold: (v) => v === null || (Number.isFinite(v) && v >= 0.5 && v <= 10),
   finalMoveSeconds: (v) => v === null || (Number.isFinite(v) && v >= 1 && v <= 10),
   finalShot: (v) => typeof v === 'boolean',
-  arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 0.9,
+  arriveFill: (v) => Number.isFinite(v) && v >= 0.3 && v <= 1.3, // over 1: a black hole's faint outer disc may run off the sides (2026-12-14)
   keepInView: (v) => Number.isInteger(v) && v >= 0 && v <= 99,
   openingHold: (v) => Number.isFinite(v) && v >= 0 && v <= 3,
   moveStyle: (v) => v === 'travel' || v === 'slide',
