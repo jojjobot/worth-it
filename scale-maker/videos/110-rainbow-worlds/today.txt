@@ -4,7 +4,7 @@ PRESET: anki-lineup-solid
 INFOBOX: yes
 
 OBJECTS:
-Enceladus | 504.2 km | sphere3d | enceladus.jpg | #bfe4ff | note:Sprays ice into space from its south pole
+Enceladus | 504.2 km | sphere3d | europa.jpg | #7cc8ff | note:Sprays ice into space from its south pole
 Io | 3643.2 km | sphere3d | io-clean.jpg | note:Over 400 active volcanoes
 Mars | 6779 km | sphere3d | mars.jpg | note:Red because its dust is rusty
 Venus | 12104 km | sphere3d | venus.jpg | note:Hot enough to melt lead
