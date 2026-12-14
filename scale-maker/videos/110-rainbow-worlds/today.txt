@@ -1,0 +1,14 @@
+BANNER: A RAINBOW OF WORLDS
+HOOK: THE LAST ONE IS BLUE
+PRESET: anki-lineup-solid
+INFOBOX: yes
+
+OBJECTS:
+Enceladus | 504.2 km | sphere3d | enceladus.jpg | #bfe4ff | note:Sprays ice into space from its south pole
+Io | 3643.2 km | sphere3d | io-clean.jpg | note:Over 400 active volcanoes
+Mars | 6779 km | sphere3d | mars.jpg | note:Red because its dust is rusty
+Venus | 12104 km | sphere3d | venus.jpg | note:Hot enough to melt lead
+Uranus | 50724 km | sphere3d | uranus-bands.jpg | note:Methane makes it blue-green
+Jupiter | 139820 km | sphere3d | jupiter.jpg | note:Its Great Red Spot is bigger than Earth
+The Sun | 1391400 km | star3d | 5772K | note:Actually white, seen from space
+Rigel | 103102740 km | star3d | 12100K | #4f6dff | note:Glows blue-white in Orion's foot
